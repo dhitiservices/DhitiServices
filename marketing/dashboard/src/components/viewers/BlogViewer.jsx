@@ -117,7 +117,8 @@ export function BlogArticle({ item, editing, setEditing }) {
         </div>
       )}
       <FactsBanner body={item.body} />
-      <div className="relative">
+      {/* After the owner removed the media the cover file is gone (the website keeps its own copy). */}
+      {!item.media_removed_at && <div className="relative">
         <SignedImage path={cover?.storage_path} alt={fm.imageAlt || ""} eager className="aspect-[16/9] w-full rounded-[18px] shadow-[0_0_0_1px_var(--hairline),0_20px_50px_-20px_rgb(var(--shadow)/0.35)]" />
         {cover && (
           <button
@@ -128,7 +129,7 @@ export function BlogArticle({ item, editing, setEditing }) {
             <Download className="h-3.5 w-3.5" /> Cover
           </button>
         )}
-      </div>
+      </div>}
 
       <AnimatePresence mode="wait" initial={false}>
         {editing && draft ? (

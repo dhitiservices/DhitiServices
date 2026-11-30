@@ -242,6 +242,8 @@ const IDEMPOTENT = new Set([
   'get_settings', 'context', 'get_brief', 'get_topic', 'list_topics', 'get_item', 'list_items', 'list_assets',
   'sign_upload', 'sign_download', 'update_topic', 'update_item', 'finish_run', 'finish_job', 'delete_assets', 'delete_files', 'list_jobs',
   'list_runs', 'get_social_post', 'list_social_posts', 'update_social_post',
+  // v5: the sweep is idempotent by contract; reads; conditional / keyed writes
+  'storage_sweep', 'storage_usage', 'list_history', 'list_lessons', 'list_proposals', 'list_blog_metrics', 'update_lesson', 'mark_proposal_applied', 'upsert_scorecard',
 ]);
 const RETRY_STATUS_ANY = new Set([408, 425, 429, 500, 502, 503, 504, 546]);
 const RETRY_STATUS_UNSENT = new Set([429, 503]); // the gateway refused before the function ran
@@ -256,7 +258,7 @@ function engineToken() {
 }
 
 /** Actions that run the server's claims check (source downloads, PDF pages): allow them longer. */
-const SLOW_ACTIONS = new Set(['update_item', 'insert_item', 'verify_blog', 'fetch_source', 'insert_social_post', 'update_social_post']);
+const SLOW_ACTIONS = new Set(['update_item', 'insert_item', 'verify_blog', 'fetch_source', 'insert_social_post', 'update_social_post', 'storage_sweep', 'storage_usage']);
 
 async function remoteCall(action, payload) {
   const token = engineToken();
@@ -349,6 +351,13 @@ const TABLE_DEFAULTS = {
     attempts: 0, comment_attempts: 0, next_attempt_at: null, lock_until: null, last_error: null, published_at: null, created_by: 'engine',
     created_at: nowISO(), updated_at: nowISO(),
   }),
+  // v5 (ARCHITECTURE.md v5 addendum B)
+  content_history: () => ({ version: 1, status: null, body: {}, changed_by: 'engine', created_at: nowISO() }),
+  lessons: () => ({ evidence: '', source_item_ids: [], confidence: 0.3, scope: 'general', status: 'active', run_id: null, created_at: nowISO(), updated_at: nowISO() }),
+  playbook_proposals: () => ({ section: '', rationale: '', lesson_ids: [], status: 'pending', decided_at: null, decided_by: null, applied_at: null, applied_commit: null, created_at: nowISO() }),
+  scorecards: () => ({ metrics: {}, created_at: nowISO() }),
+  storage_purges: () => ({ actor: 'sweep', content_item_id: null, paths: [], bytes: 0, run_id: null, created_at: nowISO() }),
+  blog_metrics: () => ({ clicks: null, impressions: null, ctr: null, position: null, reactions: null, comments: null, shares: null, measured_at: nowISO() }),
 };
 // LINKEDIN.md 2.5: what a session may do with social_posts (the owner approves in the dashboard; the linkedin
 // function publishes).
@@ -573,6 +582,88 @@ async function storeSource({ url, finalUrl, buffer, mime }) {
 
 const settingsData = (data) => data.settings.find((r) => r.id === 1)?.data ?? { ...CONTRACT_SETTINGS };
 
+// ---- v5 mirror helpers (ARCHITECTURE.md v5 addendum) ----
+
+/** Mirror of the content_history trigger: one row per insert and per status change. */
+function recordHistory(data, item, kind) {
+  insertRow(data, 'content_history', {
+    content_item_id: item.id, version: item.version ?? 1, status: item.status, body: clone(item.body ?? {}),
+    changed_by: kind === 'session' ? 'engine' : kind === 'publisher' ? 'publisher' : 'dry-run',
+  });
+}
+
+const LESSON_FIELDS = ['rule', 'evidence', 'source_item_ids', 'confidence', 'scope', 'status', 'run_id'];
+const PROPOSAL_FIELDS = ['file', 'section', 'before', 'after', 'rationale', 'lesson_ids'];
+const METRIC_NAMES = ['first_pass_approval_rate', 'revision_rounds_avg', 'qa_failures', 'magnific_credits_per_blog', 'storage_used_mb',
+  'storage_pct', 'blogs_published', 'gsc_clicks_30d', 'gsc_impressions_30d', 'linkedin_engagement_30d'];
+
+function uuidList(v, name, max = 50) {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v) || v.length > max) bad(`${name} must be an array of at most ${max} uuids`);
+  return [...new Set(v.map((x, i) => uuid(x, `${name}[${i}]`)))];
+}
+function text(v, name, { min = 0, max = 4000 } = {}) {
+  if (typeof v !== 'string') bad(`${name} must be a string`);
+  if (v.trim().length < min) bad(`${name} is required`);
+  if (v.length > max) bad(`${name} is longer than ${max} characters`);
+  return v;
+}
+function lessonFields(row, { insert }) {
+  if (row.rule !== undefined || insert) row.rule = text(row.rule, 'rule', { min: 1, max: 1000 }).trim();
+  if (row.evidence !== undefined) row.evidence = text(row.evidence, 'evidence', { max: 4000 });
+  if (row.source_item_ids !== undefined) row.source_item_ids = uuidList(row.source_item_ids, 'source_item_ids');
+  if (row.confidence !== undefined) {
+    const c = Number(row.confidence);
+    if (typeof row.confidence !== 'number' || !Number.isFinite(c) || c < 0 || c > 1) bad('confidence must be a number from 0 to 1');
+    row.confidence = Math.round(c * 100) / 100;
+  }
+  if (row.scope !== undefined) oneOf(row.scope, cfg.LESSON_SCOPES, 'scope');
+  if (row.status !== undefined) oneOf(row.status, ['active', 'retired'], 'status');
+  if (row.run_id !== undefined) row.run_id = optUuid(row.run_id, 'run_id');
+  return row;
+}
+function proposalFields(row) {
+  const file = cfg.proposalFile(row.file);
+  if (!file) bad(`file must be one of: ${cfg.PROPOSAL_FILES.join(', ')}`);
+  row.file = file;
+  row.section = row.section === undefined ? '' : text(row.section, 'section', { max: 200 });
+  row.before = text(row.before, 'before', { min: 1, max: 20000 });
+  row.after = text(row.after, 'after', { max: 20000 });
+  if (row.after === row.before) bad('insert_proposal: before and after are the same');
+  row.rationale = text(row.rationale ?? '', 'rationale', { max: 4000 });
+  row.lesson_ids = uuidList(row.lesson_ids ?? [], 'lesson_ids') ?? [];
+  const hits = [...cfg.protectedWords(row.before), ...cfg.protectedWords(row.after)];
+  if (hits.length) bad(`protected rule: a playbook proposal may not touch text about ${[...new Set(hits)].join(', ')} (owner-only rules)`);
+  return row;
+}
+function metricOk(name, m) {
+  if (!isObj(m)) bad(`metrics.${name} must be an object {value, unit, kind, note}`);
+  const extra = Object.keys(m).filter((x) => !['value', 'unit', 'kind', 'note'].includes(x));
+  if (extra.length) bad(`metrics.${name}: field(s) not allowed: ${extra.join(', ')}`);
+  if (String(m.unit ?? '').length > 20) bad(`metrics.${name}.unit must be at most 20 characters`);
+  if (String(m.note ?? '').length > 500) bad(`metrics.${name}.note must be at most 500 characters`);
+  if (m.value !== null && !(typeof m.value === 'number' && Number.isFinite(m.value))) bad(`metrics.${name}.value must be a number or null`);
+  oneOf(m.kind, ['measured', 'estimate'], `metrics.${name}.kind`);
+  if (typeof (m.unit ?? '') !== 'string' || typeof (m.note ?? '') !== 'string') bad(`metrics.${name}: unit and note must be strings`);
+  return { value: m.value, unit: m.unit ?? '', kind: m.kind, note: m.note ?? '' };
+}
+
+/** Every stored file under storageRoot as [{path, bytes, mtime}] (paths with forward slashes). */
+async function listStoredFiles(prefix = '') {
+  const root = storageRoot();
+  const entries = await fs.readdir(path.join(root, prefix), { recursive: true, withFileTypes: true }).catch(() => []);
+  const out = [];
+  for (const e of entries) {
+    if (!e.isFile()) continue;
+    const full = path.join(e.parentPath ?? e.path, e.name);
+    const st = await fs.stat(full).catch(() => null);
+    if (st) out.push({ path: path.relative(root, full).split(path.sep).join('/'), bytes: st.size, mtime: st.mtime.toISOString() });
+  }
+  return out;
+}
+const prefixOf = (p) => (/^items\/[^/]+\/src\//.test(p) ? 'items_src' : p.startsWith('items/') ? 'items_versions'
+  : p.startsWith('sources/') ? 'sources' : p.startsWith('library/') ? 'library' : p.startsWith('code/') ? 'code' : 'other');
+
 const localActions = {
   get_settings: (p, k, data) => settingsData(data),
 
@@ -589,7 +680,11 @@ const localActions = {
       .filter((i) => i.status === 'changes_requested')
       .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)))
       .map((i) => ({ ...i, assets: sortAssets(data.assets.filter((a) => a.content_item_id === i.id)) }));
-    return { settings: settingsData(data), recent_topics: recent, pending_jobs: jobs, revisions, since, week_start: weekStartIST() };
+    // v5 D: what the run learned (active lessons, highest confidence first, max 25) and owner-approved playbook updates
+    const lessons = data.lessons.filter((l) => l.status === 'active')
+      .sort((a, b) => b.confidence - a.confidence || String(b.updated_at).localeCompare(String(a.updated_at))).slice(0, 25);
+    const approvedProposals = data.playbook_proposals.filter((x) => x.status === 'approved').sort(byCreated(true));
+    return { settings: settingsData(data), recent_topics: recent, pending_jobs: jobs, revisions, since, week_start: weekStartIST(), lessons, approved_proposals: approvedProposals };
   },
 
   create_run(p, k, data) {
@@ -674,7 +769,9 @@ const localActions = {
     requireFk(data, 'topics', row.topic_id, 'topic_id');
     requireFk(data, 'content_items', row.parent_id, 'parent_id');
     await gateItemWrite(data, kind, null, row, { insert: true });
-    return insertRow(data, 'content_items', row);
+    const inserted = insertRow(data, 'content_items', row);
+    recordHistory(data, inserted, kind);
+    return inserted;
   },
 
   async update_item(p, kind, data) {
@@ -693,7 +790,10 @@ const localActions = {
     // conditional write (sweep): only while the item is still in the expected status
     if (p.expect_status !== undefined && row.status !== p.expect_status) fail(409, `item ${id} is ${row.status}, not ${p.expect_status}; it changed meanwhile`);
     await gateItemWrite(data, kind, row, patch);
-    return Object.assign(row, patch, { updated_at: nowISO() });
+    const statusChanged = patch.status !== undefined && patch.status !== row.status;
+    Object.assign(row, patch, { updated_at: nowISO() });
+    if (statusChanged) recordHistory(data, row, kind);
+    return row;
   },
 
   get_item(p, k, data) {
@@ -918,6 +1018,203 @@ const localActions = {
   async install_core(p) {
     const sha = (await import('./claims.js')).sha256(String(p.content ?? ''));
     return { installed: true, sha256: sha, core_version: core.CORE_VERSION, dry_run: true };
+  },
+
+  // ---- v5: storage lifecycle (ARCHITECTURE.md v5 C) ----
+
+  /**
+   * Deletes stored files that are no longer needed, by four rules that are each checked against the state NOW
+   * (mirror of the engine function): failed_7d (every file of an item failed over 7 days ago), published_cover_copy
+   * (a published blog's stored files; the site keeps its own cover), src_after_final (items/<id>/src/ once approved,
+   * published or rejected), superseded_version (keep v<N> and v<N-1>; never a path an assets row references, never
+   * src/, never an item being made). Never touches sources/, code/ or library/. Logs every deletion in storage_purges.
+   */
+  async storage_sweep(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call storage_sweep');
+    const dryRun = p.dry_run === true;
+    const referenced = new Set(data.assets.map((a) => a.storage_path));
+    const files = await listStoredFiles('items');
+    const plan = new Map(); // path -> {reason, item, bytes}
+    const add = (f, reason, item) => { if (!plan.has(f.path)) plan.set(f.path, { reason, item, bytes: f.bytes }); };
+    const weekAgo = Date.now() - 7 * 24 * 3600e3;
+    for (const f of files) {
+      const parts = f.path.split('/');
+      const item = UUID.test(parts[1] ?? '') ? findRow(data, 'content_items', parts[1].toLowerCase()) : null;
+      if (!item) continue; // unknown folders are left alone
+      // same order as the engine function: failed_7d, published_cover_copy, src_after_final, superseded_version
+      if (item.status === 'failed') {
+        if (Date.parse(item.updated_at) < weekAgo) add(f, 'failed_7d', item);
+        continue;
+      }
+      if (item.type === 'blog' && item.status === 'published') { add(f, 'published_cover_copy', item); continue; }
+      if (parts[2] === 'src') {
+        if (['approved', 'published', 'rejected'].includes(item.status) && !referenced.has(f.path)) add(f, 'src_after_final', item);
+        continue;
+      }
+      const m = /^v(\d+)$/.exec(parts[2] ?? '');
+      if (item.status !== 'generating' && m && Number(m[1]) < Number(item.version ?? 1) - 1 && !referenced.has(f.path)) add(f, 'superseded_version', item);
+    }
+    const groups = new Map();
+    for (const [sp, x] of plan) {
+      if (!dryRun) {
+        try {
+          await fs.unlink(path.join(storageRoot(), sp));
+        } catch (err) {
+          if (err.code !== 'ENOENT') throw err;
+          continue;
+        }
+      }
+      const key = `${x.item.id}|${x.reason}`;
+      if (!groups.has(key)) groups.set(key, { content_item_id: x.item.id, reason: x.reason, paths: [], bytes: 0 });
+      const g = groups.get(key);
+      g.paths.push(sp);
+      g.bytes += x.bytes;
+    }
+    const done = [...groups.values()];
+    if (!dryRun) {
+      const runId = p.run_id && UUID.test(p.run_id) ? p.run_id.toLowerCase() : null;
+      for (const g of done) insertRow(data, 'storage_purges', { actor: 'sweep', ...g, run_id: runId });
+    }
+    const mb = (b) => Math.round((b / 1048576) * 10) / 10;
+    const byReason = {};
+    for (const r of ['superseded_version', 'src_after_final', 'failed_7d', 'published_cover_copy']) {
+      const gs = done.filter((g) => g.reason === r);
+      const bytes = gs.reduce((n, g) => n + g.bytes, 0);
+      byReason[r] = { files: gs.reduce((n, g) => n + g.paths.length, 0), bytes, mb: mb(bytes) };
+    }
+    const total = done.reduce((n, g) => n + g.bytes, 0);
+    const itemIds = new Set(files.map((f) => f.path.split('/')[1]?.toLowerCase()).filter((x) => UUID.test(x ?? '')));
+    return {
+      dry_run: dryRun, deleted: done, files: done.reduce((n, g) => n + g.paths.length, 0), bytes: total, mb: mb(total), by_reason: byReason,
+      kind: 'measured', orphan_item_folders: [...itemIds].filter((x) => !findRow(data, 'content_items', x)), errors: [],
+      storage: await localActions.storage_usage({}, k), checked_at: nowISO(),
+    };
+  },
+
+  /** Storage used in bucket `marketing`, measured from the stored objects' sizes. */
+  async storage_usage(p, k) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call storage_usage');
+    const byPrefix = { items_src: 0, items_versions: 0, sources: 0, library: 0, code: 0, other: 0 };
+    let used = 0;
+    let n = 0;
+    for (const f of await listStoredFiles()) {
+      byPrefix[prefixOf(f.path)] += f.bytes;
+      used += f.bytes;
+      n += 1;
+    }
+    const limit = cfg.STORAGE_LIMIT_BYTES;
+    return { used_bytes: used, limit_bytes: limit, pct: Math.round((used / limit) * 1000) / 10, files: n, by_prefix: byPrefix, kind: 'measured', measured_at: nowISO() };
+  },
+
+  // ---- v5: learning loop (ARCHITECTURE.md v5 D) ----
+
+  /** content_history rows (oldest first): {content_item_id?, since?, status?, include_body?, limit? (max 500)}. */
+  list_history(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call list_history');
+    const limit = int(p.limit, 'limit', { min: 1, max: 500, dflt: 100 });
+    const item = p.content_item_id === undefined ? undefined : uuid(p.content_item_id, 'content_item_id');
+    if (p.since !== undefined && (typeof p.since !== 'string' || Number.isNaN(Date.parse(p.since)))) bad('since must be an ISO date or timestamp');
+    const since = p.since === undefined ? undefined : Date.parse(p.since);
+    const status = inList(p.status, ENUMS.itemStatus, 'status');
+    return data.content_history
+      .filter((h) => (item === undefined || h.content_item_id === item) && (since === undefined || Date.parse(h.created_at) >= since) && (!status || status.includes(h.status)))
+      .sort(byCreated(true)).slice(0, limit)
+      .map((h) => (p.include_body === false ? (({ body, ...rest }) => rest)(h) : h));
+  },
+
+  list_lessons(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call list_lessons');
+    const limit = int(p.limit, 'limit', { min: 1, max: 200, dflt: 100 });
+    const status = inList(p.status, ['active', 'retired'], 'status');
+    const scope = inList(p.scope, cfg.LESSON_SCOPES, 'scope');
+    return data.lessons.filter((l) => (!status || status.includes(l.status)) && (!scope || scope.includes(l.scope)))
+      .sort((a, b) => b.confidence - a.confidence || String(b.created_at).localeCompare(String(a.created_at))).slice(0, limit);
+  },
+
+  list_proposals(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call list_proposals');
+    const limit = int(p.limit, 'limit', { min: 1, max: 200, dflt: 50 });
+    const status = inList(p.status, ['pending', 'approved', 'rejected', 'applied'], 'status');
+    return data.playbook_proposals.filter((x) => !status || status.includes(x.status)).sort(byCreated(false)).slice(0, limit);
+  },
+
+  insert_lesson(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call insert_lesson');
+    const row = lessonFields(pick(p, LESSON_FIELDS, 'insert_lesson'), { insert: true });
+    if (row.status === undefined) row.status = 'active';
+    return insertRow(data, 'lessons', { confidence: 0.5, ...row });
+  },
+
+  update_lesson(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call update_lesson');
+    const id = uuid(p.id);
+    const patch = nonEmpty(lessonFields(pick(obj(p.patch, 'patch'), LESSON_FIELDS.filter((f) => f !== 'run_id'), 'update_lesson'), { insert: false }), 'update_lesson');
+    const row = findRow(data, 'lessons', id) || fail(404, `lesson ${id} not found`);
+    return Object.assign(row, patch, { updated_at: nowISO() });
+  },
+
+  insert_proposal(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call insert_proposal');
+    const row = proposalFields(pick(p, PROPOSAL_FIELDS, 'insert_proposal'));
+    if (data.playbook_proposals.some((x) => x.status === 'pending' && x.file === row.file && x.before === row.before)) {
+      fail(409, 'insert_proposal: a pending proposal already changes this text');
+    }
+    const since = Date.now() - 6 * 24 * 3600e3;
+    if (data.playbook_proposals.filter((x) => Date.parse(x.created_at) >= since).length >= cfg.MAX_PROPOSALS_PER_RETRO) {
+      fail(409, `insert_proposal: at most ${cfg.MAX_PROPOSALS_PER_RETRO} proposals per weekly retro (6 days)`);
+    }
+    return insertRow(data, 'playbook_proposals', { ...row, status: 'pending' });
+  },
+
+  mark_proposal_applied(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call mark_proposal_applied');
+    const id = uuid(p.id);
+    const commit = typeof p.applied_commit === 'string' && /^[0-9a-f]{7,40}$/.test(p.applied_commit) ? p.applied_commit : bad('applied_commit must be a git commit sha');
+    const row = findRow(data, 'playbook_proposals', id) || fail(404, `proposal ${id} not found`);
+    if (row.status !== 'approved') fail(409, `proposal ${id} is ${row.status}; only an approved proposal can be marked applied`);
+    return Object.assign(row, { status: 'applied', applied_at: nowISO(), applied_commit: commit });
+  },
+
+  upsert_scorecard(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call upsert_scorecard');
+    const week = ymdOk(p.week_start, 'week_start') ?? bad('week_start is required');
+    const metrics = {};
+    for (const [name, m] of Object.entries(obj(p.metrics, 'metrics'))) {
+      if (!METRIC_NAMES.includes(name)) bad(`metrics: unknown metric ${name}. Allowed: ${METRIC_NAMES.join(', ')}`);
+      metrics[name] = metricOk(name, m);
+    }
+    const row = data.scorecards.find((r) => r.week_start === week);
+    if (row) return Object.assign(row, { metrics });
+    return insertRow(data, 'scorecards', { week_start: week, metrics });
+  },
+
+  /** blog_metrics rows (Search Console / LinkedIn, filled by the `metrics` function): {source?, window_days?, content_item_id?}. */
+  list_blog_metrics(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call list_blog_metrics');
+    const source = inList(p.source, ['gsc', 'linkedin'], 'source');
+    const win = p.window_days === undefined ? undefined : int(p.window_days, 'window_days', { min: 1, max: 365 });
+    const item = p.content_item_id === undefined ? undefined : uuid(p.content_item_id, 'content_item_id');
+    return data.blog_metrics.filter((r) => (!source || source.includes(r.source)) && (win === undefined || r.window_days === win)
+      && (item === undefined || r.content_item_id === item));
+  },
+
+  // DRY_RUN only: the owner's Approve / Reject in the dashboard (the live API has no such action for sessions).
+  decide_proposal(p, k, data) {
+    const id = uuid(p.id);
+    const status = oneOf(p.status, ['approved', 'rejected'], 'status');
+    const row = findRow(data, 'playbook_proposals', id) || fail(404, `proposal ${id} not found`);
+    if (row.status !== 'pending') fail(409, `proposal ${id} is ${row.status}`);
+    return Object.assign(row, { status, decided_at: nowISO(), decided_by: p.decided_by ?? 'owner@dry-run' });
+  },
+
+  // DRY_RUN only: a blog_metrics row as the `metrics` function would write it (tests).
+  seed_blog_metric(p, k, data) {
+    const row = { ...p, content_item_id: uuid(p.content_item_id, 'content_item_id') };
+    oneOf(row.source, ['gsc', 'linkedin'], 'source');
+    if (![7, 30, 90].includes(row.window_days)) bad('window_days must be 7, 30 or 90');
+    const at = data.blog_metrics.findIndex((r) => r.content_item_id === row.content_item_id && r.source === row.source && r.window_days === row.window_days);
+    if (at >= 0) data.blog_metrics.splice(at, 1);
+    return insertRow(data, 'blog_metrics', row);
   },
 
   // DRY_RUN only: put a local file in the server's source store as if the server had fetched it (tests).
@@ -1274,6 +1571,51 @@ export const insertSocialPost = (row) => engineCall('insert_social_post', normal
 export const updateSocialPost = (id, patch) => engineCall('update_social_post', { id: idOf(id), patch });
 export const getSocialPost = (id) => engineCall('get_social_post', { id: idOf(id) });
 export const listSocialPosts = ({ blog_item_id, status, limit } = {}) => engineCall('list_social_posts', { ...(blog_item_id ? { blog_item_id: idOf(blog_item_id) } : {}), ...(status ? { status } : {}), ...(limit ? { limit } : {}) });
+
+// ---- v5: storage lifecycle and learning loop (ARCHITECTURE.md v5 addendum) ----
+
+/**
+ * Runs the storage clean-up rules now (or only lists what they would delete with `dryRun`).
+ * Returns `{deleted, bytes, by_reason, dry_run}`; `deleted` entries are paths or `{path, bytes, reason}`.
+ */
+export const storageSweep = ({ dryRun = false, runId } = {}) => engineCall('storage_sweep', { dry_run: Boolean(dryRun), ...(runId ? { run_id: runId } : {}) });
+/** `{used_bytes, limit_bytes, pct, by_prefix}` measured from the stored objects. */
+export const storageUsage = () => engineCall('storage_usage', {});
+/** content_history rows, oldest first: listHistory({ content_item_id, since, status, include_body, limit (max 500) }). */
+export const listHistory = ({ content_item_id, since, status, include_body, limit } = {}) => engineCall('list_history', {
+  ...(content_item_id ? { content_item_id: idOf(content_item_id) } : {}), ...(since ? { since } : {}), ...(status ? { status } : {}),
+  ...(include_body === false ? { include_body: false } : {}), ...(limit ? { limit } : {}),
+});
+/** Lessons: listLessons({ status: 'active', scope, limit (max 200) }), highest confidence first. */
+export const listLessons = ({ status, scope, limit } = {}) => engineCall('list_lessons', { ...(status ? { status } : {}), ...(scope ? { scope } : {}), ...(limit ? { limit } : {}) });
+/** Playbook proposals, newest first: listProposals({ status, limit }). */
+export const listProposals = ({ status, limit } = {}) => engineCall('list_proposals', { ...(status ? { status } : {}), ...(limit ? { limit } : {}) });
+/** Inserts a lesson {rule, evidence, source_item_ids, confidence, scope, status?, run_id?}. */
+export const insertLesson = (lesson) => engineCall('insert_lesson', normalizeFks(lesson));
+/** Patches a lesson: rule, evidence, source_item_ids, confidence, scope, status ('active' | 'retired'). */
+export const updateLesson = (id, patch) => engineCall('update_lesson', { id: idOf(id), patch });
+/** Inserts a playbook proposal {file, section, before, after, rationale, lesson_ids}; it waits for the owner (pending). */
+export const insertProposal = (proposal) => engineCall('insert_proposal', proposal);
+/** Marks an owner-approved proposal applied in commit `commit`. */
+export const markProposalApplied = (id, commit) => engineCall('mark_proposal_applied', { id: idOf(id), applied_commit: String(commit).toLowerCase() });
+/** Inserts or replaces the scorecard of a week: upsertScorecard('2026-11-30', {metric: {value, unit, kind, note}}). */
+export const upsertScorecard = (weekStart, metrics) => engineCall('upsert_scorecard', { week_start: weekStart, metrics });
+/** blog_metrics rows (Search Console / LinkedIn); listBlogMetrics({ source, window_days, content_item_id }). */
+export const listBlogMetrics = ({ source, window_days, content_item_id } = {}) => engineCall('list_blog_metrics', {
+  ...(source ? { source } : {}), ...(window_days ? { window_days } : {}), ...(content_item_id ? { content_item_id: idOf(content_item_id) } : {}),
+});
+/** DRY_RUN only: the owner's Approve / Reject of a playbook proposal (tests). */
+export function decideProposal(id, status) {
+  if (!isDryRun()) return Promise.reject(new EngineError('decide_proposal', 0, 'only the owner decides, in the dashboard'));
+  return engineCall('decide_proposal', { id: idOf(id), status });
+}
+/** DRY_RUN only: a blog_metrics row (tests). */
+export function seedBlogMetric(row) {
+  if (!isDryRun()) return Promise.reject(new EngineError('seed_blog_metric', 0, 'DRY_RUN only'));
+  return engineCall('seed_blog_metric', normalizeFks(row));
+}
+/** True when an EngineError means the server does not have this action yet (older engine API). */
+export const isUnknownAction = (err) => err?.name === 'EngineError' && (err.status === 400 || err.status === 404) && /unknown action/i.test(err.message);
 
 // ---- helpers ----
 

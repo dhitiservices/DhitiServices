@@ -9,7 +9,11 @@ Contract: `marketing/ARCHITECTURE.md` (v2). Source: `functions/engine/index.ts` 
 - Project: `yexxrcgxhwsopssfyylo`
 - URL: `https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/engine`
 - Deployed with **verify_jwt = false**, because the function does its own authentication.
-- `GET` on the URL returns `{ok:true, data:{service:"dhiti-engine", version}}`. Use it as a health check. It needs no token.
+- `GET` on the URL returns `{ok:true, data:{service:"dhiti-engine", version, core_sha256}}`. Use it as a health check. It
+  needs no token. Current: version `2.7.0`, claims rules `claims-core.js` 4.2.0
+  (`core_sha256` `1ea1c138acdaebfccec51e5a8ce292b01b25b0446b03bc380c0a480113b138d4`).
+- Migrations of this folder: `migrations/v5_*.sql` (the v5 storage lifecycle and learning loop, see below). Earlier
+  migrations live only in the database (`list_migrations`); the LinkedIn ones are in `functions/linkedin/migrations/`.
 
 ## Calling it
 
@@ -29,8 +33,8 @@ A successful call returns HTTP 200 with `{ "ok": true, "data": ... }`. A failed 
 | status | meaning |
 |---|---|
 | 400 | bad payload: unknown action, a field that is not whitelisted, an invalid uuid/enum/date, or a constraint/foreign-key violation |
-| 401 | the `x-engine-token` is missing, malformed, unknown, expired or revoked |
-| 403 | a publisher token called an action outside its allowlist, or tried to claim a job that is not `publish_now` |
+| 401 | the `x-engine-token` is missing, malformed, unknown, expired or revoked (or the cron secret / owner sign-in is wrong) |
+| 403 | a caller used an action outside its allowlist (publisher, cron, owner), or a publisher tried to claim a job that is not `publish_now` |
 | 404 | the row or storage object does not exist |
 | 409 | an approval-gate refusal (see below), or a unique violation |
 | 413 | the storage upload limit was exceeded |
@@ -38,6 +42,19 @@ A successful call returns HTTP 200 with `{ "ok": true, "data": ... }`. A failed 
 
 In Node, use `marketing/engine/src/store.js` rather than calling the function by hand. It adds retries and
 proxy support, and it has a DRY_RUN mirror (see below).
+
+## Who can call (v2.7.0)
+
+The function picks the caller in this order. Each caller gets only its own actions.
+
+| caller | how it proves who it is | actions |
+|---|---|---|
+| session (Claude run) | `x-engine-token` of kind `session` | every action below except the two owner actions |
+| publisher (GitHub) | `x-engine-token` of kind `publisher` | the publisher allowlist (unchanged) |
+| cron (pg_cron) | `x-cron-secret` equal to Vault secret `engine_cron_secret`, checked inside the database by `public.engine_cron_secret_ok()` (the function never reads the secret) | `storage_sweep` only |
+| owner (dashboard) | `Authorization: Bearer <the owner's Supabase access token>` and no engine token. The function checks it with `auth.getUser(jwt)`, then calls `is_team()` as that user, exactly like the `linkedin` function | `owner_media_list`, `owner_remove_media` only |
+
+An engine token can never call the owner actions (403), and the owner's token can never call anything else (403).
 
 ## Tokens
 
@@ -88,6 +105,84 @@ the `awaiting_voiceover` item status, the `render_video` job kind, `list_jobs`, 
 | `claim_jobs` | `{kinds?, limit?=5}` (max 50) | claimed jobs, oldest first | yes (`publish_now` only) |
 | `list_jobs` | `{kind?, status?, limit?=50}` (kind/status may be arrays; max 200) | jobs, oldest first, nothing is claimed | yes (`kind: 'publish_now'` only) |
 | `finish_job` | `{id, status?='done', error?}` (`done`\|`failed`\|`queued`, where `queued` re-queues the job) | row | yes |
+
+### v2.7.0 actions (ARCHITECTURE.md v5)
+
+| action | caller | payload | data |
+|---|---|---|---|
+| `storage_sweep` | session, cron | `{dry_run?: false, run_id?}` (`dry_run` must be a boolean) | `{dry_run, deleted:[{content_item_id, reason, paths, bytes}], files, bytes, mb, by_reason:{reason:{files, bytes, mb}}, kind:"measured", orphan_item_folders, errors, storage, checked_at}` |
+| `storage_usage` | session | `{}` | `{used_bytes, limit_bytes: 1073741824, pct, files, by_prefix:{items_src, items_versions, sources, library, code, other}, kind:"measured", measured_at}` |
+| `owner_media_list` | owner | `{content_item_id}` | `[{path, bytes, signed_download_url}]` (download links last 10 minutes) |
+| `owner_remove_media` | owner | `{content_item_id, confirm_paths}` | `{removed, files, bytes, mb, media_removed_at}` |
+| `insert_lesson` | session | `{rule, evidence?, source_item_ids?, confidence?, scope?, status?, run_id?}` | row |
+| `update_lesson` | session | `{id, patch}` (rule, evidence, source_item_ids, confidence, scope, status) | row |
+| `list_lessons` | session | `{status?, scope?, limit?=100}` | rows (confidence desc) |
+| `insert_proposal` | session | `{file, section?, before, after, rationale?, lesson_ids?}` | row (status `pending`) |
+| `list_proposals` | session | `{status?, limit?=50}` | rows (newest first) |
+| `mark_proposal_applied` | session | `{id, applied_commit}` (git sha) | row (only an `approved` proposal; 409 otherwise) |
+| `upsert_scorecard` | session | `{week_start: "YYYY-MM-DD", metrics}` | row |
+| `list_history` | session | `{content_item_id?, since?, status?, include_body?=true, limit?=100}` | `content_history` rows, oldest first |
+
+`context` also returns `lessons` (active, highest confidence first, at most 25) and `approved_proposals` (approved,
+not yet applied).
+
+**storage_sweep rules.** Each rule deletes only when its condition is true at that moment. Before deleting an item's
+files the function reads the item and its files again and re-applies the rules. It only looks under `items/`; it
+never touches `sources/`, `code/` or `library/`.
+
+1. `superseded_version`: keep `v<N>` (the current version) and `v<N-1>`; delete older `v<k>/` folders, never a path
+   an `assets` row uses, never `src/`. Items in `generating` are skipped.
+2. `src_after_final`: delete `items/<id>/src/` once the item is approved, published or rejected.
+3. `failed_7d`: delete every file of an item that has been `failed` for more than 7 days.
+4. `published_cover_copy`: delete a published blog's stored files (the site keeps its own cover in
+   `src/assets/photos/`; the publisher skips published blogs).
+
+Every real deletion writes a `storage_purges` row (`actor: "sweep"`, reason, paths, bytes). A dry run deletes and logs
+nothing. Folders whose item row no longer exists are only reported (`orphan_item_folders`).
+
+**Daily job.** pg_cron job `engine-storage-sweep` runs at 20:40 UTC (02:10 IST) and posts `storage_sweep` with the
+cron secret through pg_net. **Safety switch:** it asks for a dry run until the owner turns real deleting on:
+
+```sql
+update public.settings set data = data || '{"storage_sweep_live": true}' where id = 1;
+```
+
+Check the last calls with `select id, status_code, content::jsonb->'data'->'by_reason' from net._http_response order by id desc limit 3;`.
+
+**owner_remove_media rules.** Only for an `approved` or `published` item; a blog only once it is `published` (its cover is
+needed to post it); refused while a LinkedIn post that uses the item is `approved` or `publishing`. `confirm_paths`
+must equal the item's current file list exactly (409 "The file list changed" otherwise). The files go, the row,
+captions, `published_url`, the assets rows and their stock licence trail stay; `media_removed_at` is set and a
+`storage_purges` row (`actor: "owner"`, reason `owner_remove_media`) is written. This is the only way anything removes
+files of an approved or published item. Error messages of the two owner actions are written for the dashboard, in plain
+English.
+
+**Proposal rules.** `file` must be one of `playbook/voice.md, seo.md, blog-writing.md, blog-editing.md, planning.md,
+research.md, video.md, stock-selection.md, linkedin.md`. `before`/`after` may not mention approval/approve, publish
+gate, token, secret, password, RLS / row level, budget, credit cap, Magnific ... generation or security (the same
+regular expression as the database CHECK `public.playbook_text_protected()`). A duplicate pending change of the same
+text is 409, and at most 3 proposals may be created in 6 days (one weekly retro). Only the owner approves or rejects.
+
+**Scorecard metrics:** `first_pass_approval_rate, revision_rounds_avg, qa_failures, magnific_credits_per_blog,
+storage_used_mb, storage_pct, blogs_published, gsc_clicks_30d, gsc_impressions_30d, linkedin_engagement_30d`; each one is
+`{value: number|null, unit, kind: "measured"|"estimate", note}`.
+
+### v5 schema (migrations `v5_storage_lifecycle`, `v5_content_history`, `v5_learning_loop`, `v5_storage_sweep_cron`)
+
+| object | who can do what |
+|---|---|
+| `content_items.media_removed_at` | set by `owner_remove_media` |
+| `storage_purges` | team: read. Writes: the engine function only |
+| `content_history` | team: read. Written only by trigger `content_items_history` (after insert, and after an update that changes `status`; it stores the body, version and `changed_by` = the signed-in email, or `engine` for the function). Existing items got one `backfill` row |
+| `lessons` | team: read, and change `status` only (trigger `lessons_guard` + column grant). Engine: insert, update |
+| `playbook_proposals` | team: read, and `pending` to `approved`/`rejected` only (trigger `playbook_proposals_guard` sets `decided_at`/`decided_by`). Engine: insert as `pending`, and `approved` to `applied` only; it can never approve. CHECKs: allowed files, protected words, `before <> after` |
+| `blog_metrics`, `scorecards` | team: read. Writes: service role only |
+| `storage_usage()` | team (`is_team()` checked inside), service role, direct database sessions |
+| `engine_storage_list(prefix)` | service role only; prefix `items/` or `items/<uuid>/` |
+| `engine_cron_secret_ok(text)` | service role only |
+
+`anon` has nothing on any of these. Tested in rolled-back transactions with a stranger JWT, the owner's JWT, `anon`
+and `service_role` (39 checks, all as expected).
 
 ### Whitelisted fields
 
@@ -162,8 +257,16 @@ supabase functions deploy engine --project-ref yexxrcgxhwsopssfyylo --no-verify-
 You do not need to set any secrets, because `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected
 automatically. To check the function after a deploy:
 
-1. `curl https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/engine` should report the expected `version`.
+1. `curl https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/engine` should report the expected `version` and
+   `core_sha256`.
 2. A POST without a token must return 401.
+3. Install the claims rules the function is pinned to: `cd marketing/engine && ENGINE_TOKEN=... node src/cli.js
+   install-core` (until then every action answers 503). Deploy only `index.ts`; the function loads
+   `claims-core.js` from storage (`code/claims-core-<sha256>.js`).
+
+To get a short-lived session token without ever printing it: create it locally
+(`openssl rand -hex 32 > token-file`, mode 600), insert only its sha256 into `public.engine_tokens` (kind `session`,
+a few hours), pass it through the environment, and set `revoked = true` when you are done.
 
 Logs: in the Supabase dashboard (Edge Functions, `engine`, Logs), or with the connector's `query_logs` on source
 `function_logs`. Each request logs one JSON line, `{fn, action, kind, status, ms}`. Tokens and payloads are never

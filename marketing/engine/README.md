@@ -33,7 +33,7 @@ Every command prints **one JSON value on stdout** and writes logs to stderr. Exi
 
 | command | what it does |
 |---|---|
-| `context` | settings, brand (colours, voice rules and samples, existing posts, categories, `nextOrder`), suggested publish dates, recent topics, pending jobs, revisions |
+| `context` | settings, brand (colours, voice rules and samples, existing posts, categories, `nextOrder`), suggested publish dates, recent topics, pending jobs, revisions, `lessons` (active, highest confidence first, max 25) and `approved_proposals` (owner-approved playbook updates not yet applied) |
 | `fetch <url> --out <file>` | downloads a stock file immediately. Magnific links expire after about 5 min (video) or 15 min (photo). It rejects HTML or JSON error pages and adds the file extension |
 | `fetch library/<uuid>/<file> --out <file>` | downloads owner library media (photo, clip, voiceover) from the `marketing` bucket |
 | `run start --kind weekly` / `run finish --id X --status succeeded [--log file]` | run bookkeeping |
@@ -52,7 +52,14 @@ Every command prints **one JSON value on stdout** and writes logs to stderr. Exi
 | `preview carousel\|graphic\|video --spec f --out dir [--publish-date YYYY-MM-DD]` / `preview cover --cover photo --out dir [--md draft.md]` | renders locally without uploading, for self-review. Prints `warnings` (dates without a year, dates before the publish date); video previews also write `safe-zone-sheet.jpg` (one frame per scene with the platform UI zones shaded) |
 | `save-social --blog B --format carousel\|video\|graphic --source-item C --caption caption.txt --first-comment comment.txt --reason "..." [--item P] [--draft]` | the blog's LinkedIn post (`social_posts`, LINKEDIN.md 2.5/5): checks the caption (link, domain, em dash, hashtags on the last line, hook in the first 200 characters, emoji, @mentions, the claims rule) and the first comment (one line, no link, the claims rule; the UTM link is shown in `first_comment_preview`), and that the source item is the blog's newest creative of that format. The reason is checked by the claims rule too, and the engine server repeats the claims rule. Saved as `pending_review`; only the owner approves |
 | `social list [--blog B]` · `social get --id P` | read LinkedIn posts |
-| `sweep [--run R] [--hours 2] [--dry-list]` | marks stuck `generating` items failed (revisions go back to their previous status and content). Never touches an item whose run (`body.generating.run_id`, from `RUN_ID`) is still running |
+| `sweep [--dry-run] [--run R] [--hours 2] [--items-only]` | marks stuck `generating` items failed (revisions go back to their previous status and content; never an item whose run, `body.generating.run_id` from `RUN_ID`, is still running), then runs the storage clean-up (`storage_sweep`) and reports the storage meter. `--dry-run` (or the old `--dry-list`) changes nothing and lists what would happen; `--items-only` skips the storage part. Output: `{failed, kept, storage: {files, mb, by_reason, paths, message}, usage: {used_mb, pct, level, message}}` |
+| `storage` | storage used in bucket `marketing` (measured from the stored objects), percent of the 1 GB free plan, `level` `ok`, `warn` (70% or more) or `alert` (85% or more), and a plain-English `message` |
+| `lesson add --rule "..." --evidence "..." --items I[,I] --scope S [--confidence C]` · `lesson retire --id L` | records a lesson (the revisions playbook records the owner's feedback as a candidate, confidence 0.3). A rule with the same words as an active lesson is merged into it: items joined, evidence appended, confidence +0.1 |
+| `retro --week YYYY-MM-DD [--out F]` | the week's evidence pack (written to `--out`, default `$WORK/retro-<week>.json`): owner edits (last `pending_review` body vs the approved body, line by line), feedback (from `regenerate` jobs), rejects, revision rounds, failures, `blog_metrics`, active lessons and candidates, the allowed playbook files and a `plan_template` |
+| `retro --week W --apply plan.json [--dry-run]` | saves the session's plan: lessons (insert, merge, retire) and at most 3 playbook proposals. All or nothing: a proposal must name an allowed file, copy `before` exactly as it appears once in the current file, link its lessons, and never touch protected rules (approval, publishing, tokens, secrets, passwords, RLS, budgets, credit caps, Magnific generation, security, fabrication, AI media). Proposals wait for the owner |
+| `apply-proposals [--check]` | applies the owner-approved proposals to `marketing/playbook/*.md` in `REPO_ROOT` (only where `before` still matches once); prints `files_changed` and per proposal `applied_now`, `already_in_file`, `conflict` or `refused` (exit 1 when any could not be applied). It never commits |
+| `apply-proposals --commit SHA` | after the run committed and pushed those files: verifies the commit is on `origin/main`, changes only `marketing/playbook/*.md` and contains each new text, then marks the proposals applied with that sha |
+| `scorecard --week YYYY-MM-DD [--credits N] [--dry-run]` | computes and upserts the week's `scorecards` row: first-pass approval rate, revision rounds, QA failures (from `content_history`), Magnific credits per blog (measured with `--credits`, else a labelled lower-bound estimate from the stock trail), storage MB and %, blogs published, Search Console clicks and impressions and LinkedIn engagement over 30 days (`blog_metrics`; null until connected). Every metric is `{value, unit, kind: measured|estimate, note}` |
 | `topic --id T --status ready` · `job claim [--kinds regenerate]` · `job finish --id J --status done` · `item --id I` | bookkeeping |
 | `publish [--dry-list]` | publishes the approved blogs that are due or have a `publish_now` job |
 
@@ -127,6 +134,23 @@ paragraph with a label and carry no law, %, money or FY; advice carries no facts
 sentence (digits or number words, rule words, dates) is uncovered anywhere; no relative dates; every claim has the
 fact-checker's "correct" verdict bound to its `claim_hash`. Creatives (`make-*`) and LinkedIn posts (`save-social`)
 may only state facts the blog's verified claims state (`derivedTextErrors`), and the server checks that too.
+
+### Storage lifecycle and learning loop (v5)
+
+`storage_sweep` (engine function; also run daily by pg_cron) deletes only what a rule allows now: versions older
+than the current and previous one (never a path an `assets` row uses), `items/<id>/src/` once the item is approved,
+published or rejected (never a path an `assets` row uses), everything of an item that failed over 7 days ago, and the
+stored files of a published blog (the website keeps its own cover). It never touches `sources/`, `code/` or `library/`, and logs every deletion with
+its bytes in `storage_purges`. The weekly run reports the meter and warns at 70% and alerts at 85% of the 1 GB plan.
+
+The learning loop: `context.lessons` are applied at the start of each run; the revisions playbook records the
+owner's feedback as lesson candidates (`lesson add`); the weekly run ends with `sweep`, `scorecard` and `retro`;
+the owner approves or rejects playbook proposals in the dashboard; the next weekly run applies the approved ones
+(`apply-proposals`, a playbook-only commit on `main`) and marks them applied.
+
+In `DRY_RUN` the local store mirrors all of it: `content_history` rows are written on every insert and status
+change, the four sweep rules run over `out/storage/`, and two test-only actions stand in for the dashboard and the
+metrics function: `decideProposal(id, 'approved')` and `seedBlogMetric({...})` (both refuse outside `DRY_RUN`).
 
 ## Publishing
 

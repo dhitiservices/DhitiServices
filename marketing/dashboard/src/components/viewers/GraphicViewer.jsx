@@ -53,12 +53,15 @@ export function GraphicMeta({ item, variant, baseName }) {
   const cap = captionOf(item);
   return (
     <>
-      <MetaSection title="Files">
-        <div className="grid grid-cols-2 gap-2">
-          <Button size="sm" variant={variant === "square" ? "secondary" : "ghost"} icon={Download} disabled={!v.square} onClick={() => downloadPath(v.square.storage_path, downloadName(baseName, v.square, "square"))}>Square</Button>
-          <Button size="sm" variant={variant === "landscape" ? "secondary" : "ghost"} icon={Download} disabled={!v.landscape} onClick={() => downloadPath(v.landscape.storage_path, downloadName(baseName, v.landscape, "landscape"))}>Wide</Button>
-        </div>
-      </MetaSection>
+      {/* After the owner removed the media there is nothing to download. */}
+      {!item.media_removed_at && (
+        <MetaSection title="Files">
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" variant={variant === "square" ? "secondary" : "ghost"} icon={Download} disabled={!v.square} onClick={() => downloadPath(v.square.storage_path, downloadName(baseName, v.square, "square"))}>Square</Button>
+            <Button size="sm" variant={variant === "landscape" ? "secondary" : "ghost"} icon={Download} disabled={!v.landscape} onClick={() => downloadPath(v.landscape.storage_path, downloadName(baseName, v.landscape, "landscape"))}>Wide</Button>
+          </div>
+        </MetaSection>
+      )}
       {auto && <AutoPostNote item={item} post={auto} />}
       <MetaSection title={auto ? "Caption for other sites" : "Caption"}>
         <CaptionBox text={b.caption} />

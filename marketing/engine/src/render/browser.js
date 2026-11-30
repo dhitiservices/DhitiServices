@@ -414,8 +414,8 @@ export async function closeBrowser() {
   if (p) await (await p.catch(() => null))?.close().catch(() => {});
 }
 
-// In-page: wait for fonts and images, then fit text. Returns a report of anything that still overflows.
-const SETTLE_AND_FIT = async () => {
+/** In-page: waits for fonts and images, fits [data-fit-box] text, reports overflow/collisions (exported for the reel). */
+export const settleAndFit = async () => {
   await document.fonts.ready;
   const fam = getComputedStyle(document.documentElement).getPropertyValue('--font').split(',')[0].trim().replace(/['"]/g, '');
   await Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 64px "${fam}"`).catch(() => null)));
@@ -530,7 +530,7 @@ export async function withPage({ width, height }, fn) {
   page.setDefaultTimeout(60_000);
   const render = async (html, { transparent = false, type = 'png', quality } = {}) => {
     await page.setContent(html, { waitUntil: 'load', timeout: 60_000 });
-    const report = await page.evaluate(SETTLE_AND_FIT);
+    const report = await page.evaluate(settleAndFit);
     if (report.overflow.length) log.warn(`render: text still overflows after fitting: ${JSON.stringify(report.overflow)}`);
     const buffer = await page.screenshot({ type, quality: type === 'jpeg' ? quality ?? 92 : undefined, omitBackground: transparent, clip: { x: 0, y: 0, width, height }, animations: 'disabled', caret: 'hide', scale: 'css' });
     return { buffer, report };

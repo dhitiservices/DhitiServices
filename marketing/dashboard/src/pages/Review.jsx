@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check, MessageSquareWarning, X, ChevronUp, ChevronDown, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
-  Inbox, Sparkles, AlertTriangle, Send, RotateCcw, PartyPopper, Mic, Linkedin, FileText, Info,
+  Inbox, Sparkles, AlertTriangle, Send, RotateCcw, PartyPopper, Mic, Linkedin, FileText, Info, Trash2,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
@@ -25,6 +25,8 @@ import { useToast } from "../components/Toast.jsx";
 import { fromISTInput, addDays, todayIST } from "../lib/format.js";
 import { claimSummary, factsClear } from "../lib/claims.js";
 import { autoPostOf, autoPostWords } from "../lib/linkedin.js";
+import { canRemoveMedia } from "../lib/learning.js";
+import { MediaCard, MediaRemovedStage, RemoveMediaSheet } from "../components/RemoveMedia.jsx";
 
 const FILTERS = {
   review: { label: "For you", test: (i) => i.status === "pending_review" || i.status === "awaiting_voiceover" },
@@ -102,9 +104,10 @@ export default function Review({ id }) {
   const [changesOpen, setChangesOpen] = useState(false);
   const [postedOpen, setPostedOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [id]);
-  const sheetsOpen = approveOpen || changesOpen || postedOpen || publishOpen;
+  const sheetsOpen = approveOpen || changesOpen || postedOpen || publishOpen || mediaOpen;
 
   const leaves = (item, nextStatus) => !FILTERS[filter].test({ ...item, status: nextStatus });
   const advanceFrom = (item, nextStatus, skip = []) => {
@@ -242,6 +245,7 @@ export default function Review({ id }) {
       act={act}
       onPublish={() => setPublishOpen(true)}
       onPosted={() => setPostedOpen(true)}
+      onMedia={() => setMediaOpen(true)}
     />
   ) : desktop && !loading ? (
     <div className="flex h-full items-center justify-center">
@@ -289,6 +293,7 @@ export default function Review({ id }) {
         <>
           <ApproveSheet open={approveOpen} onClose={() => setApproveOpen(false)} item={sel} topic={d.topicById.get(sel.topic_id)} onApprove={act.approveBlog} />
           <ChangesSheet open={changesOpen} onClose={() => setChangesOpen(false)} item={sel} onSubmit={act.submitChanges} />
+          <RemoveMediaSheet open={mediaOpen && canRemoveMedia(sel, d.socialPosts)} onClose={() => setMediaOpen(false)} item={sel} />
           <PostedSheet open={postedOpen} onClose={() => setPostedOpen(false)} item={sel} onSubmit={(url) => d.actions.markPosted(sel, url)} />
           <Confirm
             open={publishOpen && canPublishNow(sel)}
@@ -371,7 +376,7 @@ function ViewerSkeleton() {
   );
 }
 
-function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, setEditing, act, onPublish, onPosted }) {
+function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, setEditing, act, onPublish, onPosted, onMedia }) {
   const d = useData();
   const T = TYPE_META[item.type];
   const [variant, setVariant] = useGraphicVariant(item);
@@ -387,6 +392,10 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
         <Skeleton className="mx-auto mt-2 aspect-[4/5] w-2/3 rounded-2xl" />
       </div>
     );
+  } else if (item.media_removed_at && item.type !== "blog") {
+    // The files are gone (removed by the owner after posting): say so instead of broken pictures.
+    stage = <MediaRemovedStage item={item} />;
+    meta = item.type === "carousel" ? <CarouselMeta item={item} baseName={baseName} /> : item.type === "graphic" ? <GraphicMeta item={item} variant={variant} baseName={baseName} /> : <VideoMeta item={item} baseName={baseName} />;
   } else if (item.type === "blog") {
     stage = <BlogArticle item={item} editing={editing} setEditing={setEditing} />;
     meta = <BlogMeta item={item} topic={topic} />;
@@ -421,14 +430,14 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
   ) : null;
 
   // Creatives have no fact list: say so, so a number on a slide is checked by eye against the blog.
-  const creativeNote = item.type !== "blog" && item.status !== "generating" ? (
+  const creativeNote = item.type !== "blog" && item.status !== "generating" && !item.media_removed_at ? (
     <div className="mx-auto mb-5 flex max-w-[720px] items-start gap-2.5 rounded-xl bg-ink/[0.045] px-3.5 py-2.5 text-[12.5px] text-ink-soft" data-testid="creative-facts-note">
       <Info className="mt-px h-4 w-4 shrink-0 text-ink-mute" />
       <span>We check facts in the blog only. Check that every number here is the same as in the blog.</span>
     </div>
   ) : null;
 
-  const actions = <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} setEditing={setEditing} compact={!desktop} />;
+  const actions = <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} compact={!desktop} />;
 
   return (
     <div className="flex h-full flex-col">
@@ -473,11 +482,13 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
               className={cx("px-4 sm:px-8", desktop ? "py-8 xl:py-10" : "py-5 pb-36")}
             >
               {banner}
+              {item.media_removed_at && item.type === "blog" && <MediaCard item={item} className="mb-6" />}
               {creativeNote}
               {stage}
               {meta && !wide && (
                 <div className="card mx-auto mt-8 max-w-[720px] overflow-hidden">{meta}</div>
               )}
+              {item.status !== "generating" && !item.media_removed_at && <MediaCard item={item} onOpen={onMedia} />}
           </motion.div>
         </div>
         {meta && wide && (
@@ -502,7 +513,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
   );
 }
 
-function ActionBar({ item, act, onPublish, onPosted, setEditing, compact }) {
+function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, compact }) {
   const d = useData();
   const s = item.status;
   const size = compact ? "lg" : "md";
@@ -520,6 +531,7 @@ function ActionBar({ item, act, onPublish, onPosted, setEditing, compact }) {
     auto && blog && { label: "Open the blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}?filter=all`) },
     ((s === "approved" && !autoLocked) || s === "rejected") && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
     item.published_url && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(item.published_url || blogUrl(item)) },
+    canRemoveMedia(item, d.socialPosts) && { label: "Remove media", icon: Trash2, onClick: onMedia },
     "divider",
     s !== "rejected" && s !== "published" && !autoLocked && { label: "Don't use this", icon: X, danger: true, onClick: () => act.reject(item) },
   ].filter(Boolean);

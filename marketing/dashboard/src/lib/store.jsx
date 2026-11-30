@@ -10,7 +10,11 @@ import { factsClear } from "./claims.js";
 const DataContext = createContext(null);
 export const useData = () => useContext(DataContext);
 
-const EMPTY = { settings: {}, runs: [], briefs: [], topics: [], items: [], assets: [], jobs: [], library: [], socialPosts: [], linkedin: null };
+const EMPTY = {
+  settings: {}, runs: [], briefs: [], topics: [], items: [], assets: [], jobs: [], library: [], socialPosts: [], linkedin: null,
+  // v5: learning loop + storage. null = not loaded (the screens say so instead of showing empty or zero).
+  lessons: null, proposals: null, scorecards: null, storage: null, storageFailed: false, learningFailed: false,
+};
 const TABLE_KEY = { content_items: "items", jobs: "jobs", runs: "runs", topics: "topics", library_assets: "library", social_posts: "socialPosts" };
 const SORTS = {
   items: (a, b) => (b.created_at || "").localeCompare(a.created_at || ""),
@@ -54,7 +58,12 @@ export function DataProvider({ backend, user, children }) {
       setData((prev) => {
         // Keep optimistic local copies of rows that still have a mutation in flight.
         const items = fresh.items.map((r) => (pending.current.get(r.id) ? prev.items.find((p) => p.id === r.id) || r : r));
-        return { ...fresh, assets: fresh.assets ?? prev.assets, items, socialPosts: fresh.socialPosts ?? [], linkedin: fresh.linkedin ?? null };
+        // A failed optional read keeps what was already on screen (it is stale, not gone).
+        const keep = (k) => (fresh[k] == null ? prev[k] : fresh[k]);
+        return {
+          ...fresh, assets: fresh.assets ?? prev.assets, items, socialPosts: fresh.socialPosts ?? [], linkedin: fresh.linkedin ?? null,
+          lessons: keep("lessons"), proposals: keep("proposals"), scorecards: keep("scorecards"), storage: keep("storage"),
+        };
       });
       setStatus("ready");
       setError(null);
@@ -506,7 +515,51 @@ export function DataProvider({ backend, user, children }) {
         toast({ tone: "danger", title: "Couldn't remove", description: e.message });
       }
     },
-  }), [backend, data.settings, data.jobs, email, insertJob, load, mutateItem, toast, undoable, writeSocial]);
+
+    /* ---- v5: lessons, playbook updates, media ---- */
+    /** Retire a lesson (status 'retired') or use it again ('active'). */
+    async setLessonStatus(lesson, status) {
+      const apply = (row) => setData((d) => ({ ...d, lessons: (d.lessons || []).map((l) => (l.id === lesson.id ? { ...l, ...row } : l)) }));
+      apply({ status });
+      try {
+        const row = await backend.setLessonStatus(lesson.id, status);
+        apply(row);
+        toast({ tone: "neutral", title: status === "retired" ? "We stopped using this lesson" : "We use this lesson again", description: "From the next weekly run.", duration: 2800 });
+      } catch (e) {
+        apply({ status: lesson.status });
+        toast({ tone: "danger", title: "Couldn't save", description: e.message });
+        throw e;
+      }
+    },
+
+    /** Approve or reject a pending playbook update. */
+    async decideProposal(proposal, status) {
+      try {
+        const row = await backend.decideProposal(proposal.id, status);
+        setData((d) => ({ ...d, proposals: (d.proposals || []).map((p) => (p.id === proposal.id ? { ...p, ...row } : p)) }));
+        toast(status === "approved"
+          ? { tone: "ok", title: "Change approved", description: "It goes into the guide in the next weekly run." }
+          : { tone: "neutral", title: "Change rejected", description: "The guide stays as it is.", duration: 2800 });
+        return row;
+      } catch (e) {
+        toast({ tone: "danger", title: status === "approved" ? "Couldn't approve" : "Couldn't reject", description: e.message });
+        if (e?.code === "STALE") load({ silent: true });
+        throw e;
+      }
+    },
+
+    /** The stored files of a posted item, each with a 10-minute download link: [{path, bytes, signed_download_url}]. */
+    mediaList: (item) => backend.engine("owner_media_list", { content_item_id: item.id }),
+
+    /** Deletes exactly the files the owner saw in the list. The item keeps its text, captions and links. */
+    async removeMedia(item, paths) {
+      const r = await backend.engine("owner_remove_media", { content_item_id: item.id, confirm_paths: paths });
+      const at = r?.media_removed_at || new Date().toISOString();
+      setItemLocal(item.id, { media_removed_at: at });
+      toast({ tone: "ok", title: "Media removed", description: `${(() => { const k = r?.files ?? paths.length; return `${k} ${k === 1 ? "file" : "files"}`; })()} deleted. ${item.type === "blog" ? "The blog stays live." : "The post stays where you posted it."}` });
+      return r;
+    },
+  }), [backend, data.settings, data.jobs, email, insertJob, load, mutateItem, setItemLocal, toast, undoable, writeSocial]);
 
   useEffect(() => { itemsRef.current = new Map(data.items.map((i) => [i.id, i.status])); }, [data.items]);
   itemsRef.list = data.items;
@@ -522,7 +575,11 @@ export function DataProvider({ backend, user, children }) {
     for (const p of data.socialPosts) if (p.status !== "cancelled" && !socialByBlog.has(p.blog_item_id)) socialByBlog.set(p.blog_item_id, p);
     // Ready to post (by hand): approved creatives that LinkedIn does not post by itself.
     const readyCount = data.items.filter((i) => i.type !== "blog" && i.status === "approved" && !autoPostOf(i, socialByBlog, data.items)).length;
-    return { topicById, itemById, reviewCount, readyCount, activeJobs, socialByBlog, jobLabel: (k) => JOB_KIND[k] || k };
+    // Files of an item whose media the owner removed are gone from storage: never try to show or download them.
+    const removed = new Set(data.items.filter((i) => i.media_removed_at).map((i) => i.id));
+    const assets = removed.size ? data.assets.filter((a) => !removed.has(a.content_item_id)) : data.assets;
+    const proposalCount = (data.proposals || []).filter((p) => p.status === "pending").length;
+    return { topicById, itemById, reviewCount, readyCount, activeJobs, socialByBlog, assets, proposalCount, jobLabel: (k) => JOB_KIND[k] || k };
   }, [data]);
 
   const value = useMemo(() => ({ ...data, ...derived, status, error, syncError, live, lastSync, actions, user, backend }),

@@ -14,9 +14,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import matter from 'gray-matter';
-import { config, requireEnv, BLOG_CATEGORIES } from './config.js';
+import { config, requireEnv, BLOG_CATEGORIES, STORAGE_LIMIT_BYTES, storageLevel, proposalFile, protectedWords, PROPOSAL_FILES, LESSON_SCOPES, MAX_PROPOSALS_PER_RETRO } from './config.js';
 import { log } from './log.js';
-import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage } from './util.js';
+import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage, weekStart, lineDiff, countOccurrences } from './util.js';
 import * as store from './store.js';
 import { checkBlogText, checkBlogFile } from './blogcheck.js';
 import { getBrandContext } from './brand.js';
@@ -41,7 +41,16 @@ const HELP = `Dhiti marketing engine
   save-social --blog <id> --format carousel|video|graphic --source-item <id> --caption <caption.txt>
             --first-comment <comment.txt> --reason "<one line the owner sees>" [--item <socialPostId>] [--draft]
   social list [--blog <id>] | social get --id <id>
-  sweep [--run <runId>] [--hours 2]             mark stuck 'generating' items failed (never items of a running run)
+  sweep [--dry-run] [--run <runId>] [--hours 2] [--items-only]   stuck 'generating' items cleaned up (never a live run's),
+            then the storage clean-up rules and the storage meter (>= 70% warn, >= 85% alert)
+  storage                                   storage used (measured), warning level and a plain-English line
+  lesson add --rule "<rule>" --evidence "<why>" --items <id[,id]> --scope writing|seo|video|planning|stock|linkedin|general [--confidence 0.3]
+  lesson retire --id <lessonId>             record (or retire) one lesson; the owner's feedback becomes a lesson candidate
+  retro --week YYYY-MM-DD [--out <file>]    the week's evidence: owner edits, feedback, rejects, revision rounds, metrics, lessons
+  retro --week YYYY-MM-DD --apply <plan.json> [--dry-run]   save lessons and at most 3 playbook proposals (owner approves)
+  apply-proposals [--check]                 apply owner-approved playbook updates to marketing/playbook/*.md here
+  apply-proposals --commit <sha>            after committing and pushing those files: verify and mark them applied
+  scorecard --week YYYY-MM-DD [--credits <n>] [--dry-run]   the week's numbers (measured from tables, else labelled estimate)
   make-carousel --parent <blogId> --spec <carousel.json> [--item <id>]
   make-graphic  --parent <blogId> --spec <graphic.json>  [--item <id>]
   make-video    --parent <blogId> --spec <video.json>    [--item <id>] [--voiceover <file>] [--voiceover-asset <id>]
@@ -60,7 +69,7 @@ const HELP = `Dhiti marketing engine
 // Args
 // =====================================================================================================================
 
-const BOOL_FLAGS = new Set(['dry-list', 'help', 'keep-work', 'force-new', 'draft']);
+const BOOL_FLAGS = new Set(['dry-list', 'dry-run', 'items-only', 'check', 'help', 'keep-work', 'force-new', 'draft']);
 
 /** Minimal parser: positionals, --key value, --key=value, boolean --flags. Repeated keys become arrays. */
 export function parseArgs(argv) {
@@ -399,6 +408,9 @@ async function cmdContext() {
     recent_topics: ctx.recent_topics ?? [],
     pending_jobs: ctx.pending_jobs ?? [],
     revisions: ctx.revisions ?? [],
+    // v5: apply these lessons in this run (highest confidence first); approved playbook updates waiting to be applied
+    lessons: ctx.lessons ?? [],
+    approved_proposals: ctx.approved_proposals ?? [],
     backend: store.backendName?.() ?? (config.isDryRun ? 'dry-run' : 'edge'),
   };
 }
@@ -1386,6 +1398,7 @@ const RUN_DEAD_AFTER_H = 12; // a run 'running' for longer than this (run_weekly
 
 async function cmdSweep({ opts }) {
   ensureAuth();
+  const dryRun = opts['dry-run'] === true || opts['dry-list'] === true;
   const myRun = (optStr(opts, 'run') || process.env.RUN_ID || '').toLowerCase() || null;
   if (myRun && !isUuid(myRun)) throw new UsageError('--run must be a run id (uuid)');
   const hours = Number(optStr(opts, 'hours') || 2);
@@ -1417,7 +1430,7 @@ async function cmdSweep({ opts }) {
       kept.push({ id: r.id, type: r.type, reason: g.run_id ? 'another run is still making it' : `updated less than ${hours} h ago` });
       continue;
     }
-    if (opts['dry-list']) {
+    if (dryRun) {
       failed.push({ id: r.id, type: r.type, reason: why, dry: true });
       continue;
     }
@@ -1443,7 +1456,565 @@ async function cmdSweep({ opts }) {
     }
     failed.push({ id: r.id, type: r.type, reason: why, status });
   }
-  return { failed, kept, run_id: myRun };
+  if (opts['items-only']) return { failed, kept, run_id: myRun, dry_run: dryRun };
+  // v5 C: the storage clean-up rules, then the meter (the weekly summary reports both)
+  let storage;
+  try {
+    storage = sweepSummary(await store.storageSweep({ dryRun, runId: myRun }));
+  } catch (err) {
+    storage = { ok: false, error: store.isUnknownAction(err) ? 'the engine server has no storage_sweep yet (v5 not deployed)' : errorMessage(err) };
+    log.warn(`storage sweep: ${storage.error}`);
+  }
+  const usage = await usageOrError();
+  return { failed, kept, run_id: myRun, dry_run: dryRun, storage, usage };
+}
+
+// ---------------------------------------------------------------------------------------------
+// v5: storage meter (ARCHITECTURE.md v5 C)
+// ---------------------------------------------------------------------------------------------
+
+const MB = 1024 * 1024;
+const toMb = (b) => Math.round(((Number(b) || 0) / MB) * 10) / 10;
+
+/**
+ * Plain summary of a storage_sweep answer. `deleted` holds groups {content_item_id, reason, paths, bytes} (engine
+ * function v2.7.0); plain paths or {path, bytes, reason} entries are read too.
+ */
+function sweepSummary(r) {
+  const deleted = (r?.deleted ?? []).flatMap((d) => {
+    if (typeof d === 'string') return [{ path: d }];
+    if (Array.isArray(d?.paths)) {
+      const each = d.paths.length ? (Number(d.bytes) || 0) / d.paths.length : 0;
+      return d.paths.map((p) => ({ path: p, reason: d.reason ?? null, bytes: d.paths.length === 1 ? d.bytes : each, approx: d.paths.length > 1 }));
+    }
+    return [d];
+  });
+  const byReason = {};
+  for (const [reason, v] of Object.entries(r?.by_reason ?? {})) {
+    byReason[reason] = typeof v === 'object' && v ? { files: v.files ?? v.count ?? null, mb: toMb(v.bytes) } : { files: null, mb: toMb(v) };
+  }
+  const bytes = Number(r?.bytes ?? deleted.reduce((n, d) => n + (Number(d.bytes) || 0), 0));
+  return {
+    ok: !(r?.errors?.length),
+    dry_run: Boolean(r?.dry_run),
+    files: deleted.length,
+    mb: toMb(bytes),
+    bytes,
+    by_reason: byReason,
+    paths: deleted.slice(0, 50).map((d) => ({ path: d.path, reason: d.reason ?? null })),
+    ...(deleted.length > 50 ? { more: deleted.length - 50 } : {}),
+    ...(r?.errors?.length ? { errors: r.errors } : {}),
+    ...(r?.orphan_item_folders?.length ? { orphan_item_folders: r.orphan_item_folders.length } : {}),
+    message: deleted.length
+      ? `${r?.dry_run ? 'Would free' : 'Freed'} ${toMb(bytes)} MB (${deleted.length} old file${deleted.length === 1 ? '' : 's'}).`
+      : 'Nothing to clean up.',
+  };
+}
+
+/** Storage meter: measured bytes, percent of the 1 GB free plan, level ok | warn (>= 70%) | alert (>= 85%). */
+export function usageSummary(u) {
+  const limit = Number(u?.limit_bytes) || STORAGE_LIMIT_BYTES;
+  const used = Number(u?.used_bytes);
+  const pct = Number.isFinite(used) ? Math.round((used / limit) * 1000) / 10 : Number(u?.pct);
+  const level = storageLevel(pct);
+  const line = `Storage is ${pct}% full (${toMb(used)} MB of ${toMb(limit)} MB).`;
+  const message = level === 'alert' ? `${line} Remove media from posted items now, or new work may not upload.`
+    : level === 'warn' ? `${line} Remove media from posted items soon.` : line;
+  return {
+    kind: 'measured',
+    used_bytes: Number.isFinite(used) ? used : null,
+    used_mb: toMb(used),
+    limit_mb: toMb(limit),
+    pct,
+    level,
+    message,
+    by_prefix_mb: Object.fromEntries(Object.entries(u?.by_prefix ?? {}).map(([k, v]) => [k, toMb(v)])),
+  };
+}
+
+async function usageOrError() {
+  try {
+    return usageSummary(await store.storageUsage());
+  } catch (err) {
+    const error = store.isUnknownAction(err) ? 'the engine server has no storage_usage yet (v5 not deployed)' : errorMessage(err);
+    log.warn(`storage usage: ${error}`);
+    return { ok: false, level: 'unknown', error };
+  }
+}
+
+async function cmdStorage() {
+  ensureAuth();
+  return usageSummary(await store.storageUsage());
+}
+
+// ---------------------------------------------------------------------------------------------
+// v5: learning loop (ARCHITECTURE.md v5 D): lessons, weekly retro, playbook proposals, scorecard
+// ---------------------------------------------------------------------------------------------
+
+const normRule = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Default confidence from how many items show the pattern: 1 item 0.3, 2 items 0.5, 3 items 0.65, 4+ 0.8. */
+const confidenceFor = (n) => (n >= 4 ? 0.8 : n === 3 ? 0.65 : n === 2 ? 0.5 : 0.3);
+const clamp01 = (x) => Math.min(1, Math.max(0, Math.round(Number(x) * 100) / 100));
+
+/** A week argument: any date in the week; returns its Monday (IST weeks start on Monday). */
+function weekArg(opts) {
+  const v = optStr(opts, 'week');
+  if (v === undefined) return weekStart(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`))) throw new UsageError('--week must be a date YYYY-MM-DD (the Monday of the week)');
+  return weekStart(v);
+}
+
+/** Validates one lesson from a plan or the command line; returns the clean row (throws UsageError). */
+function cleanLesson(l, label) {
+  if (!l || typeof l !== 'object') throw new UsageError(`${label}: must be an object`);
+  if (l.id !== undefined && !isUuid(l.id)) throw new UsageError(`${label}: id must be a lesson uuid`);
+  if (l.id && l.status === 'retired' && l.rule === undefined) return { id: l.id.toLowerCase(), status: 'retired' };
+  const rule = String(l.rule ?? '').replace(/\s+/g, ' ').trim();
+  if (rule.length < 8 || rule.length > 500) throw new UsageError(`${label}: rule must be one clear sentence (8 to 500 characters)`);
+  const evidence = String(l.evidence ?? '').trim();
+  if (!evidence) throw new UsageError(`${label}: evidence is required (what the owner said or changed, with item ids)`);
+  if (evidence.length > 4000) throw new UsageError(`${label}: evidence is longer than 4000 characters`);
+  const ids = [...new Set([].concat(l.source_item_ids ?? []).map((x) => String(x).toLowerCase()))];
+  if (!ids.length || ids.some((x) => !isUuid(x))) throw new UsageError(`${label}: source_item_ids needs the uuid of every item the lesson comes from`);
+  const scope = l.scope ?? 'general';
+  if (!LESSON_SCOPES.includes(scope)) throw new UsageError(`${label}: scope must be one of ${LESSON_SCOPES.join(', ')}`);
+  if (l.confidence !== undefined && !(Number(l.confidence) >= 0 && Number(l.confidence) <= 1)) throw new UsageError(`${label}: confidence must be from 0 to 1`);
+  if (l.status !== undefined && !['active', 'retired'].includes(l.status)) throw new UsageError(`${label}: status must be active or retired`);
+  return { ...(l.id ? { id: l.id.toLowerCase() } : {}), rule, evidence, source_item_ids: ids, scope, confidence: l.confidence === undefined ? undefined : clamp01(l.confidence), status: l.status ?? 'active' };
+}
+
+/**
+ * Writes one lesson: a retire, an update by id, or an insert. A rule that matches an existing active lesson (same
+ * words) is merged into it instead: source items joined, evidence appended, confidence up by 0.1 (at most 0.95).
+ */
+async function writeLesson(l, existing, runId) {
+  if (l.status === 'retired' && l.id && l.rule === undefined) {
+    const row = await store.updateLesson(l.id, { status: 'retired' });
+    return { id: row.id, action: 'retired', rule: row.rule };
+  }
+  const same = l.id ? existing.find((x) => x.id === l.id) : existing.find((x) => normRule(x.rule) === normRule(l.rule));
+  if (same) {
+    const ids = [...new Set([...(same.source_item_ids ?? []), ...l.source_item_ids])];
+    const conf = l.confidence ?? Math.min(0.95, Math.max(Number(same.confidence) || 0, confidenceFor(ids.length)) + 0.1);
+    const evidence = same.evidence && !same.evidence.includes(l.evidence) ? `${same.evidence}\n${l.evidence}`.slice(-4000) : l.evidence;
+    const row = await store.updateLesson(same.id, { rule: l.rule, evidence, source_item_ids: ids.slice(0, 50), scope: l.scope, confidence: clamp01(conf), status: l.status });
+    Object.assign(same, row);
+    return { id: row.id, action: 'updated', rule: row.rule, confidence: row.confidence, scope: row.scope };
+  }
+  if (l.id) throw new UsageError(`lesson ${l.id} is not an active lesson (context lists the active ones)`);
+  const row = await store.insertLesson({ rule: l.rule, evidence: l.evidence, source_item_ids: l.source_item_ids, scope: l.scope, confidence: l.confidence ?? confidenceFor(l.source_item_ids.length), status: l.status, ...(runId ? { run_id: runId } : {}) });
+  existing.push(row);
+  return { id: row.id, action: 'inserted', rule: row.rule, confidence: row.confidence, scope: row.scope };
+}
+
+const runIdEnv = () => (isUuid(process.env.RUN_ID) ? process.env.RUN_ID.toLowerCase() : undefined);
+
+/** lesson add | lesson retire: the revisions playbook records the owner's feedback as a lesson candidate. */
+/** Active lessons (list_lessons, up to 200), else the 25 that context carries. */
+async function activeLessons() {
+  try {
+    return await store.listLessons({ status: 'active', limit: 200 });
+  } catch (err) {
+    if (!store.isUnknownAction(err)) throw err;
+    return [...((await store.context({ weeks: 1 })).lessons ?? [])];
+  }
+}
+
+async function cmdLesson({ pos, opts }) {
+  ensureAuth();
+  const sub = pos[0];
+  const existing = await activeLessons();
+  if (sub === 'retire') return writeLesson({ id: needUuid(opts, 'id'), status: 'retired' }, existing);
+  if (sub !== 'add') throw new UsageError('usage: lesson add --rule "..." --evidence "..." --items <id[,id]> --scope writing | lesson retire --id <id>');
+  const l = cleanLesson({
+    rule: need(opts, 'rule'),
+    evidence: need(opts, 'evidence'),
+    source_item_ids: [].concat(opts.items ?? []).flatMap((x) => String(x).split(',')).map((x) => x.trim()).filter(Boolean),
+    scope: optStr(opts, 'scope') ?? 'general',
+    ...(optStr(opts, 'confidence') !== undefined ? { confidence: Number(optStr(opts, 'confidence')) } : {}),
+  }, 'lesson');
+  return writeLesson(l, existing, runIdEnv());
+}
+
+/** Text fields of a stored body as {path: text}, without engine bookkeeping (stock trail, sources, fact list). */
+function bodyTexts(value, at = '', out = {}) {
+  const SKIP = new Set(['stock', 'cover_stock', 'source', 'source_kind', 'photo_source', 'generating', 'claims', 'claims_check', 'checks', 'markdown', 'voiceover', 'sources', 'word_count']);
+  if (typeof value === 'string') out[at || '.'] = value;
+  else if (Array.isArray(value)) value.forEach((v, i) => bodyTexts(v, `${at}[${i}]`, out));
+  else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (!SKIP.has(k)) bodyTexts(v, at ? `${at}.${k}` : k, out);
+  return out;
+}
+
+/** What the owner changed between the last pending_review body and the approved body. */
+function ownerEdit(before = {}, after = {}) {
+  const cut = (s) => (String(s).length > 300 ? `${String(s).slice(0, 300)}...` : String(s));
+  const a = bodyTexts(before);
+  const b = bodyTexts(after);
+  const fields = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k])
+    .slice(0, 30).map((k) => ({ field: k, before: a[k] === undefined ? null : cut(a[k]), after: b[k] === undefined ? null : cut(b[k]) }));
+  const md = before.markdown !== after.markdown ? lineDiff(before.markdown ?? '', after.markdown ?? '', { max: 25 }) : null;
+  return fields.length || md ? { fields, ...(md ? { markdown: md } : {}) } : null;
+}
+
+const inRange = (t, from, to) => {
+  const x = Date.parse(t);
+  return x >= Date.parse(from) && x < Date.parse(to);
+};
+
+/**
+ * The week's review history from content_history: per item the status rows, the first decision (approved or
+ * rejected) inside the week, the revision rounds before it, and the owner's edits.
+ */
+async function weekReview(ws) {
+  const from = istToUTC(ws, '00:00');
+  const to = istToUTC(addDays(ws, 7), '00:00');
+  // 1. which items changed status this week (no bodies; list_history pages are at most 500 rows, oldest first)
+  const seen = new Map();
+  for (let since = from, guard = 0; guard < 40; guard++) {
+    const page = await store.listHistory({ since, include_body: false, limit: 500 });
+    let fresh = 0;
+    for (const h of page) if (!seen.has(h.id) && Date.parse(h.created_at) < Date.parse(to)) { seen.set(h.id, h); fresh += 1; }
+    const last = page.at(-1)?.created_at;
+    if (page.length < 500 || !fresh || !last || Date.parse(last) >= Date.parse(to)) break;
+    since = last;
+  }
+  // 2. each of those items' whole history, with bodies (a few rows per item)
+  const ids = [...new Set([...seen.values()].map((h) => h.content_item_id))];
+  const byItem = new Map();
+  for (let i = 0; i < ids.length; i += 4) {
+    const chunk = ids.slice(i, i + 4);
+    const lists = await Promise.all(chunk.map((id) => store.listHistory({ content_item_id: id, limit: 500 })));
+    chunk.forEach((id, j) => byItem.set(id, lists[j].filter((h) => Date.parse(h.created_at) < Date.parse(to))));
+  }
+  const rows = [...byItem.values()].flat();
+  const decided = [];
+  const failures = [];
+  const requests = [];
+  for (const [id, hs] of byItem) {
+    hs.sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
+    const firstDecision = hs.findIndex((h) => ['approved', 'rejected'].includes(h.status));
+    if (firstDecision >= 0 && inRange(hs[firstDecision].created_at, from, to)) {
+      const d = hs[firstDecision];
+      const before = hs.slice(0, firstDecision);
+      const rounds = before.filter((h) => h.status === 'changes_requested').length;
+      const lastReview = [...before].reverse().find((h) => h.status === 'pending_review');
+      decided.push({ item_id: id, status: d.status, at: d.created_at, rounds, first_pass: d.status === 'approved' && rounds === 0, changed_by: d.changed_by ?? null, edit: d.status === 'approved' && lastReview ? ownerEdit(lastReview.body, d.body) : null });
+    }
+    for (const h of hs) {
+      if (!inRange(h.created_at, from, to)) continue;
+      if (h.status === 'failed') failures.push({ item_id: id, at: h.created_at });
+      if (h.status === 'changes_requested') requests.push({ item_id: id, at: h.created_at });
+    }
+  }
+  return { from, to, rows: rows.length, items: byItem.size, decided, failures, requests };
+}
+
+async function itemIndex() {
+  const rows = await store.listItems({}, { limit: 500 });
+  const title = (r) => r.title || r.body?.frontmatter?.title || r.body?.headline || r.body?.slides?.[0]?.headline || '';
+  return new Map(rows.map((r) => [r.id, { type: r.type, title: title(r), status: r.status, parent_id: r.parent_id, created_at: r.created_at, published_at: r.published_at, body: r.body, feedback: r.feedback, error: r.error }]));
+}
+
+/** blog_metrics rows, or {available:false, note} when the server or the owner's connection is not there yet. */
+async function metricsRows() {
+  try {
+    const rows = await store.listBlogMetrics({});
+    return { available: rows.length > 0, rows, note: rows.length ? 'measured by the metrics function' : 'Search Console and LinkedIn are not connected yet (no rows)' };
+  } catch (err) {
+    if (store.isUnknownAction(err)) return { available: false, rows: [], note: 'the engine server has no list_blog_metrics yet' };
+    throw err;
+  }
+}
+
+/** retro --week: the evidence pack the session reads to write lessons and proposals (no writes). */
+async function retroEvidence(ws) {
+  const [review, items, lessons, metrics, jobs] = await Promise.all([
+    weekReview(ws),
+    itemIndex(),
+    activeLessons(),
+    metricsRows(),
+    store.listJobs({ kind: 'regenerate', limit: 200 }).catch((e) => {
+      log.warn(`list_jobs: ${e.message}`);
+      return [];
+    }),
+  ]);
+  const meta = (id) => {
+    const i = items.get(id);
+    return { item_id: id, type: i?.type ?? null, title: i?.title ?? null };
+  };
+  const feedback = jobs
+    .filter((j) => inRange(j.created_at, review.from, review.to) && j.payload?.content_item_id)
+    .map((j) => ({ ...meta(j.payload.content_item_id), feedback: String(j.payload.feedback ?? '').slice(0, 1500), at: j.created_at, from: 'the owner asked for changes' }));
+  for (const [id, i] of items) {
+    if (i.status === 'changes_requested' && i.feedback && !feedback.some((f) => f.item_id === id && f.feedback === String(i.feedback).slice(0, 1500))) {
+      feedback.push({ ...meta(id), feedback: String(i.feedback).slice(0, 1500), at: null, from: 'waiting for a revision now' });
+    }
+  }
+  const files = [];
+  for (const f of PROPOSAL_FILES) {
+    const st = await fs.stat(path.join(config.repoRoot, 'marketing', f)).catch(() => null);
+    files.push({ file: f, bytes: st?.size ?? null });
+  }
+  const decided = review.decided.map((d) => ({ ...meta(d.item_id), ...d }));
+  return {
+    week_start: ws,
+    window: { from: review.from, to: review.to },
+    summary: {
+      decided: decided.length,
+      approved_first_time: decided.filter((d) => d.first_pass).length,
+      changes_requested: review.requests.length,
+      rejected: decided.filter((d) => d.status === 'rejected').length,
+      owner_edits: decided.filter((d) => d.edit).length,
+      failures: review.failures.length,
+      history_rows: review.rows,
+    },
+    feedback,
+    rejects: decided.filter((d) => d.status === 'rejected').map((d) => ({ item_id: d.item_id, type: d.type, title: d.title, at: d.at, rounds: d.rounds })),
+    owner_edits: decided.filter((d) => d.edit).map((d) => ({ item_id: d.item_id, type: d.type, title: d.title, at: d.at, ...d.edit })),
+    revision_rounds: decided.filter((d) => d.rounds > 0).map((d) => ({ item_id: d.item_id, type: d.type, title: d.title, rounds: d.rounds, outcome: d.status })),
+    failures: review.failures.map((f) => ({ ...meta(f.item_id), at: f.at, error: items.get(f.item_id)?.error ?? null })),
+    metrics: { ...metrics, rows: metrics.rows.map((r) => ({ ...r, title: items.get(r.content_item_id)?.title ?? null })) },
+    lessons: {
+      active: lessons.filter((l) => Number(l.confidence) >= 0.5),
+      candidates: lessons.filter((l) => Number(l.confidence) < 0.5),
+    },
+    playbook_files: files,
+    rules: {
+      lessons: 'One general rule per lesson, with evidence (the owner\'s words or edit) and the uuid of every item it comes from. Never invent a pattern the evidence does not show.',
+      proposals: `At most ${MAX_PROPOSALS_PER_RETRO}. Only these files: ${PROPOSAL_FILES.join(', ')}. "before" is copied exactly from the current file and appears there once. Never text about approval, publishing, tokens, secrets, passwords, RLS, budgets, credit caps, Magnific generation, security, fabrication or AI media (protected rules).`,
+    },
+    plan_template: {
+      lessons: [{ rule: '', evidence: '', source_item_ids: [], scope: 'writing', confidence: null }],
+      proposals: [{ file: 'playbook/voice.md', section: '', before: '', after: '', rationale: '', lesson_refs: [0] }],
+    },
+  };
+}
+
+/** Validates a whole retro plan (nothing is written when anything is wrong). */
+async function checkRetroPlan(plan, existing) {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) throw new UsageError('the plan must be {"lessons": [...], "proposals": [...]}');
+  const lessons = (plan.lessons ?? []).map((l, i) => cleanLesson(l, `lessons[${i}]`));
+  const proposals = plan.proposals ?? [];
+  if (!Array.isArray(proposals)) throw new UsageError('proposals must be an array');
+  if (proposals.length > MAX_PROPOSALS_PER_RETRO) throw new UsageError(`at most ${MAX_PROPOSALS_PER_RETRO} playbook proposals per week (got ${proposals.length})`);
+  const problems = [];
+  const texts = new Map();
+  const clean = [];
+  for (const [i, p] of proposals.entries()) {
+    const label = `proposals[${i}]`;
+    const file = proposalFile(p?.file);
+    if (!file) {
+      problems.push(`${label}: "${p?.file}" is not allowed (only ${PROPOSAL_FILES.join(', ')})`);
+      continue;
+    }
+    const before = typeof p.before === 'string' ? p.before : '';
+    const after = typeof p.after === 'string' ? p.after : '';
+    const rationale = String(p.rationale ?? '').trim();
+    if (!before.trim()) problems.push(`${label}: before is empty`);
+    if (before === after) problems.push(`${label}: after is the same as before`);
+    if (before.length > 4000 || after.length > 4000) problems.push(`${label}: before/after must be at most 4000 characters`);
+    if (!rationale) problems.push(`${label}: rationale is required (which lessons and evidence it comes from)`);
+    const hits = [...new Set([...protectedWords(before), ...protectedWords(after)])];
+    if (hits.length) problems.push(`${label}: protected rule (${hits.join(', ')}): only the owner changes those rules`);
+    if (!texts.has(file)) texts.set(file, await fs.readFile(path.join(config.repoRoot, 'marketing', file), 'utf8').catch(() => null));
+    const text = texts.get(file);
+    const n = text == null ? -1 : countOccurrences(text, before);
+    if (n === -1) problems.push(`${label}: ${file} is not in this checkout (${config.repoRoot})`);
+    else if (n !== 1 && before) problems.push(`${label}: before must match the current ${file} exactly once (found ${n} times)`);
+    else if (before) texts.set(file, text.replace(before, () => after)); // later proposals see this one applied
+    const refs = [].concat(p.lesson_refs ?? []);
+    if (refs.some((r) => !Number.isInteger(r) || r < 0 || r >= lessons.length)) problems.push(`${label}: lesson_refs must be indexes into lessons (0 to ${lessons.length - 1})`);
+    const ids = [].concat(p.lesson_ids ?? []).map((x) => String(x).toLowerCase());
+    if (ids.some((x) => !isUuid(x) || !existing.some((l) => l.id === x))) problems.push(`${label}: lesson_ids must be ids of active lessons`);
+    if (!refs.length && !ids.length) problems.push(`${label}: link the lesson(s) it comes from (lesson_refs or lesson_ids)`);
+    clean.push({ file, section: String(p.section ?? '').slice(0, 200), before, after, rationale: rationale.slice(0, 2000), refs, ids });
+  }
+  if (problems.length) throw Object.assign(new UsageError(`the retro plan was not saved (${problems.length} problem(s)): ${problems.join(' | ')}`), { details: problems });
+  return { lessons, proposals: clean };
+}
+
+async function retroApply(ws, plan, { dryRun }) {
+  const existing = await activeLessons();
+  const checked = await checkRetroPlan(plan, existing);
+  if (dryRun) return { week_start: ws, dry_run: true, lessons: checked.lessons.length, proposals: checked.proposals.map((p) => ({ file: p.file, section: p.section })), message: 'The plan is valid. Nothing was saved.' };
+  const runId = runIdEnv();
+  const lessons = [];
+  for (const l of checked.lessons) lessons.push(await writeLesson(l, existing, runId));
+  const proposals = [];
+  for (const p of checked.proposals) {
+    const lessonIds = [...new Set([...p.ids, ...p.refs.map((r) => lessons[r].id)])];
+    try {
+      const row = await store.insertProposal({ file: p.file, section: p.section, before: p.before, after: p.after, rationale: p.rationale, lesson_ids: lessonIds });
+      proposals.push({ id: row.id, file: row.file, section: row.section, status: row.status });
+    } catch (err) {
+      // 409: an open proposal already changes this text; other 4xx: the server refused it (for example its limit of
+      // 3 proposals a week). The lessons above are saved either way.
+      if (!(err.name === 'EngineError' && err.status >= 400 && err.status < 500)) throw err;
+      const dup = err.status === 409 && /already changes this text/.test(err.message);
+      proposals.push({ file: p.file, section: p.section, status: dup ? 'skipped' : 'refused', reason: dup ? 'a pending proposal already changes this text' : errorMessage(err) });
+    }
+  }
+  const result = { week_start: ws, lessons, proposals, message: proposals.some((p) => p.id) ? 'Playbook updates wait for the owner (Approve or Reject in the dashboard).' : 'No playbook update proposed.' };
+  return { result, exitCode: proposals.some((p) => p.status === 'refused') ? 1 : 0 };
+}
+
+async function cmdRetro({ opts }) {
+  ensureAuth();
+  const ws = weekArg(opts);
+  const planFile = optStr(opts, 'apply');
+  if (planFile) return retroApply(ws, await readJsonFile(planFile, 'retro plan'), { dryRun: opts['dry-run'] === true });
+  const ev = await retroEvidence(ws).catch((err) => {
+    if (store.isUnknownAction(err)) throw new Error(`the engine server does not have the v5 learning loop yet (${err.action}); skip the retro this week and say so in the run log`);
+    throw err;
+  });
+  const out = path.resolve(optStr(opts, 'out') || path.join(process.env.WORK || (await workRoot()), `retro-${ws}.json`));
+  await fs.mkdir(path.dirname(out), { recursive: true });
+  await fs.writeFile(out, `${JSON.stringify(ev, null, 2)}\n`);
+  return { ...ev, written_to: out };
+}
+
+/** apply-proposals: owner-approved playbook updates into marketing/playbook/*.md, then (--commit) mark them applied. */
+async function cmdApplyProposals({ opts }) {
+  ensureAuth();
+  const ctx = await store.context({ weeks: 1 });
+  const approved = ctx.approved_proposals ?? [];
+  const pb = await import('./publish/playbook.js');
+  const commit = optStr(opts, 'commit');
+  if (!approved.length) return { approved: 0, results: [], files_changed: [], message: 'No approved playbook updates are waiting.' };
+  if (!commit) {
+    const check = opts.check === true;
+    const { results, filesChanged } = await pb.applyProposals(approved, { repoRoot: config.repoRoot, write: !check });
+    const blocked = results.filter((r) => ['conflict', 'refused'].includes(r.state));
+    const ready = results.filter((r) => ['applied_now', 'ready', 'already_in_file'].includes(r.state));
+    const result = {
+      approved: approved.length,
+      mode: check ? 'check' : 'apply',
+      results,
+      files_changed: filesChanged,
+      next: ready.length && !check
+        ? `Commit only ${filesChanged.length ? filesChanged.join(', ') : 'the playbook files'} on main, push, then run: node src/cli.js apply-proposals --commit <sha>`
+        : null,
+      ...(blocked.length ? { owner_action: `${blocked.length} approved playbook update(s) could not be applied: ${blocked.map((b) => `${b.file} (${b.reason})`).join('; ')}` } : {}),
+    };
+    return { result, exitCode: blocked.length ? 1 : 0 };
+  }
+  const sha = await pb.verifyCommit(config.repoRoot, commit, { requireRemote: !config.isDryRun });
+  const marked = [];
+  const notMarked = [];
+  for (const p of approved) {
+    const file = proposalFile(p.file);
+    const s = pb.proposalState(p, file ? await pb.fileAtCommit(config.repoRoot, sha, file) : null);
+    if (s.state !== 'applied') {
+      notMarked.push({ id: p.id, file: p.file, reason: s.state === 'ready' ? 'that commit does not contain the change' : s.reason });
+      continue;
+    }
+    try {
+      const row = await store.markProposalApplied(p.id, sha);
+      marked.push({ id: row.id, file: row.file, applied_commit: row.applied_commit });
+    } catch (err) {
+      notMarked.push({ id: p.id, file: p.file, reason: errorMessage(err) });
+    }
+  }
+  return { result: { commit: sha, marked, not_marked: notMarked }, exitCode: notMarked.length ? 1 : 0 };
+}
+
+/** Magnific stock files in a stored body: photos and clips (library media is free and not counted). */
+function stockCounts(value, out = { photos: new Set(), clips: new Set() }) {
+  if (Array.isArray(value)) value.forEach((v) => stockCounts(v, out));
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      if ((k === 'stock' || k === 'cover_stock') && v) {
+        const clip = k === 'stock' && (value.source_kind === 'clip' || /\.(mp4|mov|webm|m4v)$/i.test(String(value.source ?? '')));
+        for (const e of [].concat(v)) {
+          if (!e || typeof e !== 'object' || e.id == null || String(e.provider || 'magnific').toLowerCase() !== 'magnific') continue;
+          (clip ? out.clips : out.photos).add(String(e.id));
+        }
+      } else stockCounts(v, out);
+    }
+  }
+  return out;
+}
+
+const metric = (value, unit, kind, note) => ({ value: value == null || !Number.isFinite(Number(value)) ? null : Math.round(Number(value) * 100) / 100, unit, kind, note });
+
+/** scorecard --week: the week's numbers, measured from the tables; anything else is labelled estimate. */
+async function cmdScorecard({ opts }) {
+  ensureAuth();
+  const ws = weekArg(opts);
+  const from = istToUTC(ws, '00:00');
+  const to = istToUTC(addDays(ws, 7), '00:00');
+  const m = {};
+  const [items, metrics] = await Promise.all([itemIndex(), metricsRows()]);
+
+  let review = null;
+  try {
+    review = await weekReview(ws);
+  } catch (err) {
+    if (!store.isUnknownAction(err)) throw err;
+  }
+  if (!review) {
+    const why = 'content_history is not on the engine server yet';
+    m.first_pass_approval_rate = metric(null, '%', 'measured', why);
+    m.revision_rounds_avg = metric(null, 'rounds', 'measured', why);
+    m.qa_failures = metric(null, 'items', 'measured', why);
+  } else {
+    const d = review.decided;
+    const fp = d.filter((x) => x.first_pass).length;
+    m.first_pass_approval_rate = d.length
+      ? metric((100 * fp) / d.length, '%', 'measured', `${fp} of ${d.length} items approved without a change request (content_history)`)
+      : metric(null, '%', 'measured', 'no item was approved or rejected this week');
+    m.revision_rounds_avg = d.length
+      ? metric(d.reduce((n, x) => n + x.rounds, 0) / d.length, 'rounds', 'measured', `change requests per decided item, ${d.length} items (content_history)`)
+      : metric(null, 'rounds', 'measured', 'no item was approved or rejected this week');
+    const failed = new Set(review.failures.map((f) => f.item_id));
+    m.qa_failures = metric(failed.size, 'items', 'measured', 'items that ended in "failed" this week (content_history)');
+  }
+
+  const blogsMade = [...items.values()].filter((i) => i.type === 'blog' && inRange(i.created_at, from, to));
+  const credits = optStr(opts, 'credits');
+  if (credits !== undefined) {
+    const n = Number(credits);
+    if (credits.trim() === '' || !Number.isFinite(n) || n < 0) throw new UsageError('--credits must be the Magnific credits used that week (a number)');
+    m.magnific_credits_per_blog = blogsMade.length
+      ? metric(n / blogsMade.length, 'credits', 'measured', `${n} credits used (account balance before and after each run, runs.usage) / ${blogsMade.length} blogs made`)
+      : metric(null, 'credits', 'measured', `${n} credits used, but no blog was made this week`);
+  } else {
+    const made = [...items.values()].filter((i) => inRange(i.created_at, from, to));
+    const c = stockCounts(made.map((i) => i.body));
+    const est = c.photos.size * 40 + c.clips.size * 600;
+    m.magnific_credits_per_blog = blogsMade.length
+      ? metric(est / blogsMade.length, 'credits', 'estimate', `lower bound: ${c.photos.size} photos x 40 + ${c.clips.size} clips x 600 credits (PLAYBOOK section B prices) / ${blogsMade.length} blogs; pass --credits for the measured figure`)
+      : metric(null, 'credits', 'estimate', 'no blog was made this week');
+  }
+
+  const usage = await usageOrError();
+  if (usage.ok === false) {
+    m.storage_used_mb = metric(null, 'MB', 'measured', usage.error);
+    m.storage_pct = metric(null, '%', 'measured', usage.error);
+  } else {
+    m.storage_used_mb = metric(usage.used_mb, 'MB', 'measured', 'storage_usage (stored object sizes) at the time of the scorecard');
+    m.storage_pct = metric(usage.pct, '%', 'measured', `of the 1 GB free plan; ${usage.level === 'ok' ? 'fine' : usage.level === 'warn' ? 'warning (70% or more)' : 'alert (85% or more)'}`);
+  }
+
+  const published = [...items.values()].filter((i) => i.type === 'blog' && i.published_at && inRange(i.published_at, from, to));
+  m.blogs_published = metric(published.length, 'blogs', 'measured', 'blogs that went live this week (content_items.published_at)');
+
+  const sum = (rows, keys) => rows.reduce((n, r) => n + keys.reduce((k, key) => k + (Number(r[key]) || 0), 0), 0);
+  const gsc = metrics.rows.filter((r) => r.source === 'gsc' && Number(r.window_days) === 30);
+  const li = metrics.rows.filter((r) => r.source === 'linkedin' && Number(r.window_days) === 30);
+  const notConnected = (what) => `${what} is not connected yet`;
+  m.gsc_clicks_30d = gsc.length ? metric(sum(gsc, ['clicks']), 'clicks', 'measured', `Search Console, last 30 days, ${gsc.length} blogs`) : metric(null, 'clicks', 'measured', notConnected('Search Console'));
+  m.gsc_impressions_30d = gsc.length ? metric(sum(gsc, ['impressions']), 'impressions', 'measured', `Search Console, last 30 days, ${gsc.length} blogs`) : metric(null, 'impressions', 'measured', notConnected('Search Console'));
+  m.linkedin_engagement_30d = li.length ? metric(sum(li, ['reactions', 'comments', 'shares']), 'interactions', 'measured', `reactions + comments + shares on LinkedIn, last 30 days, ${li.length} posts`) : metric(null, 'interactions', 'measured', notConnected('LinkedIn analytics'));
+
+  const dryRun = opts['dry-run'] === true;
+  let saved = false;
+  if (!dryRun) {
+    await store.upsertScorecard(ws, m);
+    saved = true;
+  }
+  const lines = Object.entries(m).map(([k, v]) => `${k}: ${v.value === null ? 'n/a' : `${v.value} ${v.unit}`} (${v.kind}${v.note ? `; ${v.note}` : ''})`);
+  return { week_start: ws, saved, metrics: m, summary: lines };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1594,6 +2165,11 @@ const COMMANDS = {
   'save-social': cmdSaveSocial,
   social: cmdSocial,
   sweep: cmdSweep,
+  storage: cmdStorage,
+  lesson: cmdLesson,
+  retro: cmdRetro,
+  'apply-proposals': cmdApplyProposals,
+  scorecard: cmdScorecard,
   'save-blog': cmdSaveBlog,
   'make-carousel': (a) => cmdMake('carousel', a),
   'make-graphic': (a) => cmdMake('graphic', a),

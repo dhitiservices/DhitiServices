@@ -65,7 +65,15 @@ export function createSupabaseBackend() {
     } catch { return fallback; }
   };
 
-  const ITEM_COLS = "id,topic_id,parent_id,type,title,status,body,feedback,version,scheduled_for,approved_at,approved_by,published_at,published_url,error,created_at,updated_at";
+  // Like `optional`, but says whether it failed (the storage meter must say "couldn't check", never show 0).
+  const attempt = async (q) => {
+    try {
+      const { data, error } = await q;
+      return error ? { data: null, failed: true } : { data: data ?? null, failed: false };
+    } catch { return { data: null, failed: true }; }
+  };
+
+  const ITEM_COLS = "id,topic_id,parent_id,type,title,status,body,feedback,version,scheduled_for,approved_at,approved_by,published_at,published_url,error,created_at,updated_at,media_removed_at";
   const RUN_COLS = "id,kind,status,started_at,finished_at,usage,error";
 
   return {
@@ -142,6 +150,11 @@ export function createSupabaseBackend() {
       const extra = Promise.all([
         optional(sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(200), []),
         optional(sb.from("linkedin_connection").select("*").eq("id", 1).maybeSingle(), null),
+        // v5 learning loop and storage (team read only). A failure here never blocks the rest of the studio.
+        attempt(sb.from("lessons").select("*").order("confidence", { ascending: false }).order("updated_at", { ascending: false }).limit(200)),
+        attempt(sb.from("playbook_proposals").select("*").order("created_at", { ascending: false }).limit(100)),
+        attempt(sb.from("scorecards").select("*").order("week_start", { ascending: false }).limit(8)),
+        attempt(sb.rpc("storage_usage")),
       ]);
       const [settings, runs, briefs, topics, items, assets, jobs, library] = await Promise.all([
         sb.from("settings").select("data,updated_at").eq("id", 1).maybeSingle().then(must),
@@ -153,8 +166,55 @@ export function createSupabaseBackend() {
         sb.from("jobs").select("*").order("created_at", { ascending: false }).limit(60).then(must),
         sb.from("library_assets").select("*").order("created_at", { ascending: false }).limit(400).then(must),
       ]);
-      const [socialPosts, linkedin] = await extra;
-      return { settings: settings?.data ?? {}, settingsUpdatedAt: settings?.updated_at ?? null, runs, briefs, topics, items, assets, jobs, library, socialPosts, linkedin };
+      const [socialPosts, linkedin, lessons, proposals, scorecards, storage] = await extra;
+      return {
+        settings: settings?.data ?? {}, settingsUpdatedAt: settings?.updated_at ?? null, runs, briefs, topics, items, assets, jobs, library, socialPosts, linkedin,
+        lessons: lessons.data, proposals: proposals.data, scorecards: scorecards.data,
+        storage: storage.data, storageFailed: storage.failed, learningFailed: lessons.failed || proposals.failed || scorecards.failed,
+      };
+    },
+
+    /** Owner: retire a lesson or use it again (RLS + trigger: only `status` can change). */
+    async setLessonStatus(id, status) {
+      return must(await sb.from("lessons").update({ status }).eq("id", id).select("*").single());
+    },
+    /** Owner: approve or reject a pending playbook update (the trigger stamps decided_at / decided_by). */
+    async decideProposal(id, status) {
+      const { data, error } = await sb.from("playbook_proposals").update({ status }).eq("id", id).eq("status", "pending").select("*");
+      if (error) throw Object.assign(new Error(error.message || "Request failed"), { code: error.code });
+      if (!data?.length) throw Object.assign(new Error("This update was already decided. The list is up to date now."), { code: "STALE" });
+      return data[0];
+    },
+
+    /**
+     * Calls the `engine` Edge Function as the signed-in owner: Authorization is the owner's access token (the
+     * function checks it with auth.getUser and is_team()), apikey is the publishable key. Only the owner actions
+     * (owner_media_list, owner_remove_media) are allowed this way. Throws Error with `.status`.
+     */
+    async engine(action, payload = {}) {
+      const token = (await sb.auth.getSession()).data.session?.access_token;
+      if (!token) throw Object.assign(new Error("Your sign-in has ended. Sign in again."), { status: 401 });
+      let res;
+      try {
+        res = await fetch(`${SUPABASE_URL}/functions/v1/engine`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, "content-type": "application/json" },
+          body: JSON.stringify({ action, payload }),
+          cache: "no-store",
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+        });
+      } catch {
+        throw Object.assign(new Error("Couldn't reach the server. Check your connection and try again."), { status: 0 });
+      }
+      let j = null;
+      try { j = await res.json(); } catch { /* not JSON */ }
+      if (res.ok && j?.ok) return j.data;
+      const msg = res.status === 401 ? "Your sign-in has ended. Sign in again."
+        : res.status === 404 && !j?.error ? "This is not switched on yet on the server."
+          : res.status === 503 ? "The server is updating. Try again in a few minutes."
+            : j?.error || `Something went wrong (${res.status}). Try again.`;
+      throw Object.assign(new Error(msg), { status: res.status });
     },
 
     async fetchItem(id) {

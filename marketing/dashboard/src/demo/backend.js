@@ -37,6 +37,29 @@ function loadLi() {
     return saved || PRESETS.connected();
   } catch { return PRESETS.connected(); }
 }
+/* ---------- Storage (demo): pick the meter state with ?storage=calm | warn | alert | none (kept for this tab). ---------- */
+const ST_KEY = "dhiti.demo.storage";
+const GB = 1073741824;
+const STORAGE = {
+  calm: { items_src: 141e6, items_versions: 176e6, sources: 58e6, library: 57e6, code: 0.4e6, other: 0 },
+  warn: { items_src: 402e6, items_versions: 238e6, sources: 61e6, library: 92e6, code: 0.4e6, other: 0 },
+  alert: { items_src: 538e6, items_versions: 281e6, sources: 64e6, library: 96e6, code: 0.4e6, other: 0 },
+};
+function storagePreset() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("storage");
+    if (q && (STORAGE[q] || q === "none")) { sessionStorage.setItem(ST_KEY, q); return q; }
+    return sessionStorage.getItem(ST_KEY) || "calm";
+  } catch { return "calm"; }
+}
+function usageOf(by, freed = 0) {
+  const parts = { ...by, items_versions: Math.max(0, by.items_versions - freed) };
+  const used = Object.values(parts).reduce((a, b) => a + b, 0);
+  return { used_bytes: Math.round(used), limit_bytes: GB, pct: Math.round((used * 1000) / GB) / 10, files: 1184, by_prefix: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)])), kind: "measured", measured_at: new Date().toISOString() };
+}
+/** Demo sizes for a stored file (sample numbers; the real list comes from storage). */
+const demoBytes = (a) => ({ blog_cover: 412_318, carousel_slide: 186_204, carousel_pdf: 2_904_113, graphic: 241_872, video: 18_402_911, video_poster: 164_030 }[a.kind] || 120_000);
+
 function saveLi(v) { try { sessionStorage.setItem(LI_KEY, JSON.stringify(v)); } catch { /* private */ } }
 const liError = (message, code, status = 409) => Object.assign(new Error(message), { code, status });
 
@@ -95,6 +118,8 @@ export function createDemoBackend() {
   const blobUrls = new Map();
 
   const touch = (row) => ({ ...row, updated_at: new Date().toISOString() });
+  const storageMode = storagePreset();
+  let freed = 0;
 
   return {
     kind: "demo",
@@ -136,8 +161,9 @@ export function createDemoBackend() {
 
     async fetchAll() {
       await wait(450);
-      const { settings, runs, briefs, topics, items, assets, jobs, library, socialPosts } = db;
-      return clone({ settings, runs, briefs, topics, items, assets, jobs, library, socialPosts, linkedin: li });
+      const { settings, runs, briefs, topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards } = db;
+      const storage = STORAGE[storageMode] ? usageOf(STORAGE[storageMode], freed) : null;
+      return clone({ settings, runs, briefs, topics, items, assets, jobs, library, socialPosts, linkedin: li, lessons, proposals, scorecards, storage, storageFailed: !storage, learningFailed: false });
     },
     async fetchItem(id) { return clone(db.items.find((i) => i.id === id)); },
     async fetchAssets(itemId) { return clone(db.assets.filter((a) => a.content_item_id === itemId)); },
@@ -203,6 +229,51 @@ export function createDemoBackend() {
       db.socialPosts[i] = touch(next);
       return clone(db.socialPosts[i]);
     },
+    async setLessonStatus(id, status) {
+      await wait(220);
+      const r = db.lessons.find((x) => x.id === id);
+      Object.assign(r, { status, updated_at: new Date().toISOString() });
+      return clone(r);
+    },
+    async decideProposal(id, status) {
+      await wait(260);
+      const r = db.proposals.find((x) => x.id === id);
+      if (!r || r.status !== "pending") throw Object.assign(new Error("This update was already decided. The list is up to date now."), { code: "STALE" });
+      Object.assign(r, { status, decided_at: new Date().toISOString(), decided_by: loadSession()?.user?.email || "demo-owner@example.com" });
+      return clone(r);
+    },
+
+    /** Owner actions of the engine function (owner_media_list, owner_remove_media), with the same rules. */
+    async engine(action, payload = {}) {
+      await wait(action === "owner_remove_media" ? 900 : 500);
+      const it = db.items.find((x) => x.id === payload.content_item_id);
+      if (!it) throw Object.assign(new Error("We could not find this post."), { status: 404 });
+      const files = db.assets.filter((a) => a.content_item_id === it.id).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((a, i) => {
+        const ext = { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg", "video/mp4": "mp4", "application/pdf": "pdf" }[a.mime] || "bin";
+        const name = { blog_cover: "cover", carousel_slide: `slide-${(a.position ?? i) + 1}`, carousel_pdf: "carousel", graphic: a.meta?.variant || `graphic-${i + 1}`, video: "reel", video_poster: "poster" }[a.kind] || `file-${i + 1}`;
+        return { path: `items/${it.id}/v${it.version || 1}/${name}.${ext}`, bytes: demoBytes(a), src: a.storage_path };
+      });
+      if (action === "owner_media_list") {
+        const signed = await this.signUrls(files.map((f) => f.src));
+        return files.map((f, i) => ({ path: f.path, bytes: f.bytes, signed_download_url: signed[i].signedUrl }));
+      }
+      if (action === "owner_remove_media") {
+        if (!["approved", "published"].includes(it.status)) throw Object.assign(new Error("You can remove media only after a post is approved or live."), { status: 409 });
+        if (it.type === "blog" && it.status !== "published") throw Object.assign(new Error("This blog is not live yet. Its cover is needed to post it."), { status: 409 });
+        if (!files.length) throw Object.assign(new Error("There are no files to remove."), { status: 409 });
+        const want = files.map((f) => f.path).sort();
+        const given = [...(payload.confirm_paths || [])].sort();
+        if (want.length !== given.length || want.some((x, i) => x !== given[i])) throw Object.assign(new Error("The file list changed. Open the list again and confirm."), { status: 409 });
+        const bytes = files.reduce((a, f) => a + f.bytes, 0);
+        freed += bytes;
+        db.assets = db.assets.filter((a) => a.content_item_id !== it.id);
+        Object.assign(it, touch({ media_removed_at: new Date().toISOString() }));
+        emit("content_items", "UPDATE", it);
+        return { removed: want, files: want.length, bytes, mb: Math.round((bytes / 1048576) * 100) / 100, media_removed_at: it.media_removed_at };
+      }
+      throw Object.assign(new Error(`the dashboard may not call ${action}`), { status: 403 });
+    },
+
     async setLinkedinPaused(paused) { await wait(200); li = { ...li, paused }; saveLi(li); return clone(li); },
 
     async linkedin(route, { body } = {}) {

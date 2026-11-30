@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutGrid, Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
-  Sun, Moon, Monitor, LogOut,
+  Sun, Moon, Monitor, LogOut, Lightbulb,
 } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
@@ -20,6 +20,7 @@ export const NAV = [
   { to: "/published", label: "Live", icon: Globe2, group: "Work" },
   { to: "/research", label: "Research", icon: Telescope, group: "Your input" },
   { to: "/library", label: "Library", icon: FolderOpen, group: "Your input" },
+  { to: "/lessons", label: "Lessons", icon: Lightbulb, group: "Your input", badge: "proposalCount" },
   { to: "/settings", label: "Settings", icon: Settings2, group: "Your input" },
 ];
 
@@ -244,7 +245,7 @@ export function TabBar({ onSignOut, demo }) {
         {tabs.map((t) => (
           <Item key={t.to} to={t.to} icon={t.icon} label={t.short || t.label} active={isActive(t.to, pathname)} count={t.badge ? data[t.badge] : 0} urgent={t.badge === "reviewCount"} />
         ))}
-        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} />
+        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={NAV.filter((n) => !TABS.includes(n.to) && n.badge).reduce((k, n) => k + (data[n.badge] || 0), 0)} />
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More">
         <div className="overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--hairline)]">
@@ -256,6 +257,7 @@ export function TabBar({ onSignOut, demo }) {
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-ink/[0.05]"><n.icon className="h-[17px] w-[17px] text-ink-soft" /></span>
               <span className="flex-1">{n.label}</span>
+              {n.badge && data[n.badge] > 0 && <span className="tnum min-w-[20px] rounded-full bg-ink/[0.07] px-1.5 text-center text-[11px] font-bold leading-5 text-ink-soft" aria-label={`${data[n.badge]} waiting`}>{data[n.badge]}</span>}
               {isActive(n.to, pathname) && <span className="h-2 w-2 rounded-full bg-brand" />}
             </button>
           ))}

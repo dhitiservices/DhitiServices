@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { Play, ArrowRight, Telescope, Mic, CheckCircle2, CalendarClock, Clock3, AlertCircle, Sparkles, Linkedin, FileText, ChevronRight } from "lucide-react";
+import { Play, ArrowRight, Telescope, Mic, CheckCircle2, CalendarClock, Clock3, AlertCircle, Sparkles, Linkedin, FileText, ChevronRight, Lightbulb, HardDrive } from "lucide-react";
+import { StorageMeter, Scorecard, weekWords } from "../components/Health.jsx";
+import { storageState } from "../lib/learning.js";
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
@@ -32,6 +34,8 @@ function useNextSteps(d) {
     const liReady = d.socialPosts.filter((p) => p.status === "pending_review" && ["approved", "published"].includes(d.itemById.get(p.blog_item_id)?.status));
     const liBad = d.socialPosts.filter((p) => p.status === "failed" || (p.status === "published" && p.comment_status === "failed"));
     const failed = d.items.filter((i) => i.status === "failed");
+    const store = storageState(d.storage);
+    const updates = (d.proposals || []).filter((p) => p.status === "pending");
     const steps = [];
     if (blogs.length) steps.push({ key: "blogs", icon: FileText, title: `${n(blogs.length, "blog is", "blogs are")} ready for you`, text: `Read it, check the facts, then approve. About five minutes${blogs.length === 1 ? "" : " each"}.`, cta: "Review now", to: `/review/${blogs[0].id}`, items: blogs, short: n(blogs.length, "blog to review", "blogs to review") });
     if (voice.length) steps.push({ key: "voice", icon: Mic, title: `${n(voice.length, "reel needs", "reels need")} your voice`, text: "Read the script out loud and upload the recording.", cta: "Open the script", to: `/review/${voice[0].id}`, items: voice, short: n(voice.length, "reel needs your voice", "reels need your voice") });
@@ -39,8 +43,10 @@ function useNextSteps(d) {
     if (liReady.length) steps.push({ key: "li", icon: Linkedin, title: `${n(liReady.length, "LinkedIn post is", "LinkedIn posts are")} ready for you`, text: "Check how it looks, then approve it.", cta: "Open it", to: `/review/${liReady[0].blog_item_id}`, items: [], short: n(liReady.length, "LinkedIn post to approve", "LinkedIn posts to approve") });
     if (liBad.length) steps.push({ key: "libad", icon: Linkedin, tone: "warn", title: liBad[0].status === "failed" ? "A LinkedIn post did not go out" : "A LinkedIn comment did not go out", text: "Open it and tap Try again.", cta: "Open it", to: `/review/${liBad[0].blog_item_id}`, items: [], short: "LinkedIn needs a look" });
     if (failed.length) steps.push({ key: "failed", icon: AlertCircle, tone: "warn", title: `Something went wrong with ${n(failed.length, "piece", "pieces")}`, text: "Open it and say what to change. We try again.", cta: "Open it", to: `/review/${failed[0].id}`, items: failed, short: n(failed.length, "thing went wrong", "things went wrong") });
+    if (store?.level === "alert") steps.push({ key: "storage", icon: HardDrive, tone: "warn", title: "Storage is almost full", text: `${Math.round(store.pct)}% of 1 GB is used. Download and remove media from live posts to make room.`, cta: "Free up space", to: "/published", items: [], short: "Storage almost full" });
+    if (updates.length) steps.push({ key: "playbook", icon: Lightbulb, title: `${n(updates.length, "playbook update needs", "playbook updates need")} your OK`, text: "We'd like to change how we write, based on your reviews. Approve or reject it.", cta: "Look at it", to: "/lessons?tab=updates", items: [], short: n(updates.length, "playbook update", "playbook updates") });
     return steps;
-  }, [d.items, d.jobs, d.socialPosts, d.itemById]);
+  }, [d.items, d.jobs, d.socialPosts, d.itemById, d.storage, d.proposals]);
 }
 
 export default function Overview() {
@@ -106,9 +112,18 @@ export default function Overview() {
               {weeklyActive ? "Making this week's blogs…" : "Make this week's blogs now"}
             </Button>
           </div>
+
+          <div className="mt-8">
+            <SectionTitle action={weekWords(d.scorecards) ? <span className="text-[12.5px] font-medium text-ink-mute">{weekWords(d.scorecards)}</span> : null}>This week's numbers</SectionTitle>
+            <Scorecard loading={loading} cards={d.scorecards} failed={d.learningFailed && d.scorecards === null} />
+          </div>
         </section>
 
         <section className="min-w-0 space-y-8 lg:col-span-2">
+          <div>
+            <SectionTitle>Storage</SectionTitle>
+            <StorageMeter loading={loading} usage={d.storage} failed={d.storageFailed} />
+          </div>
           <div>
             <SectionTitle>This week's research</SectionTitle>
             <ResearchCard loading={loading} brief={brief} />

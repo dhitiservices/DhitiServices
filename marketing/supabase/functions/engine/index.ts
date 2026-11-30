@@ -30,21 +30,32 @@
 //     the owner; it stores its own verified flags and a stamp (body.claims_check.server) and refuses (400) on any
 //     failure. Creatives entering review and LinkedIn posts are checked against the blog's verified claims.
 //     update_item takes expect_status (conditional write for the engine's sweep); verify_blog is a read-only dry run.
+//   - v2.7.0 (ARCHITECTURE.md v5): claims-core 4.2.0 (canonical claims hash; legacy stamps still accepted).
+//     Storage lifecycle: storage_sweep (session token, or pg_cron with x-cron-secret; dry_run supported; never touches
+//     sources/, code/ or library/; every deletion logged in storage_purges). Owner-only actions with the owner's
+//     Supabase JWT (Authorization: Bearer, verified with auth.getUser and then is_team() as that user, exactly like the
+//     linkedin function): owner_media_list and owner_remove_media (the single exception to the approval gate:
+//     owner-started, approved/published items only, confirm_paths must equal the current file list).
+//     Learning loop: context returns lessons and approved_proposals; session actions insert_lesson, update_lesson,
+//     list_lessons, insert_proposal, list_proposals, mark_proposal_applied, upsert_scorecard, list_history,
+//     storage_usage.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { marked } from "npm:marked@15.0.12";
 import { getDocumentProxy } from "npm:unpdf@1.9.1";
 
-const VERSION = "2.6.0";
+const VERSION = "2.7.0";
 /**
  * The claims rules (marketing/engine/src/claims-core.js; supabase/functions/engine/claims-core.js is the same file).
  * The function runs exactly this version: it loads the module from storage (code/, which only this function
  * writes) and refuses to run if its sha256 differs from the pin. Install it after a deploy with
  * `node src/cli.js install-core` (action install_core, which accepts only content with this sha256).
  */
-const CORE_SHA256 = "cbf07e137a69dd17102a412566b24d8efde092a43db60399adc56b06ac9133f7";
+const CORE_SHA256 = "1ea1c138acdaebfccec51e5a8ce292b01b25b0446b03bc380c0a480113b138d4";
 const CORE_PATH = `code/claims-core-${CORE_SHA256}.js`;
 const BUCKET = "marketing";
+// Public by design (ARCHITECTURE.md): used only to call is_team() as the signed-in owner (owner JWT actions).
+const PUBLISHABLE_KEY = "sb_publishable_eggopcLFltAS1Q3nTmGecQ_dUMTCIhR";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Errors and responses
@@ -470,8 +481,12 @@ function db(): SupabaseClient {
   return client;
 }
 
-type Kind = "session" | "publisher";
-interface Caller { kind: Kind; tokenId: string; label: string }
+/**
+ * session / publisher: an engine token (x-engine-token). cron: pg_cron with x-cron-secret (storage_sweep only).
+ * owner: the owner's Supabase JWT in Authorization: Bearer (OWNER_ACTIONS only).
+ */
+type Kind = "session" | "publisher" | "cron" | "owner";
+interface Caller { kind: Kind; tokenId: string; label: string; email?: string }
 
 async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -492,6 +507,48 @@ async function authenticate(req: Request): Promise<Caller> {
   if (error) throw dbError("auth", error);
   if (!data) throw new ApiError(401, "invalid, expired or revoked engine token");
   return { kind: data.kind as Kind, tokenId: data.id, label: data.label };
+}
+
+/** Actions each non-token caller may use (everything else needs an engine token). */
+const CRON_ACTIONS = new Set(["storage_sweep"]);
+const OWNER_ACTIONS = new Set(["owner_media_list", "owner_remove_media"]);
+const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
+/**
+ * Picks the caller: an engine token first (the CLI and the publisher also send the publishable key as Bearer), then
+ * the cron secret, then the owner's JWT. Each non-token caller may only use its own actions.
+ */
+async function identify(req: Request, action: string): Promise<Caller> {
+  if ((req.headers.get("x-engine-token") ?? "").trim()) {
+    const caller = await authenticate(req);
+    if (OWNER_ACTIONS.has(action)) throw new ApiError(403, `${action} is for the owner, signed in to the dashboard`);
+    return caller;
+  }
+  const cronSecret = (req.headers.get("x-cron-secret") ?? "").trim();
+  if (cronSecret) {
+    if (cronSecret.length < 32 || cronSecret.length > 256) throw new ApiError(401, "invalid cron secret");
+    const { data, error } = await db().rpc("engine_cron_secret_ok", { p_given: cronSecret });
+    if (error) throw dbError("auth.cron", error);
+    if (data !== true) throw new ApiError(401, "invalid cron secret");
+    if (!CRON_ACTIONS.has(action)) throw new ApiError(403, `the cron caller may not call ${action}`);
+    return { kind: "cron", tokenId: "cron", label: "pg_cron" };
+  }
+  const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (bearer && bearer !== PUBLISHABLE_KEY && JWT_SHAPE.test(bearer) && bearer.length <= 8192) {
+    // Same check as the linkedin function: a real, current user, and is_team() true as that user.
+    const { data, error } = await db().auth.getUser(bearer);
+    if (error || !data?.user?.id || !data.user.email) throw new ApiError(401, "Please sign in again.");
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const asUser = createClient(url, PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: `Bearer ${bearer}` } },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const r = await asUser.rpc("is_team");
+    if (r.error || r.data !== true) throw new ApiError(403, "This account cannot do that.");
+    if (!OWNER_ACTIONS.has(action)) throw new ApiError(403, `the dashboard may not call ${action}`);
+    return { kind: "owner", tokenId: data.user.id, label: "owner", email: data.user.email };
+  }
+  throw new ApiError(401, "missing x-engine-token header");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -536,6 +593,140 @@ const ITEM_STATUSES = ["generating", "awaiting_voiceover", "pending_review", "ch
 const TOPIC_STATUSES = ["planned", "producing", "ready", "skipped", "failed"];
 
 // ---------------------------------------------------------------------------------------------------------------
+// v5: storage lifecycle and learning loop helpers (ARCHITECTURE.md v5 addendum)
+// ---------------------------------------------------------------------------------------------------------------
+
+const MB = (bytes: number) => Math.round((bytes / 1048576) * 100) / 100;
+const PAGE = 1000;
+
+/** Every row of a query, page by page (PostgREST answers at most 1000 rows per request). */
+// deno-lint-ignore no-explicit-any
+async function allRows<T = any>(label: string, make: () => any): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const rows = await run<T[]>(label, make().range(from, from + PAGE - 1));
+    out.push(...(rows ?? []));
+    if (!rows || rows.length < PAGE) return out;
+  }
+}
+
+interface StoredFile { name: string; bytes: number }
+/** Files with their measured sizes under items/ or items/<uuid>/ (public.engine_storage_list, service role only). */
+async function listItemFiles(prefix: string): Promise<StoredFile[]> {
+  const rows = await allRows<{ name: string; bytes: number }>("storage.list", () => db().rpc("engine_storage_list", { p_prefix: prefix }));
+  return rows.map((r) => ({ name: r.name, bytes: Number(r.bytes) || 0 }));
+}
+
+/** Removes paths (100 per call) and returns the ones storage confirmed. Stops at the first error, keeping what it did. */
+async function removePaths(paths: string[]): Promise<{ deleted: string[]; error: ApiError | null }> {
+  const deleted: string[] = [];
+  for (let i = 0; i < paths.length; i += 100) {
+    const { data, error } = await db().storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    if (error) return { deleted, error: dbError("storage.remove", error as never) };
+    deleted.push(...(data ?? []).map((o) => o.name));
+  }
+  return { deleted, error: null };
+}
+
+const SWEEP_REASONS = ["superseded_version", "src_after_final", "failed_7d", "published_cover_copy"] as const;
+type SweepReason = typeof SWEEP_REASONS[number];
+const FINAL_STATUSES = ["approved", "published", "rejected"];
+const FAILED_KEEP_MS = 7 * 24 * 3600_000;
+interface SweepItem { id: string; type: string; status: string; version: number; updated_at: string }
+interface SweepGroup { content_item_id: string; reason: SweepReason; paths: string[]; bytes: number }
+
+/**
+ * The storage_sweep rules (ARCHITECTURE.md v5 C) for one item, evaluated NOW. `files` are the item's files,
+ * `referenced` the storage paths its assets rows use. Never looks outside items/<id>/.
+ */
+function sweepRules(item: SweepItem, files: StoredFile[], referenced: Set<string>, now: number): SweepGroup[] {
+  const groups: SweepGroup[] = [];
+  const add = (reason: SweepReason, list: StoredFile[]) => {
+    if (list.length) groups.push({ content_item_id: item.id, reason, paths: list.map((f) => f.name), bytes: list.reduce((a, f) => a + f.bytes, 0) });
+  };
+  const sub = (f: StoredFile) => f.name.split("/")[2] ?? "";
+  // 3. failed_7d: every file of an item that failed more than 7 days ago.
+  if (item.status === "failed") {
+    if (now - Date.parse(item.updated_at) > FAILED_KEEP_MS) add("failed_7d", files);
+    return groups;
+  }
+  // 4. published_cover_copy: a published blog's stored cover copies (the site keeps its own copy in src/assets/photos/).
+  if (item.type === "blog" && item.status === "published") {
+    add("published_cover_copy", files);
+    return groups;
+  }
+  // 2. src_after_final: the stored source clips once the item is approved, published or rejected.
+  if (FINAL_STATUSES.includes(item.status)) add("src_after_final", files.filter((f) => sub(f) === "src" && !referenced.has(f.name)));
+  // 1. superseded_version: keep v<N> and v<N-1>; older version folders go, except any path an assets row uses.
+  //    Items being made right now are left alone.
+  if (item.status !== "generating" && Number.isInteger(item.version)) {
+    add("superseded_version", files.filter((f) => {
+      const m = /^v(\d+)$/.exec(sub(f));
+      return !!m && Number(m[1]) < item.version - 1 && !referenced.has(f.name);
+    }));
+  }
+  return groups;
+}
+
+async function referencedPaths(ids?: string[]): Promise<Set<string>> {
+  const rows = await allRows<{ storage_path: string }>("sweep.assets", () => {
+    const q = db().from("assets").select("storage_path").order("id");
+    return ids ? q.in("content_item_id", ids) : q;
+  });
+  return new Set(rows.map((r) => r.storage_path));
+}
+
+const ITEM_SWEEP_COLS = "id, type, status, version, updated_at";
+
+const PROPOSAL_FILES = [
+  "playbook/voice.md", "playbook/seo.md", "playbook/blog-writing.md", "playbook/blog-editing.md", "playbook/planning.md",
+  "playbook/research.md", "playbook/video.md", "playbook/stock-selection.md", "playbook/linkedin.md",
+] as const;
+/** Same words as public.playbook_text_protected(): proposals may never touch these subjects (owner rule). */
+const PROTECTED_TEXT = /approv|publish[\s_-]*gate|token|secret|password|\brls\b|row[\s_-]*level|budget|credit[\s_-]*cap|magnific[\s\S]{0,60}generat|generat[\s\S]{0,60}magnific|security/i;
+const LESSON_SCOPES = ["writing", "seo", "video", "planning", "stock", "linkedin", "general"] as const;
+const LESSON_FIELDS = ["rule", "evidence", "source_item_ids", "confidence", "scope", "status", "run_id"];
+const LESSON_PATCH = ["rule", "evidence", "source_item_ids", "confidence", "scope", "status"];
+const PROPOSAL_FIELDS = ["file", "section", "before", "after", "rationale", "lesson_ids"];
+const PROPOSAL_STATUSES = ["pending", "approved", "rejected", "applied"] as const;
+const PROPOSALS_PER_WINDOW = 3;
+const PROPOSAL_WINDOW_DAYS = 6;
+const SCORECARD_METRICS = [
+  "first_pass_approval_rate", "revision_rounds_avg", "qa_failures", "magnific_credits_per_blog", "storage_used_mb",
+  "storage_pct", "blogs_published", "gsc_clicks_30d", "gsc_impressions_30d", "linkedin_engagement_30d",
+] as const;
+
+function text(v: unknown, name: string, { min = 0, max }: { min?: number; max: number }): string {
+  if (typeof v !== "string") throw bad(`${name} must be a string`);
+  if (v.trim().length < min || v.length > max) throw bad(`${name} must be ${min ? `${min} to ` : "at most "}${max} characters`);
+  return v;
+}
+function uuidList(v: unknown, name: string, max = 50): string[] {
+  if (!Array.isArray(v) || v.length > max) throw bad(`${name} must be an array of at most ${max} uuids`);
+  return [...new Set(v.map((x, i) => uuid(x, `${name}[${i}]`)))];
+}
+function lessonRow(input: Obj, fields: readonly string[], label: string): Obj {
+  const row = pick(input, fields, label);
+  if (row.rule !== undefined) row.rule = text(row.rule, "rule", { min: 1, max: 1000 }).trim();
+  if (row.evidence !== undefined) row.evidence = text(row.evidence, "evidence", { max: 4000 });
+  if (row.source_item_ids !== undefined) row.source_item_ids = uuidList(row.source_item_ids, "source_item_ids");
+  if (row.confidence !== undefined) {
+    const c = Number(row.confidence);
+    if (typeof row.confidence !== "number" || !Number.isFinite(c) || c < 0 || c > 1) throw bad("confidence must be a number from 0 to 1");
+  }
+  if (row.scope !== undefined) oneOf(row.scope, LESSON_SCOPES, "scope");
+  if (row.status !== undefined) oneOf(row.status, ["active", "retired"] as const, "status");
+  if (row.run_id !== undefined) row.run_id = optUuid(row.run_id, "run_id");
+  return row;
+}
+function isoDate(v: unknown, name: string): string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`)) || new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) !== v) {
+    throw bad(`${name} must be a date like 2026-11-30`);
+  }
+  return v;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -562,7 +753,7 @@ const actions: Record<string, Handler> = {
   async context(p) {
     const weeks = int(p.weeks, "weeks", { min: 1, max: 104, dflt: 8 });
     const since = addDays(weekStartIST(), -7 * weeks);
-    const [settings, recent, jobs, revisions] = await Promise.all([
+    const [settings, recent, jobs, revisions, lessons, approvedProposals] = await Promise.all([
       getSettings(),
       run("context.topics", db().from("topics")
         .select("id, title, primary_keyword, secondary_keywords, category, week_start, planned_publish_date, status")
@@ -570,8 +761,16 @@ const actions: Record<string, Handler> = {
       run("context.jobs", db().from("jobs").select("*").in("status", ["queued", "running"]).order("created_at", { ascending: true }).limit(100)),
       run("context.revisions", db().from("content_items").select("*, assets(*)").eq("status", "changes_requested")
         .order("updated_at", { ascending: true }).limit(50)),
+      // v5 learning loop: what earlier weeks taught us, and owner-approved playbook edits still to apply.
+      run("context.lessons", db().from("lessons").select("id, rule, evidence, source_item_ids, confidence, scope, created_at, updated_at")
+        .eq("status", "active").order("confidence", { ascending: false }).order("updated_at", { ascending: false }).limit(25)),
+      run("context.proposals", db().from("playbook_proposals").select("*").eq("status", "approved").is("applied_at", null)
+        .order("decided_at", { ascending: true }).limit(20)),
     ]);
-    return { settings, recent_topics: recent, pending_jobs: jobs, revisions: (revisions ?? []).map(sortAssets), since, week_start: weekStartIST() };
+    return {
+      settings, recent_topics: recent, pending_jobs: jobs, revisions: (revisions ?? []).map(sortAssets), since, week_start: weekStartIST(),
+      lessons: lessons ?? [], approved_proposals: approvedProposals ?? [],
+    };
   },
 
   // ---- runs ----
@@ -1041,6 +1240,233 @@ const actions: Record<string, Handler> = {
     if (!own.includes(exists.kind)) throw new ApiError(403, `${caller.kind} tokens may not finish ${exists.kind} jobs`);
     throw new ApiError(409, `job ${id} is ${exists.status}, not running; claim it first`);
   },
+
+  // ---- v5 storage lifecycle ----
+
+  /**
+   * Deletes stored files nobody needs any more (ARCHITECTURE.md v5 C). Session token or pg_cron. Each rule is
+   * re-checked against the item as it is right before its files go; never touches sources/, code/ or library/.
+   * dry_run: true deletes nothing and logs nothing, and returns exactly what would go.
+   */
+  async storage_sweep(p, caller) {
+    if (caller.kind !== "session" && caller.kind !== "cron") throw new ApiError(403, "only session tokens or the scheduled job may call storage_sweep");
+    if (p.dry_run !== undefined && typeof p.dry_run !== "boolean") throw bad("dry_run must be true or false");
+    const dryRun = p.dry_run === true;
+    const runId = caller.kind === "session" && p.run_id !== undefined && p.run_id !== null ? uuid(p.run_id, "run_id") : null;
+    const now = Date.now();
+    const files = await listItemFiles("items/");
+    const byItem = new Map<string, StoredFile[]>();
+    for (const f of files) {
+      const id = (f.name.split("/")[1] ?? "").toLowerCase();
+      if (!UUID.test(id)) continue;
+      if (!byItem.has(id)) byItem.set(id, []);
+      byItem.get(id)!.push(f);
+    }
+    const ids = [...byItem.keys()];
+    const items: SweepItem[] = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      items.push(...(await run<SweepItem[]>("sweep.items", db().from("content_items").select(ITEM_SWEEP_COLS).in("id", ids.slice(i, i + 200)))) ?? []);
+    }
+    const referenced = await referencedPaths();
+    const planned: SweepGroup[] = [];
+    for (const item of items) planned.push(...sweepRules(item, byItem.get(item.id) ?? [], referenced, now));
+    const orphans = ids.filter((id) => !items.some((it) => it.id === id));
+
+    const done: SweepGroup[] = [];
+    const errors: string[] = [];
+    if (dryRun) done.push(...planned);
+    else {
+      for (const id of [...new Set(planned.map((g) => g.content_item_id))]) {
+        // Re-check NOW: the item and its files as they are at this moment.
+        const item = await run<SweepItem | null>("sweep.recheck", db().from("content_items").select(ITEM_SWEEP_COLS).eq("id", id).maybeSingle());
+        if (!item) continue;
+        const fresh = await listItemFiles(`items/${id}/`);
+        const size = new Map(fresh.map((f) => [f.name, f.bytes] as const));
+        const groups = sweepRules(item, fresh, await referencedPaths([id]), Date.now());
+        for (const g of groups) {
+          const { deleted, error } = await removePaths(g.paths);
+          const bytes = deleted.reduce((a, x) => a + (size.get(x) ?? 0), 0);
+          if (deleted.length) {
+            await run("sweep.log", db().from("storage_purges").insert({ actor: "sweep", content_item_id: id, reason: g.reason, paths: deleted, bytes, run_id: runId }));
+            done.push({ content_item_id: id, reason: g.reason, paths: deleted, bytes });
+          }
+          if (error) errors.push(`${id} ${g.reason}: ${error.message}`);
+        }
+      }
+    }
+    const byReason: Record<string, { files: number; bytes: number; mb: number }> = {};
+    for (const r of SWEEP_REASONS) byReason[r] = { files: 0, bytes: 0, mb: 0 };
+    for (const g of done) {
+      byReason[g.reason].files += g.paths.length;
+      byReason[g.reason].bytes += g.bytes;
+    }
+    for (const r of SWEEP_REASONS) byReason[r].mb = MB(byReason[r].bytes);
+    const total = done.reduce((a, g) => a + g.bytes, 0);
+    const usage = await run("sweep.usage", db().rpc("storage_usage"));
+    return {
+      dry_run: dryRun, deleted: done, files: done.reduce((a, g) => a + g.paths.length, 0), bytes: total, mb: MB(total),
+      by_reason: byReason, kind: "measured", orphan_item_folders: orphans, errors, storage: usage, checked_at: new Date(now).toISOString(),
+    };
+  },
+
+  /** Read-only: measured storage use ({used_bytes, limit_bytes, pct, by_prefix}). */
+  storage_usage: () => run("storage_usage", db().rpc("storage_usage")),
+
+  /** Owner (dashboard JWT): the item's stored files with sizes and 10-minute download links, for the confirm dialog. */
+  async owner_media_list(p, caller) {
+    if (caller.kind !== "owner") throw new ApiError(403, "owner_media_list is for the owner, signed in to the dashboard");
+    const id = uuid(p.content_item_id, "content_item_id");
+    const item = await run("owner_media_list.item", db().from("content_items").select("id").eq("id", id).maybeSingle());
+    if (!item) throw new ApiError(404, "We could not find this post.");
+    const files = await listItemFiles(`items/${id}/`);
+    if (!files.length) return [];
+    const signed: { path: string | null; signedUrl: string | null }[] = [];
+    for (let i = 0; i < files.length; i += 100) {
+      const { data, error } = await db().storage.from(BUCKET).createSignedUrls(files.slice(i, i + 100).map((f) => f.name), 600, { download: true });
+      if (error) throw dbError("owner_media_list.sign", error as never);
+      signed.push(...((data ?? []) as { path: string | null; signedUrl: string | null }[]));
+    }
+    const url = new Map(signed.map((s) => [s.path, s.signedUrl]));
+    return files.map((f) => ({ path: f.name, bytes: f.bytes, signed_download_url: url.get(f.name) ?? null }));
+  },
+
+  /**
+   * Owner (dashboard JWT): removes every stored file of an approved or published item after the owner confirmed the
+   * exact list (confirm_paths must equal the current list). The row, captions, published_url and the stock licence
+   * trail stay; media_removed_at is set. The single exception to the approval gate, and only the owner can start it.
+   */
+  async owner_remove_media(p, caller) {
+    if (caller.kind !== "owner") throw new ApiError(403, "owner_remove_media is for the owner, signed in to the dashboard");
+    const id = uuid(p.content_item_id, "content_item_id");
+    if (!Array.isArray(p.confirm_paths) || p.confirm_paths.length > 1000 || p.confirm_paths.some((x) => typeof x !== "string")) {
+      throw bad("confirm_paths must be the list of file paths you confirmed");
+    }
+    const item = await run("owner_remove_media.item", db().from("content_items").select("id, type, status").eq("id", id).maybeSingle());
+    if (!item) throw new ApiError(404, "We could not find this post.");
+    if (!LOCKED_FOR_SESSION.includes(item.status)) throw new ApiError(409, "You can remove media only after a post is approved or live.");
+    if (item.type === "blog" && item.status !== "published") throw new ApiError(409, "This blog is not live yet. Its cover is needed to post it.");
+    const busy = await run<{ id: string }[]>("owner_remove_media.social", db().from("social_posts").select("id")
+      .eq("source_item_id", id).in("status", ["approved", "publishing"]).limit(1));
+    if (busy?.length) throw new ApiError(409, "LinkedIn is still posting this. Try again after it is live.");
+    const files = await listItemFiles(`items/${id}/`);
+    if (!files.length) throw new ApiError(409, "There are no files to remove.");
+    const want = [...files.map((f) => f.name)].sort();
+    const given = [...p.confirm_paths as string[]].sort();
+    if (want.length !== given.length || want.some((x, i) => x !== given[i])) {
+      throw new ApiError(409, "The file list changed. Open the list again and confirm.");
+    }
+    const { deleted, error } = await removePaths(want);
+    const size = new Map(files.map((f) => [f.name, f.bytes] as const));
+    const bytes = deleted.reduce((a, x) => a + (size.get(x) ?? 0), 0);
+    if (deleted.length) {
+      await run("owner_remove_media.log", db().from("storage_purges").insert({ actor: "owner", content_item_id: id, reason: "owner_remove_media", paths: deleted, bytes }));
+    }
+    if (error) throw new ApiError(500, `Some files could not be removed (${deleted.length} of ${want.length} removed). Try again.`);
+    const row = await run("owner_remove_media.item", db().from("content_items").update({ media_removed_at: new Date().toISOString() }).eq("id", id)
+      .select("id, media_removed_at").maybeSingle());
+    return { removed: deleted, files: deleted.length, bytes, mb: MB(bytes), media_removed_at: row?.media_removed_at ?? null };
+  },
+
+  // ---- v5 learning loop (session tokens) ----
+
+  insert_lesson(p) {
+    const row = lessonRow(p, LESSON_FIELDS, "insert_lesson");
+    if (row.rule === undefined) throw bad("insert_lesson: rule is required");
+    return run("insert_lesson", db().from("lessons").insert(row).select().single());
+  },
+
+  update_lesson(p) {
+    const id = uuid(p.id);
+    const patch = nonEmpty(lessonRow(obj(p.patch, "patch"), LESSON_PATCH, "update_lesson"), "update_lesson");
+    return single("update_lesson", db().from("lessons").update(patch).eq("id", id).select().maybeSingle(), `lesson ${id} not found`);
+  },
+
+  list_lessons(p) {
+    const limit = int(p.limit, "limit", { min: 1, max: 200, dflt: 100 });
+    let q = db().from("lessons").select("*");
+    const status = inList(p.status, ["active", "retired"], "status");
+    if (status) q = q.in("status", status);
+    const scope = inList(p.scope, LESSON_SCOPES, "scope");
+    if (scope) q = q.in("scope", scope);
+    return run("list_lessons", q.order("confidence", { ascending: false }).order("created_at", { ascending: false }).limit(limit));
+  },
+
+  /** A suggested playbook edit; only the owner approves it (dashboard). Never about the protected subjects. */
+  async insert_proposal(p) {
+    const row = pick(p, PROPOSAL_FIELDS, "insert_proposal");
+    oneOf(row.file, PROPOSAL_FILES, "file");
+    row.section = row.section === undefined ? "" : text(row.section, "section", { max: 200 });
+    row.before = text(row.before, "before", { min: 1, max: 20000 });
+    row.after = text(row.after, "after", { max: 20000 });
+    row.rationale = row.rationale === undefined ? "" : text(row.rationale, "rationale", { max: 4000 });
+    if (row.lesson_ids !== undefined) row.lesson_ids = uuidList(row.lesson_ids, "lesson_ids");
+    if (row.before === row.after) throw bad("insert_proposal: before and after are the same");
+    for (const k of ["before", "after"]) {
+      const m = PROTECTED_TEXT.exec(row[k] as string);
+      if (m) throw bad(`insert_proposal: ${k} mentions "${m[0]}"; playbook proposals may not touch approval, the publish gate, tokens, secrets, passwords, RLS, budgets, credit caps, Magnific generation or security`);
+    }
+    const pending = await run<{ before: string }[]>("insert_proposal.pending", db().from("playbook_proposals")
+      .select("before").eq("status", "pending").eq("file", row.file as string).limit(200));
+    if ((pending ?? []).some((r) => r.before === row.before)) throw new ApiError(409, "insert_proposal: a pending proposal already changes this text");
+    const since = new Date(Date.now() - PROPOSAL_WINDOW_DAYS * 24 * 3600_000).toISOString();
+    const { count, error } = await db().from("playbook_proposals").select("id", { count: "exact", head: true }).gte("created_at", since);
+    if (error) throw dbError("insert_proposal.count", error);
+    if ((count ?? 0) >= PROPOSALS_PER_WINDOW) throw new ApiError(409, `insert_proposal: at most ${PROPOSALS_PER_WINDOW} proposals per weekly retro (${PROPOSAL_WINDOW_DAYS} days)`);
+    return run("insert_proposal", db().from("playbook_proposals").insert(row).select().single());
+  },
+
+  list_proposals(p) {
+    const limit = int(p.limit, "limit", { min: 1, max: 200, dflt: 50 });
+    let q = db().from("playbook_proposals").select("*");
+    const status = inList(p.status, PROPOSAL_STATUSES, "status");
+    if (status) q = q.in("status", status);
+    return run("list_proposals", q.order("created_at", { ascending: false }).limit(limit));
+  },
+
+  /** After the run committed an owner-approved proposal to the repo. Only approved proposals can be marked. */
+  async mark_proposal_applied(p) {
+    const id = uuid(p.id);
+    if (typeof p.applied_commit !== "string" || !/^[0-9a-f]{7,40}$/.test(p.applied_commit)) throw bad("applied_commit must be a git commit sha");
+    const row = await run("mark_proposal_applied", db().from("playbook_proposals")
+      .update({ status: "applied", applied_at: new Date().toISOString(), applied_commit: p.applied_commit })
+      .eq("id", id).eq("status", "approved").select().maybeSingle());
+    if (row) return row;
+    const cur = await run("mark_proposal_applied.check", db().from("playbook_proposals").select("id, status").eq("id", id).maybeSingle());
+    if (!cur) throw new ApiError(404, `proposal ${id} not found`);
+    throw new ApiError(409, `proposal ${id} is ${cur.status}; only an approved proposal can be marked applied`);
+  },
+
+  /** One scorecard per week; every metric is {value: number|null, unit, kind: measured|estimate, note}. */
+  upsert_scorecard(p) {
+    const week = isoDate(p.week_start, "week_start");
+    const metrics = obj(p.metrics, "metrics");
+    const clean: Obj = {};
+    for (const [k, v] of Object.entries(metrics)) {
+      if (!(SCORECARD_METRICS as readonly string[]).includes(k)) throw bad(`metrics.${k} is not a scorecard metric. Allowed: ${SCORECARD_METRICS.join(", ")}`);
+      const m = obj(v, `metrics.${k}`);
+      const extra = Object.keys(m).filter((x) => !["value", "unit", "kind", "note"].includes(x));
+      if (extra.length) throw bad(`metrics.${k}: field(s) not allowed: ${extra.join(", ")}`);
+      if (m.value !== null && (typeof m.value !== "number" || !Number.isFinite(m.value))) throw bad(`metrics.${k}.value must be a number or null`);
+      oneOf(m.kind, ["measured", "estimate"] as const, `metrics.${k}.kind`);
+      clean[k] = { value: m.value, unit: text(m.unit ?? "", `metrics.${k}.unit`, { max: 20 }), kind: m.kind, note: text(m.note ?? "", `metrics.${k}.note`, { max: 500 }) };
+    }
+    return run("upsert_scorecard", db().from("scorecards").upsert({ week_start: week, metrics: clean }, { onConflict: "week_start" }).select().single());
+  },
+
+  /** Read-only: content_history rows (status changes with the body at that moment), oldest first. */
+  list_history(p) {
+    const limit = int(p.limit, "limit", { min: 1, max: 500, dflt: 100 });
+    const cols = p.include_body === false ? "id, content_item_id, version, status, changed_by, created_at" : "*";
+    let q = db().from("content_history").select(cols);
+    if (p.content_item_id !== undefined) q = q.eq("content_item_id", uuid(p.content_item_id, "content_item_id"));
+    if (p.since !== undefined) {
+      if (typeof p.since !== "string" || Number.isNaN(Date.parse(p.since))) throw bad("since must be an ISO date or timestamp");
+      q = q.gte("created_at", p.since);
+    }
+    const status = inList(p.status, ITEM_STATUSES, "status");
+    if (status) q = q.in("status", status);
+    return run("list_history", q.order("created_at", { ascending: true }).limit(limit));
+  },
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1067,7 +1493,7 @@ Deno.serve(async (req: Request) => {
     action = typeof body.action === "string" ? body.action : "-";
     const handler = Object.hasOwn(actions, action) ? actions[action] : undefined;
 
-    const caller = await authenticate(req); // 401 before revealing anything about actions
+    const caller = await identify(req, action); // 401 before revealing anything about actions
     kind = caller.kind;
     if (!handler) throw bad(`unknown action "${action}"`);
     if (caller.kind === "publisher" && !PUBLISHER_ACTIONS.has(action)) throw new ApiError(403, `publisher tokens may not call ${action}`);

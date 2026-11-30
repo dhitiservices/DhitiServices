@@ -337,12 +337,15 @@ export function VideoMeta({ item, baseName }) {
   return (
     <>
       {item.status === "awaiting_voiceover" && <VoiceoverStatus item={item} />}
-      <MetaSection title="Files">
-        <div className="grid grid-cols-2 gap-2">
-          <Button size="sm" icon={Download} disabled={!video} onClick={() => downloadPath(video.storage_path, downloadName(baseName, video, "reel"))}>Reel MP4</Button>
-          <Button size="sm" variant="ghost" icon={Download} disabled={!poster} onClick={() => downloadPath(poster.storage_path, downloadName(baseName, poster, "cover"))}>Cover</Button>
-        </div>
-      </MetaSection>
+      {/* After the owner removed the media there is nothing to download. */}
+      {!item.media_removed_at && (
+        <MetaSection title="Files">
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" icon={Download} disabled={!video} onClick={() => downloadPath(video.storage_path, downloadName(baseName, video, "reel"))}>Reel MP4</Button>
+            <Button size="sm" variant="ghost" icon={Download} disabled={!poster} onClick={() => downloadPath(poster.storage_path, downloadName(baseName, poster, "cover"))}>Cover</Button>
+          </div>
+        </MetaSection>
+      )}
       {auto && <AutoPostNote item={item} post={auto} />}
       <MetaSection title={auto ? "Caption for other sites" : "Caption"}>
         <CaptionBox text={b.caption} />

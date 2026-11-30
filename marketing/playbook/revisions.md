@@ -48,6 +48,25 @@ as failed with the error "item is <status>; not changed" and move on.
   closest compliant thing and explain in the log.
 - All quality rules still apply: run the same lint, checks and visual review as for new items.
 
+### 2b. Record the lesson candidate (every revision the owner asked for)
+
+The owner's feedback is the best signal of what to do better next time. Once the change list is written, ask: does
+this feedback hold beyond this one item? If yes, record it as a lesson candidate (the weekly retro reviews every
+candidate, merges repeats and proposes playbook updates when a pattern holds):
+
+```bash
+source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule "<one general rule, e.g. Carousel hooks name the number, not the topic>" --evidence "<the owner's words, short, and what you changed>" --items "<item id>" --scope writing|seo|video|planning|stock|linkedin|general
+```
+
+- One rule per pattern, written as an instruction for next time. Keep the owner's own words in `--evidence`
+  (translate to English if needed). Never invent a pattern the feedback does not show.
+- Write the same rule word for word as an existing lesson in `ctx.lessons` when it is the same point: the engine
+  merges it (both items count) and raises its confidence.
+- Skip one-off taste notes about a single item ("use another photo of this hotel", "fix the typo in slide 3"). Note
+  in the run log either "Lesson candidate: <rule>" or "No lesson: one-off".
+- A note about a protected rule (approval, publishing, budgets, credits, security) is never a lesson: log it as an
+  owner action instead.
+
 ## 3. Blog revisions
 
 1. Rebuild the draft file from the stored body:

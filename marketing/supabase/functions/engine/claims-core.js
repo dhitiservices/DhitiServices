@@ -17,7 +17,7 @@
 //      Circular or Notification, whatever its kind,
 //   6. carries a stored verdict from the independent fact-checker, bound to the exact claim (claim_hash).
 
-export const CORE_VERSION = '4.1.0';
+export const CORE_VERSION = '4.2.0';
 export const SOURCED_KINDS = ['fact', 'law', 'stat', 'date', 'quote'];
 export const CLAIM_KINDS = [...SOURCED_KINDS, 'dhiti', 'illustrative', 'advice'];
 export const QUOTE_MIN_WORDS = 8;
@@ -1600,6 +1600,21 @@ export function ledgerInput(storedList) {
 }
 
 /**
+ * JSON with object keys sorted recursively (code-unit order), the same for a value before and after a Postgres jsonb
+ * round trip (jsonb reorders keys). Undefined values and functions are dropped like JSON.stringify drops them.
+ */
+export function canonicalJson(v) {
+  if (v === null || typeof v !== 'object') {
+    const s = JSON.stringify(v);
+    return s === undefined ? 'null' : s;
+  }
+  if (typeof v.toJSON === 'function') return canonicalJson(v.toJSON());
+  if (Array.isArray(v)) return `[${v.map((x) => (x === undefined || typeof x === 'function' ? 'null' : canonicalJson(x))).join(',')}]`;
+  const keys = Object.keys(v).filter((k) => v[k] !== undefined && typeof v[k] !== 'function').sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(v[k])}`).join(',')}}`;
+}
+
+/**
  * Re-verifies a blog body on the server and returns { passed, messages, body } where body carries the server's own
  * claims, claims_check and stamp (client-supplied verified flags and stamps are never kept).
  */
@@ -1611,7 +1626,7 @@ export async function serverVerifyBlog(body, { lexer, hash, getSource, now = new
   const r = await verifyLedger(ledgerInput(b.claims), { markdown: b.markdown, frontmatter: b.frontmatter || {}, faq, lexer, getSource, hash, requireFactcheck: true });
   if (!r.passed) return { passed: false, messages: r.messages, warnings: r.warnings };
   const claims = storedClaims(r.claims);
-  const stamp = { passed: true, version: CORE_VERSION, checked_at: now, markdown_sha256: await hash(b.markdown), claims_sha256: await hash(JSON.stringify(claims)) };
+  const stamp = { passed: true, version: CORE_VERSION, checked_at: now, markdown_sha256: await hash(b.markdown), claims_sha256: await hash(canonicalJson(claims)) };
   return { passed: true, messages: [], warnings: r.warnings, body: { ...b, claims, claims_check: { passed: true, stats: r.stats, warnings: r.warnings, checked_at: now, server: stamp } } };
 }
 
@@ -1623,11 +1638,16 @@ export function withoutStamp(body) {
   return { ...body, claims_check: { ...rest, passed: false } };
 }
 
-/** The stamp is valid for this exact fact list (and, unless markdown:false, this exact text). */
+/**
+ * The stamp is valid for this exact fact list (and, unless markdown:false, this exact text). The claims hash is the
+ * canonical (sorted-key) JSON; stamps written before core 4.2.0 hashed JSON.stringify of the claims as stored, which
+ * is still accepted so existing stamps keep working.
+ */
 export async function stampValid(body, hash, { markdown = true } = {}) {
   const s = body?.claims_check?.server;
   if (!s || s.passed !== true || !Array.isArray(body?.claims) || !body.claims.length) return false;
-  if (s.claims_sha256 !== (await hash(JSON.stringify(body.claims)))) return false;
+  if (typeof s.claims_sha256 !== 'string') return false;
+  if (s.claims_sha256 !== (await hash(canonicalJson(body.claims))) && s.claims_sha256 !== (await hash(JSON.stringify(body.claims)))) return false;
   return !markdown || s.markdown_sha256 === (await hash(String(body.markdown ?? '')));
 }
 

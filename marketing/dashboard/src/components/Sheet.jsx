@@ -151,7 +151,7 @@ export function Confirm({ open, onClose, onConfirm, title, description, confirmL
             disabled={busy}
             className={cx(
               "h-9 rounded-xl px-4 text-callout font-semibold text-white transition-opacity disabled:opacity-60",
-              tone === "danger" ? "bg-brand-deep hover:bg-brand" : "bg-gradient-to-b from-[#E30700] to-[#C20600] shadow-glow",
+              tone === "danger" ? "bg-brand-deep hover:bg-[#A80500]" : "bg-gradient-to-b from-[#E30700] to-[#C20600] shadow-glow",
             )}
             onClick={async () => { setBusy(true); try { await onConfirm(); onClose(); } finally { setBusy(false); } }}
           >

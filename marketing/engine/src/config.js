@@ -62,6 +62,49 @@ export const config = Object.freeze({
   publishTimeIST: '10:00',
 });
 
+// ---------- v5: storage lifecycle and learning loop (ARCHITECTURE.md v5 addendum) ----------
+
+/** Supabase free plan storage (1 GB) and the warning levels shown in the dashboard and the weekly run summary. */
+export const STORAGE_LIMIT_BYTES = 1073741824;
+export const STORAGE_WARN_PCT = 70;
+export const STORAGE_ALERT_PCT = 85;
+
+/** 'ok' | 'warn' (>= 70%) | 'alert' (>= 85%). */
+export function storageLevel(pct) {
+  const n = Number(pct);
+  if (!Number.isFinite(n)) return 'unknown';
+  return n >= STORAGE_ALERT_PCT ? 'alert' : n >= STORAGE_WARN_PCT ? 'warn' : 'ok';
+}
+
+/** The only files a playbook proposal may change (v5 D; the database CHECK holds the same list). */
+export const PROPOSAL_FILES = Object.freeze([
+  'playbook/voice.md', 'playbook/seo.md', 'playbook/blog-writing.md', 'playbook/blog-editing.md', 'playbook/planning.md',
+  'playbook/research.md', 'playbook/video.md', 'playbook/stock-selection.md', 'playbook/linkedin.md',
+]);
+
+/** Accepts "voice.md", "playbook/voice.md" or "marketing/playbook/voice.md"; returns the stored form or null. */
+export function proposalFile(name) {
+  const s = String(name ?? '').trim().replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/^marketing\//, '');
+  const full = s.startsWith('playbook/') ? s : `playbook/${s}`;
+  return PROPOSAL_FILES.includes(full) ? full : null;
+}
+
+/**
+ * Protected rules are never proposed: before/after text that mentions any of these is refused (v5 B; the database
+ * CHECK refuses the contract's words, the engine adds the never-fabricate and no-AI-media rules on top).
+ */
+export const PROTECTED_PROPOSAL_RE =
+  /approv|publish[\s_-]*gate|token|secret|password|\brls\b|row[\s_-]*level|budget|credit[\s_-]*cap|magnific[\s\S]{0,60}generat|generat[\s\S]{0,60}magnific|security|fabricat|ai[\s_-]*generated|non-negotiable/i;
+
+/** Returns the protected words found in a text ([] when none). */
+export function protectedWords(text) {
+  const re = new RegExp(PROTECTED_PROPOSAL_RE.source, 'gi');
+  return [...new Set((String(text ?? '').match(re) || []).map((w) => w.toLowerCase()))];
+}
+
+export const LESSON_SCOPES = Object.freeze(['writing', 'seo', 'video', 'planning', 'stock', 'linkedin', 'general']);
+export const MAX_PROPOSALS_PER_RETRO = 3;
+
 /** Returns the env value or throws a clear, actionable error. */
 export function requireEnv(name) {
   const v = str(name);

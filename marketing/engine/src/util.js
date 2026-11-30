@@ -265,3 +265,53 @@ export function errorMessage(err) {
   }
   return parts.join(' <- ').slice(0, 4000);
 }
+
+// ---------- Diffs (v5 retro: what the owner changed before approving) ----------
+
+/**
+ * Line diff of two texts (LCS). Returns { added: [...], removed: [...] } with blank lines ignored and each list cut
+ * to `max` entries (`more_added` / `more_removed` count the rest). Inputs over `maxLines` lines are compared as
+ * sets of lines instead (still exact for whole-line edits).
+ */
+export function lineDiff(before = '', after = '', { max = 40, maxLines = 3000 } = {}) {
+  const a = String(before ?? '').split('\n').map((l) => l.trimEnd()).filter((l) => l.trim());
+  const b = String(after ?? '').split('\n').map((l) => l.trimEnd()).filter((l) => l.trim());
+  let added;
+  let removed;
+  if (a.length > maxLines || b.length > maxLines) {
+    const sa = new Set(a);
+    const sb = new Set(b);
+    removed = a.filter((l) => !sb.has(l));
+    added = b.filter((l) => !sa.has(l));
+  } else {
+    const n = a.length;
+    const m = b.length;
+    const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    added = [];
+    removed = [];
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) {
+        i += 1;
+        j += 1;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) removed.push(a[i++]);
+      else added.push(b[j++]);
+    }
+    while (i < n) removed.push(a[i++]);
+    while (j < m) added.push(b[j++]);
+  }
+  const out = { added: added.slice(0, max), removed: removed.slice(0, max) };
+  if (added.length > max) out.more_added = added.length - max;
+  if (removed.length > max) out.more_removed = removed.length - max;
+  return out;
+}
+
+/** Number of non-overlapping occurrences of `needle` in `hay` (0 for an empty needle). */
+export function countOccurrences(hay = '', needle = '') {
+  if (!needle) return 0;
+  let n = 0;
+  for (let at = hay.indexOf(needle); at !== -1; at = hay.indexOf(needle, at + needle.length)) n += 1;
+  return n;
+}
