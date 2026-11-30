@@ -364,3 +364,70 @@ engine's `sweep` uses it), and session updates are conditional on the status the
 **Owner-facing consequence:** blogs saved before v4.1 (the airline GST sample, v5) have no server stamp. They stay
 visible, but the server refuses new creatives, re-rendered reels and LinkedIn post edits for them until a session
 re-saves the blog through the new pipeline (`playbook/revisions.md` section 3, "Older blogs").
+
+## v5 addendum (owner, 2026-12-01): storage lifecycle + learning loop — binding contract
+
+Owner rules that never change: nothing public without the owner's Approve; never fabricate data (label every number
+`measured` or `estimate`); no paid services or new costs without asking; no secrets/fonts/lead or client data in the repo;
+root `npm run build` and `npm run test:blog` must pass. Supabase free plan: 1 GB storage, 5 GB egress.
+
+### A. Engine bug fix shipped with this release
+`claims-core.js` hashes claims with `canonicalJson()` (recursively sorted keys) in `serverVerifyBlog` and `stampValid`
+(jsonb reorders keys). Bump CORE_VERSION, repin CORE_SHA256 in `functions/engine/index.ts`, redeploy, `install-core`.
+Existing stamps: `stampValid` also accepts the legacy hash of `JSON.stringify(body.claims)` as stored, so nothing breaks.
+
+### B. Schema (migration names start with `v5_`)
+- `content_items.media_removed_at timestamptz null` (owner removed the files; row, caption, published_url, assets.meta.stock stay).
+- `storage_purges` (id uuid pk, created_at, actor text: 'sweep' | 'owner' | 'one_time', content_item_id uuid null,
+  reason text: 'superseded_version' | 'src_after_final' | 'failed_7d' | 'published_cover_copy' | 'owner_remove_media' | 'one_time',
+  paths text[], bytes bigint, run_id uuid null). RLS: team read only; writes only by the engine function (service role).
+- `public.storage_usage()` returns json {used_bytes, limit_bytes: 1073741824, pct, by_prefix:{items_src, items_versions, sources, library, code, other}}
+  computed from storage.objects metadata size (measured). security definer; executable by authenticated (is_team() checked inside) and service role.
+- `content_history` (id, content_item_id, version, status, body jsonb, changed_by text, created_at): trigger on content_items
+  INSERT/UPDATE OF status, body writes a row when status changes, so first-pass approval, revision rounds and owner edits
+  (diff of the last pending_review body vs the approved body) are measurable. Team read only.
+- `lessons` (id, created_at, updated_at, rule text, evidence text, source_item_ids uuid[], confidence numeric 0..1,
+  scope text: 'writing'|'seo'|'video'|'planning'|'stock'|'linkedin'|'general', status: 'active'|'retired', run_id).
+  Team read + update(status only). Engine sessions insert/update.
+- `playbook_proposals` (id, created_at, file text, section text, before text, after text, rationale text,
+  lesson_ids uuid[], status 'pending'|'approved'|'rejected'|'applied', decided_at, decided_by, applied_at, applied_commit).
+  Allowed files ONLY: playbook/voice.md, seo.md, blog-writing.md, blog-editing.md, planning.md, research.md, video.md,
+  stock-selection.md, linkedin.md. A DB CHECK + engine validation refuse anything else and refuse `before`/`after` text that
+  mentions approval, approve, publish gate, token, secret, password, RLS, budget, credit cap, Magnific generation, security.
+  Team may set status approved/rejected only (trigger enforces); engine sessions insert and mark applied.
+- `blog_metrics` (content_item_id, source 'gsc'|'linkedin', window_days 7|30|90, clicks, impressions, ctr, position,
+  reactions, comments, shares, measured_at, unique(content_item_id, source, window_days)). Team read only.
+- `scorecards` (week_start date pk, metrics jsonb, created_at). Each metric = {value, unit, kind: 'measured'|'estimate', note}.
+  Metrics: first_pass_approval_rate, revision_rounds_avg, qa_failures, magnific_credits_per_blog, storage_used_mb,
+  storage_pct, blogs_published, gsc_clicks_30d, gsc_impressions_30d, linkedin_engagement_30d (null until connected).
+
+### C. Storage lifecycle (engine function, action `storage_sweep`)
+Callable by a session token or by pg_cron (daily ~02:10 IST) via pg_net with header `x-cron-secret` (Vault secret
+`engine_cron_secret`). Payload {dry_run?: bool}. Idempotent; each rule deletes only when its condition is true NOW:
+1. superseded_version: for every item, keep files of the current version and the previous one (`items/<id>/v<N>/` and
+   `v<N-1>/`); delete older version folders, but NEVER a path any `assets` row references and never `src/`.
+2. src_after_final: delete `items/<id>/src/` once the item status is approved, published or rejected.
+3. failed_7d: delete all files of items with status failed and updated_at older than 7 days.
+4. published_cover_copy: blog cover storage copies once the blog is published (the site copy lives in src/assets/photos/).
+Never touches sources/, code/, library/. Every deletion is logged in storage_purges with bytes. Returns {deleted:[...], bytes, by_reason, dry_run}.
+`purge_item_media` for the owner: the dashboard calls the engine function with the owner's Supabase JWT (Authorization:
+Bearer) — the function verifies it with auth.getUser + is_team(); action `owner_remove_media {content_item_id, confirm_paths}`:
+lists the item's files, refuses unless confirm_paths equals the current list, deletes them, sets media_removed_at, logs
+reason owner_remove_media. Allowed for approved/published items (the single exception to the approval gate, owner-started only).
+`owner_media_list {content_item_id}` (owner JWT) returns [{path, bytes, signed_download_url}] for the confirm dialog.
+Video encode: final libx264 CRF 23, preset medium, max 1080x1920, -movflags +faststart, AAC 128k.
+Warnings: storage_usage pct >= 70 warn, >= 85 alert (dashboard Overview + weekly run summary).
+
+### D. Learning loop
+- `context` returns `lessons` (active, highest confidence first, max 25) and `approved_proposals` not yet applied.
+- Weekly retro at the end of each weekly run (CLI `retro`): reads content_history diffs, feedback, rejects, blog_metrics,
+  previous lessons; writes/updates lessons (rule, evidence, source items, confidence) and at most 3 playbook_proposals
+  (before/after must match the current file text exactly). The run applies `approved` proposals to the repo files
+  (commit on main through a PR-free direct commit only of marketing/playbook/*.md) and marks them applied.
+- Scorecard: CLI `scorecard --week` computes and upserts `scorecards`; numbers are measured from tables, else labelled estimate.
+- Search Console (read-only) + LinkedIn analytics: edge function `metrics` (dormant until the owner connects access;
+  Google service account JSON in Vault `gsc_service_account`, property sc-domain:dhitiservices.com) fills blog_metrics at 7/30/90 days.
+  No new paid service.
+- Dashboard: Overview shows storage meter + scorecard trend; "Lessons" list; "Playbook updates" with before/after diff and
+  Approve / Reject (plain English); "Remove media" on posted creatives and published blogs (Download first, then confirm
+  dialog with file names + MB; afterwards "Media removed — posted on <date>").
