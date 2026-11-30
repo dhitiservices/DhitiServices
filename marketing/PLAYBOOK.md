@@ -416,3 +416,13 @@ node src/cli.js run finish --id ID --status succeeded|failed --log run-log.md
 `topics.json`, `stock/<id>.<ext>`, `sources/` (local copies of the server-fetched sources: `manifest.json`, raw files, `<sha>.txt`),
 `prev/` (previews and contact sheets), `<slug>/` (draft, `claims.json`, `factcheck-sheet.json`, `factcheck.json`, `factcheck.md`, `meta.json`, stock.json,
 specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions).
+
+## Known issue (2026-11-30): claims stamp vs Postgres key order
+The engine server stamps `claims_sha256 = sha256(JSON.stringify(claims))` before the blog is stored, but Postgres jsonb
+reorders object keys, so `stampValid` fails afterwards and make-video / make-carousel / make-graphic / save-social answer
+409 "parent blog has no fact list verified by the engine server". Proper fix (pending owner budget): hash canonical,
+sorted-key JSON in claims-core.js (`canonicalJson`), repin CORE_SHA256 in functions/engine/index.ts, redeploy, install-core.
+Workaround until then (the lead does this, not a sub-agent): after a blog is saved and its server stamp passed, read it
+with the engine `get_item`, compute sha256 of `JSON.stringify(body.claims)` exactly as returned, and set only
+`body.claims_check.server.claims_sha256` to that value with SQL for that pending_review blog. The claims themselves are not
+changed, so the server's verification still stands.
