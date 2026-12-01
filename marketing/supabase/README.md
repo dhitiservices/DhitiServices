@@ -10,9 +10,10 @@ Contract: `marketing/ARCHITECTURE.md` (v2). Source: `functions/engine/index.ts` 
 - URL: `https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/engine`
 - Deployed with **verify_jwt = false**, because the function does its own authentication.
 - `GET` on the URL returns `{ok:true, data:{service:"dhiti-engine", version, core_sha256}}`. Use it as a health check. It
-  needs no token. Current: version `2.7.0`, claims rules `claims-core.js` 4.2.0
+  needs no token. Current: version `2.8.0`, claims rules `claims-core.js` 4.2.0
   (`core_sha256` `1ea1c138acdaebfccec51e5a8ce292b01b25b0446b03bc380c0a480113b138d4`).
-- Migrations of this folder: `migrations/v5_*.sql` (the v5 storage lifecycle and learning loop, see below). Earlier
+- Migrations of this folder: `migrations/v5_*.sql` (the v5 storage lifecycle and learning loop) and
+  `migrations/v5_1_hardening.sql` (v5.1: applied as migrations `v5_1_hardening` and `v5_1_topics_grant`). Earlier
   migrations live only in the database (`list_migrations`); the LinkedIn ones are in `functions/linkedin/migrations/`.
 
 ## Calling it
@@ -43,16 +44,16 @@ A successful call returns HTTP 200 with `{ "ok": true, "data": ... }`. A failed 
 In Node, use `marketing/engine/src/store.js` rather than calling the function by hand. It adds retries and
 proxy support, and it has a DRY_RUN mirror (see below).
 
-## Who can call (v2.7.0)
+## Who can call (v2.8.0)
 
 The function picks the caller in this order. Each caller gets only its own actions.
 
 | caller | how it proves who it is | actions |
 |---|---|---|
-| session (Claude run) | `x-engine-token` of kind `session` | every action below except the two owner actions |
+| session (Claude run) | `x-engine-token` of kind `session` | every action below except the owner actions |
 | publisher (GitHub) | `x-engine-token` of kind `publisher` | the publisher allowlist (unchanged) |
 | cron (pg_cron) | `x-cron-secret` equal to Vault secret `engine_cron_secret`, checked inside the database by `public.engine_cron_secret_ok()` (the function never reads the secret) | `storage_sweep` only |
-| owner (dashboard) | `Authorization: Bearer <the owner's Supabase access token>` and no engine token. The function checks it with `auth.getUser(jwt)`, then calls `is_team()` as that user, exactly like the `linkedin` function | `owner_media_list`, `owner_remove_media` only |
+| owner (dashboard) | `Authorization: Bearer <the owner's Supabase access token>` and no engine token. The function checks it with `auth.getUser(jwt)`, then calls `is_team()` as that user, exactly like the `linkedin` function | `owner_media_list`, `owner_remove_media`, `owner_save_blog` only |
 
 An engine token can never call the owner actions (403), and the owner's token can never call anything else (403).
 
@@ -110,58 +111,97 @@ the `awaiting_voiceover` item status, the `render_video` job kind, `list_jobs`, 
 
 | action | caller | payload | data |
 |---|---|---|---|
-| `storage_sweep` | session, cron | `{dry_run?: false, run_id?}` (`dry_run` must be a boolean) | `{dry_run, deleted:[{content_item_id, reason, paths, bytes}], files, bytes, mb, by_reason:{reason:{files, bytes, mb}}, kind:"measured", orphan_item_folders, errors, storage, checked_at}` |
+| `storage_sweep` | session, cron | `{dry_run?: false, run_id?}` (`dry_run` must be a boolean; it is forced to `true` while the switch is off) | `{dry_run, live, reason? ("Automatic clean-up is off"), deleted:[{content_item_id, reason, paths, bytes}], files, bytes, mb, by_reason:{reason:{files, bytes, mb}}, kind:"measured", orphan_item_folders, errors, storage, checked_at}` |
 | `storage_usage` | session | `{}` | `{used_bytes, limit_bytes: 1073741824, pct, files, by_prefix:{items_src, items_versions, sources, library, code, other}, kind:"measured", measured_at}` |
 | `owner_media_list` | owner | `{content_item_id}` | `[{path, bytes, signed_download_url}]` (download links last 10 minutes) |
 | `owner_remove_media` | owner | `{content_item_id, confirm_paths}` | `{removed, files, bytes, mb, media_removed_at}` |
-| `insert_lesson` | session | `{rule, evidence?, source_item_ids?, confidence?, scope?, status?, run_id?}` | row |
-| `update_lesson` | session | `{id, patch}` (rule, evidence, source_item_ids, confidence, scope, status) | row |
+| `owner_save_blog` (2.8.0) | owner | `{content_item_id, title, description, markdown, word_count?, expect_updated_at?}` | the item row. Only while the blog is `pending_review` or `changes_requested`; the server re-runs the claims check and stamps the edited body only when it passes (otherwise the stamp is removed and the fact list shows as unchecked) |
+| `insert_lesson` | session | `{rule, evidence?, source_item_ids?, confidence?, scope?, status?, run_id?}` | row, always `status: "candidate"` with `confidence` at most 0.49 |
+| `update_lesson` | session | `{id, patch}` (rule, evidence, source_item_ids, confidence, scope, status `candidate`/`retired`) | row; only a `candidate` (409 for a lesson the owner confirmed or dismissed) |
 | `list_lessons` | session | `{status?, scope?, limit?=100}` | rows (confidence desc) |
 | `insert_proposal` | session | `{file, section?, before, after, rationale?, lesson_ids?}` | row (status `pending`) |
 | `list_proposals` | session | `{status?, limit?=50}` | rows (newest first) |
 | `mark_proposal_applied` | session | `{id, applied_commit}` (git sha) | row (only an `approved` proposal; 409 otherwise) |
 | `upsert_scorecard` | session | `{week_start: "YYYY-MM-DD", metrics}` | row |
 | `list_history` | session | `{content_item_id?, since?, status?, include_body?=true, limit?=100}` | `content_history` rows, oldest first |
+| `list_blog_metrics` (2.8.0) | session | `{source? ("gsc"\|"linkedin", or an array), window_days? (7\|30\|90), content_item_id?, limit?=500}` | `blog_metrics` rows, newest first |
 
-`context` also returns `lessons` (active, highest confidence first, at most 25) and `approved_proposals` (approved,
-not yet applied).
+`context` also returns `lessons` (status `active`: confirmed by the owner, highest confidence first, at most 25; a
+house rule when its confidence is 0.5 or more), `candidate_lessons` (the sessions' own suggestions, never rules, at
+most 25) and `approved_proposals` (approved, not yet applied). `get_settings` / `context.settings` always report
+`stock_only: true` and `no_ai_generation: true`, whatever is stored, and leave out the legacy `image_model` key.
 
-**storage_sweep rules.** Each rule deletes only when its condition is true at that moment. Before deleting an item's
-files the function reads the item and its files again and re-applies the rules. It only looks under `items/`; it
-never touches `sources/`, `code/` or `library/`.
+**One switch (v2.8.0).** Every `storage_sweep` call, from a session token or from the daily job, is a dry run unless
+`settings.data.storage_sweep_live` is `true`. The server enforces it; the answer then says `live: false, reason:
+"Automatic clean-up is off"`. The owner turns it on in the dashboard (Settings, "Automatic clean-up", off by default).
+`dry_run: true` always gives a dry run.
 
-1. `superseded_version`: keep `v<N>` (the current version) and `v<N-1>`; delete older `v<k>/` folders, never a path
-   an `assets` row uses, never `src/`. Items in `generating` are skipped.
-2. `src_after_final`: delete `items/<id>/src/` once the item is approved, published or rejected.
-3. `failed_7d`: delete every file of an item that has been `failed` for more than 7 days.
-4. `published_cover_copy`: delete a published blog's stored files (the site keeps its own cover in
-   `src/assets/photos/`; the publisher skips published blogs).
+**storage_sweep rules** (the DRY_RUN mirror in `engine/src/store.js` has exactly the same). Each rule deletes only when
+its condition is true at that moment. Before deleting an item's files the function reads the item, every row that may
+use them and the files again, and re-applies the rules. It only looks under `items/`; it never touches `sources/`,
+`code/` or `library/`. Always skipped: items in `awaiting_voiceover` or `generating`; any path that a blog body, a
+`social_posts` row or a `library_assets` row mentions; anything under a `sources/` folder inside an item folder.
+
+1. `superseded_version`: keep `v<N>` (the current version) and `v<N-1>`; delete older `v<k>/` files that no
+   `assets` row uses.
+2. `src_after_final`: delete `items/<id>/src/` files no `assets` row uses, once the item is approved, published or
+   rejected.
+3. `failed_7d`: every file of an item that failed more than 7 days ago (`updated_at`) and never reached
+   `pending_review`, `approved` or `published` (no `approved_at`/`published_at`, no such `content_history` row), except
+   a file an asset row of another item (or of an unfinished item) uses.
+4. `published_cover_copy`: only a published blog's cover copies (its `blog_cover` asset paths and `v<n>/cover.*`
+   files); nothing else of the blog, and nothing else is changed (the site keeps its own cover in
+   `src/assets/photos/`).
 
 Every real deletion writes a `storage_purges` row (`actor: "sweep"`, reason, paths, bytes). A dry run deletes and logs
 nothing. Folders whose item row no longer exists are only reported (`orphan_item_folders`).
 
 **Daily job.** pg_cron job `engine-storage-sweep` runs at 20:40 UTC (02:10 IST) and posts `storage_sweep` with the
-cron secret through pg_net. **Safety switch:** it asks for a dry run until the owner turns real deleting on:
-
-```sql
-update public.settings set data = data || '{"storage_sweep_live": true}' where id = 1;
-```
+cron secret through pg_net. It is a dry run while the switch is off (the job also asks for one; the server decides).
 
 Check the last calls with `select id, status_code, content::jsonb->'data'->'by_reason' from net._http_response order by id desc limit 3;`.
 
 **owner_remove_media rules.** Only for an `approved` or `published` item; a blog only once it is `published` (its cover is
-needed to post it); refused while a LinkedIn post that uses the item is `approved` or `publishing`. `confirm_paths`
+needed to post it); refused while any LinkedIn post that uses the item (its `source_item_id`, its blog, or the newest
+item of its format when none is set) is `draft`, `pending_review`, `approved` or `publishing` (only `published`,
+`failed` and `cancelled` are final). The checks are `public.owner_media_busy(id)`. `confirm_paths`
 must equal the item's current file list exactly (409 "The file list changed" otherwise). The files go, the row,
 captions, `published_url`, the assets rows and their stock licence trail stay; `media_removed_at` is set and a
 `storage_purges` row (`actor: "owner"`, reason `owner_remove_media`) is written. This is the only way anything removes
 files of an approved or published item. Error messages of the two owner actions are written for the dashboard, in plain
 English.
 
+**Protected text (v2.8.0).** Proposals (`before`, `after`) and lessons (`rule`, `evidence`) are normalised (NFKC,
+Unicode format characters such as zero-width spaces removed, lowercase) and refused (400; and by the database CHECKs
+through `public.playbook_text_protected()`) when they contain any letter outside ASCII (look-alikes such as Cyrillic
+"а"; symbols like ₹ and dashes are fine) or match this list (the same text in `PROTECTED_TEXT`, in
+`engine/src/config.js` `PROTECTED_PROPOSAL_RE` and in `public.playbook_protected_pattern()`, where the database reads
+`\b` as `\y`):
+
+```
+approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|
+service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|
+text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|
+remove media|sweep|linkedin.?(post|publish)
+```
+
 **Proposal rules.** `file` must be one of `playbook/voice.md, seo.md, blog-writing.md, blog-editing.md, planning.md,
-research.md, video.md, stock-selection.md, linkedin.md`. `before`/`after` may not mention approval/approve, publish
-gate, token, secret, password, RLS / row level, budget, credit cap, Magnific ... generation or security (the same
-regular expression as the database CHECK `public.playbook_text_protected()`). A duplicate pending change of the same
-text is 409, and at most 3 proposals may be created in 6 days (one weekly retro). Only the owner approves or rejects.
+research.md, video.md, stock-selection.md, linkedin.md`. Protected text as above; `after` may not contain an HTML
+comment. **Location guard:** the function reads `marketing/<file>` from `main` of the public repository
+(raw.githubusercontent.com) and refuses (409) unless `before` appears there exactly once, does not overlap an owner
+rule fenced with `<!-- protected -->` ... `<!-- /protected -->` and is not within 3 lines of one; if GitHub cannot be
+read it refuses (503, nothing saved). A duplicate pending change of the same text is 409, and at most 3 proposals may
+be created in 6 days (one weekly retro). Only the owner approves or rejects.
+
+**mark_proposal_applied (v2.8.0)** checks the commit on GitHub (api.github.com, no credentials) and refuses (409)
+unless it has exactly one parent, changes exactly `marketing/<file>` (status modified), the file after the commit is
+the file before it with `before` replaced by `after` and nothing else, the place passes the location guard on the
+parent's file, and the commit is on `main`. It stores the full sha. GitHub unreachable or rate-limited: 503, nothing
+saved.
+
+**Lessons (v2.8.0).** Anything a session writes is a `candidate` with confidence at most 0.49 (an `active` request is
+stored as `candidate`). Only the owner confirms one (dashboard: `active`, the trigger raises its confidence to at least
+0.5, so it becomes a house rule) or dismisses it (`retired`). A session can change only candidates.
 
 **Scorecard metrics:** `first_pass_approval_rate, revision_rounds_avg, qa_failures, magnific_credits_per_blog,
 storage_used_mb, storage_pct, blogs_published, gsc_clicks_30d, gsc_impressions_30d, linkedin_engagement_30d`; each one is
@@ -171,18 +211,27 @@ storage_used_mb, storage_pct, blogs_published, gsc_clicks_30d, gsc_impressions_3
 
 | object | who can do what |
 |---|---|
+| `content_items` (v5.1) | team: UPDATE only `status, feedback, scheduled_for, approved_at, approved_by, published_at, published_url` (column grant). `body`, `title`, claims and stamps, `media_removed_at`, `version` are not writable by the dashboard; blog text edits go through `owner_save_blog` |
 | `content_items.media_removed_at` | set by `owner_remove_media` |
+| `settings` (v5.1) | team: UPDATE `data` only; trigger `settings_guard` keeps `stock_only` and `no_ai_generation` true and requires a boolean `storage_sweep_live` |
+| `topics` (v5.1) | team: UPDATE `status` only |
+| `social_posts.needs_voiceover` (v5.1) | kept by triggers (`social_posts_zz_media_gate`, `content_items_social_voiceover`): true for a video post whose reel has no owner voiceover (`public.reel_has_voiceover()`: the reel left `awaiting_voiceover` and `body.voiceover` records the recording). The gate trigger refuses `approved` / `publishing` while it is true ("Record your voice first") and when the post's item had its media removed |
 | `storage_purges` | team: read. Writes: the engine function only |
 | `content_history` | team: read. Written only by trigger `content_items_history` (after insert, and after an update that changes `status`; it stores the body, version and `changed_by` = the signed-in email, or `engine` for the function). Existing items got one `backfill` row |
-| `lessons` | team: read, and change `status` only (trigger `lessons_guard` + column grant). Engine: insert, update |
+| `lessons` | team: read, and change `status` only: confirm (`active`) or dismiss (`retired`) (trigger `lessons_guard` + column grant). Engine: insert and update candidates only (the trigger forces `candidate` and confidence at most 0.49). CHECK `lessons_protected` on rule and evidence |
 | `playbook_proposals` | team: read, and `pending` to `approved`/`rejected` only (trigger `playbook_proposals_guard` sets `decided_at`/`decided_by`). Engine: insert as `pending`, and `approved` to `applied` only; it can never approve. CHECKs: allowed files, protected words, `before <> after` |
-| `blog_metrics`, `scorecards` | team: read. Writes: service role only |
+| `blog_metrics`, `scorecards` | team: read. Writes: service role only (`blog_metrics.kind` is `measured` for the `metrics` function) |
+| `owner_media_busy(uuid)`, `metrics_gsc_secret()` | service role only |
 | `storage_usage()` | team (`is_team()` checked inside), service role, direct database sessions |
 | `engine_storage_list(prefix)` | service role only; prefix `items/` or `items/<uuid>/` |
 | `engine_cron_secret_ok(text)` | service role only |
 
 `anon` has nothing on any of these. Tested in rolled-back transactions with a stranger JWT, the owner's JWT, `anon`
-and `service_role` (39 checks, all as expected).
+and `service_role` (39 checks, all as expected). v5.1 (2026-12-01): 37 more rolled-back checks (column grants, settings
+guard, lessons candidate/confirm, protected-text CHECKs, needs_voiceover gate incl. the approved-to-publishing path,
+owner_media_busy) and 57 live API checks against engine 2.8.0 with a temporary session token (attack strings in
+Cyrillic, zero-width, full-width, combining marks and the review's rewordings; forced dry sweep from a session and from
+pg_net; GitHub-checked proposals and commits), all as expected; every test row was removed.
 
 ### Whitelisted fields
 
@@ -243,10 +292,22 @@ For tests, insert a job through the Supabase connector:
   has been deleted, to clean up orphaned files.
 - SQL cannot delete from `storage.objects`, because Supabase blocks it. Use this action instead.
 
+## The `metrics` function (dormant, v5.1 D8)
+
+`functions/metrics/index.ts`, deployed with **verify_jwt = true**, no cron. Only the service role or a signed-in team
+member may call it. Until the owner stores the Google service-account JSON key in Vault as `gsc_service_account`
+(and adds that service account as a read-only user of the Search Console property `sc-domain:dhitiservices.com`), every
+call answers `{connected: false}` and changes nothing. Connected, `POST {"action":"refresh"}` reads the Search
+Console API (free) for the last 7, 30 and 90 days (ending 3 days ago, when the numbers are final) and upserts one
+`blog_metrics` row per published blog and window (`source: "gsc"`, `kind: "measured"`, clicks, impressions, ctr,
+impression-weighted position; a blog with no row in Search Console gets measured zeros). `POST {"action":"status"}`
+answers `{connected}`. The key never leaves the function and is never logged.
+
 ## Deploying
 
 Option 1: use the Supabase connector (`deploy_edge_function`). Set name `engine`, entrypoint `index.ts`,
-`verify_jwt: false`, and pass the content of `functions/engine/index.ts`.
+`verify_jwt: false`, and pass the content of `functions/engine/index.ts` (and `claims-core.js`). `metrics`:
+entrypoint `index.ts`, `verify_jwt: true`. `linkedin`: all four files, `verify_jwt: false`.
 
 Option 2: use the Supabase CLI, from `marketing/`:
 

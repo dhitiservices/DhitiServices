@@ -39,12 +39,23 @@
 //     Learning loop: context returns lessons and approved_proposals; session actions insert_lesson, update_lesson,
 //     list_lessons, insert_proposal, list_proposals, mark_proposal_applied, upsert_scorecard, list_history,
 //     storage_usage.
+//   - v2.8.0 (v5.1, independent review): lessons a session writes are candidates (confidence at most 0.49); only the
+//     owner confirms them. Protected text (proposals and lessons) is normalised (NFKC, no format characters,
+//     lowercase), refuses non-ASCII letters and matches the wider D2 list; insert_proposal also checks the place in
+//     the current file on GitHub main (exactly once, clear of <!-- protected --> fences, fail closed);
+//     mark_proposal_applied verifies the commit on GitHub (one parent, only the proposal's file, exactly the approved
+//     replacement, on main). storage_sweep is a dry run unless settings.storage_sweep_live is true (one switch for
+//     every caller) and its rules skip anything a blog body, a social post, an unfinished item's asset row or the
+//     library uses, sources/ copies and items waiting for a voiceover; published_cover_copy removes only cover copies.
+//     owner_remove_media refuses while a LinkedIn post still uses the item (owner_media_busy). owner_save_blog: the
+//     owner's blog text edits (the dashboard may no longer write content_items.body). list_blog_metrics (read only).
+//     Removed media is never posted; video posts wait for the voiceover (DB trigger, needs_voiceover).
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { marked } from "npm:marked@15.0.12";
 import { getDocumentProxy } from "npm:unpdf@1.9.1";
 
-const VERSION = "2.7.0";
+const VERSION = "2.8.0";
 /**
  * The claims rules (marketing/engine/src/claims-core.js; supabase/functions/engine/claims-core.js is the same file).
  * The function runs exactly this version: it loads the module from storage (code/, which only this function
@@ -302,6 +313,13 @@ function socialTextChecks(row: Obj) {
   }
 }
 
+/** A LinkedIn post may never use an item whose media the owner removed (v5.1 D5). */
+async function assertMediaKept(itemId: string | null) {
+  if (!itemId) return;
+  const row = await run("social.media", db().from("content_items").select("id, media_removed_at").eq("id", itemId).maybeSingle());
+  if (row?.media_removed_at) throw fail409(`the media of item ${itemId} was removed by the owner, so a LinkedIn post cannot use it`);
+}
+
 /** Newest child of a blog with this type, in any status (LINKEDIN.md 2.5), or null. */
 async function newestChild(blogId: string, type: string): Promise<string | null> {
   const row = await run("social.source", db().from("content_items").select("id").eq("parent_id", blogId).eq("type", type)
@@ -511,7 +529,7 @@ async function authenticate(req: Request): Promise<Caller> {
 
 /** Actions each non-token caller may use (everything else needs an engine token). */
 const CRON_ACTIONS = new Set(["storage_sweep"]);
-const OWNER_ACTIONS = new Set(["owner_media_list", "owner_remove_media"]);
+const OWNER_ACTIONS = new Set(["owner_media_list", "owner_remove_media", "owner_save_blog"]);
 const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 /**
@@ -630,61 +648,211 @@ async function removePaths(paths: string[]): Promise<{ deleted: string[]; error:
 
 const SWEEP_REASONS = ["superseded_version", "src_after_final", "failed_7d", "published_cover_copy"] as const;
 type SweepReason = typeof SWEEP_REASONS[number];
-const FINAL_STATUSES = ["approved", "published", "rejected"];
 const FAILED_KEEP_MS = 7 * 24 * 3600_000;
-interface SweepItem { id: string; type: string; status: string; version: number; updated_at: string }
+/** Items whose asset rows still matter for other items' files (an unfinished item may still need them). */
+const SWEEP_FINISHED = ["approved", "published", "rejected", "failed"];
+interface SweepItem { id: string; type: string; status: string; version: number; updated_at: string; approved_at: string | null; published_at: string | null }
 interface SweepGroup { content_item_id: string; reason: SweepReason; paths: string[]; bytes: number }
+interface SweepCtx {
+  mentioned: Set<string>; // paths a blog body, a social post or a library row mentions
+  assetRefs: Map<string, Set<string>>; // path -> ids of the items whose asset rows use it
+  coverAssets: Set<string>; // `${item id}|${path}` of blog_cover asset rows
+  itemStatus: Map<string, string>;
+  reached: Set<string>; // items that ever were pending_review, approved or published (content_history)
+}
+const ITEM_SWEEP_COLS = "id, type, status, version, updated_at, approved_at, published_at";
+const ITEM_PATH = /items\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^"\s\\]+/gi;
+
+/** Everything the sweep rules look at besides the files (read fresh before every decision). */
+async function sweepContext(): Promise<SweepCtx> {
+  const [items, blogs, posts, library, assets, history] = await Promise.all([
+    allRows<{ id: string; status: string }>("sweep.items", () => db().from("content_items").select("id, status").order("id")),
+    allRows<{ body: unknown }>("sweep.blogs", () => db().from("content_items").select("id, body").eq("type", "blog").order("id")),
+    allRows<Obj>("sweep.social", () => db().from("social_posts").select("*").order("id")),
+    allRows<Obj>("sweep.library", () => db().from("library_assets").select("id, storage_path").order("id")),
+    allRows<{ storage_path: string; content_item_id: string; kind: string }>("sweep.assets", () => db().from("assets").select("id, storage_path, content_item_id, kind").order("id")),
+    allRows<{ content_item_id: string }>("sweep.history", () => db().from("content_history").select("id, content_item_id")
+      .in("status", ["pending_review", "approved", "published"]).order("id")),
+  ]);
+  const mentioned = new Set<string>();
+  const mention = (v: unknown) => {
+    for (const m of JSON.stringify(v ?? null).match(ITEM_PATH) ?? []) mentioned.add(m.replace(/^items\/([^/]+)/, (_x, id) => `items/${id.toLowerCase()}`));
+  };
+  for (const b of blogs) mention(b.body);
+  for (const sp of posts) mention(sp);
+  for (const l of library) mention(l);
+  const assetRefs = new Map<string, Set<string>>();
+  const coverAssets = new Set<string>();
+  for (const a of assets) {
+    if (!assetRefs.has(a.storage_path)) assetRefs.set(a.storage_path, new Set());
+    assetRefs.get(a.storage_path)!.add(a.content_item_id);
+    if (a.kind === "blog_cover") coverAssets.add(`${a.content_item_id}|${a.storage_path}`);
+  }
+  return {
+    mentioned, assetRefs, coverAssets,
+    itemStatus: new Map(items.map((i) => [i.id, i.status])),
+    reached: new Set(history.map((h) => h.content_item_id)),
+  };
+}
 
 /**
- * The storage_sweep rules (ARCHITECTURE.md v5 C) for one item, evaluated NOW. `files` are the item's files,
- * `referenced` the storage paths its assets rows use. Never looks outside items/<id>/.
+ * The storage_sweep rules (ARCHITECTURE.md v5 C, hardened in v5.1 D4; engine/src/store.js has the same rules for
+ * DRY_RUN) for one item's files, evaluated NOW. Never looks outside items/<id>/. Skipped always: items being made or
+ * waiting for the owner's voiceover, any path a blog body / social post / library row mentions, anything under a
+ * sources/ folder. Then, per file:
+ *   failed_7d            item failed more than 7 days ago, never reached pending_review / approved / published, and
+ *                        no other row (or unfinished item) uses the file;
+ *   published_cover_copy a published blog's cover copies only (its blog_cover asset paths and v<n>/cover.* files);
+ *                        nothing else of a published blog is touched;
+ *   src_after_final      items/<id>/src/ once the item is approved, published or rejected, unless an asset row uses it;
+ *   superseded_version   version folders older than v<N-1>, unless an asset row uses the file.
  */
-function sweepRules(item: SweepItem, files: StoredFile[], referenced: Set<string>, now: number): SweepGroup[] {
-  const groups: SweepGroup[] = [];
-  const add = (reason: SweepReason, list: StoredFile[]) => {
-    if (list.length) groups.push({ content_item_id: item.id, reason, paths: list.map((f) => f.name), bytes: list.reduce((a, f) => a + f.bytes, 0) });
+function sweepRules(item: SweepItem, files: StoredFile[], ctx: SweepCtx, now: number): SweepGroup[] {
+  const groups = new Map<SweepReason, SweepGroup>();
+  const add = (reason: SweepReason, f: StoredFile) => {
+    if (!groups.has(reason)) groups.set(reason, { content_item_id: item.id, reason, paths: [], bytes: 0 });
+    const g = groups.get(reason)!;
+    g.paths.push(f.name);
+    g.bytes += f.bytes;
   };
-  const sub = (f: StoredFile) => f.name.split("/")[2] ?? "";
-  // 3. failed_7d: every file of an item that failed more than 7 days ago.
-  if (item.status === "failed") {
-    if (now - Date.parse(item.updated_at) > FAILED_KEEP_MS) add("failed_7d", files);
-    return groups;
+  if (["awaiting_voiceover", "generating"].includes(item.status)) return [];
+  const usedByAnyAsset = (path: string) => ctx.assetRefs.has(path);
+  const usedByOtherRow = (path: string) => [...(ctx.assetRefs.get(path) ?? [])]
+    .some((id) => id !== item.id || !SWEEP_FINISHED.includes(ctx.itemStatus.get(id) ?? ""));
+  for (const f of files) {
+    const parts = f.name.split("/");
+    if ((parts[1] ?? "").toLowerCase() !== item.id) continue;
+    if (ctx.mentioned.has(f.name) || parts.includes("sources")) continue;
+    if (item.status === "failed") {
+      const neverReviewed = !item.approved_at && !item.published_at && !ctx.reached.has(item.id);
+      if (neverReviewed && now - Date.parse(item.updated_at) > FAILED_KEEP_MS && !usedByOtherRow(f.name)) add("failed_7d", f);
+      continue;
+    }
+    if (item.type === "blog" && item.status === "published") {
+      const coverAsset = ctx.coverAssets.has(`${item.id}|${f.name}`);
+      const coverFile = /^v\d+$/.test(parts[2] ?? "") && parts.length === 4 && /^cover\.[a-z0-9]+$/i.test(parts[3]);
+      if ((coverAsset || coverFile) && !usedByOtherRow(f.name)) add("published_cover_copy", f);
+      continue;
+    }
+    if (parts[2] === "src") {
+      if (["approved", "published", "rejected"].includes(item.status) && !usedByAnyAsset(f.name)) add("src_after_final", f);
+      continue;
+    }
+    const m = /^v(\d+)$/.exec(parts[2] ?? "");
+    if (m && Number(m[1]) < Number(item.version ?? 1) - 1 && !usedByAnyAsset(f.name)) add("superseded_version", f);
   }
-  // 4. published_cover_copy: a published blog's stored cover copies (the site keeps its own copy in src/assets/photos/).
-  if (item.type === "blog" && item.status === "published") {
-    add("published_cover_copy", files);
-    return groups;
-  }
-  // 2. src_after_final: the stored source clips once the item is approved, published or rejected.
-  if (FINAL_STATUSES.includes(item.status)) add("src_after_final", files.filter((f) => sub(f) === "src" && !referenced.has(f.name)));
-  // 1. superseded_version: keep v<N> and v<N-1>; older version folders go, except any path an assets row uses.
-  //    Items being made right now are left alone.
-  if (item.status !== "generating" && Number.isInteger(item.version)) {
-    add("superseded_version", files.filter((f) => {
-      const m = /^v(\d+)$/.exec(sub(f));
-      return !!m && Number(m[1]) < item.version - 1 && !referenced.has(f.name);
-    }));
-  }
-  return groups;
+  return [...groups.values()];
 }
-
-async function referencedPaths(ids?: string[]): Promise<Set<string>> {
-  const rows = await allRows<{ storage_path: string }>("sweep.assets", () => {
-    const q = db().from("assets").select("storage_path").order("id");
-    return ids ? q.in("content_item_id", ids) : q;
-  });
-  return new Set(rows.map((r) => r.storage_path));
-}
-
-const ITEM_SWEEP_COLS = "id, type, status, version, updated_at";
 
 const PROPOSAL_FILES = [
   "playbook/voice.md", "playbook/seo.md", "playbook/blog-writing.md", "playbook/blog-editing.md", "playbook/planning.md",
   "playbook/research.md", "playbook/video.md", "playbook/stock-selection.md", "playbook/linkedin.md",
 ] as const;
-/** Same words as public.playbook_text_protected(): proposals may never touch these subjects (owner rule). */
-const PROTECTED_TEXT = /approv|publish[\s_-]*gate|token|secret|password|\brls\b|row[\s_-]*level|budget|credit[\s_-]*cap|magnific[\s\S]{0,60}generat|generat[\s\S]{0,60}magnific|security/i;
+/**
+ * Protected subjects (owner rules, v5.1 D2). The same list as PROTECTED_PROPOSAL_RE in engine/src/config.js and
+ * public.playbook_protected_pattern() (the database spells \b as \y). Proposals (before/after) and lessons
+ * (rule/evidence) may never mention them. Text is normalised first: NFKC, Unicode format characters removed, lowercase.
+ */
+const PROTECTED_TEXT = /approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|remove media|sweep|linkedin.?(post|publish)/i;
+const protectedNormalise = (t: string) => t.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase();
+/** Why a text may not be proposed or learned ([] when fine): protected words, plus look-alike (non-ASCII) letters. */
+function protectedProblems(raw: unknown): string[] {
+  const t = typeof raw === "string" ? raw : "";
+  const n = protectedNormalise(t);
+  const re = new RegExp(PROTECTED_TEXT.source, "gi");
+  // Also with every run of whitespace as one space, so a line break cannot split a phrase like "go live".
+  const hits = [...(n.match(re) ?? []), ...(n.replace(/\s+/g, " ").match(re) ?? [])].map((w) => `"${w.toLowerCase()}"`);
+  for (const c of new Set(t.normalize("NFKC").match(/[^\x00-\x7F]/gu) ?? [])) {
+    if (/[\p{L}\p{M}]/u.test(c)) hits.push(`the non-ASCII letter "${c}" (U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")})`);
+  }
+  return [...new Set(hits)];
+}
+const PROTECTED_SUBJECTS = "approval, publishing, the owner's review, security, tokens, keys, secrets, passwords, credentials, " +
+  "budgets, credits, costs, AI generation, fabrication, deleting media or the non-negotiable rules";
+
+/** Owner rules in the playbook files are fenced: <!-- protected --> ... <!-- /protected --> (v5.1 D2). */
+const FENCE_OPEN = /<!--\s*protected\s*-->/i;
+const FENCE_CLOSE = /<!--\s*\/\s*protected\s*-->/i;
+const FENCE_MARGIN_LINES = 3;
+function protectedFences(text: string): { from: number; to: number }[] {
+  const lines = text.split("\n");
+  const out: { from: number; to: number }[] = [];
+  let open: number | null = null;
+  lines.forEach((line, i) => {
+    if (open === null && FENCE_OPEN.test(line)) open = i;
+    if (open !== null && FENCE_CLOSE.test(line)) {
+      out.push({ from: open, to: i });
+      open = null;
+    }
+  });
+  if (open !== null) out.push({ from: open, to: lines.length - 1 });
+  return out;
+}
+/**
+ * Location guard (same rule as config.proposalLocationProblem in the engine CLI): `before` appears exactly once in
+ * the current file, does not overlap a protected fence (or contain a marker) and is not within 3 lines of one.
+ */
+function proposalLocationProblem(fileText: string | null, before: string): string | null {
+  if (typeof fileText !== "string") return "the current playbook file could not be read, so the change cannot be checked";
+  if (!before) return "before is empty";
+  if (/<!--\s*\/?\s*protected\s*-->/i.test(before)) return "it changes a protected-rule marker";
+  let n = 0;
+  let at = -1;
+  for (let i = fileText.indexOf(before); i !== -1; i = fileText.indexOf(before, i + 1)) {
+    n += 1;
+    if (at === -1) at = i;
+    if (n > 1) break;
+  }
+  if (n !== 1) return n === 0 ? "the text it changes is not in the current file" : "the text it changes appears more than once, so the place is not clear";
+  const startLine = fileText.slice(0, at).split("\n").length - 1;
+  const endLine = startLine + before.split("\n").length - 1;
+  for (const f of protectedFences(fileText)) {
+    if (endLine >= f.from - FENCE_MARGIN_LINES && startLine <= f.to + FENCE_MARGIN_LINES) {
+      return endLine >= f.from && startLine <= f.to
+        ? `it changes an owner rule (protected lines ${f.from + 1} to ${f.to + 1})`
+        : `it is within ${FENCE_MARGIN_LINES} lines of an owner rule (protected lines ${f.from + 1} to ${f.to + 1})`;
+    }
+  }
+  return null;
+}
+
+// The repository the playbook lives in (public). Read without credentials; any failure refuses (fail closed).
+const GH_REPO = "dhitiservices/DhitiServices";
+const GH_BRANCH = "main";
+async function ghGet(url: string, accept = "application/vnd.github+json"): Promise<{ status: number; text: string }> {
+  try {
+    const r = await fetch(url, {
+      headers: { accept, "user-agent": `dhiti-engine-fn/${VERSION}`, "x-github-api-version": "2022-11-28" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(20_000),
+    });
+    return { status: r.status, text: await r.text() };
+  } catch (e) {
+    throw new ApiError(503, `GitHub could not be reached (${e instanceof Error ? e.message : String(e)}); nothing was saved, try again later`);
+  }
+}
+/** marketing/<file> at a ref (branch or commit) of the public repo, or null when it does not exist there. */
+async function ghFile(ref: string, file: string): Promise<string | null> {
+  const r = await ghGet(`https://raw.githubusercontent.com/${GH_REPO}/${encodeURIComponent(ref)}/marketing/${file}`, "text/plain");
+  if (r.status === 404) return null;
+  if (r.status !== 200) throw new ApiError(503, `GitHub answered HTTP ${r.status} for marketing/${file}; nothing was saved, try again later`);
+  return r.text;
+}
+async function ghApi(path: string): Promise<Obj | null> {
+  const r = await ghGet(`https://api.github.com/repos/${GH_REPO}/${path}`);
+  if (r.status === 404 || r.status === 422) return null;
+  if (r.status !== 200) throw new ApiError(503, `the GitHub API answered HTTP ${r.status}${r.status === 403 || r.status === 429 ? " (rate limit)" : ""}; nothing was saved, try again later`);
+  try {
+    return JSON.parse(r.text) as Obj;
+  } catch {
+    throw new ApiError(503, "the GitHub API sent an unreadable answer; nothing was saved, try again later");
+  }
+}
+
 const LESSON_SCOPES = ["writing", "seo", "video", "planning", "stock", "linkedin", "general"] as const;
+const LESSON_STATUSES = ["candidate", "active", "retired"] as const;
+/** A lesson a session writes is a suggestion: below the house-rule level until the owner confirms it (v5.1 D1). */
+const CANDIDATE_MAX_CONFIDENCE = 0.49;
 const LESSON_FIELDS = ["rule", "evidence", "source_item_ids", "confidence", "scope", "status", "run_id"];
 const LESSON_PATCH = ["rule", "evidence", "source_item_ids", "confidence", "scope", "status"];
 const PROPOSAL_FIELDS = ["file", "section", "before", "after", "rationale", "lesson_ids"];
@@ -705,17 +873,28 @@ function uuidList(v: unknown, name: string, max = 50): string[] {
   if (!Array.isArray(v) || v.length > max) throw bad(`${name} must be an array of at most ${max} uuids`);
   return [...new Set(v.map((x, i) => uuid(x, `${name}[${i}]`)))];
 }
-function lessonRow(input: Obj, fields: readonly string[], label: string): Obj {
+/**
+ * A lesson as a session may write it (v5.1 D1): always a candidate (an 'active' request is stored as 'candidate';
+ * only the owner confirms), confidence at most 0.49, and rule / evidence clear of the protected subjects.
+ */
+function lessonRow(input: Obj, fields: readonly string[], label: string, insert: boolean): Obj {
   const row = pick(input, fields, label);
   if (row.rule !== undefined) row.rule = text(row.rule, "rule", { min: 1, max: 1000 }).trim();
   if (row.evidence !== undefined) row.evidence = text(row.evidence, "evidence", { max: 4000 });
+  const hits = [...protectedProblems(row.rule), ...protectedProblems(row.evidence)];
+  if (hits.length) throw bad(`${label}: protected rule: a lesson may not mention ${[...new Set(hits)].join(", ")}. Lessons never touch ${PROTECTED_SUBJECTS} (owner-only rules)`);
   if (row.source_item_ids !== undefined) row.source_item_ids = uuidList(row.source_item_ids, "source_item_ids");
   if (row.confidence !== undefined) {
     const c = Number(row.confidence);
     if (typeof row.confidence !== "number" || !Number.isFinite(c) || c < 0 || c > 1) throw bad("confidence must be a number from 0 to 1");
+    row.confidence = Math.min(CANDIDATE_MAX_CONFIDENCE, Math.round(c * 100) / 100);
   }
   if (row.scope !== undefined) oneOf(row.scope, LESSON_SCOPES, "scope");
-  if (row.status !== undefined) oneOf(row.status, ["active", "retired"] as const, "status");
+  if (row.status !== undefined) {
+    oneOf(row.status, LESSON_STATUSES, "status");
+    if (row.status === "active") row.status = "candidate"; // only the owner confirms a lesson
+    if (insert && row.status === "retired") throw bad(`${label}: a new lesson cannot be retired`);
+  }
   if (row.run_id !== undefined) row.run_id = optUuid(row.run_id, "run_id");
   return row;
 }
@@ -732,9 +911,19 @@ function isoDate(v: unknown, name: string): string {
 
 type Handler = (p: Obj, caller: Caller) => Promise<unknown>;
 
-async function getSettings(): Promise<Obj> {
+/** Owner-only safety keys: whatever the stored settings say, the engine always sees these (v5.1 D6). */
+const PROTECTED_SETTINGS = { stock_only: true, no_ai_generation: true } as const;
+/** Stored keys the engine ignores (a legacy image-model setting; nothing is ever generated). */
+const IGNORED_SETTINGS = ["image_model"];
+
+async function rawSettings(): Promise<Obj> {
   const row = await run("get_settings", db().from("settings").select("data").eq("id", 1).maybeSingle());
-  return (row?.data as Obj) ?? {};
+  return isObj(row?.data) ? row!.data as Obj : {};
+}
+async function getSettings(): Promise<Obj> {
+  const data = { ...(await rawSettings()) };
+  for (const k of IGNORED_SETTINGS) delete data[k];
+  return { ...data, ...PROTECTED_SETTINGS };
 }
 
 /**
@@ -753,7 +942,7 @@ const actions: Record<string, Handler> = {
   async context(p) {
     const weeks = int(p.weeks, "weeks", { min: 1, max: 104, dflt: 8 });
     const since = addDays(weekStartIST(), -7 * weeks);
-    const [settings, recent, jobs, revisions, lessons, approvedProposals] = await Promise.all([
+    const [settings, recent, jobs, revisions, lessons, candidates, approvedProposals] = await Promise.all([
       getSettings(),
       run("context.topics", db().from("topics")
         .select("id, title, primary_keyword, secondary_keywords, category, week_start, planned_publish_date, status")
@@ -762,14 +951,18 @@ const actions: Record<string, Handler> = {
       run("context.revisions", db().from("content_items").select("*, assets(*)").eq("status", "changes_requested")
         .order("updated_at", { ascending: true }).limit(50)),
       // v5 learning loop: what earlier weeks taught us, and owner-approved playbook edits still to apply.
-      run("context.lessons", db().from("lessons").select("id, rule, evidence, source_item_ids, confidence, scope, created_at, updated_at")
+      // v5.1 D1: `lessons` are owner-confirmed (status active; house rules at confidence 0.5+); `candidate_lessons`
+      // are the sessions' own suggestions (never rules).
+      run("context.lessons", db().from("lessons").select("id, rule, evidence, source_item_ids, confidence, scope, status, created_at, updated_at")
         .eq("status", "active").order("confidence", { ascending: false }).order("updated_at", { ascending: false }).limit(25)),
+      run("context.candidates", db().from("lessons").select("id, rule, evidence, source_item_ids, confidence, scope, status, created_at, updated_at")
+        .eq("status", "candidate").order("confidence", { ascending: false }).order("updated_at", { ascending: false }).limit(25)),
       run("context.proposals", db().from("playbook_proposals").select("*").eq("status", "approved").is("applied_at", null)
         .order("decided_at", { ascending: true }).limit(20)),
     ]);
     return {
       settings, recent_topics: recent, pending_jobs: jobs, revisions: (revisions ?? []).map(sortAssets), since, week_start: weekStartIST(),
-      lessons: lessons ?? [], approved_proposals: approvedProposals ?? [],
+      lessons: lessons ?? [], candidate_lessons: candidates ?? [], approved_proposals: approvedProposals ?? [],
     };
   },
 
@@ -1175,6 +1368,7 @@ const actions: Record<string, Handler> = {
       throw new ApiError(409, `source_item_id ${row.source_item_id} is not the newest ${row.format} of this blog (${derived ?? "none"})`);
     }
     row.source_item_id = derived;
+    await assertMediaKept(derived);
     await gateSocial(row);
     row.platform = "linkedin"; // created_by keeps its default 'engine'
     // One active row per blog: the partial unique index answers 23505 -> 409.
@@ -1186,7 +1380,7 @@ const actions: Record<string, Handler> = {
     const id = uuid(p.id);
     const patch = nonEmpty(pick(obj(p.patch, "patch"), SOCIAL_PATCH_FIELDS, "update_social_post"), "update_social_post");
     socialTextChecks(patch);
-    const cur = await single("update_social_post.get", db().from("social_posts").select("id, status, format, blog_item_id, post_urn, caption, first_comment, recommendation_reason").eq("id", id).maybeSingle(), `social post ${id} not found`);
+    const cur = await single("update_social_post.get", db().from("social_posts").select("id, status, format, blog_item_id, source_item_id, post_urn, caption, first_comment, recommendation_reason").eq("id", id).maybeSingle(), `social post ${id} not found`);
     if (SOCIAL_LOCKED.includes(cur.status)) throw new ApiError(409, `social post ${id} is ${cur.status}; a session can no longer change it`);
     if (cur.post_urn) throw new ApiError(409, `social post ${id} is already on LinkedIn; a session can no longer change it`);
     if (patch.status !== undefined) {
@@ -1198,6 +1392,7 @@ const actions: Record<string, Handler> = {
     if (patch.format !== undefined && patch.format !== cur.format) {
       Object.assign(patch, { source_item_id: await newestChild(cur.blog_item_id, patch.format as string), media_urn: null, media_status: null });
     }
+    if (patch.format !== undefined || patch.status !== undefined) await assertMediaKept((patch.source_item_id ?? cur.source_item_id) as string | null);
     if (patch.caption !== undefined || patch.first_comment !== undefined || patch.recommendation_reason !== undefined || patch.status !== undefined) {
       await gateSocial({ ...cur, ...patch });
     }
@@ -1244,14 +1439,17 @@ const actions: Record<string, Handler> = {
   // ---- v5 storage lifecycle ----
 
   /**
-   * Deletes stored files nobody needs any more (ARCHITECTURE.md v5 C). Session token or pg_cron. Each rule is
-   * re-checked against the item as it is right before its files go; never touches sources/, code/ or library/.
-   * dry_run: true deletes nothing and logs nothing, and returns exactly what would go.
+   * Deletes stored files nobody needs any more (ARCHITECTURE.md v5 C, v5.1 D4). Session token or pg_cron. ONE switch
+   * for every caller: it is a dry run unless settings.data.storage_sweep_live is true (the owner turns "Automatic
+   * clean-up" on in the dashboard); a forced dry run answers live:false with the reason. Each item is re-checked
+   * against the state right before its files go; never touches sources/, code/ or library/; every deletion is logged
+   * in storage_purges. A dry run deletes and logs nothing and returns exactly what would go.
    */
   async storage_sweep(p, caller) {
     if (caller.kind !== "session" && caller.kind !== "cron") throw new ApiError(403, "only session tokens or the scheduled job may call storage_sweep");
     if (p.dry_run !== undefined && typeof p.dry_run !== "boolean") throw bad("dry_run must be true or false");
-    const dryRun = p.dry_run === true;
+    const live = (await rawSettings()).storage_sweep_live === true;
+    const dryRun = !live || p.dry_run === true;
     const runId = caller.kind === "session" && p.run_id !== undefined && p.run_id !== null ? uuid(p.run_id, "run_id") : null;
     const now = Date.now();
     const files = await listItemFiles("items/");
@@ -1267,9 +1465,9 @@ const actions: Record<string, Handler> = {
     for (let i = 0; i < ids.length; i += 200) {
       items.push(...(await run<SweepItem[]>("sweep.items", db().from("content_items").select(ITEM_SWEEP_COLS).in("id", ids.slice(i, i + 200)))) ?? []);
     }
-    const referenced = await referencedPaths();
+    const ctx = await sweepContext();
     const planned: SweepGroup[] = [];
-    for (const item of items) planned.push(...sweepRules(item, byItem.get(item.id) ?? [], referenced, now));
+    for (const item of items) planned.push(...sweepRules(item, byItem.get(item.id) ?? [], ctx, now));
     const orphans = ids.filter((id) => !items.some((it) => it.id === id));
 
     const done: SweepGroup[] = [];
@@ -1277,12 +1475,12 @@ const actions: Record<string, Handler> = {
     if (dryRun) done.push(...planned);
     else {
       for (const id of [...new Set(planned.map((g) => g.content_item_id))]) {
-        // Re-check NOW: the item and its files as they are at this moment.
+        // Re-check NOW: the item, every row that may use its files, and its files as they are at this moment.
         const item = await run<SweepItem | null>("sweep.recheck", db().from("content_items").select(ITEM_SWEEP_COLS).eq("id", id).maybeSingle());
         if (!item) continue;
         const fresh = await listItemFiles(`items/${id}/`);
         const size = new Map(fresh.map((f) => [f.name, f.bytes] as const));
-        const groups = sweepRules(item, fresh, await referencedPaths([id]), Date.now());
+        const groups = sweepRules(item, fresh, await sweepContext(), Date.now());
         for (const g of groups) {
           const { deleted, error } = await removePaths(g.paths);
           const bytes = deleted.reduce((a, x) => a + (size.get(x) ?? 0), 0);
@@ -1304,7 +1502,8 @@ const actions: Record<string, Handler> = {
     const total = done.reduce((a, g) => a + g.bytes, 0);
     const usage = await run("sweep.usage", db().rpc("storage_usage"));
     return {
-      dry_run: dryRun, deleted: done, files: done.reduce((a, g) => a + g.paths.length, 0), bytes: total, mb: MB(total),
+      dry_run: dryRun, live, ...(live ? {} : { reason: "Automatic clean-up is off" }),
+      deleted: done, files: done.reduce((a, g) => a + g.paths.length, 0), bytes: total, mb: MB(total),
       by_reason: byReason, kind: "measured", orphan_item_folders: orphans, errors, storage: usage, checked_at: new Date(now).toISOString(),
     };
   },
@@ -1343,11 +1542,10 @@ const actions: Record<string, Handler> = {
     }
     const item = await run("owner_remove_media.item", db().from("content_items").select("id, type, status").eq("id", id).maybeSingle());
     if (!item) throw new ApiError(404, "We could not find this post.");
-    if (!LOCKED_FOR_SESSION.includes(item.status)) throw new ApiError(409, "You can remove media only after a post is approved or live.");
-    if (item.type === "blog" && item.status !== "published") throw new ApiError(409, "This blog is not live yet. Its cover is needed to post it.");
-    const busy = await run<{ id: string }[]>("owner_remove_media.social", db().from("social_posts").select("id")
-      .eq("source_item_id", id).in("status", ["approved", "publishing"]).limit(1));
-    if (busy?.length) throw new ApiError(409, "LinkedIn is still posting this. Try again after it is live.");
+    // v5.1 D5 (public.owner_media_busy): approved or live only; a blog only once live; and never while a LinkedIn
+    // post that uses it is still draft, waiting for review, approved or posting.
+    const busy = await run<string | null>("owner_remove_media.busy", db().rpc("owner_media_busy", { p_item: id }));
+    if (busy) throw new ApiError(409, busy);
     const files = await listItemFiles(`items/${id}/`);
     if (!files.length) throw new ApiError(409, "There are no files to remove.");
     const want = [...files.map((f) => f.name)].sort();
@@ -1367,24 +1565,69 @@ const actions: Record<string, Handler> = {
     return { removed: deleted, files: deleted.length, bytes, mb: MB(bytes), media_removed_at: row?.media_removed_at ?? null };
   },
 
+  /**
+   * Owner (dashboard JWT): saves the owner's edit of a blog's text (title, description, markdown). The dashboard may
+   * no longer write content_items.body itself (v5.1 D6), so the stamp can never be forged: the server re-runs the
+   * claims check on the edited body and stamps it only when it passes; otherwise the stamp is removed and the
+   * dashboard shows the fact list as unchecked. Only while the blog waits for review or changes.
+   */
+  async owner_save_blog(p, caller) {
+    if (caller.kind !== "owner") throw new ApiError(403, "owner_save_blog is for the owner, signed in to the dashboard");
+    const id = uuid(p.content_item_id, "content_item_id");
+    const title = text(p.title, "title", { min: 1, max: 300 }).trim();
+    const description = text(p.description ?? "", "description", { max: 1000 }).trim();
+    const markdown = text(p.markdown, "markdown", { min: 1, max: 300_000 });
+    const words = p.word_count === undefined || p.word_count === null ? undefined : int(p.word_count, "word_count", { min: 0, max: 200_000, dflt: 0 });
+    const cur = await run("owner_save_blog.item", db().from("content_items").select("id, type, status, body, updated_at").eq("id", id).maybeSingle());
+    if (!cur || cur.type !== "blog") throw new ApiError(404, "We could not find this blog.");
+    if (!["pending_review", "changes_requested"].includes(cur.status)) {
+      throw new ApiError(409, cur.status === "approved" ? "Undo the approval first, then edit." : "This blog can't be edited now.");
+    }
+    if (p.expect_updated_at !== undefined && p.expect_updated_at !== cur.updated_at) {
+      throw new ApiError(409, "This blog changed since you opened it. Reload it and edit again.");
+    }
+    const body = isObj(cur.body) ? cur.body as Obj : {};
+    const now = new Date().toISOString();
+    const next: Obj = {
+      ...body, markdown,
+      word_count: words ?? markdown.split(/\s+/).filter(Boolean).length,
+      frontmatter: { ...(isObj(body.frontmatter) ? body.frontmatter as Obj : {}), title, description },
+      checks: { ...(isObj(body.checks) ? body.checks as Obj : {}), stale: true, edited_at: now },
+      owner_edited_at: now,
+    };
+    const stamped = await gateBlog(next, next, false);
+    const row = await run("owner_save_blog", db().from("content_items").update({ title, body: stamped ?? core.withoutStamp(next) })
+      .eq("id", id).eq("status", cur.status).eq("updated_at", cur.updated_at).select("*").maybeSingle());
+    if (!row) throw new ApiError(409, "This blog changed while saving. Reload it and edit again.");
+    return row;
+  },
+
   // ---- v5 learning loop (session tokens) ----
 
+  /** A suggested lesson (always a candidate below 0.5; the owner confirms it in the dashboard). */
   insert_lesson(p) {
-    const row = lessonRow(p, LESSON_FIELDS, "insert_lesson");
+    const row = lessonRow(p, LESSON_FIELDS, "insert_lesson", true);
     if (row.rule === undefined) throw bad("insert_lesson: rule is required");
+    row.status = "candidate";
+    row.confidence ??= 0.3;
     return run("insert_lesson", db().from("lessons").insert(row).select().single());
   },
 
-  update_lesson(p) {
+  /** Only a candidate can be changed by a session; a confirmed or dismissed lesson belongs to the owner. */
+  async update_lesson(p) {
     const id = uuid(p.id);
-    const patch = nonEmpty(lessonRow(obj(p.patch, "patch"), LESSON_PATCH, "update_lesson"), "update_lesson");
-    return single("update_lesson", db().from("lessons").update(patch).eq("id", id).select().maybeSingle(), `lesson ${id} not found`);
+    const patch = nonEmpty(lessonRow(obj(p.patch, "patch"), LESSON_PATCH, "update_lesson", false), "update_lesson");
+    const cur = await single("update_lesson.get", db().from("lessons").select("id, status").eq("id", id).maybeSingle(), `lesson ${id} not found`);
+    if (cur.status !== "candidate") throw new ApiError(409, `lesson ${id} is ${cur.status}; only the owner changes a confirmed or dismissed lesson`);
+    const row = await run("update_lesson", db().from("lessons").update(patch).eq("id", id).eq("status", "candidate").select().maybeSingle());
+    if (row) return row;
+    throw new ApiError(409, `lesson ${id} changed meanwhile (the owner decided it); read it again`);
   },
 
   list_lessons(p) {
     const limit = int(p.limit, "limit", { min: 1, max: 200, dflt: 100 });
     let q = db().from("lessons").select("*");
-    const status = inList(p.status, ["active", "retired"], "status");
+    const status = inList(p.status, LESSON_STATUSES, "status");
     if (status) q = q.in("status", status);
     const scope = inList(p.scope, LESSON_SCOPES, "scope");
     if (scope) q = q.in("scope", scope);
@@ -1402,9 +1645,14 @@ const actions: Record<string, Handler> = {
     if (row.lesson_ids !== undefined) row.lesson_ids = uuidList(row.lesson_ids, "lesson_ids");
     if (row.before === row.after) throw bad("insert_proposal: before and after are the same");
     for (const k of ["before", "after"]) {
-      const m = PROTECTED_TEXT.exec(row[k] as string);
-      if (m) throw bad(`insert_proposal: ${k} mentions "${m[0]}"; playbook proposals may not touch approval, the publish gate, tokens, secrets, passwords, RLS, budgets, credit caps, Magnific generation or security`);
+      const hits = protectedProblems(row[k]);
+      if (hits.length) throw bad(`insert_proposal: ${k} mentions ${hits.join(", ")}; playbook proposals never touch ${PROTECTED_SUBJECTS}`);
     }
+    if (/<!--/.test(row.after as string)) throw bad("insert_proposal: after may not contain an HTML comment (protected-rule markers are the owner's)");
+    // Location guard on the file as it is on main now (fail closed when GitHub cannot be read).
+    const current = await ghFile(GH_BRANCH, row.file as string);
+    const where = proposalLocationProblem(current, row.before as string);
+    if (where) throw new ApiError(409, `insert_proposal refused: ${where} (marketing/${row.file} on ${GH_BRANCH})`);
     const pending = await run<{ before: string }[]>("insert_proposal.pending", db().from("playbook_proposals")
       .select("before").eq("status", "pending").eq("file", row.file as string).limit(200));
     if ((pending ?? []).some((r) => r.before === row.before)) throw new ApiError(409, "insert_proposal: a pending proposal already changes this text");
@@ -1423,12 +1671,38 @@ const actions: Record<string, Handler> = {
     return run("list_proposals", q.order("created_at", { ascending: false }).limit(limit));
   },
 
-  /** After the run committed an owner-approved proposal to the repo. Only approved proposals can be marked. */
+  /**
+   * After the run committed an owner-approved proposal to main. Only approved proposals can be marked, and only with
+   * a commit that GitHub shows (v5.1 D3): one parent, changes exactly marketing/<file>, the file after the commit is
+   * the file before it with `before` replaced by `after` (nothing else), the place is clear of the owner's fences,
+   * and the commit is on main. Stores the full sha.
+   */
   async mark_proposal_applied(p) {
     const id = uuid(p.id);
     if (typeof p.applied_commit !== "string" || !/^[0-9a-f]{7,40}$/.test(p.applied_commit)) throw bad("applied_commit must be a git commit sha");
+    const prop = await single("mark_proposal_applied.get", db().from("playbook_proposals").select("id, status, file, before, after").eq("id", id).maybeSingle(), `proposal ${id} not found`);
+    if (prop.status !== "approved") throw new ApiError(409, `proposal ${id} is ${prop.status}; only an approved proposal can be marked applied`);
+    const short = p.applied_commit.slice(0, 12);
+    const refuse = (why: string) => new ApiError(409, `mark_proposal_applied refused: commit ${short} ${why}`);
+    const commit = await ghApi(`commits/${p.applied_commit}`);
+    if (!commit || typeof commit.sha !== "string") throw refuse("is not on GitHub (push it to main first)");
+    const full = commit.sha as string;
+    const parents = Array.isArray(commit.parents) ? commit.parents as Obj[] : [];
+    if (parents.length !== 1 || typeof parents[0].sha !== "string") throw refuse(`must have exactly one parent (it has ${parents.length})`);
+    const want = `marketing/${prop.file}`;
+    const files = Array.isArray(commit.files) ? commit.files as Obj[] : [];
+    if (files.length !== 1 || files[0].filename !== want || files[0].status !== "modified") {
+      throw refuse(`must change only ${want} (it changes: ${files.map((f) => `${f.filename} (${f.status})`).join(", ") || "nothing"})`);
+    }
+    const [before, after] = await Promise.all([ghFile(parents[0].sha as string, prop.file), ghFile(full, prop.file)]);
+    if (before == null || after == null) throw refuse(`: ${want} must exist before and after the commit`);
+    const where = proposalLocationProblem(before, prop.before);
+    if (where) throw refuse(`: ${where}`);
+    if (before.replace(prop.before, () => prop.after) !== after) throw refuse(`does not make exactly the approved change to ${want} (it changes something else too, or not this text)`);
+    const cmp = await ghApi(`compare/${GH_BRANCH}...${full}`);
+    if (!cmp || !["behind", "identical"].includes(String(cmp.status))) throw refuse(`is not on ${GH_BRANCH} (push it first)`);
     const row = await run("mark_proposal_applied", db().from("playbook_proposals")
-      .update({ status: "applied", applied_at: new Date().toISOString(), applied_commit: p.applied_commit })
+      .update({ status: "applied", applied_at: new Date().toISOString(), applied_commit: full })
       .eq("id", id).eq("status", "approved").select().maybeSingle());
     if (row) return row;
     const cur = await run("mark_proposal_applied.check", db().from("playbook_proposals").select("id, status").eq("id", id).maybeSingle());
@@ -1451,6 +1725,21 @@ const actions: Record<string, Handler> = {
       clean[k] = { value: m.value, unit: text(m.unit ?? "", `metrics.${k}.unit`, { max: 20 }), kind: m.kind, note: text(m.note ?? "", `metrics.${k}.note`, { max: 500 }) };
     }
     return run("upsert_scorecard", db().from("scorecards").upsert({ week_start: week, metrics: clean }, { onConflict: "week_start" }).select().single());
+  },
+
+  /** Read-only: blog_metrics rows (Search Console / LinkedIn; measured by the `metrics` function). */
+  list_blog_metrics(p, caller) {
+    if (caller.kind !== "session") throw new ApiError(403, "only session tokens may call list_blog_metrics");
+    const limit = int(p.limit, "limit", { min: 1, max: 1000, dflt: 500 });
+    let q = db().from("blog_metrics").select("*");
+    const source = inList(p.source, ["gsc", "linkedin"], "source");
+    if (source) q = q.in("source", source);
+    if (p.window_days !== undefined && p.window_days !== null) {
+      if (![7, 30, 90].includes(Number(p.window_days)) || !Number.isInteger(p.window_days)) throw bad("window_days must be 7, 30 or 90");
+      q = q.eq("window_days", p.window_days as number);
+    }
+    if (p.content_item_id !== undefined) q = q.eq("content_item_id", uuid(p.content_item_id, "content_item_id"));
+    return run("list_blog_metrics", q.order("measured_at", { ascending: false }).order("content_item_id").order("window_days").limit(limit));
   },
 
   /** Read-only: content_history rows (status changes with the body at that moment), oldest first. */
