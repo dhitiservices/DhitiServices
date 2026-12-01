@@ -28,9 +28,16 @@ export function wordsOf(text) {
   const out = [];
   const src = cleanText(text).replace(/([A-Za-z0-9])-(?=[A-Za-z0-9])/g, '$1\u2011');
   let hl = false;
-  for (const part of src.split(/(\*\*|\n)/)) {
+  for (let part of src.split(/(\*\*|\n)/)) {
     if (part === '**') { hl = !hl; continue; }
     if (part === '\n') { out.push({ br: true }); continue; }
+    // "**soft**." keeps the full stop with the highlighted word (inside the band), never as a lone word after a space.
+    const prev = out[out.length - 1];
+    const lead = /^[.,!?;:%)\u2019'"]+/.exec(part);
+    if (lead && prev && !prev.br) {
+      prev.w += lead[0];
+      part = part.slice(lead[0].length);
+    }
     for (const w of part.split(/\s+/).filter(Boolean)) out.push({ w, hl });
   }
   return out;
@@ -46,29 +53,38 @@ class Builder {
   anim(id, kf, t, d, e = 'linear') { this.anims.push({ id, kf, t: r3(t), d: Math.round(d), e }); }
 }
 
-/** Word spans. mode: 'rise' (blur rise), 'mask' (line-mask reveal), 'static'. Returns {html, ids:[{id, bgId, hl}]} */
+/**
+ * Word spans. Each highlighted word carries data-p (its phrase id); after layout and fitting, the runtime draws ONE
+ * band per phrase per line from the first to the last glyph box of that phrase on that line (__bands), so the band
+ * never breaks into word blocks, never runs into a trailing space and cannot drift from the text. (A wrapper span
+ * with a background would do the same but breaks text-wrap: balance in Chromium.) cls ' m' wraps each word in a
+ * line mask (kinetic: colour emphasis, no band). Returns {html, ids:[{id, hl}], bands:[phrase id]}.
+ */
 function wordSpans(b, text, { cls = '' } = {}) {
   const ws = wordsOf(text);
   const ids = [];
+  const bands = [];
+  let phrase = null;
   const html = ws.map((x, i) => {
-    if (x.br) return '<br>';
+    if (x.br) { phrase = null; return '<br>'; }
+    if (x.hl && !phrase) { phrase = b.id('bg'); bands.push(phrase); }
+    if (!x.hl) phrase = null;
     const id = b.id('w');
-    const bgId = x.hl ? b.id('bg') : null;
-    const join = x.hl && ws[i + 1] && !ws[i + 1].br && ws[i + 1].hl;
-    ids.push({ id, bgId, hl: x.hl });
+    ids.push({ id, hl: x.hl });
     const inner = `<span class="wt" id="${id}">${escapeHtml(x.w)}</span>`;
-    return `<span class="w${x.hl ? ' hl' : ''}${join ? ' j' : ''}${cls}">${bgId ? `<i class="bg" id="${bgId}"></i>` : ''}${cls.includes('m') ? `<span class="m">${inner}</span>` : inner}</span>`;
-  }).join(' ');
-  return { html, ids };
+    return `<span class="w${x.hl ? ' hl' : ''}${cls}"${x.hl ? ` data-p="${phrase}"` : ''}>${cls.includes('m') ? `<span class="m">${inner}</span>` : inner}</span>`;
+  }).join(' ').replace(/ <br> /g, '<br>');
+  return { html, ids, bands };
 }
 
-const riseIn = (b, ids, t0, { stagger = 0.045, dist = 28, blur = 8, d = 520 } = {}) => {
+const riseIn = (b, ids, t0, { stagger = 0.045, dist = 24, blur = 4, d = 440 } = {}) => {
   ids.forEach((w, i) => b.anim(w.id, [{ opacity: 0, transform: `translateY(${dist}px)`, filter: `blur(${blur}px)` }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], t0 + i * stagger, d, E.rise));
   return t0 + (ids.length - 1) * stagger + d / 1000;
 };
-const sweepHl = (b, ids, t0, { gap = 0.07, d = 380 } = {}) => {
-  let k = 0;
-  ids.filter((w) => w.bgId).forEach((w) => b.anim(w.bgId, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], t0 + gap * k++, d, E.inout));
+// The band elements of a phrase ([data-band=<phrase id>], one per line) exist only after layout, so the sweep
+// targets them by selector; __build() runs after __bands().
+const sweepHl = (b, bands, t0, { gap = 0.1, d = 420 } = {}) => {
+  bands.forEach((id, k) => b.anims.push({ sel: `[data-band="${id}"]`, kf: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], t: r3(t0 + gap * k), d, e: E.inout }));
 };
 const orbs = (b, beat) => {
   const o1 = b.id('o'), o2 = b.id('o');
@@ -103,30 +119,36 @@ function thumbBeat(b, beat, ctx) {
     id, theme: 'dark', caps: false,
     html: `<div class="beat thumb" id="${id}" data-beat>
       ${ctx.thumbStill ? `<img class="th-img" src="${ctx.thumbStill}" alt="">` : ''}
-      <div class="th-shade"></div><div class="th-frame"></div>
-      <div class="bug left"><img src="${ctx.brand.logo.reverse}" alt="Dhiti"></div>${FACE(ctx.faces[beat.scene])}
-      <div class="t-safe" data-fit-tol="20" data-fit-box="thumb" data-fit-min="0.5" data-text-scope>${kicker(b, beat.eyebrow, 0, false)}<h1 class="ht hook">${html}</h1></div>
+      <div class="th-shade"></div>
+      ${logoBug(ctx)}${FACE(ctx.faces[beat.scene])}
+      <div class="t-safe" data-fit-tol="20" data-fit-box="thumb" data-fit-min="0.5" data-text-scope>${kicker(b, beat.eyebrow, 0, false)}<h1 class="ht hook" data-max-lines="3">${html}</h1></div>
     </div>`,
   };
 }
 
+/** The wordmark: one fixed corner for the whole reel (thumbnail, hook and every footage scene). */
+const logoBug = (ctx) => `<div class="bug ${ctx.logoCorner || 'left'}"><img src="${ctx.brand.logo.reverse}" alt="Dhiti"></div>`;
+
 function textBeat(b, beat, ctx) {
   const id = b.id('b');
   const s = beat.src;
-  const { html, ids } = wordSpans(b, s.text);
+  const { html, ids, bands } = wordSpans(b, s.text);
   const t0 = beat.start + (beat.enterAt || 0);
+  const box = b.id('ts');
   if (beat.hook) {
     // Text is up from frame 0 (continues the thumbnail); only the highlight re-sweeps for a beat of motion.
-    if (!ctx.hasThumb) sweepHl(b, ids, t0 + 0.12);
+    if (!ctx.hasThumb) sweepHl(b, bands, t0 + 0.12);
   } else {
-    const landed = riseIn(b, ids, t0 + 0.1);
-    sweepHl(b, ids, landed - 0.12);
+    const landed = riseIn(b, ids, t0 + 0.08);
+    sweepHl(b, bands, landed - 0.1);
   }
-  const logo = !beat.hook && ctx.logoSide[beat.scene] ? `<div class="bug ${ctx.logoSide[beat.scene]}"><img src="${ctx.brand.logo.reverse}" alt="Dhiti"></div>` : '';
+  // Clean exit: the headline is gone before the next scene's text starts (no ghosted double text on a cut).
+  const exit = 0.16;
+  if (beat.end - t0 > 1.2) b.anim(box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-10px)' }], beat.end - exit, exit * 1000, 'cubic-bezier(.4,0,1,1)');
   return {
     id, theme: 'dark',
-    html: `<div class="beat" id="${id}" data-beat><div class="scrim"></div>${logo}${FACE(ctx.faces[beat.scene])}
-      <div class="t-safe" data-fit-tol="20" data-fit-box="scene-${beat.scene + 1}" data-fit-min="0.45" data-text-scope>${kicker(b, s.eyebrow, t0 + 0.02, !beat.hook)}<h1 class="ht${beat.hook ? ' hook' : ''}">${html}</h1></div>
+    html: `<div class="beat" id="${id}" data-beat><div class="scrim"></div>${logoBug(ctx)}${FACE(ctx.faces[beat.scene])}
+      <div class="t-safe" id="${box}" data-fit-tol="20" data-fit-box="scene-${beat.scene + 1}" data-fit-min="0.45" data-text-scope>${kicker(b, s.eyebrow, t0 + 0.02, !beat.hook)}<h1 class="ht${beat.hook ? ' hook' : ''}" data-max-lines="3">${html}</h1></div>
     </div>`,
   };
 }
@@ -155,37 +177,40 @@ function interludeBeat(b, beat, ctx) {
     ids.forEach((w, i) => b.anim(w.id, [{ transform: 'translateY(108%)' }, { transform: 'translateY(0%)' }], t0 + 0.16 + i * 0.055, 560, E.expo));
     const kt = b.id('kt');
     b.anim(kt, [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }], t0, (beat.end - beat.start) * 1000, 'linear');
-    inner = `<div class="il-c" data-fit-tol="20" data-fit-box="kinetic-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.1)}<h2 class="kt" id="${kt}" style="transform-origin:0 100%">${html}</h2></div>`;
+    inner = `<div class="il-c" data-fit-tol="20" data-fit-box="kinetic-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.1)}<h2 class="kt" id="${kt}" data-max-lines="3" style="transform-origin:0 100%">${html}</h2></div>`;
   } else if (type === 'highlight') {
-    const { html, ids } = wordSpans(b, beat.text);
-    const landed = riseIn(b, ids, t0 + 0.12, { stagger: 0.03, d: 420, dist: 20, blur: 6 });
+    const { html, ids, bands } = wordSpans(b, beat.text);
+    const landed = riseIn(b, ids, t0 + 0.12, { stagger: 0.03, d: 400, dist: 20, blur: 4 });
     const at = landed - 0.05;
-    let k = 0;
-    ids.forEach((w) => {
-      if (!w.bgId) return;
-      b.anim(w.bgId, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], at + k * 0.08, 380, E.inout);
-      b.anim(w.id, [{ color: theme === 'light' ? '#161110' : '#ffffff' }, { color: '#ffffff' }], at + k * 0.08 + 0.12, 200, 'linear');
-      k++;
-    });
+    sweepHl(b, bands, at, { gap: 0.1, d: 400 });
+    if (theme === 'light') ids.filter((w) => w.hl).forEach((w) => b.anim(w.id, [{ color: '#161110' }, { color: '#ffffff' }], at + 0.14, 200, 'linear'));
     ctx.sfx.push({ kind: 'swish', t: at });
-    inner = `<div class="il-c" data-fit-tol="20" data-fit-box="highlight-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.08)}<h2 class="hs">${html}</h2></div>`;
+    inner = `<div class="il-c" data-fit-tol="20" data-fit-box="highlight-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.08)}<h2 class="hs" data-max-lines="3">${html}</h2></div>`;
   } else if (type === 'counter') {
-    const num = b.id('cn'), unit = b.id('cu'), line = b.id('cl'), txt = b.id('ct');
-    b.counters.push({ id: num, start: r3(t0 + 0.12), dur: 0.8, from: 0, to: beat.value, decimals: beat.decimals || 0, prefix: beat.prefix || '', grouping: Boolean(beat.grouping) });
-    b.anim(num, [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'scale(1)' }], t0 + 0.08, 520, E.spring);
-    b.anim(unit, [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], t0 + 0.42, 460, E.expo);
-    b.anim(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], t0 + 0.5, 560, E.expo);
-    if (beat.text) b.anim(txt, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], t0 + 0.62, 460, E.rise);
-    ctx.sfx.push({ kind: 'tick', t: t0 + 0.92 });
+    // v5.1: the final value and its unit are on screen together from their first frame (clean reveal, no
+    // in-between numbers). Digits count only with `count: true` (a measured quantity); the unit stays up throughout.
+    const num = b.id('cn'), unit = b.id('cu'), line = b.id('cl'), txt = b.id('ct'), row = b.id('cr');
+    b.anim(row, [{ opacity: 0, transform: 'translateY(46px) scale(0.96)', filter: 'blur(10px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], t0 + 0.1, 460, E.expo);
+    if (beat.count) {
+      const steps = Math.abs(beat.value) * 10 ** (beat.decimals || 0);
+      const dur = Math.min(0.8, Math.max(0.2, (2 * steps) / FPS)); // linear: no value is held for more than 2 frames
+      b.counters.push({ id: num, start: r3(t0 + 0.1), dur: r3(dur), from: 0, to: beat.value, decimals: beat.decimals || 0, prefix: beat.prefix || '', grouping: Boolean(beat.grouping) });
+    }
+    b.anim(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], t0 + 0.34, 520, E.expo);
+    if (beat.text) b.anim(txt, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], t0 + 0.42, 420, E.rise);
+    ctx.sfx.push({ kind: 'tick', t: t0 + 0.16 });
+    const value = String(beat.prefix || '') + (beat.grouping ? Number(beat.value).toLocaleString('en-IN') : String(beat.value));
     inner = `<div class="il-c" data-fit-tol="20" data-fit-box="counter-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.06)}
-      <div class="cn-row"><span class="cn-num" id="${num}">${escapeHtml(String(beat.prefix || '') + beat.value)}</span>${beat.unit ? `<span class="cn-unit" id="${unit}">${escapeHtml(beat.unit)}</span>` : ''}</div>
+      <div class="cn-row" id="${row}"><span class="cn-num" id="${num}">${escapeHtml(value)}</span>${beat.unit ? `<span class="cn-unit" id="${unit}">${escapeHtml(beat.unit)}</span>` : ''}</div>
       <div class="cn-line" id="${line}"></div>${beat.text ? `<div class="cn-text" id="${txt}">${escapeHtml(beat.text)}</div>` : ''}</div>`;
   } else if (type === 'card') {
     const card = b.id('cd');
-    b.anim(card, [{ opacity: 0, transform: 'translateY(120px) rotateX(16deg) scale(0.94)' }, { opacity: 1, transform: 'none' }], t0 + 0.06, 680, E.spring);
+    // The card and its content arrive together and fast (a white card is never on screen empty).
+    b.anim(card, [{ opacity: 0, transform: 'translateY(90px) rotateX(12deg) scale(0.95)' }, { opacity: 1, offset: 0.3 }, { opacity: 1, transform: 'none' }], t0 + 0.02, 560, E.spring);
+    const step = Math.min(0.12, Math.max(0.07, ((beat.end - beat.start) - 0.75) / Math.max(1, beat.rows.length)));
     const rows = beat.rows.map((r, i) => {
       const rid = b.id('r'), pid = b.id('p'), tick = b.id('k');
-      const at = t0 + 0.38 + i * 0.16;
+      const at = t0 + 0.1 + i * step;
       b.anim(rid, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], at, 420, E.expo);
       b.anim(pid, [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1)' }], at + 0.12, 420, E.spring);
       const [cls, text] = PILL[r.status] || PILL.done;
@@ -197,7 +222,7 @@ function interludeBeat(b, beat, ctx) {
       } else mark = `<span class="dot${cls === 'bad' ? ' red' : ''}"><i></i></span>`;
       return `<div class="row" id="${rid}">${mark}<span class="lb">${escapeHtml(r.label)}</span><span class="pill ${cls}" id="${pid}">${text}</span></div>`;
     }).join('');
-    inner = `<div class="cardwrap"><div class="card" id="${card}"><div class="card-h"><span class="tile">${ICON_DOC}</span><span class="card-t">${escapeHtml(beat.title)}</span>${beat.example ? '<span class="ex">Example</span>' : ''}</div>${rows}</div></div>`;
+    inner = `<div class="cardwrap" data-fit-tol="6" data-fit-box="card-${beat.scene + 1}" data-fit-min="0.9"><div class="card" id="${card}"><div class="card-h"><span class="tile">${ICON_DOC}</span><span class="card-t">${escapeHtml(beat.title)}</span>${beat.example ? '<span class="ex">Example</span>' : ''}</div>${rows}</div></div>`;
   }
   return { id, theme, html: `<div class="beat il theme-${theme}" id="${id}" data-beat>${bgHtml}${inner}</div>` };
 }
@@ -233,6 +258,7 @@ function outroBeat(b, beat, ctx, body) {
   b.anim(leaf, [{ opacity: 0, transform: 'scale(0.2) rotate(-40deg)', transformOrigin: o }, { opacity: 1, transform: 'scale(1) rotate(0deg)', transformOrigin: o }], t0 + 0.5, 700, E.spring);
   b.anim(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], t0 + 0.86, 520, E.expo);
   const { html, ids } = wordSpans(b, body.outro_text || 'Read the full guide');
+  const urlHtml = urlParts(ctx.outroUrl || body.outro_url || 'www.dhitiservices.com').map((p) => `<span>${escapeHtml(p)}</span>`).join('<wbr>');
   riseIn(b, ids, t0 + 0.95, { stagger: 0.05 });
   b.anim(url, [{ opacity: 0, transform: 'translateY(24px) scale(0.86)' }, { opacity: 1, transform: 'none' }], t0 + 1.35, 560, E.spring);
   ctx.sfx.push({ kind: 'riser', t: t0 - 1.0 }, { kind: 'impact', t: t0 + 0.02 }, { kind: 'pop', t: t0 + 0.62 }, { kind: 'pop', t: t0 + 1.4 });
@@ -240,16 +266,23 @@ function outroBeat(b, beat, ctx, body) {
   return {
     id, theme: 'dark', caps: false,
     html: `<div class="beat theme-dark" id="${id}" data-beat>${bgHtml}
-      <div class="o-wrap" data-fit-tol="20" data-fit-box="outro" data-fit-min="0.6">
+      <div class="o-wrap" data-fit-tol="20" data-fit-box="outro" data-fit-min="0.8">
         <div class="o-logo"><img id="${letters}" src="${ctx.logoLetters}" alt="Dhiti"><img class="o-leaf" id="${leaf}" src="${ctx.logoLeaf}" alt=""></div>
         <div class="o-line" id="${line}"></div>
         <h2 class="o-tag">${html}</h2>
-        <div class="o-url" id="${url}">${escapeHtml(body.outro_url || 'www.dhitiservices.com')}${ARROW}</div>
+        <div class="o-url" id="${url}"><span class="o-u">${urlHtml}</span>${ARROW}</div>
       </div></div>`,
   };
 }
 
-/** Builds the page. ctx = {brand, thumbStill, logoLetters, logoLeaf, leafOrigin, logoSide[], faces[], hasThumb}. */
+/** "dhitiservices.com/blog/some-slug" -> ["dhitiservices.com/blog/", "some-slug"] (a line may break between them). */
+function urlParts(url) {
+  const u = String(url).replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const m = /^(.*\/)([^/]+)$/.exec(u);
+  return m && m[1].length > 4 ? [m[1], m[2]] : [u];
+}
+
+/** Builds the page. ctx = {brand, thumbStill, logoLetters, logoLeaf, leafOrigin, logoCorner, faces[], hasThumb, outroUrl}. */
 export function buildMotionPage(plan, captions, body, ctx) {
   const b = new Builder();
   ctx.sfx = [];
@@ -265,11 +298,13 @@ export function buildMotionPage(plan, captions, body, ctx) {
     if (L) layers.push({ ...L, start: beat.start, end: beat.end });
   }
   if (plan.beats.some((x) => x.kind === 'thumb')) ctx.sfx.push({ kind: 'impact', t: plan.beats[0].end - 0.02 });
-  const caps = captions.map((c, i) => {
+  // Burned-in captions: only the chunks marked show (spoken words that are not already on screen). The active word
+  // is marked by opacity (earlier words of the line dim), never by a red band; red is only the scene's one key word.
+  const caps = captions.filter((c) => c.show !== false).map((c, i) => {
     const cid = `cap${i}`;
     return {
       data: { id: cid, start: c.start, until: c.until, words: c.words.map((w) => ({ start: w.start, end: w.end })) },
-      html: `<div class="cc" id="${cid}" style="display:none"><span class="cpill" style="display:none"></span>${c.words.map((w) => `<span class="cw${w.key ? ' key' : ''}">${escapeHtml(w.text)}</span>`).join('')}</div>`,
+      html: `<div class="cc" id="${cid}" style="display:none">${c.words.map((w) => `<span class="cw${w.key ? ' key' : ''}">${escapeHtml(w.text)}</span>`).join(' ')}</div>`,
     };
   });
   const data = {
@@ -301,12 +336,15 @@ async function openPage(html) {
   page.setDefaultTimeout(120_000);
   await page.setContent(html, { waitUntil: 'load', timeout: 120_000 });
   const report = await page.evaluate(settleAndFit);
+  const lines = await page.evaluate(() => window.__fitLines());
   const shrunk = await page.evaluate(() => window.__clearFaces());
+  await page.evaluate(() => window.__bands());
+  const bands = await page.evaluate(() => window.__checkBands());
   const faces = await page.evaluate(() => window.__checkFaces());
   await page.evaluate(() => window.__build());
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
-  return { context, page, cdp, report, faces, shrunk };
+  return { context, page, cdp, report, faces, shrunk, lines, bands };
 }
 
 /**
@@ -319,7 +357,9 @@ export async function captureFrames(html, nFrames, write, { workers = Math.max(1
   try {
     pages.push(await openPage(html));
     const first = pages[0];
+    if (first.lines.length) log(`reel: headline set smaller to keep it to its line limit: ${first.lines.join(', ')}`);
     if (first.shrunk.length) log.warn(`reel: headline made smaller to clear a face: ${first.shrunk.join(', ')}`);
+    if (first.bands.length) log.warn(`reel: highlight band check: ${first.bands.map((x) => `"${x.text}" ${x.issue}`).join('; ')}`);
     if (first.report.overflow.length) log.warn(`reel: text still overflows after fitting: ${JSON.stringify(first.report.overflow)}`);
     if (first.faces.length) {
       const e = new Error(`reel: ${first.faces.map((f) => `the text "${f.text}" crosses the face box`).join('; ')} (move focus, pick another shot, or shorten the text)`);
@@ -380,7 +420,7 @@ export async function captureFrames(html, nFrames, write, { workers = Math.max(1
     }
     await Promise.all(runners);
     if (failed) throw failed;
-    return { unique: uniq.length, total: nFrames, report: first.report };
+    return { unique: uniq.length, total: nFrames, report: first.report, bands: first.bands };
   } finally {
     await Promise.all(pages.map((p) => p.context.close().catch(() => {})));
   }

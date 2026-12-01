@@ -82,3 +82,29 @@ Every blog gets one hero reel (always), plus cut-downs from the same render. Vid
 - Background music: a licensed music bed chosen per mood (energetic/confident/calm), ducked under the voice (voice -14 LUFS, music about -28 LUFS under speech, swell at hook and CTA). Source: owner-licensed tracks uploaded once to the Media Library under "music" (Magnific stock has no music; never generated). Until tracks exist, render without music.
 - SFX: subtle whoosh on transitions, soft click/pop on card and chip animations, riser into the CTA. Made procedurally in code with ffmpeg (filtered noise sweeps, short tones), so no licence issue and no AI generation; kept quiet (about -30 LUFS).
 - Magnific stock "motion_graphics" clips may be used sparingly as textures/backgrounds, never as the main message.
+
+## Reel rules v5.1 (independent review fixes, 2026-12-01) — overrides earlier reel notes where different
+- **Captions carry only what is not on screen.** The headline is the sound-off caption. Word-by-word captions are
+  burned in only with the owner's voiceover, and only for scenes whose spoken words are mostly not already on
+  screen (the .srt keeps every spoken line). No red pill or band on captions: the active word is marked by opacity
+  (earlier words dim to 68 %); red is reserved for at most one key word per scene. Spoken numbers show as the
+  on-screen digits ("fourteen" -> "14").
+- **Numbers are never shown untrue.** A counter shows the final value with its unit from its first frame (clean
+  reveal: rise, de-blur, underline draw). Digits count up only with `count: true` for a measured quantity, linearly,
+  so no in-between value holds for more than 2 frames; never for deadlines, days or legal values.
+- **One continuous highlight band per phrase per line**: the phrase span's own background with
+  `box-decoration-break: clone`, sweeping in by `background-size`; it never breaks into word blocks, never runs into
+  a trailing space and never clips a glyph (fit boxes in the reel do not clip). Punctuation after a highlight joins
+  it. A render check compares the band boxes with the glyph boxes and the line above.
+- **The wordmark keeps one corner for the whole reel** (thumbnail, hook, every footage scene); it never jumps sides.
+- **Clean transitions**: the outgoing headline fades out in the last 0.16 s before the next scene's text rises in
+  (rise 24 px, blur 4 px, 440 ms), so a frame never holds two ghosted texts.
+- **Phone-readable cards**: row text 46 px, title 52 px, status pills and the "Example" label 32 px at 1080 wide;
+  at most 4 rows; the card is ~81 % of the frame width, centred in the safe band, and its content arrives with it
+  (never an empty white card).
+- **Interlude frames use the whole frame**: light interludes sit on the soft Dhiti-red gradient that deepens toward
+  the bottom; dark ones carry a red glow low in the frame.
+- **Thumbnail**: at most 3 balanced lines (124 px, stepping down until it fits), a strong scrim under the text
+  block, no decorative inset border.
+- **End card**: CTA 66 px (never under 52 px), the article URL (from the caption's blog link) at 38 px in the red
+  pill, never the blog index.

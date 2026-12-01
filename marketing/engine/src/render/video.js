@@ -8,8 +8,11 @@
 //   - Footage-led: stock shots stay up 3.2 s at most; a longer scene becomes a wide shot plus a punch-in from a later
 //     moment of the same clip. Every shot gets a slow push-in and the warm "Dhiti grade" (one ffmpeg look for all).
 //   - Branded motion-graphic interludes (0.8-2 s) between shots: kinetic | counter | card | highlight, plus a
-//     brand-red wipe over a cut. Headlines rise word by word with a red highlight sweep; captions follow the
-//     voiceover word by word (active word on a red pill, key words tinted); CTA end card with a logo build.
+//     brand-red wipe over a cut. Headlines rise word by word with one continuous red highlight band per phrase and
+//     fade out before the next scene's text; the wordmark keeps one corner for the whole reel. Captions follow the
+//     voiceover word by word but only where the speech is not already on screen (active word by opacity, no band);
+//     counters reveal the final value with its unit (digits count only with `count: true`); CTA end card with a
+//     logo build and the article URL.
 //   - Procedural SFX (ffmpeg noise sweeps and tones: no samples, no AI), the owner's voiceover at -14 LUFS and an
 //     optional owner-licensed music bed ducked under the voice.
 // Pipeline:
@@ -27,7 +30,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { resolveBrand, loadPhoto, parseFocus, coverCropRect, clipCropRect, subjectInOutput, photoSize, cleanText, plainText } from './browser.js';
 import { runFfmpeg, probeMedia, spawnFfmpegPipe, FFMPEG_PATH } from './ffmpeg.js';
-import { planBeats, baseSegments, scriptWords, estimateWordTimes, alignWordTimes, chunkCaptions, explicitWords, THUMB } from './reel-plan.js';
+import { planBeats, baseSegments, scriptWords, estimateWordTimes, alignWordTimes, chunkCaptions, explicitWords, captionVisibility, THUMB } from './reel-plan.js';
 import { buildMotionPage, captureFrames } from './reel-motion.js';
 import { mixAudio, speechSegments } from './reel-audio.js';
 import { log } from '../log.js';
@@ -116,7 +119,7 @@ function planScenes(body, voDuration = null) {
       focus: s.focus ?? null,
       zoom: Math.min(3, Math.max(1, Number(s.zoom) || 1)),
       subject: s.subject ?? null,
-      logo: s.logo === 'left' || s.logo === 'right' ? s.logo : null,
+      logo: s.logo === 'left' || s.logo === 'right' ? s.logo : null, // v5.1: ignored (one corner per reel)
       motion: typeof s.motion === 'string' ? s.motion : null,
     };
   });
@@ -215,20 +218,47 @@ function busyness(sample, box = { x: 0, y: 0, w: W, h: H }) {
 
 const overlaps = (a, b) => a && b && a.left < b.x + b.w && a.left + a.width > b.x && a.top < b.y + b.h && a.top + a.height > b.y;
 
-async function pickLogoCorner(scene, subjectRect, dir) {
-  if (scene.logo) return scene.logo;
-  const hitL = overlaps(subjectRect, LOGO_BOX.left), hitR = overlaps(subjectRect, LOGO_BOX.right);
-  if (hitL && !hitR) return 'right';
-  if (hitR && !hitL) return 'left';
-  try {
-    const sample = await sampleFrame(scene, dir);
-    if (!sample) return 'left';
-    const score = (b) => { const x = busyness(sample, b); return x.lap + Math.max(0, x.lum - 150) * 0.25; };
-    return score(LOGO_BOX.right) + 1.5 < score(LOGO_BOX.left) ? 'right' : 'left';
-  } catch (err) {
-    log.warn(`renderVideo: saliency sample failed for scene ${scene.index + 1}: ${err.message.split('\n')[0]}`);
-    return 'left';
+/**
+ * One wordmark corner for the whole reel (v5.1: the logo never jumps sides on a cut). body.logo 'left'|'right'
+ * forces it. Otherwise the corner that no declared face box touches in any scene; when both are free (or both are
+ * hit) the calmer one over all scenes (detail + brightness), left on a tie.
+ */
+async function pickLogoCorner(body, scenes, faces, dir) {
+  if (body?.logo === 'left' || body?.logo === 'right') return body.logo;
+  const per = scenes.filter((s) => s.logo);
+  if (per.length) log.warn(`renderVideo: per-scene "logo" is ignored; the wordmark keeps one corner for the whole reel (set top-level "logo" to force it)`);
+  const hits = { left: 0, right: 0 };
+  scenes.forEach((s) => {
+    if (overlaps(faces[s.index], LOGO_BOX.left)) hits.left++;
+    if (overlaps(faces[s.index], LOGO_BOX.right)) hits.right++;
+  });
+  if (hits.left !== hits.right) return hits.left < hits.right ? 'left' : 'right';
+  let l = 0, r = 0;
+  for (const s of scenes) {
+    try {
+      const sample = await sampleFrame(s, dir);
+      if (!sample) continue;
+      const score = (b) => { const x = busyness(sample, b); return x.lap + Math.max(0, x.lum - 150) * 0.25; };
+      l += score(LOGO_BOX.left);
+      r += score(LOGO_BOX.right);
+    } catch (err) {
+      log.warn(`renderVideo: saliency sample failed for scene ${s.index + 1}: ${err.message.split('\n')[0]}`);
+    }
   }
+  return r + 1.5 * scenes.length < l ? 'right' : 'left';
+}
+
+/**
+ * The end card URL: the article itself when the spec names it or its caption links it (a bare blog index URL is
+ * upgraded to the article), shown without the scheme, e.g. "dhitiservices.com/blog/<slug>".
+ */
+export function outroUrl(body) {
+  const clean = (u) => String(u).trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
+  const given = body?.outro_url ? clean(body.outro_url) : '';
+  if (given && !/^dhitiservices\.com(\/blog)?$/i.test(given)) return given;
+  const m = /dhitiservices\.com\/blog\/([a-z0-9][a-z0-9-]*)/i.exec(String(body?.caption || ''));
+  if (m) return `dhitiservices.com/blog/${m[1].toLowerCase()}`;
+  return given || 'dhitiservices.com';
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -378,8 +408,8 @@ async function logoLayers(reverseUri) {
 // Captions
 // ---------------------------------------------------------------------------------------------
 
+/** Every caption chunk (the SRT keeps them all); captionVisibility() decides which are burned in. */
 function buildCaptions(body, plan, { speech = null } = {}) {
-  if (body?.captions === false) return [];
   let ws = explicitWords(body?.caption_words);
   if (!ws) {
     ws = scriptWords(body);
@@ -409,8 +439,13 @@ const toSrt = (chunks) => chunks.map((c, i) => `${i + 1}\n${srtTime(c.start)} --
  *              interlude?: { type: 'kinetic'|'counter'|'card'|'highlight'|'wipe', duration? (0.8-2 s), text?, label?,
  *                            value?, unit? (counter), title?, rows?: [{label, status}] (card), example? (card),
  *                            theme?: 'dark'|'light' } }],
- *   thumbnail?: { text?, eyebrow?, scene?, at? } | false,   captions?: false,   caption_words?: [{word, start, end}],
- *   outro_text?, outro_url?, outro_vo_line?, voiceover_path?, music_path?, sfx?: false, auto_interludes?: false
+ *   thumbnail?: { text?, eyebrow?, scene?, at? } | false,   caption_words?: [{word, start, end}],
+ *   captions?: 'auto' (default: burned in only with a voiceover, and only for scenes whose speech is mostly not on
+ *              screen already) | true ('always') | false (none; the SRT still has every spoken line),
+ *   logo?: 'left'|'right' (one corner for the whole reel; per-scene logo is ignored),
+ *   counter interlude count?: true (digits count up; only for a measured quantity, never deadlines or days),
+ *   outro_text?, outro_url? (default: the article URL from the caption), outro_vo_line?, voiceover_path?,
+ *   music_path?, sfx?: false, auto_interludes?: false
  */
 export async function renderVideo(body, { brand, workDir, keepWork = false } = {}) {
   const started = Date.now();
@@ -440,15 +475,15 @@ export async function renderVideo(body, { brand, workDir, keepWork = false } = {
     const clipInfo = new Map();
     for (const s of scenes) if (s.clip && !clipInfo.has(s.clip)) clipInfo.set(s.clip, await probeMedia(s.clip));
 
-    // Faces (declared subject boxes) and the wordmark corner per scene.
+    // Faces (declared subject boxes) and the one wordmark corner of the reel.
     const faces = [];
-    const logoSide = [];
     for (const s of scenes) {
       const g = s.subject ? await sceneGeometry(s, clipInfo) : null;
       if (s.subject && !g?.crop) throw new Error(`renderVideo: scene ${s.index + 1} has "subject" but no explicit focus ({x,y}); the crop must be known to check it`);
       faces[s.index] = g ? subjectInOutput(s.subject, g.crop, g.iw, g.ih) : null;
-      logoSide[s.index] = await pickLogoCorner(s, faces[s.index], dir);
     }
+    const logoCorner = await pickLogoCorner(body, scenes, faces, dir);
+    for (const bt of plan.beats) if (bt.droppedRows) log.warn(`renderVideo: scene ${bt.scene + 1} card shows its first 4 rows (${bt.droppedRows} dropped; at most 4 stay readable on a phone)`);
 
     // Stills for photo shots (2x for a smooth push-in).
     const stills = new Map();
@@ -459,6 +494,7 @@ export async function renderVideo(body, { brand, workDir, keepWork = false } = {
     // Captions (aligned to the recording when there is one).
     const speech = voFile ? (await speechSegments(voFile, voDuration)) : null;
     const captions = buildCaptions(body, plan, { speech });
+    const captionScenes = captionVisibility(captions, body, { voice: Boolean(voFile) });
 
     // Motion page.
     const thumbBeat = plan.beats.find((b) => b.kind === 'thumb');
@@ -467,7 +503,7 @@ export async function renderVideo(body, { brand, workDir, keepWork = false } = {
     const logo = await logoLayers(resolved.logo.reverse);
     const page = buildMotionPage(plan, captions, body, {
       brand: resolved, thumbStill, logoLetters: logo.letters, logoLeaf: logo.leaf, leafOrigin: logo.origin,
-      logoSide, faces, hasThumb: Boolean(thumbBeat),
+      logoCorner, faces, hasThumb: Boolean(thumbBeat), outroUrl: outroUrl(body),
     });
     if (keepWork) await fs.writeFile(path.join(dir, 'motion.html'), page.html);
 
@@ -514,7 +550,7 @@ export async function renderVideo(body, { brand, workDir, keepWork = false } = {
     // Timeline (output seconds) for review sheets and the item meta.
     const timeline = plan.sceneSpans.map((sp) => {
       const s = scenes[sp.scene];
-      return { scene: sp.scene + 1, start: r3(sp.start), duration: r3(sp.end - sp.start), text: plainText(s.text), source: s.clip ? 'clip' : s.photo ? 'photo' : 'fallback', logo: logoSide[sp.scene] };
+      return { scene: sp.scene + 1, start: r3(sp.start), duration: r3(sp.end - sp.start), text: plainText(s.text), source: s.clip ? 'clip' : s.photo ? 'photo' : 'fallback', logo: logoCorner };
     });
     const outro = plan.beats.find((b) => b.kind === 'outro');
     timeline.push({ scene: 'outro', start: r3(outro.start), duration: r3(outro.end - outro.start) });
@@ -530,7 +566,7 @@ export async function renderVideo(body, { brand, workDir, keepWork = false } = {
     log(`renderVideo: ${scenes.length} scenes, ${plan.shots.length} shots, ${plan.beats.filter((b) => b.kind === 'interlude' || b.kind === 'wipe').length} interludes, ${info.duration.toFixed(2)}s, ${(mp4.length / 1e6).toFixed(1)} MB${voFile ? `, voiceover ${voDuration.toFixed(2)}s` : ''}; base ${tBase.toFixed(0)}s, motion+encode ${tMotion.toFixed(0)}s (${cap.unique}/${cap.total} frames drawn), total ${secs.toFixed(0)}s`);
     return {
       mp4, poster, posterMime: 'image/jpeg', duration: r3(info.duration), width: W, height: H, fps: FPS, transition: 'v5-cuts',
-      timeline, beats, srt: toSrt(captions), captions: captions.length, voiceover_duration: voDuration ? r3(voDuration) : null,
+      timeline, beats, srt: toSrt(captions), captions: captions.length, captions_shown: captions.filter((c) => c.show).length, caption_scenes: captionScenes, logo: logoCorner, voiceover_duration: voDuration ? r3(voDuration) : null,
       render_seconds: r3(secs), work_dir: keepWork ? dir : undefined,
     };
   } finally {

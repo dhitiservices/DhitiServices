@@ -23,8 +23,9 @@ Magnific stock or the owner's library; the voice is the owner's upload.
 
 ## 2. Structure: 6 to 8 scenes, 22 to 35 seconds in total
 
-The renderer appends a branded end card (logo, `outro_text`, www.dhitiservices.com; 3 s, longer if its spoken line
-needs it) automatically, so your scenes should total **19 to 32 seconds**. Do not write your own logo scene.
+The renderer appends a branded end card (logo, `outro_text` and the article's address, taken from the
+`https://www.dhitiservices.com/blog/<slug>/` link in `caption`; 3 s, longer if its spoken line needs it)
+automatically, so your scenes should total **19 to 32 seconds**. Do not write your own logo scene.
 `outro_text` is an action with a verb ("Read the full airline GST routine"), and `outro_vo_line` is the spoken
 call to action that plays over the card ("Read the full routine on dhitiservices.com.").
 
@@ -40,7 +41,11 @@ call to action that plays over the card ("Read the full routine on dhitiservices
    post may be used exactly as written.
 3. **Method scenes (2 to 3 scenes).** The practical routine, one step per scene.
 4. **Payoff scene (1 scene).** The outcome of doing it well. The call to action lives on the end card.
-5. **Dates.** A deadline beat must still be ahead on the publish date and carry its year; otherwise drop it
+5. **Captions.** The headline is the sound-off caption. With the owner's voiceover the renderer burns in
+   word-by-word captions only for scenes whose spoken words are mostly not on screen already (the .srt keeps every
+   line), so a `vo_line` may say more than its `on_screen_text` without cluttering the frame. A silent preview shows
+   no captions. `"captions": true` forces them on, `false` off.
+6. **Dates.** A deadline beat must still be ahead on the publish date and carry its year; otherwise drop it
    (the post's trap or method makes a better beat).
 
 Rules for every scene:
@@ -56,10 +61,20 @@ Rules for every scene:
 - `zoom` (clips, 1 to 3): punches into the clip around `focus`, for a close-up of hands, documents or a keyboard
   that leaves an unwanted background out of frame. Use it on 4K (2160x3840) sources so the crop stays sharp.
 - `subject` (every scene with a person): the face box as fractions of the SOURCE frame at `clip_start` (or of the
-  photo), with an explicit `{x,y}` focus. The text block sits in the band y 770 to 1240 (bottom-anchored at 1240),
-  so faces belong in the top 40% of the frame; the renderer fails a scene whose text crosses the face box.
-- `logo` (optional, "left" or "right"): forces the wordmark corner. By default each scene takes the top corner with
-  the calmer background, or the side away from the subject box.
+  photo), with an explicit `{x,y}` focus. The text block sits in the band y 700 to 1100 (bottom-anchored, at most
+  3 lines), so faces belong in the top 35% of the frame; the renderer fails a scene whose text crosses the face box.
+- The wordmark keeps **one corner for the whole reel** (it never jumps sides on a cut): the corner no face box
+  touches, else the calmer one. A top-level `"logo": "left"` or `"right"` forces it; a per-scene `logo` is ignored.
+- `interlude` (optional, at most one per scene, 0.8 to 2 s after the scene's shots): `kinetic` {text} (big type,
+  one line of the story), `highlight` {text with one `**phrase**`}, `counter` {value, unit, label, text}, `card`
+  {title, rows: [{label, status}]}, or `wipe` {text} (a red sweep over the cut into the next scene). Use two to
+  four per reel, never two of the same type in a row.
+  - `counter`: the number and its unit appear together, already final (no counting up). Add `"count": true` only
+    for a measured quantity where counting means something; never for a deadline, a number of days or a legal value.
+  - `card`: at most **4 rows**, each label at most about 32 characters (row text is 46 px so it reads on a phone);
+    the grey "Example" label stays on unless the card shows the post's own published wording.
+- Highlights: wrap one phrase per scene in `**...**` (the red band). Put closing punctuation inside or right after
+  it (`**rules.**` or `**rules**.`); never two highlighted phrases in one headline.
 
 ## 3. The voiceover script
 
@@ -148,7 +163,7 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 "$V"
 
 Pick timestamps from the timeline (text is fully visible about 1 second into each scene). Check: text is legible
 over the footage and inside the safe area (nothing hidden behind the platform's top bar or bottom caption zone);
-the hook frame works as a thumbnail and its text is readable at t=0; no scene is a dark or empty frame; no
+the hook frame works as a thumbnail and its text is readable at t=0 in at most 3 lines; no scene is a dark or empty frame; no
 highlight box touches the line above; no watermark, logo or legible brand appears in the footage; the total
 duration is 22 to 35 seconds; the hook scene is at most 3.0 s; no clip or photo appears twice; no text sits in
 the right-hand action rail (x > 920) where Reels draws its buttons. Fix and preview again until it is right. Then save:

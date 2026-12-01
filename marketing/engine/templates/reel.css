@@ -2,8 +2,8 @@
    graded stock footage by ffmpeg. Every beat is an absolutely positioned layer that the runtime shows only during
    its time window; all motion is Web Animations seeked to the frame time (deterministic, 30 fps).
    Safe zones: platform top bar y < 250; Reels/LinkedIn caption + username + audio zone y > 1248; the action rail
-   x > 930 between y 1100 and 1650. Headlines sit in x 90..920, y 700..1100 (bottom-anchored); captions in
-   y 1146..1230. Brand: Dhiti red #EE0800 / deep #C20600 / bright #FF3A26, warm ink #161110, paper #FAF7F2,
+   x > 930 between y 1100 and 1650. Headlines sit in x 90..920, y 700..1100 (bottom-anchored, at most 3 lines);
+   captions in y 1146..1230. The wordmark has one fixed corner for the whole reel. Brand: Dhiti red #EE0800 / deep #C20600 / bright #FF3A26, warm ink #161110, paper #FAF7F2,
    deep warm black #120C0B. Type: Inter (bundled), tight tracking on display sizes. */
 
 /* The 2 px corner cut keeps an alpha channel in every captured PNG: Chromium writes fully opaque frames as RGB, and
@@ -45,11 +45,12 @@
 .ht.hook { font-size: calc(110px * var(--fit, 1)); line-height: 1.08; letter-spacing: -0.038em; }
 .w { position: relative; }
 .w .wt { position: relative; z-index: 1; }
-.w .bg {
-  position: absolute; z-index: 0; left: -0.1em; right: -0.1em; top: 0.16em; bottom: 0.02em;
-  background: var(--red); border-radius: 0.08em; transform-origin: left center;
-}
-.w.j .bg { right: -0.42em; } /* joins the box to the next highlighted word across the space */
+/* Highlight band (v5.1): ONE continuous strip per highlighted phrase per line, drawn by the runtime (__bands) from the
+   laid-out word boxes after fonts and fitting: 0.1em past the first and last glyph, from 0.16em below the line top
+   to 0.02em above its bottom (clear of the line above), so it joins words across spaces and never clips a glyph. */
+.ht, .hs { position: relative; }
+.ht .w, .hs .w { z-index: 1; }
+.band { position: absolute; z-index: 0; background: var(--red); border-radius: 0.07em; transform-origin: left center; pointer-events: none; }
 .ht .hl .wt, .hs .hl .wt { color: #fff; text-shadow: none; } /* creative.css tints .hl red; on the red band it must be white */
 
 /* ---------- Thumbnail (frame 0 to 0.30 s) ---------- */
@@ -59,17 +60,19 @@
   position: absolute; inset: 0;
   background:
     radial-gradient(900px 700px at 50% 112%, rgba(238, 8, 0, 0.42), transparent 70%),
-    linear-gradient(180deg, rgba(18, 12, 11, 0.62) 0px, rgba(18, 12, 11, 0.1) 420px, rgba(18, 12, 11, 0.18) 620px, rgba(18, 12, 11, 0.74) 1000px, rgba(18, 12, 11, 0.86) 1400px, rgba(18, 12, 11, 0.94) 1920px);
+    linear-gradient(180deg, rgba(18, 12, 11, 0.62) 0px, rgba(18, 12, 11, 0.12) 380px, rgba(18, 12, 11, 0.42) 560px, rgba(18, 12, 11, 0.80) 760px, rgba(18, 12, 11, 0.88) 1240px, rgba(18, 12, 11, 0.94) 1920px);
 }
-.thumb .th-frame { position: absolute; inset: 28px; border-radius: 44px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16); }
-.thumb .t-safe { top: 560px; bottom: 690px; right: 110px; } /* y 560..1230: bigger cover type, still above the platform caption zone */
-.thumb .ht.hook { font-size: calc(136px * var(--fit, 1)); line-height: 1.02; letter-spacing: -0.045em; }
+/* y 560..1230: bigger cover type above the platform caption zone, at most 3 balanced lines (runtime __fitLines). */
+.thumb .t-safe { top: 560px; bottom: 690px; right: 90px; }
+.thumb .ht.hook { font-size: calc(124px * var(--fit, 1)); line-height: 1.04; letter-spacing: -0.042em; }
 .thumb .kicker { font-size: calc(34px * var(--fit, 1)); }
 
 /* ---------- Branded backgrounds (interludes + end card) ---------- */
 .il-bg { position: absolute; inset: -40px; }
 .theme-dark .il-bg { background: radial-gradient(1400px 1200px at 50% 40%, #241716 0%, #120C0B 70%); }
-.theme-light .il-bg { background: radial-gradient(1400px 1200px at 50% 40%, #FFFDFA 0%, #F6F0E8 75%); }
+/* Light interludes sit on the house "soft Dhiti-red gradient": paper at the top, warming into brand red at the bottom
+   (the platform caption zone), so the lower part of the frame is a designed surface, not an empty page. */
+.theme-light .il-bg { background: linear-gradient(180deg, rgba(238, 8, 0, 0) 46%, rgba(238, 8, 0, 0.14) 66%, rgba(238, 8, 0, 0.42) 88%, rgba(194, 6, 0, 0.58) 100%), radial-gradient(1400px 1200px at 50% 36%, #FFFDFA 0%, #F6F0E8 75%); }
 .theme-red .il-bg { background: linear-gradient(160deg, #FF3A26 0%, #EE0800 45%, #B30500 100%); }
 .grid { position: absolute; inset: 0; background-size: 40px 40px; }
 .theme-dark .grid { background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1.6px, transparent 2px); }
@@ -78,12 +81,12 @@
 .grid { -webkit-mask-image: radial-gradient(1000px 900px at 50% 45%, #000 30%, transparent 80%); mask-image: radial-gradient(1000px 900px at 50% 45%, #000 30%, transparent 80%); }
 .orb { position: absolute; border-radius: 50%; filter: blur(30px); }
 .theme-dark .orb.o1 { width: 1100px; height: 1100px; left: 380px; top: -260px; background: radial-gradient(closest-side, rgba(238, 8, 0, 0.55), rgba(238, 8, 0, 0)); }
-.theme-dark .orb.o2 { width: 900px; height: 900px; left: -380px; top: 1180px; background: radial-gradient(closest-side, rgba(255, 58, 38, 0.22), rgba(255, 58, 38, 0)); }
+.theme-dark .orb.o2 { width: 1300px; height: 1100px; left: -260px; top: 1240px; background: radial-gradient(closest-side, rgba(238, 8, 0, 0.36), rgba(238, 8, 0, 0)); }
 .theme-light .orb.o1 { width: 1100px; height: 1100px; left: 420px; top: -320px; background: radial-gradient(closest-side, rgba(238, 8, 0, 0.20), rgba(238, 8, 0, 0)); }
-.theme-light .orb.o2 { width: 1000px; height: 1000px; left: -420px; top: 1100px; background: radial-gradient(closest-side, rgba(255, 58, 38, 0.14), rgba(255, 58, 38, 0)); }
+.theme-light .orb.o2 { width: 1300px; height: 1100px; left: -200px; top: 1260px; background: radial-gradient(closest-side, rgba(255, 58, 38, 0.26), rgba(255, 58, 38, 0)); }
 .theme-red .orb.o1 { width: 1200px; height: 1200px; left: 300px; top: -400px; background: radial-gradient(closest-side, rgba(255, 140, 120, 0.45), rgba(255, 140, 120, 0)); }
 .theme-red .orb.o2 { width: 1000px; height: 1000px; left: -400px; top: 1100px; background: radial-gradient(closest-side, rgba(90, 0, 0, 0.45), rgba(90, 0, 0, 0)); }
-.il-c { position: absolute; left: 90px; right: 90px; top: 380px; bottom: 820px; display: flex; flex-direction: column; justify-content: flex-end; }
+.il-c { position: absolute; left: 90px; right: 90px; top: 280px; bottom: 800px; display: flex; flex-direction: column; justify-content: center; } /* centred in the safe band y 280..1120 */
 .il-c.mid { justify-content: center; top: 300px; bottom: 780px; }
 
 .label {
@@ -97,13 +100,13 @@
 
 /* kinetic: big stacked type with line masks */
 .kt {
-  margin: 0; font-size: calc(128px * var(--fit, 1)); font-weight: 800; line-height: 1.02; letter-spacing: -0.045em;
+  margin: 0; font-size: calc(148px * var(--fit, 1)); font-weight: 800; line-height: 1.02; letter-spacing: -0.045em;
   text-wrap: balance;
 }
-.kt .m { overflow: hidden; vertical-align: top; padding: 0 0.04em 0.1em; margin: 0 -0.04em -0.1em; }
+.kt .m { overflow: hidden; vertical-align: top; padding: 0.06em 0.06em 0.12em; margin: -0.06em -0.06em -0.12em; } /* mask with room for every glyph: never clips descenders or overhangs */
 .theme-dark .kt { color: #fff; }
 .theme-light .kt { color: var(--ink); }
-.kt .bg { display: none; } /* kinetic emphasis is colour, not a band */
+.kt .band { display: none; } /* kinetic emphasis is colour, not a band */
 .theme-dark .kt .hl .wt { color: var(--red-bright); }
 .theme-light .kt .hl .wt { color: var(--red); }
 
@@ -114,7 +117,7 @@
   font-variant-numeric: tabular-nums; font-feature-settings: var(--features), 'tnum';
   text-align: right; transform-origin: left bottom;
 }
-.cn-unit { font-size: calc(76px * var(--fit, 1)); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.cn-unit { font-size: calc(88px * var(--fit, 1)); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
 .cn-line { height: 14px; border-radius: 7px; background: var(--red); margin-top: 44px; width: 100%; transform-origin: left center; }
 .cn-text { margin-top: 40px; font-size: calc(54px * var(--fit, 1)); font-weight: 650; letter-spacing: -0.02em; line-height: 1.16; text-wrap: balance; }
 .theme-light .cn-num { color: var(--ink); }
@@ -125,33 +128,34 @@
 .theme-dark .cn-text { color: rgba(255, 255, 255, 0.78); }
 
 /* highlight sweep */
-.hs { margin: 0; font-size: calc(104px * var(--fit, 1)); font-weight: 800; line-height: 1.1; letter-spacing: -0.04em; text-wrap: balance; }
+.hs { margin: 0; font-size: calc(114px * var(--fit, 1)); font-weight: 800; line-height: 1.1; letter-spacing: -0.04em; text-wrap: balance; }
 .theme-light .hs { color: var(--ink); }
 .theme-dark .hs { color: #fff; }
-.hs .w .bg { top: 0.12em; bottom: 0.0em; }
 
 /* card (house visual language: white card on a soft red gradient, dot grid) */
-.cardwrap { position: absolute; left: 80px; right: 80px; top: 360px; bottom: 820px; display: flex; align-items: flex-end; justify-content: center; perspective: 1800px; }
+/* Phone-readable (v5.1): row text 46 px, pills and the "Example" label 32 px at 1080 wide; at most 4 rows; the card is
+   ~81 % of the frame width and centred in the safe band y 260..1120 (above the caption line). */
+.cardwrap { position: absolute; left: 60px; right: 60px; top: 260px; bottom: 800px; display: flex; align-items: center; justify-content: center; perspective: 1800px; }
 .card {
-  width: 920px; background: #fff; border-radius: 36px; padding: 44px 44px 20px;
+  width: 880px; background: #fff; border-radius: 40px; padding: calc(48px * var(--fit, 1)) 48px calc(24px * var(--fit, 1));
   box-shadow: 0 60px 120px -40px rgba(140, 10, 0, 0.45), 0 18px 40px -18px rgba(22, 17, 16, 0.18), 0 0 0 1px rgba(22, 17, 16, 0.04);
   transform-origin: 50% 100%;
 }
-.card-h { display: flex; align-items: center; gap: 24px; padding-bottom: 28px; border-bottom: 2px solid #F1ECE6; }
-.tile { width: 76px; height: 76px; border-radius: 22px; background: #FDECEA; display: grid; place-items: center; flex: none; }
-.tile svg { width: 40px; height: 40px; }
-.card-t { flex: 1; font-size: 44px; font-weight: 750; letter-spacing: -0.025em; color: var(--ink); line-height: 1.1; }
-.ex { flex: none; font-size: 26px; font-weight: 650; color: #857A77; background: #F3EFEA; padding: 10px 20px; border-radius: 999px; }
-.row { display: flex; align-items: center; gap: 22px; padding: 24px 0; border-bottom: 2px solid #F6F2ED; }
+.card-h { display: flex; align-items: center; gap: 24px; padding-bottom: calc(30px * var(--fit, 1)); border-bottom: 2px solid #F1ECE6; }
+.tile { width: 84px; height: 84px; border-radius: 24px; background: #FDECEA; display: grid; place-items: center; flex: none; }
+.tile svg { width: 44px; height: 44px; }
+.card-t { flex: 1; font-size: calc(52px * var(--fit, 1)); font-weight: 750; letter-spacing: -0.028em; color: var(--ink); line-height: 1.08; }
+.ex { flex: none; font-size: 32px; font-weight: 700; color: #6E6360; background: #F1ECE6; padding: 12px 24px; border-radius: 999px; }
+.row { display: flex; align-items: center; gap: 24px; padding: calc(28px * var(--fit, 1)) 0; border-bottom: 2px solid #F6F2ED; }
 .row:last-child { border-bottom: 0; }
-.row .ck { width: 46px; height: 46px; flex: none; }
+.row .ck { width: 54px; height: 54px; flex: none; }
 .row .ck circle { fill: var(--red); }
 .row .ck path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; }
-.row .dot { width: 46px; height: 46px; flex: none; display: grid; place-items: center; }
-.row .dot i { width: 18px; height: 18px; border-radius: 50%; background: #F2A516; box-shadow: 0 0 0 8px rgba(242, 165, 22, 0.18); }
+.row .dot { width: 54px; height: 54px; flex: none; display: grid; place-items: center; }
+.row .dot i { width: 20px; height: 20px; border-radius: 50%; background: #F2A516; box-shadow: 0 0 0 8px rgba(242, 165, 22, 0.18); }
 .row .dot.red i { background: var(--red); box-shadow: 0 0 0 8px rgba(238, 8, 0, 0.14); }
-.row .lb { flex: 1; font-size: 36px; font-weight: 600; color: var(--ink); letter-spacing: -0.015em; line-height: 1.2; }
-.pill { flex: none; font-size: 26px; font-weight: 700; padding: 10px 20px; border-radius: 999px; letter-spacing: 0.01em; }
+.row .lb { flex: 1; font-size: calc(46px * var(--fit, 1)); font-weight: 650; color: var(--ink); letter-spacing: -0.02em; line-height: 1.14; text-wrap: balance; }
+.pill { flex: none; font-size: 32px; font-weight: 700; padding: 12px 22px; border-radius: 999px; letter-spacing: 0; }
 .pill.ok { color: #127A3A; background: #E5F5EA; }
 .pill.bad { color: #C20600; background: #FDE7E5; }
 .pill.wip { color: #9A5B00; background: #FFF1D9; }
@@ -166,27 +170,34 @@
 }
 
 /* ---------- End card ---------- */
-.o-wrap { position: absolute; left: 90px; right: 90px; top: 420px; bottom: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.o-logo { position: relative; width: 600px; }
+.o-wrap { position: absolute; left: 70px; right: 70px; top: 400px; bottom: 680px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.o-logo { position: relative; width: 500px; }
 .o-logo img { display: block; width: 100%; height: auto; }
 .o-logo .o-leaf { position: absolute; inset: 0; }
-.o-line { width: 120px; height: 8px; border-radius: 4px; background: var(--red); margin: 64px 0 56px; transform-origin: center; }
-.o-tag { margin: 0; font-size: calc(64px * var(--fit, 1)); font-weight: 750; letter-spacing: -0.03em; line-height: 1.12; color: #fff; text-wrap: balance; max-width: 860px; }
+/* CTA 66 px (never under 52 px), URL 38 px (fixed, never scaled): readable on a phone. */
+.o-line { width: 120px; height: 8px; border-radius: 4px; background: var(--red); margin: calc(56px * var(--fit, 1)) 0 calc(48px * var(--fit, 1)); transform-origin: center; }
+.o-tag { margin: 0; font-size: calc(66px * var(--fit, 1)); font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; color: #fff; text-wrap: balance; max-width: 900px; }
 .o-url {
-  margin-top: 56px; display: inline-flex; align-items: center; gap: 14px;
-  padding: 26px 44px; border-radius: 999px; background: var(--red); color: #fff;
-  font-size: 40px; font-weight: 750; letter-spacing: -0.01em;
+  margin-top: calc(52px * var(--fit, 1)); display: inline-flex; align-items: center; gap: 16px; max-width: 920px;
+  padding: 24px 40px; border-radius: 48px; background: var(--red); color: #fff;
+  font-size: 38px; font-weight: 750; letter-spacing: -0.012em; line-height: 1.2;
   box-shadow: 0 30px 70px -24px rgba(238, 8, 0, 0.65);
 }
-.o-url svg { width: 30px; height: 30px; }
+.o-url .o-u { text-align: center; }
+.o-url .o-u span { white-space: nowrap; }
+.o-url svg { width: 34px; height: 34px; flex: none; }
 
 /* ---------- Captions (word by word) ---------- */
 .cap { position: absolute; z-index: 5; left: 90px; right: 160px; top: 1146px; height: 90px; }
-.cc { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 60px; font-weight: 750; letter-spacing: -0.022em; line-height: 84px; }
-.cc .cw { position: relative; z-index: 1; display: inline-block; padding: 0 0.12em; }
-.cc .cpill { position: absolute; z-index: 0; top: 10px; height: 68px; border-radius: 16px; background: var(--red); }
-.cap.dark .cc { color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55), 0 0 2px rgba(0, 0, 0, 0.35); }
-.cap.dark .cc .cw.key { color: #FFB4AA; }
+/* v5.1: shown only for spoken words that are not already on screen. No band or pill: the active word is marked by
+   opacity (earlier words dim), and red is reserved for the scene's one key word. */
+.cc { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 58px; font-weight: 700; letter-spacing: -0.02em; line-height: 84px; }
+.cc .cw { position: relative; display: inline-block; }
+.cap.dark .cc { color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6), 0 0 2px rgba(0, 0, 0, 0.4); }
+.cap.dark .cc .cw.key { color: #FF8F80; }
 .cap.light .cc { color: var(--ink); }
 .cap.light .cc .cw.key { color: var(--red); }
-.cc .cw.act { color: #fff !important; text-shadow: none; }
+
+/* The fit boxes of the reel must not clip: a highlight band at the start of a line reaches 0.1em past the text edge,
+   and a clipped band reads as a cut-off word. Overflow is still measured by the renderer (scroll size + child rects). */
+.R [data-fit-box] { overflow: visible; }

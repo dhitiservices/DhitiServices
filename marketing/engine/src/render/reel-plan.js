@@ -18,6 +18,7 @@ export const MIN_SHOT = 1.2;
 export const WIPE = 0.8;
 export const INTERLUDE_TYPES = ['kinetic', 'counter', 'card', 'highlight', 'wipe'];
 const DEFAULT_LEN = { kinetic: 1.4, counter: 1.6, card: 2.0, highlight: 1.4 };
+export const MAX_CARD_ROWS = 4;
 const CARD_STATUS = new Set(['done', 'matched', 'verified', 'flagged', 'pending', 'in progress', 'merged', 'checked']);
 
 export const r3 = (n) => Math.round(n * 1000) / 1000;
@@ -49,7 +50,7 @@ export function normalizeInterlude(scene, raw, { auto = false, next = null } = {
     const c = hl ? parseCounter(hl) : null;
     if (c && c.unit) {
       const rest = cleanText(String(scene.on_screen_text ?? '').replace(/\*\*(.+?)\*\*/, '').replace(/[\s:,.-]+$/, ''));
-      return { type: 'counter', ...c, label: cleanText(scene.eyebrow || ''), text: rest, duration: DEFAULT_LEN.counter, auto: true };
+      return { type: 'counter', ...c, count: false, label: cleanText(scene.eyebrow || ''), text: rest, duration: DEFAULT_LEN.counter, auto: true };
     }
     if (next && /\b(fix|how|steps?)\b/i.test(String(next.eyebrow || ''))) return { type: 'wipe', text: cleanText(next.eyebrow), duration: WIPE, auto: true };
     return null;
@@ -65,12 +66,18 @@ export function normalizeInterlude(scene, raw, { auto = false, next = null } = {
     const c = fromValue || parseCounter(highlights(scene.on_screen_text)[0] || '');
     if (!c) throw new Error('reel: a counter interlude needs "value" (a plain number) and usually "unit"');
     Object.assign(out, c, { unit: cleanText(it.unit ?? c.unit ?? '') });
+    // v5.1: the number appears with a clean reveal (final value and unit from the first frame). Digits count up
+    // only when the spec says so (`count: true`, for a measured quantity); never for deadlines, days or legal values.
+    out.count = it.count === true;
   }
   if (type === 'card') {
     out.title = cleanText(it.title ?? '');
     out.example = it.example !== false;
-    const rows = Array.isArray(it.rows) ? it.rows.slice(0, 5) : [];
-    if (!out.title || !rows.length) throw new Error('reel: a card interlude needs "title" and 1-5 "rows" [{label, status}]');
+    // v5.1: at most 4 rows so the row text stays phone-readable (44 px+ at 1080 wide); extra rows are dropped.
+    const all = Array.isArray(it.rows) ? it.rows : [];
+    const rows = all.slice(0, MAX_CARD_ROWS);
+    if (all.length > MAX_CARD_ROWS) out.droppedRows = all.length - MAX_CARD_ROWS;
+    if (!out.title || !rows.length) throw new Error(`reel: a card interlude needs "title" and 1-${MAX_CARD_ROWS} "rows" [{label, status}]`);
     out.rows = rows.map((r) => {
       const row = typeof r === 'string' ? { label: r } : r || {};
       const status = String(row.status || 'done').toLowerCase();
@@ -115,7 +122,7 @@ export function planBeats(scenes, body = {}) {
     }
     const shotsEnd = snap(end - slot);
     const span = shotsEnd - t;
-    const n = span > MAX_SHOT ? Math.min(3, Math.ceil(span / MAX_SHOT)) : 1;
+    const n = span > MAX_SHOT ? Math.min(4, Math.ceil(span / MAX_SHOT)) : 1; // no footage shot holds longer than ~3.2 s
     const textStart = t;
     for (let k = 0; k < n; k++) {
       const a = snap(t + (span * k) / n);
@@ -174,15 +181,121 @@ const tokenise = (line) => plainText(line).split(/\s+/).filter(Boolean);
 const weight = (w) => w.replace(/[^\p{L}\p{N}]/gu, '').length + 2;
 const pauseAfter = (w) => (/[.!?]$/.test(w) ? 0.32 : /[,:;]$/.test(w) ? 0.14 : 0);
 
-/** Words of every scene's vo_line (+ outro_vo_line), each with its scene index ('outro' for the end card). */
+/** Words of every scene's vo_line (+ outro_vo_line), each with its scene index ('outro' for the end card).
+ *  At most one key word per scene (the first spoken word of the headline's highlight). A spoken number shows as
+ *  digits when the scene's on-screen text writes it that way ("fourteen" -> "14", "forty-eight" -> "48"). */
 export function scriptWords(body) {
   const out = [];
   (body.scenes || []).forEach((s, i) => {
     const keys = new Set(highlights(s?.on_screen_text).flatMap((h) => tokenise(h).map((w) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))));
-    for (const w of tokenise(s?.vo_line || '')) out.push({ text: w, scene: i, key: keys.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')) && w.length > 2 });
+    const digits = screenDigits(s);
+    let keyUsed = false;
+    for (const w of tokenise(s?.vo_line || '')) {
+      const key = !keyUsed && keys.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')) && w.length > 2;
+      if (key) keyUsed = true;
+      out.push({ text: digitForm(w, digits), scene: i, key });
+    }
   });
   for (const w of tokenise(body.outro_vo_line || '')) out.push({ text: w, scene: 'outro', key: false });
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// What is already on screen (v5.1: captions carry only spoken words that are not already on screen)
+// ---------------------------------------------------------------------------------------------
+
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const STOP = new Set(('a an the of to in on for and or is are was be been it its it\'s this that these those at by from with as '
+  + 'your you our we they their there here so but if then than into out up just very can will would should could has have had '
+  + 'do does did not no every each per s').split(/\s+/));
+
+const ORD = { first: 1, second: 2, third: 3, fifth: 5, eighth: 8, ninth: 9, twelfth: 12 };
+const ordinal = (w) => {
+  if (ORD[w]) return ORD[w];
+  const base = w.replace(/ieth$/, 'y').replace(/th$/, '');
+  return ONES.includes(base) ? ONES.indexOf(base) : TENS.includes(base) ? TENS.indexOf(base) * 10 : null;
+};
+
+/** "forty-eight hour" -> "48 hour", "fourteen" -> "14", "thirteenth" -> "13", "twenty twenty-seven" -> "2027"
+ *  (lower case in, lower case out). */
+export function numberWordsToDigits(text) {
+  const tens = TENS.slice(2).join('|');
+  const ones = ONES.slice(1, 10).join('|');
+  const ords = `${Object.keys(ORD).join('|')}|(?:${ONES.slice(4).join('|')}|${TENS.slice(2).map((t) => t.replace(/y$/, 'ie')).join('|')})th`;
+  return String(text)
+    .replace(new RegExp(`\\b(?:(${tens})[\\s-])?(${ords})\\b`, 'g'), (m, a, b) => {
+      const v = ordinal(b);
+      return v == null ? m : String((a ? TENS.indexOf(a) * 10 : 0) + v);
+    })
+    .replace(new RegExp(`\\b(${tens})[\\s-](${ones})\\b`, 'g'), (m, a, b) => String(TENS.indexOf(a) * 10 + ONES.indexOf(b)))
+    .replace(new RegExp(`\\b(${ONES.join('|')}|${tens})\\b`, 'g'), (m) => String(ONES.includes(m) ? ONES.indexOf(m) : TENS.indexOf(m) * 10))
+    .replace(/\b(19|20)[\s-](\d\d)\b/g, '$1$2'); // spoken years: "twenty twenty-seven" -> 2027
+}
+
+/** Content tokens of a text: lower case, numbers as digits, split at anything but letters and digits, light stemming. */
+export function contentTokens(text) {
+  const norm = numberWordsToDigits(plainText(text).toLowerCase().replace(/[\u2019']/g, "'"));
+  return norm.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    .map((w) => w.replace(/^(\d+)(?:st|nd|rd|th)$/, '$1'))
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .filter((w) => !STOP.has(w));
+}
+
+/** Every token the viewer can read during a scene: eyebrow, headline, interlude texts (and the thumbnail for scene 1). */
+export function screenTokens(scene, thumb = null) {
+  const it = scene && typeof scene.interlude === 'object' && scene.interlude ? scene.interlude : {};
+  const parts = [scene?.on_screen_text, scene?.text, scene?.eyebrow, it.text, it.label, it.title, it.value, it.unit,
+    ...(Array.isArray(it.rows) ? it.rows.map((r) => (typeof r === 'string' ? r : r?.label)) : [])];
+  if (thumb && typeof thumb === 'object') parts.push(thumb.text, thumb.eyebrow);
+  return new Set(parts.filter((x) => x != null).flatMap((x) => contentTokens(String(x))));
+}
+
+/** Numbers the scene writes in digits on screen (headline, eyebrow, interlude). */
+function screenDigits(scene) {
+  const it = scene && typeof scene.interlude === 'object' && scene.interlude ? scene.interlude : {};
+  const raw = [scene?.on_screen_text, scene?.eyebrow, it.text, it.label, it.title, it.value].filter((x) => x != null).join(' ');
+  return new Set(plainText(String(raw)).match(/\d+/g) || []);
+}
+
+/** A spoken number word shown as digits when the screen writes that number in digits. */
+function digitForm(word, screen) {
+  const m = /^([^\p{L}\p{N}]*)([\p{L}-]+)([^\p{L}\p{N}]*)$/u.exec(word);
+  if (!m) return word;
+  const d = numberWordsToDigits(m[2].toLowerCase());
+  return /^\d+$/.test(d) && screen.has(d) ? m[1] + d + m[3] : word;
+}
+
+/**
+ * Which caption chunks are burned in (the SRT keeps every chunk). mode: body.captions false -> none; true or
+ * 'always' -> all; otherwise 'auto': none without a voiceover (the headline carries the silent reel), and with a
+ * voiceover a scene's captions are hidden when at least `threshold` of its spoken content words are already on
+ * screen (the headline is the caption). Returns [{scene, overlap, show}] and sets chunk.show.
+ */
+export function captionVisibility(chunks, body = {}, { voice = false, threshold = 0.6 } = {}) {
+  const mode = body.captions === false ? 'none' : body.captions === true || body.captions === 'always' ? 'always' : 'auto';
+  const scenes = Array.isArray(body.scenes) ? body.scenes : [];
+  const report = new Map();
+  const sceneInfo = (k) => {
+    if (report.has(k)) return report.get(k);
+    let spoken, screen;
+    if (k === 'outro') {
+      spoken = contentTokens(body.outro_vo_line || '');
+      screen = new Set([...contentTokens(body.outro_text || 'Read the full guide'), ...contentTokens(String(body.outro_url || 'dhitiservices.com'))]);
+    } else {
+      spoken = contentTokens(scenes[k]?.vo_line || '');
+      screen = screenTokens(scenes[k] || {}, k === 0 ? body.thumbnail : null);
+    }
+    const uniq = [...new Set(spoken)];
+    const overlap = uniq.length ? uniq.filter((w) => screen.has(w)).length / uniq.length : 1;
+    const show = mode === 'always' || (mode === 'auto' && voice && overlap < threshold);
+    const info = { scene: k === 'outro' ? 'outro' : k + 1, overlap: r3(overlap), show };
+    report.set(k, info);
+    return info;
+  };
+  for (const c of chunks) c.show = mode !== 'none' && sceneInfo(c.scene).show;
+  return [...report.values()];
 }
 
 /** Spreads words over [a, b] by length, with small pauses at punctuation. */
