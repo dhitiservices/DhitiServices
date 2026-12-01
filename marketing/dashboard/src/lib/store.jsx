@@ -3,8 +3,9 @@ import { POLL_MS, UNDO_MS } from "./config.js";
 import { useToast } from "../components/Toast.jsx";
 import { formatDateTime } from "./format.js";
 import { setDownloadErrorHandler } from "./media.js";
-import { TYPE_META, JOB_KIND } from "./model.js";
+import { TYPE_META, JOB_KIND, voiceoverState } from "./model.js";
 import { friendlyError, FORMAT_LABEL, formatOptions, autoPostOf } from "./linkedin.js";
+import { mb } from "./learning.js";
 import { factsClear } from "./claims.js";
 
 const DataContext = createContext(null);
@@ -31,7 +32,23 @@ function upsert(list, row, key) {
   return SORTS[key] ? [...next].sort(SORTS[key]) : next;
 }
 
+/* Saved copies (UI-SPEC E.9): which stored files the owner saved, per item. Set per file, only when the download or
+   share started without an error. Kept in memory and mirrored to sessionStorage (this tab). */
+const SAVED_KEY = "dhiti.saved";
+function loadSaved() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(SAVED_KEY) || "{}");
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, { paths: new Set(v.paths || []), at: v.at || null }]));
+  } catch { return {}; }
+}
+function storeSaved(map) {
+  try { sessionStorage.setItem(SAVED_KEY, JSON.stringify(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { paths: [...v.paths], at: v.at }])))); } catch { /* private mode */ }
+}
+
 export function DataProvider({ backend, user, children }) {
+  const [savedCopies, setSavedCopies] = useState(loadSaved);
+  // Owner decisions that wait for the Undo window before they are written (lessons, rejected guide changes).
+  const deferred = useRef(new Map());
   const toast = useToast();
   const [data, setData] = useState(EMPTY);
   const [status, setStatus] = useState("loading");
@@ -183,7 +200,8 @@ export function DataProvider({ backend, user, children }) {
       setLocal(prev);
       const m = String(e?.message || "");
       const first = m.match(/approve the (\w+) first/i);
-      if (!quiet) toast({ tone: "danger", title: errorTitle, description: first ? `Approve the ${FORMAT_LABEL[first[1]]?.toLowerCase() || first[1]} first.` : m || "Try again." });
+      if (!quiet && /record your voice first/i.test(m)) toast({ tone: "danger", title: "Record your voice first.", description: "This post can't be approved until the reel has your voice." });
+      else if (!quiet) toast({ tone: "danger", title: errorTitle, description: first ? `Approve the ${FORMAT_LABEL[first[1]]?.toLowerCase() || first[1]} first.` : m || "Try again." });
       throw e;
     } finally {
       const n = (pendingSocial.current.get(post.id) || 1) - 1;
@@ -244,7 +262,7 @@ export function DataProvider({ backend, user, children }) {
         title: `${label} approved`,
         description: item.type === "blog"
           ? `${when ? `Goes live ${formatDateTime(when)}` : "Goes live at the next slot"}${social?.post ? ". Then it posts on LinkedIn." : "."}`
-          : "It's in Ready to post.",
+          : "It's in To post.",
       }, { after, onUndo });
     },
 
@@ -288,7 +306,7 @@ export function DataProvider({ backend, user, children }) {
       await mutateItem(item, { status: "changes_requested", feedback: text });
       try {
         await insertJob("regenerate", { content_item_id: item.id, feedback: text });
-        toast({ tone: "warn", title: "Sent back", description: "We fix it with your notes and send it back, usually within a day." });
+        toast({ tone: "neutral", title: "Sent back.", description: "The fix comes back after the next daily run." });
       } catch (e) {
         toast({ tone: "danger", title: "Your note is saved, but the fix didn't start", description: e.message });
       }
@@ -369,18 +387,26 @@ export function DataProvider({ backend, user, children }) {
       return row;
     },
 
+    /**
+     * The owner's edit of a blog's text. v5.1 D6: the dashboard may not write content_items.body; the engine
+     * function (owner_save_blog) saves it, re-runs the fact check and stamps it only when it passes.
+     */
     async saveBlog(item, { title, description, markdown, wordCount }) {
-      const body = item.body || {};
-      const patch = {
-        title,
-        // The engine's check result described the old text; mark it stale so the viewer re-checks the edit itself.
-        body: {
-          ...body, markdown, word_count: wordCount, frontmatter: { ...(body.frontmatter || {}), title, description },
-          checks: { ...(body.checks || {}), stale: true, edited_at: new Date().toISOString() },
-        },
-      };
-      await mutateItem(item, patch);
-      toast({ tone: "ok", title: "Changes saved", duration: 2400 });
+      pending.current.set(item.id, (pending.current.get(item.id) || 0) + 1);
+      try {
+        const row = await backend.engine("owner_save_blog", {
+          content_item_id: item.id, title, description, markdown, word_count: wordCount, expect_updated_at: item.updated_at,
+        });
+        if (row) setItemLocal(item.id, row);
+        toast({ tone: "ok", title: "Changes saved", duration: 2400 });
+        return row;
+      } catch (e) {
+        toast({ tone: "danger", title: "Couldn't save your changes", description: e.message });
+        throw e;
+      } finally {
+        const n = (pending.current.get(item.id) || 1) - 1;
+        n ? pending.current.set(item.id, n) : pending.current.delete(item.id);
+      }
     },
 
     async reschedule(item, scheduledFor) {
@@ -432,19 +458,32 @@ export function DataProvider({ backend, user, children }) {
       }
     },
 
-    async saveSettings(changes) {
-      const next = { ...data.settings, ...changes };
+    /**
+     * Saves only `changes`, merged into the settings row read fresh from the server ({...current, ...changes}), so
+     * keys this screen does not show (storage_sweep_live, require_email_code, future keys) are never dropped.
+     */
+    async saveSettings(changes, { quiet } = {}) {
       const prev = data.settings;
-      setData((d) => ({ ...d, settings: next }));
+      setData((d) => ({ ...d, settings: { ...d.settings, ...changes } }));
       try {
-        const row = await backend.updateSettings(next);
+        const current = (await backend.fetchSettings()) || {};
+        const row = await backend.updateSettings({ ...current, ...changes });
         setData((d) => ({ ...d, settings: row.data }));
-        toast({ tone: "ok", title: "Settings saved", description: "We use them from the next batch of blogs.", duration: 2600 });
+        if (!quiet) toast({ tone: "ok", title: "Settings saved", description: "Studio uses them from the next batch of blogs.", duration: 2600 });
+        return row.data;
       } catch (e) {
         setData((d) => ({ ...d, settings: prev }));
         toast({ tone: "danger", title: "Couldn't save settings", description: e.message });
         throw e;
       }
+    },
+
+    /** D4: the owner's one switch for automatic clean-up (settings.data.storage_sweep_live). */
+    async setAutoCleanup(on) {
+      await actions.saveSettings({ storage_sweep_live: !!on }, { quiet: true });
+      toast(on
+        ? { tone: "ok", title: "Automatic clean-up is on.", duration: 3200 }
+        : { tone: "neutral", title: "Automatic clean-up is off.", description: "Nothing is deleted by itself.", duration: 3200 });
     },
 
     fetchRunLog: (id) => backend.fetchRunLog(id),
@@ -487,7 +526,7 @@ export function DataProvider({ backend, user, children }) {
       if (busy) throw new Error("Your voice is already being added to this reel.");
       if (item.status !== "awaiting_voiceover") throw new Error("This reel doesn't need your voice any more.");
       const job = await insertJob("render_video", { content_item_id: item.id, library_asset_id: libraryRow.id });
-      toast({ tone: "ok", title: "Got your voice", description: "We time the reel to it and send it back to you, usually within a day." });
+      toast({ tone: "ok", title: "Got it.", description: "Studio adds your voice in the next daily run, then the reel comes back here for your OK." });
       return job;
     },
 
@@ -516,50 +555,96 @@ export function DataProvider({ backend, user, children }) {
       }
     },
 
-    /* ---- v5: lessons, playbook updates, media ---- */
-    /** Retire a lesson (status 'retired') or use it again ('active'). */
-    async setLessonStatus(lesson, status) {
-      const apply = (row) => setData((d) => ({ ...d, lessons: (d.lessons || []).map((l) => (l.id === lesson.id ? { ...l, ...row } : l)) }));
-      apply({ status });
-      try {
-        const row = await backend.setLessonStatus(lesson.id, status);
-        apply(row);
-        toast({ tone: "neutral", title: status === "retired" ? "We stopped using this lesson" : "We use this lesson again", description: "From the next weekly run.", duration: 2800 });
-      } catch (e) {
-        apply({ status: lesson.status });
-        toast({ tone: "danger", title: "Couldn't save", description: e.message });
-        throw e;
+    /* ---- v5.1: lessons (D1), guide changes, saved copies, delete files ---- */
+    /**
+     * Change a lesson's status with an Undo toast. Suggested lessons (candidate) are only written after the Undo
+     * window (the database lets the owner move a lesson to active or retired, never back to candidate).
+     */
+    setLessonStatus(lesson, status) {
+      const prevStatus = lesson.status;
+      const apply = (st) => setData((d) => ({ ...d, lessons: (d.lessons || []).map((l) => (l.id === lesson.id ? { ...l, status: st } : l)) }));
+      const write = async () => {
+        try {
+          const row = await backend.setLessonStatus(lesson.id, status);
+          setData((d) => ({ ...d, lessons: (d.lessons || []).map((l) => (l.id === lesson.id ? { ...l, ...row } : l)) }));
+        } catch (e) {
+          apply(prevStatus);
+          toast({ tone: "danger", title: "Couldn't save", description: e.message });
+        }
+      };
+      const words = prevStatus === "candidate"
+        ? (status === "active" ? { title: "Lesson confirmed.", description: "Studio follows it from the next run." } : { title: "Lesson dismissed." })
+        : status === "retired" ? { title: "Studio stops following this lesson." } : { title: "Studio follows this lesson again." };
+      apply(status);
+      if (prevStatus === "candidate") {
+        const key = `lesson:${lesson.id}`;
+        clearTimeout(deferred.current.get(key)?.t);
+        deferred.current.set(key, { t: setTimeout(() => { deferred.current.delete(key); write(); }, UNDO_MS), run: write });
+        toast({ tone: status === "active" ? "ok" : "neutral", ...words, duration: UNDO_MS, action: { label: "Undo", onClick: () => { clearTimeout(deferred.current.get(key)?.t); deferred.current.delete(key); apply(prevStatus); } } });
+        return Promise.resolve();
       }
+      const p = write();
+      toast({ tone: "neutral", ...words, duration: UNDO_MS, action: { label: "Undo", onClick: async () => { await p; apply(prevStatus); try { await backend.setLessonStatus(lesson.id, prevStatus); } catch (e) { toast({ tone: "danger", title: "Couldn't undo", description: e.message }); } } } });
+      return p;
     },
 
-    /** Approve or reject a pending playbook update. */
+    /** Approve (after the confirm) or reject (no confirm, Undo for 6 s, written after that) a guide change. */
     async decideProposal(proposal, status) {
-      try {
-        const row = await backend.decideProposal(proposal.id, status);
-        setData((d) => ({ ...d, proposals: (d.proposals || []).map((p) => (p.id === proposal.id ? { ...p, ...row } : p)) }));
-        toast(status === "approved"
-          ? { tone: "ok", title: "Change approved", description: "It goes into the guide in the next weekly run." }
-          : { tone: "neutral", title: "Change rejected", description: "The guide stays as it is.", duration: 2800 });
-        return row;
-      } catch (e) {
-        toast({ tone: "danger", title: status === "approved" ? "Couldn't approve" : "Couldn't reject", description: e.message });
-        if (e?.code === "STALE") load({ silent: true });
-        throw e;
+      const apply = (row) => setData((d) => ({ ...d, proposals: (d.proposals || []).map((p) => (p.id === proposal.id ? { ...p, ...row } : p)) }));
+      const write = async () => {
+        try {
+          const row = await backend.decideProposal(proposal.id, status);
+          apply(row);
+          return row;
+        } catch (e) {
+          apply({ status: "pending", decided_at: null });
+          toast({ tone: "danger", title: status === "approved" ? "Couldn't approve" : "Couldn't reject", description: e.message });
+          if (e?.code === "STALE") load({ silent: true });
+          throw e;
+        }
+      };
+      if (status === "rejected") {
+        const key = `proposal:${proposal.id}`;
+        apply({ status: "rejected", decided_at: new Date().toISOString() });
+        deferred.current.set(key, { t: setTimeout(() => { deferred.current.delete(key); write().catch(() => {}); }, UNDO_MS), run: () => write().catch(() => {}) });
+        toast({ tone: "neutral", title: "Change rejected.", description: "The guide stays as it is.", duration: UNDO_MS, action: { label: "Undo", onClick: () => { clearTimeout(deferred.current.get(key)?.t); deferred.current.delete(key); apply({ status: "pending", decided_at: null }); } } });
+        return null;
       }
+      const row = await write();
+      toast({ tone: "ok", title: "Change approved", description: "Studio adds it to the guide in the next weekly run." });
+      return row;
     },
 
     /** The stored files of a posted item, each with a 10-minute download link: [{path, bytes, signed_download_url}]. */
     mediaList: (item) => backend.engine("owner_media_list", { content_item_id: item.id }),
+
+    /** Mark one file of an item as saved (its download or share started without an error). */
+    markSaved(item, path) {
+      setSavedCopies((m) => {
+        const cur = m[item.id] || { paths: new Set(), at: null };
+        const next = { ...m, [item.id]: { paths: new Set([...cur.paths, path]), at: new Date().toISOString() } };
+        storeSaved(next);
+        return next;
+      });
+    },
 
     /** Deletes exactly the files the owner saw in the list. The item keeps its text, captions and links. */
     async removeMedia(item, paths) {
       const r = await backend.engine("owner_remove_media", { content_item_id: item.id, confirm_paths: paths });
       const at = r?.media_removed_at || new Date().toISOString();
       setItemLocal(item.id, { media_removed_at: at });
-      toast({ tone: "ok", title: "Media removed", description: `${(() => { const k = r?.files ?? paths.length; return `${k} ${k === 1 ? "file" : "files"}`; })()} deleted. ${item.type === "blog" ? "The blog stays live." : "The post stays where you posted it."}` });
+      setSavedCopies((m) => { const next = { ...m }; delete next[item.id]; storeSaved(next); return next; });
+      toast({ tone: "ok", title: `Files deleted. ${mb(r?.bytes || 0)} freed.` });
       return r;
     },
-  }), [backend, data.settings, data.jobs, email, insertJob, load, mutateItem, setItemLocal, toast, undoable, writeSocial]);
+  }), [backend, data.settings, data.jobs, email, insertJob, load, mutateItem, setItemLocal, toast, undoable, writeSocial]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A decision still inside its Undo window is written before the page goes away.
+  useEffect(() => {
+    const flush = () => { for (const [k, v] of deferred.current) { clearTimeout(v.t); deferred.current.delete(k); v.run(); } };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, []);
 
   useEffect(() => { itemsRef.current = new Map(data.items.map((i) => [i.id, i.status])); }, [data.items]);
   itemsRef.list = data.items;
@@ -568,7 +653,9 @@ export function DataProvider({ backend, user, children }) {
   const derived = useMemo(() => {
     const topicById = new Map(data.topics.map((t) => [t.id, t]));
     const itemById = new Map(data.items.map((i) => [i.id, i]));
-    const reviewCount = data.items.filter((i) => i.status === "pending_review" || i.status === "awaiting_voiceover").length;
+    // Review holds pieces to read and reels that need the owner's voice (not while the voice is being added).
+    const reviewItems = data.items.filter((i) => i.status === "pending_review" || (i.status === "awaiting_voiceover" && voiceoverState(i, data.jobs).state !== "rendering"));
+    const reviewCount = reviewItems.length;
     const activeJobs = data.jobs.filter((j) => j.status === "queued" || j.status === "running");
     // The LinkedIn post of each blog: the newest row that is not cancelled (one active row per blog).
     const socialByBlog = new Map();
@@ -579,11 +666,18 @@ export function DataProvider({ backend, user, children }) {
     const removed = new Set(data.items.filter((i) => i.media_removed_at).map((i) => i.id));
     const assets = removed.size ? data.assets.filter((a) => !removed.has(a.content_item_id)) : data.assets;
     const proposalCount = (data.proposals || []).filter((p) => p.status === "pending").length;
-    return { topicById, itemById, reviewCount, readyCount, activeJobs, socialByBlog, assets, proposalCount, jobLabel: (k) => JOB_KIND[k] || k };
+    const candidateCount = (data.lessons || []).filter((l) => l.status === "candidate").length;
+    // LinkedIn posts that wait for the owner's OK: the blog is approved or live, and the post is not waiting for a voice.
+    const postsToOk = data.socialPosts.filter((p) => p.status === "pending_review" && !p.needs_voiceover
+      && ["approved", "published"].includes(itemById.get(p.blog_item_id)?.status));
+    const guidesCount = proposalCount + candidateCount;
+    // The one "needs you" number (UI-SPEC principle 2), shown on Today and in the window title.
+    const needsYou = reviewCount + postsToOk.length + guidesCount;
+    return { topicById, itemById, reviewItems, reviewCount, readyCount, activeJobs, socialByBlog, assets, proposalCount, candidateCount, guidesCount, postsToOk, needsYou, jobLabel: (k) => JOB_KIND[k] || k };
   }, [data]);
 
-  const value = useMemo(() => ({ ...data, ...derived, status, error, syncError, live, lastSync, actions, user, backend }),
-    [data, derived, status, error, syncError, live, lastSync, actions, user, backend]);
+  const value = useMemo(() => ({ ...data, ...derived, savedCopies, status, error, syncError, live, lastSync, actions, user, backend }),
+    [data, derived, savedCopies, status, error, syncError, live, lastSync, actions, user, backend]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

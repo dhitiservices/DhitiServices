@@ -1,4 +1,7 @@
-/** Dhiti Marketing Studio design tokens. Colours resolve to CSS variables (src/index.css) so light/dark swap. */
+/**
+ * Dhiti Studio design tokens (UI-SPEC.md part C). Colours resolve to CSS variables (src/index.css) so light/dark swap.
+ * One type scale, nothing below 12 px; ink acts, red warns (accent = ink, danger/badge = red).
+ */
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
 /** @type {import('tailwindcss').Config} */
@@ -8,43 +11,51 @@ export default {
   theme: {
     extend: {
       colors: {
-        brand: { DEFAULT: v("brand"), deep: v("brand-deep"), bright: v("brand-bright"), tint: v("brand-tint"), ink: v("brand-ink") },
-        ink: { DEFAULT: v("ink"), soft: v("ink-soft"), mute: v("ink-mute"), faint: v("ink-faint") },
+        // brand: the logo and the needs-you dot only. brand-ink is kept as the danger text colour (red warns).
+        brand: { DEFAULT: v("brand"), deep: v("brand-deep"), bright: v("brand-bright"), tint: v("brand-tint"), ink: v("danger") },
+        ink: { DEFAULT: v("ink"), soft: v("ink-soft"), mute: v("ink-mute"), faint: v("ink-faint"), icon: v("ink-icon") },
+        accent: v("accent"),
+        "on-accent": v("on-accent"),
+        badge: v("badge"),
+        danger: { DEFAULT: v("danger"), fill: v("danger-fill"), tint: v("danger-tint") },
         canvas: v("canvas"),
-        surface: { DEFAULT: v("surface"), raised: v("surface-raised"), sunken: v("surface-sunken") },
+        surface: { DEFAULT: v("surface"), raised: v("surface-raised"), sunken: v("surface-sunken"), 3: v("surface-3") },
         line: { DEFAULT: v("line"), strong: v("line-strong") },
-        ok: v("ok"),
-        warn: v("warn"),
-        info: v("info"),
+        ok: { DEFAULT: v("ok"), tint: v("ok-tint") },
+        warn: { DEFAULT: v("warn"), tint: v("warn-tint") },
+        info: { DEFAULT: v("info"), tint: v("info-tint") },
         violet: v("violet"),
       },
       fontFamily: {
         // SF Pro Display everywhere (@font-face in src/index.css, owner-supplied OTFs in public/fonts/), then the system SF.
-        sans: ['"SF Pro Display"', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+        sans: ['"SF Pro Display"', "-apple-system", "BlinkMacSystemFont", "system-ui", "sans-serif"],
       },
-      // Licensed faces: 400, 500, 700. Semibold maps to Medium so 600 never silently renders as Bold; 700 is kept for
-      // page titles, headings and numbers. (Add a 600 face in src/index.css and remove this to use a real Semibold.)
+      // Licensed faces: 400, 500, 700. Semibold maps to Medium (labels, buttons); 700 is for titles and big numbers.
       fontWeight: { semibold: "500" },
       fontSize: {
-        // SF-style scale: [size, {lineHeight, letterSpacing}]
-        "title-l": ["34px", { lineHeight: "41px", letterSpacing: "-0.026em" }],
-        "title-1": ["28px", { lineHeight: "34px", letterSpacing: "-0.022em" }],
-        "title-2": ["22px", { lineHeight: "28px", letterSpacing: "-0.018em" }],
-        headline: ["17px", { lineHeight: "22px", letterSpacing: "-0.012em" }],
-        body: ["15px", { lineHeight: "21px", letterSpacing: "-0.006em" }],
-        callout: ["13px", { lineHeight: "18px", letterSpacing: "-0.002em" }],
-        caption: ["11px", { lineHeight: "13px", letterSpacing: "0.01em" }],
+        // UI-SPEC C.1. body follows the screen: 17/25 on phones, 15/22 from 1024 px (CSS variables in index.css).
+        display: ["40px", { lineHeight: "46px", letterSpacing: "-0.026em" }],
+        "title-l": ["34px", { lineHeight: "40px", letterSpacing: "-0.022em" }],
+        "title-1": ["28px", { lineHeight: "34px", letterSpacing: "-0.02em" }],
+        "title-2": ["22px", { lineHeight: "28px", letterSpacing: "-0.016em" }],
+        "title-3": ["19px", { lineHeight: "25px", letterSpacing: "-0.01em" }],
+        headline: ["17px", { lineHeight: "22px", letterSpacing: "-0.006em" }],
+        body: ["var(--body-size)", { lineHeight: "var(--body-line)", letterSpacing: "-0.004em" }],
+        callout: ["15px", { lineHeight: "20px", letterSpacing: "0" }],
+        footnote: ["13px", { lineHeight: "18px", letterSpacing: "0.004em" }],
+        caption: ["12px", { lineHeight: "16px", letterSpacing: "0.012em" }],
+        "number-l": ["34px", { lineHeight: "38px", letterSpacing: "-0.02em" }],
       },
+      // r-xs 6, r-sm 10, r-md 12, r-lg 16, r-xl 22 (UI-SPEC C.3).
       borderRadius: { xl: "12px", "2xl": "16px", "3xl": "22px" },
       boxShadow: {
-        hair: "0 0 0 1px rgb(var(--line) / 1)",
-        card: "0 0 0 1px rgb(var(--line) / 0.9), 0 1px 2px rgb(var(--shadow) / 0.04), 0 2px 6px -2px rgb(var(--shadow) / 0.06)",
-        lift: "0 0 0 1px rgb(var(--line) / 0.9), 0 2px 4px rgb(var(--shadow) / 0.04), 0 12px 32px -8px rgb(var(--shadow) / 0.16)",
-        pop: "0 0 0 1px rgb(var(--line-strong) / 0.6), 0 8px 16px -4px rgb(var(--shadow) / 0.12), 0 32px 64px -16px rgb(var(--shadow) / 0.28)",
-        glow: "0 1px 0 rgb(255 255 255 / 0.18) inset, 0 0 0 1px rgb(var(--brand-deep) / 1), 0 1px 2px rgb(var(--brand-deep) / 0.4), 0 6px 16px -6px rgb(var(--brand) / 0.55)",
+        hair: "0 0 0 1px var(--hairline)",
+        card: "0 0 0 1px var(--hairline), 0 1px 2px rgb(var(--shadow) / 0.04)",
+        lift: "0 0 0 1px var(--separator), 0 8px 24px -8px rgb(var(--shadow) / 0.18)",
+        pop: "0 0 0 1px var(--separator), 0 24px 64px -16px rgb(var(--shadow) / 0.32)",
       },
-      transitionTimingFunction: { apple: "cubic-bezier(0.32, 0.72, 0, 1)" },
-      screens: { xs: "420px", "3xl": "1680px" },
+      transitionTimingFunction: { apple: "cubic-bezier(0.2, 0, 0, 1)" },
+      screens: { xs: "420px", "3xl": "1600px" },
     },
   },
   plugins: [],

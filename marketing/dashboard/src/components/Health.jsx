@@ -1,127 +1,136 @@
-import { ArrowDownRight, ArrowUpRight, ArrowRight, CheckCircle2, AlertTriangle, AlertOctagon, HardDrive, BarChart3, Minus } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownRight, ArrowUpRight, ArrowRight, Minus, HardDrive, BarChart3, ChevronDown, RotateCw } from "lucide-react";
 import { Link } from "../lib/router.jsx";
-import { Card, Skeleton, EmptyState, cx } from "./ui.jsx";
-import { storageState, scorecardRows, mb } from "../lib/learning.js";
+import { Card, Skeleton, EmptyState, Button, cx } from "./ui.jsx";
+import { storageState, scorecardRows, mb, WARN_PCT, ALERT_PCT } from "../lib/learning.js";
 import { formatDate, dateOnly } from "../lib/format.js";
 
-/** "Measured" / "Estimate": every number in the studio says which it is. */
-export function KindLabel({ kind, className }) {
-  const est = kind === "estimate";
+/** Every number says where it came from: Measured, Estimate, Not connected, Not measured (D9). */
+export function KindLabel({ kind = "Measured", className, children }) {
+  const k = kind === "measured" ? "Measured" : kind === "estimate" ? "Estimate" : kind;
   return (
-    <span
-      className={cx("inline-flex h-[18px] shrink-0 items-center rounded-full px-1.5 text-[10.5px] font-semibold tracking-[0.01em]", est ? "bg-warn/[0.1] text-warn" : "bg-ink/[0.06] text-ink-mute", className)}
-      title={est ? "An estimate, not a measured number" : "Measured from our own records"}
-    >
-      {est ? "Estimate" : "Measured"}
+    <span className={cx("inline-flex h-5 shrink-0 items-center rounded-full bg-fill px-2 text-caption font-semibold text-ink-mute", className)}>
+      {children || k}
     </span>
   );
 }
 
-const LEVEL = {
-  calm: { title: "Plenty of space", chip: "Fine", icon: CheckCircle2, bar: "bg-ok", text: "text-ok", tint: "bg-ok/[0.1]" },
-  warn: { title: "Storage is filling up", chip: "Filling up", icon: AlertTriangle, bar: "bg-warn", text: "text-warn", tint: "bg-warn/[0.12]" },
-  alert: { title: "Storage is almost full", chip: "Almost full", icon: AlertOctagon, bar: "bg-brand-deep", text: "text-brand-ink", tint: "bg-brand/[0.1]" },
-};
+const BAR = { calm: "bg-ok", warn: "bg-warn", alert: "bg-danger" };
+const hhmm = (d) => new Date(d).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** Used / 1 GB from storage_usage(): calm under 70%, amber from 70%, red from 85%, with the reason and what to do. */
-export function StorageMeter({ loading, usage, failed }) {
-  if (loading) return <Card className="p-5"><Skeleton className="h-4 w-28" /><Skeleton className="mt-4 h-2.5" /><Skeleton className="mt-3 h-4 w-3/4" /></Card>;
-  const s = storageState(usage);
+/**
+ * UI-SPEC D.9: "412 MB used", "About 612 MB left of 1,024 MB" (1 MB = 1,048,576 bytes everywhere), ticks labelled
+ * Warning and Almost full, a measured time, and what uses the space. If the call fails it says so (never a zero bar).
+ * `live` is the Automatic clean-up switch (D4); the copy follows it.
+ */
+export function StorageMeter({ loading, usage, failed, live, onRetry, compact }) {
+  const [open, setOpen] = useState(false);
+  if (loading) return <Card className="p-4 lg:p-6"><Skeleton className="h-8 w-40" /><Skeleton className="mt-3 h-4 w-56" /><Skeleton className="mt-5 h-2" /></Card>;
+  const s = storageState(usage, live);
   if (!s) {
     return (
-      <Card className="flex items-start gap-3 p-5" data-testid="storage-meter" data-level="unknown">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink/[0.05] text-ink-soft"><HardDrive className="h-[18px] w-[18px]" /></span>
-        <div className="min-w-0">
-          <div className="text-callout font-semibold text-ink">Couldn't check storage</div>
-          <p className="mt-0.5 text-[12.5px] leading-[17px] text-ink-mute">{failed ? "We try again in 30 seconds. Your work is safe." : "Checking…"}</p>
+      <Card className="flex items-start gap-3 p-4 lg:p-6" data-testid="storage-meter" data-level="unknown">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-ink-soft"><HardDrive className="h-5 w-5" strokeWidth={1.75} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-headline font-semibold text-ink">Couldn't check storage</div>
+          <p className="mt-0.5 text-footnote text-ink-mute">{failed ? "Studio tries again in 30 seconds. Your work is safe." : "Checking…"}</p>
+          {failed && onRetry && <Button size="sm" variant="secondary" icon={RotateCw} className="mt-3" onClick={onRetry}>Try again</Button>}
         </div>
       </Card>
     );
   }
-  const L = LEVEL[s.level];
   const width = Math.min(100, Math.max(s.pct, s.used > 0 ? 1.5 : 0));
   return (
-    <Card className={cx("p-5", s.level !== "calm" && "shadow-[0_0_0_1px_rgb(var(--warn)/0.25)]", s.level === "alert" && "shadow-[0_0_0_1px_rgb(var(--brand-deep)/0.35)]")} data-testid="storage-meter" data-level={s.level}>
-      <div className="flex items-start gap-3">
-        <span className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]", L.tint, L.text)}><L.icon className="h-[18px] w-[18px]" strokeWidth={2.1} /></span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="text-callout font-semibold text-ink">{L.title}</h3>
-            <KindLabel kind="measured" />
-          </div>
-          <div className="tnum mt-0.5 text-[12.5px] text-ink-mute"><span className="font-semibold text-ink-soft">{mb(s.used)}</span> of 1 GB used · {s.pct.toLocaleString("en-IN", { maximumFractionDigits: 1 })}%</div>
+    <Card className="p-4 lg:p-6" data-testid="storage-meter" data-level={s.level}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="tnum text-number-l font-bold text-ink">{s.usedWords}</div>
+          <div className="tnum mt-1 text-callout text-ink-mute">{s.leftWords}</div>
         </div>
+        <KindLabel>{s.measuredAt ? `Measured ${hhmm(s.measuredAt)}` : "Measured"}</KindLabel>
       </div>
       <div
-        className="mt-4 h-2.5 overflow-hidden rounded-full bg-ink/[0.08]"
+        className="relative mt-5 h-2 overflow-hidden rounded-full bg-fill"
         role="meter"
         aria-label="Storage used"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(s.pct)}
-        aria-valuetext={`${mb(s.used)} of 1 GB, ${s.pct}% used. ${L.chip}.`}
+        aria-valuetext={`${s.usedWords}. ${s.leftWords}.`}
       >
-        <div className={cx("h-full rounded-full transition-[width] duration-700 ease-apple", L.bar)} style={{ width: `${width}%` }} />
+        <div className={cx("h-full rounded-full", BAR[s.level])} style={{ width: `${width}%` }} />
+        {[WARN_PCT, ALERT_PCT].map((t) => <span key={t} className="absolute top-0 h-full w-[2px] -translate-x-1/2 bg-surface" style={{ left: `${t}%` }} aria-hidden />)}
       </div>
-      <div className="relative h-0" aria-hidden>
-        {[70, 85].map((t) => <span key={t} className="absolute -top-[13px] h-[16px] w-[2px] -translate-x-1/2 rounded-full bg-surface shadow-[0_0_0_0.5px_var(--hairline-strong)]" style={{ left: `${t}%` }} />)}
+      <div className="relative mt-1.5 h-4 text-caption text-ink-mute" aria-hidden>
+        <span className="absolute -translate-x-full whitespace-nowrap pr-1" style={{ left: `${WARN_PCT}%` }}>Warning</span>
+        <span className="absolute right-0 whitespace-nowrap">Almost full</span>
       </div>
-      <div className="relative mt-1 h-3 text-[10.5px] font-medium text-ink-faint" aria-hidden>
-        <span className="absolute -translate-x-1/2" style={{ left: "70%" }}>70%</span>
-        <span className="absolute -translate-x-1/2" style={{ left: "85%" }}>85%</span>
-      </div>
-      <p className="mt-2.5 text-[12.5px] leading-[17px] text-ink-soft" data-testid="storage-reason">{s.reason} {s.todo}</p>
+      <p className={cx("mt-3 text-callout", s.level === "calm" ? "text-ink-soft" : "text-ink")} data-testid="storage-reason">{s.todo}</p>
       {s.level !== "calm" && (
-        <Link to="/published" className={cx("mt-3 inline-flex items-center gap-1 text-callout font-semibold hover:underline", s.level === "alert" ? "text-brand-ink" : "text-ink")}>
-          Free up space in Live <ArrowRight className="h-3.5 w-3.5" />
+        <Link to="/published?files=1" className="hit mt-2 inline-flex items-center gap-1 text-callout font-semibold text-ink hover:underline">
+          Free up space <ArrowRight className="h-4 w-4" />
         </Link>
+      )}
+      {!compact && s.parts.length > 0 && (
+        <div className="mt-3">
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="hit -ml-1 inline-flex items-center gap-1 rounded-lg px-1 py-1 text-footnote font-semibold text-ink-soft hover:text-ink">
+            <ChevronDown className={cx("h-4 w-4 transition-transform", open && "rotate-180")} /> What uses the space
+          </button>
+          {open && (
+            <ul className="mt-2 space-y-2" data-testid="storage-breakdown">
+              {s.parts.map((p) => (
+                <li key={p.key} className="flex items-center gap-3 text-footnote">
+                  <span className="w-40 shrink-0 text-ink-soft">{p.label}</span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-fill"><span className="block h-full rounded-full bg-ink/40" style={{ width: `${Math.max(2, (p.bytes / s.used) * 100)}%` }} /></span>
+                  <span className="tnum w-16 shrink-0 text-right text-ink-mute">{mb(p.bytes)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </Card>
   );
 }
 
-function Trend({ t }) {
-  if (!t) return null;
-  const Icon = t.dir === "up" ? ArrowUpRight : t.dir === "down" ? ArrowDownRight : Minus;
-  const words = t.dir === "same" ? `Same as last week` : `${t.dir === "up" ? "Up" : "Down"} from ${t.prev} last week`;
+function Change({ r }) {
+  const t = r.trend;
+  const Icon = !t ? null : t.dir === "up" ? ArrowUpRight : t.dir === "down" ? ArrowDownRight : Minus;
   return (
-    <span className={cx("inline-flex items-center gap-0.5 text-[11.5px] font-semibold", t.good === true ? "text-ok" : t.good === false ? "text-warn" : "text-ink-mute")} title={words}>
-      <Icon className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden />
-      <span className="sr-only">{words}</span>
-      <span aria-hidden>{t.dir === "same" ? "same" : `from ${t.prev}`}</span>
+    <span className={cx("inline-flex items-center gap-1 text-footnote", t?.good === true ? "text-ok" : t?.good === false ? "text-warn" : "text-ink-mute")}>
+      {Icon && <Icon className="h-3 w-3" strokeWidth={2.4} aria-hidden />}
+      <span className={t ? "text-ink-mute" : ""}>{r.change}</span>
     </span>
   );
 }
 
-/** The latest weekly scorecard, compact, with the change from the week before. */
+/** UI-SPEC E.2: six tiles (2 columns phone, 3 desktop), each with last week's number and its kind. Tap: the note. */
 export function Scorecard({ loading, cards, failed }) {
-  if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers" className="!py-10">We try again in 30 seconds.</EmptyState></Card>;
-  if (loading || cards === null) return <Card className="grid gap-2 p-4 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</Card>;
+  const [open, setOpen] = useState(null);
+  if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers">Studio tries again in 30 seconds.</EmptyState></Card>;
+  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[132px] rounded-2xl" />)}</div>;
   const rows = scorecardRows(cards);
-  if (!rows.length) {
-    return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet" className="!py-10">They arrive after the next weekly run, every Monday.</EmptyState></Card>;
-  }
+  if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive after the next weekly run, every Monday.</EmptyState></Card>;
   return (
-    <Card className="overflow-hidden" data-testid="scorecard">
-      <ul className="-mb-px grid sm:grid-cols-2">
-        {rows.map((r) => (
-          <li key={r.key} className="flex min-w-0 items-center gap-3 border-b border-[color:var(--hairline)] px-4 py-3 sm:odd:border-r">
-            <div className="min-w-0 flex-1">
-              <div className="text-[12.5px] font-medium leading-[17px] text-ink-soft">{r.short || r.label}</div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {r.value !== null ? (
-                  <span className="tnum text-[19px] font-bold leading-6 tracking-[-0.02em] text-ink">{r.value}</span>
-                ) : (
-                  <span className="text-callout font-semibold text-ink-mute">{r.why}</span>
-                )}
-                {r.value !== null && <Trend t={r.trend} />}
-              </div>
-            </div>
-            {r.value !== null && <KindLabel kind={r.kind} />}
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3" data-testid="scorecard">
+      {rows.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          onClick={() => setOpen(open === r.key ? null : r.key)}
+          aria-expanded={open === r.key}
+          className="card flex min-h-[132px] flex-col items-start p-4 text-left transition-shadow hover:card-lift"
+          data-testid="score-tile"
+          data-kind={r.kind}
+        >
+          <span className="line-clamp-2 text-footnote font-semibold text-ink-mute">{r.label}</span>
+          <span className={cx("tnum mt-1.5", r.value !== null ? "text-title-1 font-bold text-ink lg:text-number-l" : "text-title-1 font-bold text-ink-mute")}>{r.value ?? "—"}{r.value !== null && r.suffix && <span className="text-footnote font-medium text-ink-mute">{r.suffix}</span>}</span>
+          <span className="mt-1"><Change r={r} /></span>
+          <span className="mt-auto pt-2"><KindLabel kind={r.kind} /></span>
+          {open === r.key && r.note && <span className="mt-2 text-footnote text-ink-soft">{r.note}</span>}
+        </button>
+      ))}
+    </div>
   );
 }
 

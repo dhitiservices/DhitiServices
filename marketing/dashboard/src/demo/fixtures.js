@@ -559,7 +559,7 @@ export function buildFixtures() {
     audience: "Founders and operations heads at travel agencies, tour operators, TMCs, OTAs, travel-tech companies and hotels in India and abroad.",
     avoid_topics: ["Visa advice", "Pricing comparisons with named competitors"],
     extra_guidance: "Keep examples Indian and specific. Prefer owner photos from the library for people shots.",
-    stock_only: true, no_ai_generation: true,
+    stock_only: true, no_ai_generation: true, storage_sweep_live: false, require_email_code: false,
   };
 
   // v5: the owner already removed the media of the oldest live blog (its files are gone; text and link stay).
@@ -571,8 +571,8 @@ export function buildFixtures() {
     { id: id("lesson"), rule: "Open every blog with a short, real-feeling scenario before any advice.", evidence: "You asked for a scenario opening on 3 of the last 5 blogs. The 2 blogs that opened with one were approved first time.", source_item_ids: [bC.id, pL1.id, pL2.id], confidence: 0.86, scope: "writing", status: "active", created_at: ago(60 * 24 * 9), updated_at: ago(60 * 24 * 2), run_id: runW.id },
     { id: id("lesson"), rule: "Use the same number in the graphic as in the blog, with the same unit.", evidence: "A graphic said 72h while the blog said 48 hours. You sent it back.", source_item_ids: [bB.id], confidence: 0.78, scope: "general", status: "active", created_at: ago(60 * 24 * 5), updated_at: ago(60 * 24 * 1), run_id: runW.id },
     { id: id("lesson"), rule: "Pick cover photos of real offices and people at work, not posed stock smiles.", evidence: "You swapped 2 posed covers for library photos of the team.", source_item_ids: [pL1.id], confidence: 0.64, scope: "stock", status: "active", created_at: ago(60 * 24 * 12), updated_at: ago(60 * 24 * 6), run_id: null },
-    { id: id("lesson"), rule: "Keep reel scripts under 30 seconds when read at a normal pace.", evidence: "One voice recording ran to 52 seconds and the reel could not use it.", source_item_ids: [], confidence: 0.55, scope: "video", status: "active", created_at: ago(60 * 24 * 4), updated_at: ago(60 * 24 * 4), run_id: runW.id },
-    { id: id("lesson"), rule: "Put the main search phrase in the first 100 words.", evidence: "Seen in 1 blog. Not enough to be sure yet.", source_item_ids: [pL2.id], confidence: 0.38, scope: "seo", status: "active", created_at: ago(60 * 24 * 3), updated_at: ago(60 * 24 * 3), run_id: runW.id },
+    { id: id("lesson"), rule: "Keep reel scripts under 30 seconds when read at a normal pace.", evidence: "One voice recording ran to 52 seconds and the reel could not use it.", source_item_ids: [], confidence: 0.45, scope: "video", status: "candidate", created_at: ago(60 * 24 * 4), updated_at: ago(60 * 24 * 4), run_id: runW.id },
+    { id: id("lesson"), rule: "Put the main search phrase in the first 100 words.", evidence: "Seen in 1 blog. Not enough to be sure yet.", source_item_ids: [pL2.id], confidence: 0.38, scope: "seo", status: "candidate", created_at: ago(60 * 24 * 3), updated_at: ago(60 * 24 * 3), run_id: runW.id },
     { id: id("lesson"), rule: "Post LinkedIn carousels on Tuesday mornings.", evidence: "Based on one week only.", source_item_ids: [], confidence: 0.3, scope: "linkedin", status: "retired", created_at: ago(60 * 24 * 20), updated_at: ago(60 * 24 * 10), run_id: null },
   ];
   const proposals = [
@@ -599,14 +599,14 @@ export function buildFixtures() {
   ];
   const M = (value, unit, kind, note = "") => ({ value, unit, kind, note });
   const card = (week_start, o) => ({ week_start, created_at: ago(60 * 24), metrics: {
-    first_pass_approval_rate: M(o.fp, "%", "measured"), revision_rounds_avg: M(o.rr, "rounds", "measured"), qa_failures: M(o.qa, "items", "measured"),
-    magnific_credits_per_blog: M(o.cr, "credits", "estimate", "lower bound from the stock files used"), storage_used_mb: M(o.mb, "MB", "measured"), storage_pct: M(o.pct, "%", "measured"),
-    blogs_published: M(o.bp, "blogs", "measured"), gsc_clicks_30d: M(null, "clicks", "measured", "Search Console is not connected yet"),
-    gsc_impressions_30d: M(null, "impressions", "measured", "Search Console is not connected yet"), linkedin_engagement_30d: M(o.li, "interactions", "measured"),
+    first_pass_approval_rate: M(o.fp, "%", "measured", o.fpn), revision_rounds_avg: M(o.rr, "rounds", "measured"), qa_failures: M(o.qa, "items", "measured"),
+    magnific_credits_per_blog: M(null, "credits", "not measured", "No balance check was supplied this week"), storage_used_mb: M(o.mb, "MB", "measured"), storage_pct: M(o.pct, "%", "measured"),
+    blogs_published: M(o.bp, "blogs", "measured"), gsc_clicks_30d: M(null, "clicks", "not connected", "Search Console is not connected yet"),
+    gsc_impressions_30d: M(null, "impressions", "not connected", "Search Console is not connected yet"), linkedin_engagement_30d: M(o.li, "interactions", "measured"),
   } });
   const scorecards = [
-    card(thisMon, { fp: 75, rr: 0.4, qa: 0, cr: 520, mb: 412.6, pct: 40.3, bp: 3, li: 46 }),
-    card(lastMon, { fp: 57, rr: 0.9, qa: 1, cr: 640, mb: 388.1, pct: 37.9, bp: 2, li: 31 }),
+    card(thisMon, { fp: 75, fpn: "3 of 4 pieces were approved the first time", rr: 0.4, qa: 0, mb: 412.6, pct: 40.3, bp: 3, li: 46 }),
+    card(lastMon, { fp: 57, fpn: "4 of 7 pieces were approved the first time", rr: 0.9, qa: 1, mb: 388.1, pct: 37.9, bp: 2, li: 31 }),
   ];
 
   return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards };

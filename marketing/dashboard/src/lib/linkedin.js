@@ -4,6 +4,8 @@
 export const FORMATS = ["carousel", "video", "graphic"];
 export const FORMAT_LABEL = { carousel: "Carousel", video: "Reel", graphic: "Graphic" };
 export const FORMAT_HINT = { carousel: "Shows as swipe pages", video: "Shows as a video", graphic: "Shows as one picture" };
+/** D7: the post can't be approved yet because its reel has no voice (stored flag, or the chosen reel is waiting). */
+export const needsVoice = (post, opt) => !!(post?.needs_voiceover && (!opt || opt.format === "video")) || !!opt?.needsVoice;
 
 const CAPTION_MAX = 3000;
 const COMMENT_MAX = 300;
@@ -105,11 +107,12 @@ export function formatOptions(blog, items) {
     let why = null;
     if (!item) why = "Not made for this blog";
     else if (item.status === "generating") why = "Still being made";
-    else if (item.status === "awaiting_voiceover") why = "Needs your voice first";
     else if (item.status === "changes_requested") why = "Sent back for fixes";
     // A reel is never approved from the LinkedIn card: the owner watches it and approves it in its own screen.
     else if (f === "video" && item.status === "pending_review") why = "Watch and approve the reel first";
-    return { format: f, item, ok: !!item && !why, why };
+    // D7: a video post may be chosen while the reel waits for the owner's voice; it can't be approved until then.
+    const needsVoice = !!item && f === "video" && item.status === "awaiting_voiceover";
+    return { format: f, item, ok: !!item && !why, why, needsVoice };
   }).filter((o) => o.item);
 }
 
@@ -119,7 +122,8 @@ export function socialStatus(post, blog) {
   const live = blog?.status === "published";
   switch (post.status) {
     case "draft": return { label: "Draft", tone: "neutral", text: "Still being written. You can check it soon." };
-    case "pending_review": return { label: "Ready for you", tone: "brand", text: blog && ["approved", "published"].includes(blog.status) ? "Check the post, then approve it." : "Check the post. You approve it together with the blog." };
+    case "pending_review": if (post.needs_voiceover) return { label: "Record your voice first", tone: "warn", text: "This post uses the reel, and the reel has no voice yet." };
+      return { label: "Needs your OK", tone: "brand", text: blog && ["approved", "published"].includes(blog.status) ? "Check the post, then approve it." : "Check the post. You approve it together with the blog." };
     case "approved": return live
       ? { label: "Posting soon", tone: "active", pulse: true, text: "The blog is live, so this goes out in the next few minutes." }
       : { label: "Will post after the blog is live", tone: "ok", text: "It goes out on LinkedIn a few minutes after the blog is live." };

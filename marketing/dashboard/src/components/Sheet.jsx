@@ -3,10 +3,10 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import { X } from "lucide-react";
 import { spring, softSpring } from "../lib/motion.js";
-import { cx, IconButton } from "./ui.jsx";
+import { cx, IconButton, Button } from "./ui.jsx";
 
 function useIsMobile() {
-  const q = "(max-width: 639px)";
+  const q = "(max-width: 767px)";
   const [m, setM] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
   useEffect(() => {
     const mq = window.matchMedia(q);
@@ -35,7 +35,7 @@ function useScrollLock(open) {
  * Modal surface: a centred dialog on desktop, a bottom sheet (drag down to dismiss) on phones.
  * Esc closes; focus moves into the sheet and returns to the trigger afterwards.
  */
-export function Sheet({ open, onClose, title, description, children, footer, width = 520, side = "auto", className }) {
+export function Sheet({ open, onClose, title, description, children, footer, width = 520, side = "auto", className, tone, icon: TitleIcon }) {
   const mobile = useIsMobile();
   const asSheet = side === "bottom" || (side === "auto" && mobile);
   const panel = useRef(null);
@@ -79,7 +79,7 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
       {open && (
         <motion.div className="fixed inset-0 z-[70]" initial="closed" animate="open" exit="closed">
           <motion.div
-            className="absolute inset-0 bg-[#120d0c]/40 backdrop-blur-[3px] dark:bg-black/60"
+            className="absolute inset-0 bg-[#161110]/[0.32] backdrop-blur-[8px] dark:bg-black/[0.56]"
             variants={{ open: { opacity: 1 }, closed: { opacity: 0 } }}
             transition={{ duration: 0.22 }}
             onClick={onClose}
@@ -103,27 +103,38 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
               onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 600) onClose?.(); }}
               className={cx(
                 "popover pointer-events-auto flex max-h-[calc(100dvh-48px)] w-full flex-col overflow-hidden outline-none",
-                asSheet && "max-h-[92dvh] rounded-b-none rounded-t-[22px] pb-[var(--safe-bottom)]",
+                asSheet ? "max-h-[92dvh] rounded-b-none rounded-t-[14px]" : "rounded-[20px]",
+                tone === "danger" && "border-t-[3px] border-danger",
                 className,
               )}
               style={asSheet ? undefined : { maxWidth: width }}
             >
               {asSheet && (
                 <div className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing" onPointerDown={(e) => drag.start(e)}>
-                  <div className="h-[5px] w-9 rounded-full bg-ink/20" />
+                  <div className="h-[5px] w-9 rounded-full bg-ink-icon/60" />
                 </div>
               )}
               {(title || description) && (
                 <div className={cx("flex items-start gap-3 px-5", asSheet ? "pb-3 pt-1" : "pb-3 pt-5")} onPointerDown={asSheet ? (e) => drag.start(e) : undefined}>
                   <div className="min-w-0 flex-1">
-                    {title && <h2 className="text-[19px] font-bold leading-6 tracking-[-0.016em] text-ink">{title}</h2>}
+                    {title && (
+                      <h2 className="flex items-start gap-2 text-title-2 font-bold text-ink">
+                        {TitleIcon && <TitleIcon className={cx("mt-1 h-5 w-5 shrink-0", tone === "danger" ? "text-danger" : "text-ink-mute")} aria-hidden />}
+                        <span className="min-w-0">{title}</span>
+                      </h2>
+                    )}
                     {description && <p className="mt-1 text-callout text-ink-mute">{description}</p>}
                   </div>
                   {!asSheet && <IconButton icon={X} label="Close" size="sm" onClick={onClose} className="-mr-1.5 -mt-1" />}
                 </div>
               )}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
-              {footer && <div className="hairline-t flex items-center justify-end gap-2 bg-surface-sunken/60 px-5 py-3.5">{footer}</div>}
+              {footer && (
+                <div className={cx("hairline-t flex items-center justify-end gap-2 px-4 pt-3", asSheet ? "pb-[calc(12px+var(--safe-bottom))] [&>button]:h-[50px] [&>button]:flex-1 [&>button]:text-headline" : "pb-3 sm:px-5")}>
+                  {footer}
+                </div>
+              )}
+              {!footer && asSheet && <div className="h-[var(--safe-bottom)] shrink-0" />}
             </motion.div>
           </div>
         </motion.div>
@@ -133,8 +144,8 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
   );
 }
 
-/** Small confirm dialog. */
-export function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = "Confirm", tone = "primary", children }) {
+/** Small confirm dialog. Neutral: Cancel (secondary) and the action (primary, ink). Never red: reversible choices. */
+export function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = "Confirm", children }) {
   const [busy, setBusy] = useState(false);
   return (
     <Sheet
@@ -142,21 +153,19 @@ export function Confirm({ open, onClose, onConfirm, title, description, confirmL
       onClose={onClose}
       title={title}
       description={description}
-      width={420}
+      width={440}
       footer={
         <>
-          <button className="h-9 rounded-xl px-3.5 text-callout font-semibold text-ink-soft hover:bg-ink/[0.05]" onClick={onClose}>Cancel</button>
-          <button
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
             data-autofocus
             disabled={busy}
-            className={cx(
-              "h-9 rounded-xl px-4 text-callout font-semibold text-white transition-opacity disabled:opacity-60",
-              tone === "danger" ? "bg-brand-deep hover:bg-[#A80500]" : "bg-gradient-to-b from-[#E30700] to-[#C20600] shadow-glow",
-            )}
+            loading={busy}
             onClick={async () => { setBusy(true); try { await onConfirm(); onClose(); } finally { setBusy(false); } }}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </>
       }
     >

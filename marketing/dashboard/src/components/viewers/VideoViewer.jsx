@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Download, Mic, UploadCloud, Clock3, FileAudio, AlertTriangle, Timer, VolumeX, X, Library } from "lucide-react";
+import { Download, Mic, UploadCloud, Clock3, FileAudio, AlertTriangle, VolumeX, X, Library, Maximize2, ChevronDown } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
-import { assetsFor, captionOf } from "../../lib/model.js";
+import { assetsFor, captionOf, voiceoverChip, voiceoverState } from "../../lib/model.js";
 import { downloadPath, downloadName } from "../../lib/media.js";
 import { relative, seconds, bytes } from "../../lib/format.js";
 import { SignedVideo } from "../Media.jsx";
@@ -21,55 +21,45 @@ export function videoAssets(assets, item) {
 export const VO_UPLOAD_EVENT = "dhiti:voiceover-upload";
 export const requestVoiceoverUpload = () => window.dispatchEvent(new CustomEvent(VO_UPLOAD_EVENT));
 
-/** One status label for a reel while the owner-voiceover step runs (replaces "Needs voiceover" while rendering). */
-export function voiceoverChip(item, jobs) {
-  if (item?.status !== "awaiting_voiceover") return null;
-  const vo = voiceoverState(item, jobs);
-  if (vo.state !== "rendering") return null;
-  return vo.job.status === "running" ? { label: "Adding your voice", tone: "active", pulse: true } : { label: "Your voice is next", tone: "active", pulse: true };
-}
-
-/** Where the owner-voiceover step stands for a reel: idle | rendering (queued/running) | failed. */
-export function voiceoverState(item, jobs) {
-  const list = jobs
-    .filter((j) => j.kind === "render_video" && j.payload?.content_item_id === item.id)
-    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
-  const latest = list[0];
-  if (latest && (latest.status === "queued" || latest.status === "running")) return { state: "rendering", job: latest };
-  // A failure belongs to this cycle only if it was requested after the item last changed (a new script resets it).
-  if (latest && latest.status === "failed" && (latest.created_at || "") > (item.updated_at || "")) return { state: "failed", job: latest };
-  return { state: "idle", job: null };
-}
+export { voiceoverChip, voiceoverState };
 
 export function VideoStage({ item }) {
   const { assets, jobs } = useData();
   const { video, poster } = videoAssets(assets, item);
   const awaiting = item.status === "awaiting_voiceover";
   const vo = awaiting ? voiceoverState(item, jobs) : { state: "idle" };
-  const phone = video ? (
-    <div className="relative rounded-[42px] bg-[#0d0d10] p-[10px] shadow-[0_0_0_1px_rgb(255_255_255/0.06)_inset,0_0_0_1px_rgb(0_0_0/0.4),0_30px_80px_-30px_rgb(var(--shadow)/0.55)]">
-      <SignedVideo path={video.storage_path} posterPath={poster?.storage_path} className="aspect-[9/16] w-[min(300px,72vw)] rounded-[32px] sm:w-[300px]" />
+  const scenesLen = (item.body?.scenes || []).reduce((a, x) => a + (Number(x.duration) || 0), 0);
+  const player = video ? (
+    <div className="relative mx-auto w-full max-w-[300px]">
+      <SignedVideo path={video.storage_path} posterPath={poster?.storage_path} className="aspect-[9/16] max-h-[min(72vh,720px)] w-full rounded-3xl" aria-label="Reel" />
+      {awaiting && (
+        <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#161110]/60 px-2.5 py-1 text-caption font-semibold text-white" data-testid="silent-label">
+          <VolumeX className="h-3.5 w-3.5" aria-hidden /> Silent preview
+        </span>
+      )}
       <AnimatePresence>
         {vo.state === "rendering" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="vo-aurora absolute inset-[10px] flex flex-col items-center justify-center rounded-[32px] text-center text-white backdrop-blur-[3px]">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="vo-aurora absolute inset-0 flex flex-col items-center justify-center rounded-3xl text-center text-white">
             <Bars className="h-10" />
             <div className="mt-4 text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
-            <div className="mt-1 px-8 text-[12.5px] text-white/70">{vo.job.status === "running" ? "Timing each scene to your voice" : "This usually takes up to a day"}</div>
+            <div className="mt-1 px-8 text-footnote text-white/80">{vo.job.status === "running" ? "Timing each scene to your voice" : "Studio adds it in the next daily run"}</div>
           </motion.div>
         )}
       </AnimatePresence>
     </div>
   ) : <EmptyState title="The reel isn't ready yet" />;
 
-  if (!awaiting) return <div className="mx-auto flex w-full flex-col items-center">{phone}</div>;
+  if (!awaiting) return <div className="mx-auto flex w-full flex-col items-center">{player}</div>;
+  // E.4.4: watch first, then record. Side by side when the column is wide enough (container query).
   return (
-    <div className="mx-auto w-full max-w-[760px] space-y-8">
-      <VoiceoverStudio item={item} vo={vo} />
-      <div className="flex flex-col items-center">
-        <div className="mb-3 flex items-center gap-2 text-[12.5px] font-medium text-ink-mute">
-          <VolumeX className="h-4 w-4" /> Silent preview. Your voice goes on top.
+    <div className="cq">
+      <div className="cq-split">
+        <div className="cq-side">
+          <div className="mb-3 text-footnote font-semibold text-ink-mute" data-testid="vo-step-1">Step 1 of 2 · Watch the reel</div>
+          {player}
+          {scenesLen > 0 && <p className="tnum mx-auto mt-3 max-w-[300px] text-callout text-ink-mute">{Math.round(scenesLen)} seconds. Your voice replaces the silence.</p>}
         </div>
-        {phone}
+        <div className="cq-main"><VoiceoverStudio item={item} vo={vo} /></div>
       </div>
     </div>
   );
@@ -91,8 +81,8 @@ const MAX_S = 40;
 const words = (t) => (t ? String(t).trim().split(/\s+/).filter(Boolean).length : 0);
 
 /**
- * The owner's recording step: read the script (big, copyable), check the per-scene lines, then drop the recording
- * (or reuse a take from the library). Creates the library_assets row and queues render_video.
+ * Step 2 (E.4.4): read the script aloud (big, copyable, a full-screen reading view), then add the recording with
+ * the action bar's Add voice (or drop it here). Creates the library_assets row and queues render_video.
  */
 function VoiceoverStudio({ item, vo }) {
   const { library, actions } = useData();
@@ -115,9 +105,9 @@ function VoiceoverStudio({ item, vo }) {
   const [drag, setDrag] = useState(false);
   const [err, setErr] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [all, setAll] = useState(false);
+  const [big, setBig] = useState(false);
   const input = useRef(null);
-  const zone = useRef(null);
-  const zoneButton = useRef(null);
   const uploadArea = useRef(null);
   const rendering = vo.state === "rendering";
   const busy = progress !== null;
@@ -134,7 +124,7 @@ function VoiceoverStudio({ item, vo }) {
     const d = await mediaDuration(f);
     if (d && (d < MIN_S || d > MAX_S)) {
       setFile(null);
-      return setErr(`This recording is ${Math.round(d)} seconds. Reels need ${MIN_S} to ${MAX_S} seconds (the script takes about ${Math.round(target)}). Record it again a little ${d > MAX_S ? "faster" : "slower"}.`);
+      return setErr(`This recording is ${Math.round(d)} seconds. Reels need ${MIN_S} to ${MAX_S} seconds. Record it a little ${d > MAX_S ? "faster" : "slower"}.`);
     }
     setFile(f); setMime(check.mime); setDur(d);
   };
@@ -153,23 +143,19 @@ function VoiceoverStudio({ item, vo }) {
     try { await actions.renderWithVoiceover(item, row); setPicking(false); }
     catch (e) { setErr(e.message); setPicking(false); }
   };
-  const soft = dur && (dur < 20 || dur > 35);
 
-  // Header button / U key: open the picker, or bring the staged file or the render status into view.
+  // Action bar "Add voice" / the U key: open the file picker (or bring a staged file into view).
   const stateRef = useRef({});
-  stateRef.current = { rendering, file, busy };
+  stateRef.current = { file, busy };
   useEffect(() => {
     const on = () => {
       const st = stateRef.current;
-      if (st.rendering || st.file || st.busy) { reveal(uploadArea.current, "center"); return; }
-      reveal(zone.current, "center");
-      zoneButton.current?.focus({ preventScroll: true });
+      if (st.file || st.busy) { reveal(uploadArea.current, "center"); return; }
       input.current?.click();
     };
     window.addEventListener(VO_UPLOAD_EVENT, on);
     return () => window.removeEventListener(VO_UPLOAD_EVENT, on);
   }, []);
-  // Once a file is staged, uploading, or the render is queued, keep that card on screen.
   useEffect(() => { if (file || rendering) { const t = setTimeout(() => reveal(uploadArea.current), 60); return () => clearTimeout(t); } return undefined; }, [file, rendering]);
 
   // A recording dropped anywhere on the page lands here (and never makes the browser open the file instead).
@@ -177,145 +163,127 @@ function VoiceoverStudio({ item, vo }) {
   pickRef.current = pick;
   useEffect(() => {
     const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes("Files");
-    const over = (e) => { if (hasFiles(e)) e.preventDefault(); };
+    const over = (e) => { if (hasFiles(e)) { e.preventDefault(); setDrag(true); } };
+    const leave = () => setDrag(false);
     const drop = (e) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
-      if (!rendering && progress === null) pickRef.current(e.dataTransfer.files?.[0]);
+      setDrag(false);
+      if (progress === null) pickRef.current(e.dataTransfer.files?.[0]);
     };
     window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
     window.addEventListener("drop", drop);
-    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
-  }, [rendering, progress]);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("dragleave", leave); window.removeEventListener("drop", drop); };
+  }, [progress]);
+
+  const long = script.split(/\s+/).length > 70;
 
   return (
-    <section className="card overflow-hidden" aria-labelledby="vo-title">
-      <div className="relative overflow-hidden px-5 pb-5 pt-5 sm:px-7 sm:pt-6">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-brand/[0.06] to-transparent" aria-hidden />
-        <div className="relative flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="eyebrow !text-brand-ink">Your voice</div>
-            <h2 id="vo-title" className="mt-1 text-title-2 font-bold text-ink">Read this script aloud</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <Chip tone="neutral" dot={false} size="md"><span className="tnum">{count} words</span></Chip>
-            <Chip tone="neutral" dot={false} size="md"><Timer className="h-3 w-3" /><span className="tnum">About {Math.round(target)} seconds</span></Chip>
-          </div>
-        </div>
-
-        <blockquote className="relative mt-5 whitespace-pre-wrap rounded-2xl bg-surface-sunken/70 p-5 text-[19px] font-medium leading-[30px] tracking-[-0.012em] text-ink shadow-[inset_0_0_0_1px_var(--hairline)] sm:p-6 sm:text-[21px] sm:leading-[33px]" data-testid="vo-script">
-          {script || <span className="text-ink-faint">No script yet. It comes with the next update.</span>}
+    <section aria-labelledby="vo-title" data-testid="vo-studio" className={cx(drag && "rounded-3xl shadow-[0_0_0_2px_rgb(var(--accent))]")}>
+      <div className="mb-3 text-footnote font-semibold text-ink-mute" id="vo-title">Step 2 of 2 · Read it aloud and add your voice</div>
+      <div className="card p-4 lg:p-6">
+        <blockquote className={cx("relative whitespace-pre-wrap rounded-[10px] bg-surface-sunken p-4 text-[20px] leading-[30px] text-ink lg:text-[21px] lg:leading-[32px]", !all && long && "max-h-[192px] overflow-hidden lg:max-h-[204px]")} data-testid="vo-script">
+          {script || <span className="text-ink-mute">No script yet. It comes with the next update.</span>}
+          {!all && long && <span className="absolute inset-x-0 bottom-0 h-12 rounded-b-[10px] bg-gradient-to-t from-surface-sunken to-transparent" aria-hidden />}
         </blockquote>
-        <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[12.5px] text-ink-mute">Read at a normal pace. Best length: 22 to 35 seconds ({MIN_S} to {MAX_S} works).</span>
+        {long && <button type="button" onClick={() => setAll((v) => !v)} className="hit mt-2 text-footnote font-semibold text-ink hover:underline">{all ? "Show less" : "Show all"}</button>}
+        <p className="tnum mt-3 text-callout text-ink-mute">{count} words · about {Math.round(target)} seconds at a normal pace.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
           <CopyButton text={script} label="Copy script" variant="secondary" size="md" />
+          <Button variant="secondary" icon={Maximize2} onClick={() => setBig(true)} disabled={!script}>Big text</Button>
         </div>
+        <p className="mt-3 text-footnote text-ink-mute" data-testid="vo-hint">Record in your usual app. Recordings between {MIN_S} and {MAX_S} seconds work.</p>
       </div>
 
-      <div ref={uploadArea} className="hairline-t scroll-mt-24 bg-ink/[0.015] px-5 py-5 sm:px-7">
+      <div ref={uploadArea} className="mt-4 scroll-mt-24 space-y-3">
+        <input ref={input} type="file" accept={AUDIO_ACCEPT_ATTR} className="hidden" data-testid="vo-input" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <AnimatePresence mode="wait" initial={false}>
           {rendering ? (
-            <motion.div key="rendering" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="vo-aurora flex items-start gap-4 rounded-2xl p-5 text-white" role="status" data-testid="vo-rendering">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10"><Bars className="h-6" count={5} /></span>
+            <motion.div key="rendering" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card flex items-start gap-3 p-4" role="status" data-testid="vo-rendering">
+              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-ink-mute pulse-dot" aria-hidden />
               <div className="min-w-0 flex-1">
-                <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-white/[0.12] px-2 text-[11px] font-semibold text-white/90">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white motion-reduce:animate-none" />
-                  {vo.job.status === "running" ? "Working" : "Waiting"}
-                </span>
-                <div className="mt-2 truncate text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
-                <div className="mt-0.5 text-[13px] text-white/75">
-                  {vo.job.status === "running"
-                    ? "Timing every scene to your voice and setting the sound level."
-                    : "It starts soon. The reel comes back here for you to check, usually within a day."}
-                </div>
+                <div className="text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
+                <p className="mt-0.5 text-callout text-ink-mute">Got it. Studio adds your voice in the next daily run, then the reel comes back here for your OK.</p>
               </div>
             </motion.div>
-          ) : (
-            <motion.div key="upload" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
-              {vo.state === "failed" && (
-                <div className="flex items-start gap-2.5 rounded-xl bg-brand/[0.07] px-3.5 py-3 text-callout text-brand-deep dark:text-brand-bright" role="alert">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <div><span className="font-semibold">Adding your voice didn't work. </span>{vo.job.error || "Upload the recording again."}</div>
+          ) : file ? (
+            <motion.div key="file" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card space-y-3 p-4" data-testid="vo-file">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fill text-ink-soft"><FileAudio className="h-5 w-5" strokeWidth={1.75} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-callout font-semibold">{file.name}</div>
+                  <div className="tnum text-footnote text-ink-mute">{dur ? `${dur.toFixed(1)} seconds` : "Length unknown"} · {bytes(file.size)}</div>
+                </div>
+                {!busy && <IconButton icon={X} label="Remove recording" onClick={() => { setFile(null); setDur(null); }} />}
+              </div>
+              <WavePlayer file={file} label="your recording" bars={64} />
+              {busy && (
+                <div className="flex items-center gap-3">
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-fill" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Uploading your voice">
+                    <motion.div className="h-full rounded-full bg-ink" initial={false} animate={{ width: `${Math.max(3, progress * 100)}%` }} transition={{ ease: "linear", duration: 0.2 }} />
+                  </div>
+                  <span className="tnum text-footnote font-semibold text-ink-soft">{Math.round(progress * 100)}%</span>
                 </div>
               )}
-              <div
-                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setDrag(true); }}
-                onDragLeave={() => setDrag(false)}
-                onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setDrag(false); pick(e.dataTransfer.files?.[0]); }}
-                ref={zone}
-                className={cx("scroll-mt-24 rounded-2xl border-[1.5px] border-dashed p-4 transition-colors", drag ? "border-brand bg-brand/[0.05]" : "border-ink/[0.14] hover:border-ink/30")}
-                data-testid="vo-dropzone"
-              >
-                <input ref={input} type="file" accept={AUDIO_ACCEPT_ATTR} className="hidden" data-testid="vo-input" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
-                {file ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/[0.08] text-brand-ink"><FileAudio className="h-5 w-5" /></span>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-callout font-semibold">{file.name}</div>
-                        <div className="tnum text-[12px] text-ink-mute">{bytes(file.size)}{dur ? ` · ${dur.toFixed(1)} s` : " · length unknown"}</div>
-                      </div>
-                      {!busy && <IconButton icon={X} label="Remove recording" size="sm" onClick={() => { setFile(null); setDur(null); }} />}
-                    </div>
-                    <WavePlayer file={file} label="your recording" bars={64} />
-                    {soft && <div className="flex items-center gap-1.5 text-[12px] font-medium text-warn"><AlertTriangle className="h-3.5 w-3.5" /> This works, but 22 to 35 seconds feels best.</div>}
-                    {busy && (
-                      <div className="flex items-center gap-3">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/[0.08]" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Uploading your voice">
-                          <motion.div className="h-full rounded-full bg-brand" initial={false} animate={{ width: `${Math.max(3, progress * 100)}%` }} transition={{ ease: "easeOut", duration: 0.2 }} />
-                        </div>
-                        <span className="tnum text-[12px] font-semibold text-ink-soft">{Math.round(progress * 100)}%</span>
-                      </div>
-                    )}
-                    <Button variant="primary" size="lg" icon={UploadCloud} className="w-full" onClick={upload} loading={busy} disabled={busy}>
-                      {busy ? "Uploading…" : "Upload and add my voice"}
-                    </Button>
-                  </div>
-                ) : (
-                  <button ref={zoneButton} type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center rounded-xl py-4 text-center">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-b from-brand/15 to-brand/5 text-brand-ink"><Mic className="h-5 w-5" /></span>
-                    <span className="mt-3 text-body font-semibold text-ink">Upload your voice</span>
-                    <span className="mt-0.5 text-[12.5px] text-ink-mute">Drop the recording here, or tap to choose. MP3, M4A or WAV, {MIN_S} to {MAX_S} seconds.</span>
-                  </button>
-                )}
-              </div>
-              {!file && takes.length > 0 && (
-                <button type="button" onClick={() => setPicking(true)} className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-callout font-semibold text-ink-soft transition-colors hover:bg-ink/[0.05] hover:text-ink">
+              <Button variant="primary" size="lg" icon={UploadCloud} className="w-full" onClick={upload} loading={busy} disabled={busy} data-testid="vo-upload">
+                {busy ? "Adding your voice…" : "Add my voice"}
+              </Button>
+            </motion.div>
+          ) : (
+            <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2">
+              {vo.state === "failed" && (
+                <div className="flex items-start gap-2.5 rounded-xl bg-warn-tint px-4 py-3 text-callout text-ink-soft" role="alert">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+                  <div><span className="font-semibold text-ink">Adding your voice didn't work. </span>{vo.job.error || "Add the recording again."}</div>
+                </div>
+              )}
+              <button type="button" onClick={() => input.current?.click()} className="hidden w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-ink/[0.16] py-5 text-callout font-semibold text-ink-soft transition-colors hover:border-ink/30 hover:text-ink lg:flex" data-testid="vo-dropzone">
+                <Mic className="h-5 w-5" strokeWidth={1.75} /> Drop the recording here, or choose it
+              </button>
+              {takes.length > 0 && (
+                <button type="button" onClick={() => setPicking(true)} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl text-callout font-semibold text-ink-soft transition-colors hover:bg-fill hover:text-ink">
                   <Library className="h-4 w-4" /> Or use a recording from your library ({takes.length})
                 </button>
               )}
-              {err && <div className="flex items-start gap-2 rounded-xl bg-brand/[0.07] px-3.5 py-2.5 text-[12.5px] font-medium text-brand-deep dark:text-brand-bright" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{err}</div>}
             </motion.div>
           )}
         </AnimatePresence>
+        {err && (
+          <div className="flex flex-col gap-2 rounded-xl bg-warn-tint px-4 py-3 sm:flex-row sm:items-center" role="alert" data-testid="vo-error">
+            <p className="flex min-w-0 flex-1 items-start gap-2 text-callout text-ink-soft"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />{err}</p>
+            <Button size="sm" variant="secondary" onClick={() => input.current?.click()}>Choose another</Button>
+          </div>
+        )}
       </div>
 
       {scenes.length > 0 && (
-        <div className="hairline-t px-5 py-5 sm:px-7">
-          <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-faint">Line by scene</h3>
-          <ol className="space-y-2.5">
+        <details className="group mt-6 [&_summary::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-callout font-semibold text-ink-soft hover:text-ink">
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" /> Line by scene
+          </summary>
+          <ol className="mt-2 space-y-3">
             {scenes.map((sc, i) => (
               <li key={i} className="flex gap-3">
-                <span className="tnum mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-ink/[0.06] text-[12px] font-bold text-ink-soft">{i + 1}</span>
+                <span className="tnum mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-fill text-caption font-bold text-ink-soft">{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px] leading-[22px] text-ink">{sc.vo_line || <span className="italic text-ink-faint">No line (music only)</span>}</div>
-                  {sc.on_screen_text && <div className="mt-0.5 text-[12px] text-ink-mute">On screen: {sc.on_screen_text}</div>}
+                  <div className="text-callout text-ink">{sc.vo_line || <span className="italic text-ink-mute">No line (music only)</span>}</div>
+                  {sc.on_screen_text && <div className="mt-0.5 text-footnote text-ink-mute">On screen: {sc.on_screen_text}</div>}
                 </div>
-                <span className="tnum shrink-0 pt-0.5 text-[11.5px] text-ink-faint">{words(sc.vo_line)} words</span>
               </li>
             ))}
           </ol>
-        </div>
+        </details>
       )}
 
       <Sheet open={picking} onClose={() => setPicking(false)} title="Pick a recording" description="The reel is timed to the recording you pick." width={560}>
         <div className="space-y-3">
           {takes.map((t) => (
-            <div key={t.id} className="rounded-2xl bg-ink/[0.03] p-3 shadow-[inset_0_0_0_1px_var(--hairline)]">
+            <div key={t.id} className="rounded-2xl bg-fill p-3">
               <div className="mb-2.5 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-callout font-semibold">{t.title || "Untitled"}</div>
-                  <div className="text-[12px] text-ink-mute">{t.content_item_id === item.id ? "Recorded for this reel · " : ""}{relative(t.created_at)}</div>
+                  <div className="text-footnote text-ink-mute">{t.content_item_id === item.id ? "Recorded for this reel · " : ""}{relative(t.created_at)}</div>
                 </div>
                 <Button size="sm" variant="primary" onClick={() => applyTake(t)}>Use this one</Button>
               </div>
@@ -324,6 +292,17 @@ function VoiceoverStudio({ item, vo }) {
           ))}
         </div>
       </Sheet>
+
+      {big && (
+        <div className="fixed inset-0 z-[90] overflow-y-auto bg-canvas px-6 pb-16 pt-[calc(16px+env(safe-area-inset-top))]" role="dialog" aria-modal="true" aria-label="Script in big text" data-testid="vo-big">
+          <div className="mx-auto max-w-[760px]">
+            <div className="sticky top-0 flex justify-end bg-canvas py-2">
+              <Button variant="primary" onClick={() => setBig(false)} autoFocus>Done</Button>
+            </div>
+            <p className="mt-4 whitespace-pre-wrap text-[28px] leading-[40px] text-ink">{script}</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -357,12 +336,12 @@ export function VideoMeta({ item, baseName }) {
           <ol className="space-y-2">
             {b.scenes.map((s, i) => (
               <li key={i} className="flex gap-3 rounded-xl p-2 -mx-2 transition-colors hover:bg-ink/[0.03]">
-                <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.06] text-[11px] font-bold text-ink-mute">{i + 1}</span>
+                <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.06] text-caption font-bold text-ink-mute">{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-semibold leading-[18px] text-ink">{s.on_screen_text}</div>
-                  {s.vo_line && <div className="mt-0.5 text-[12px] italic leading-[17px] text-ink-mute">“{s.vo_line}”</div>}
+                  <div className="text-footnote font-semibold leading-[18px] text-ink">{s.on_screen_text}</div>
+                  {s.vo_line && <div className="mt-0.5 text-caption italic leading-[17px] text-ink-mute">“{s.vo_line}”</div>}
                 </div>
-                <span className="tnum flex shrink-0 items-center gap-1 text-[11.5px] text-ink-faint"><Clock3 className="h-3 w-3" />{Number(s.duration).toFixed(1)}s</span>
+                <span className="tnum flex shrink-0 items-center gap-1 text-caption text-ink-faint"><Clock3 className="h-3 w-3" />{Number(s.duration).toFixed(1)}s</span>
               </li>
             ))}
           </ol>
@@ -382,11 +361,11 @@ function VoiceoverStatus({ item }) {
   const { jobs } = useData();
   const vo = voiceoverState(item, jobs);
   const text = vo.state === "rendering" ? (vo.job.status === "running" ? "Adding your voice now." : "Your voice is next in line.")
-    : vo.state === "failed" ? "Adding your voice didn't work. Upload it again."
-      : "Waiting for your voice. Read the script and upload it.";
+    : vo.state === "failed" ? "Adding your voice didn't work. Add it again."
+      : "Waiting for your voice. Read the script and add it.";
   return (
     <MetaSection title="Your voice">
-      <div className={cx("flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-[12.5px] font-medium", vo.state === "failed" ? "bg-brand/[0.07] text-brand-deep dark:text-brand-bright" : "bg-ink/[0.045] text-ink-soft")}>
+      <div className={cx("flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-footnote font-medium", vo.state === "failed" ? "bg-warn-tint text-warn" : "bg-fill text-ink-soft")}>
         <Mic className="mt-px h-4 w-4 shrink-0" /> {text}
       </div>
     </MetaSection>

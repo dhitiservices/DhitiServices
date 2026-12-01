@@ -47,7 +47,7 @@ export function Menu({ trigger, items, align = "right", side = "bottom", classNa
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
             transition={spring}
             style={{ transformOrigin: `${side === "top" ? "bottom" : "top"} ${align === "right" ? "right" : "left"}` }}
-            className={cx("popover absolute z-50 min-w-[220px] p-1.5", side === "top" ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+6px)]", align === "right" ? "right-0" : "left-0")}
+            className={cx("raised absolute z-50 min-w-[240px] rounded-xl p-1.5", side === "top" ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+6px)]", align === "right" ? "right-0" : "left-0")}
             role="menu"
             ref={menuRef}
           >
@@ -62,11 +62,11 @@ export function Menu({ trigger, items, align = "right", side = "bottom", classNa
                   disabled={it.disabled}
                   onClick={() => { setOpen(false); it.onClick(); }}
                   className={cx(
-                    "flex h-9 w-full items-center gap-2.5 rounded-[9px] px-2.5 text-left text-callout font-medium outline-none transition-colors disabled:opacity-40",
-                    it.danger ? "text-brand-ink hover:bg-brand/[0.07] focus-visible:bg-brand/[0.07]" : "text-ink hover:bg-ink/[0.05] focus-visible:bg-ink/[0.06]",
+                    "flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-callout font-medium outline-none transition-colors disabled:opacity-40 lg:h-9 lg:text-footnote",
+                    it.danger ? "text-danger hover:bg-danger-tint focus-visible:bg-danger-tint" : "text-ink hover:bg-fill focus-visible:bg-fill-strong",
                   )}
                 >
-                  {it.icon && <it.icon className={cx("h-4 w-4", it.danger ? "" : "text-ink-mute")} strokeWidth={2} />}
+                  {it.icon && <it.icon className={cx("h-[18px] w-[18px] lg:h-4 lg:w-4", it.danger ? "" : "text-ink-mute")} strokeWidth={1.75} />}
                   <span className="flex-1">{it.label}</span>
                   {it.kbd && <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">{/* key hints only with a mouse */}<Kbd>{it.kbd}</Kbd></span>}
                 </button>

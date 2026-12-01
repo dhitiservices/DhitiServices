@@ -1,74 +1,12 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
-import { ArrowRight, ArrowLeft, Mail, ShieldCheck, FileText, ImagePlay, FlaskConical, Info, RotateCw, Lock } from "lucide-react";
-import { Button, AppMark, Logo, Spinner, cx } from "../components/ui.jsx";
+import { ArrowLeft, Info, RotateCw, Lock, Eye, EyeOff } from "lucide-react";
+import { Button, Spinner, cx } from "../components/ui.jsx";
 import { DEMO_AVAILABLE } from "../lib/config.js";
 import { ease } from "../lib/motion.js";
 import {
   CODE_LENGTH, RESEND_SECONDS, NEUTRAL_SENT, validEmail, classifySendError, verifyErrorText, savePending, loadPending, clearPending,
 } from "../lib/session.js";
-
-const FEATURES = [
-  { icon: FileText, title: "Three researched blogs every week", body: "Written for travel and hotel teams. Every fact checked against its source." },
-  { icon: ImagePlay, title: "Your photos, real stock photos", body: "Your own photos and voice, plus paid-for Magnific stock. Never made by AI." },
-  { icon: ShieldCheck, title: "Nothing goes live without you", body: "Approve, edit or send back. Blogs go live on the days you choose." },
-];
-
-/** Animated Dhiti aurora behind the login (transform-only drift; still under prefers-reduced-motion). */
-export function AuroraBackdrop({ className }) {
-  return (
-    <div className={cx("login-aurora pointer-events-none absolute inset-0 overflow-hidden", className)} aria-hidden>
-      <span className="aurora-blob aurora-blob-1" />
-      <span className="aurora-blob aurora-blob-2" />
-      <span className="aurora-blob aurora-blob-3" />
-      <span className="aurora-blob aurora-blob-4" />
-      <span className="aurora-grid" />
-      <span className="aurora-grain" />
-    </div>
-  );
-}
-
-function Hero() {
-  return (
-    <div className="hidden max-w-[520px] pt-12 lg:block">
-      <motion.p
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease }}
-        className="mb-5 inline-flex items-center gap-2 rounded-full bg-surface/60 px-3 py-1 text-[12.5px] font-semibold text-ink-soft shadow-[0_0_0_1px_var(--hairline)] backdrop-blur-md"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-brand-bright to-brand-deep" /> Dhiti Marketing Studio
-      </motion.p>
-      <motion.h1
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, ease, delay: 0.04 }}
-        className="text-[52px] font-bold leading-[1.02] tracking-[-0.04em] text-ink xl:text-[60px]"
-      >
-        Your marketing,<br />on autopilot.<br /><span className="text-gradient-brand">Approved by you.</span>
-      </motion.h1>
-      <div className="mt-10 space-y-5">
-        {FEATURES.map((f, i) => (
-          <motion.div
-            key={f.title}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease, delay: 0.18 + i * 0.07 }}
-            className="flex gap-4"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface/70 text-brand-ink shadow-[0_0_0_1px_var(--hairline),0_1px_2px_rgb(var(--shadow)/0.05)] backdrop-blur-md">
-              <f.icon className="h-[18px] w-[18px]" strokeWidth={2} />
-            </div>
-            <div className="pt-0.5">
-              <div className="text-[15px] font-semibold tracking-[-0.012em] text-ink">{f.title}</div>
-              <div className="mt-0.5 max-w-[400px] text-[14px] leading-5 text-ink-mute">{f.body}</div>
-            </div>
-          </motion.div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------------------------------------------ code boxes */
 
@@ -117,10 +55,10 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
   useEffect(() => { if (!disabled) focus(Math.max(0, digits.findIndex((d) => !d))); }, [disabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="flex items-center justify-center gap-2 sm:gap-2.5" role="group" aria-label="6-digit code">
+    <div className="flex items-center justify-center gap-2" role="group" aria-label="6-digit code">
       {digits.map((d, i) => (
         <Fragment key={i}>
-          {i === CODE_LENGTH / 2 && <span className="mx-0.5 h-[2px] w-3 shrink-0 rounded-full bg-ink/20 sm:mx-1" aria-hidden />}
+          {i === CODE_LENGTH / 2 && <span className="h-[2px] w-2 shrink-0 rounded-full bg-ink/20" aria-hidden />}
           <input
             ref={(el) => (refs.current[i] = el)}
             value={d}
@@ -141,7 +79,7 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
               fill(i, v.length === 2 && d ? v.replace(d, "") || v[1] : v);
             }}
             className={cx(
-              "code-box tnum h-[60px] w-full min-w-0 max-w-[54px] rounded-[14px] bg-surface text-center text-[26px] font-semibold tracking-[-0.02em] text-ink caret-brand outline-none transition-[box-shadow,background-color,transform] duration-200 ease-apple sm:h-[64px]",
+              "code-box tnum h-14 w-full min-w-0 max-w-[46px] rounded-xl bg-surface text-center text-title-2 font-bold text-ink caret-ink outline-none transition-[box-shadow,background-color] duration-150 sm:max-w-[48px]",
               invalid ? "code-box-invalid" : d ? "code-box-filled" : "",
               disabled && "opacity-60",
             )}
@@ -160,8 +98,8 @@ function Notice({ tone = "info", children }) {
       exit={{ opacity: 0 }}
       role={tone === "error" ? "alert" : "status"}
       className={cx(
-        "flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-callout font-medium",
-        tone === "error" ? "bg-brand/[0.07] text-brand-deep dark:text-brand-bright" : "bg-ink/[0.045] text-ink-soft",
+        "flex items-start gap-2.5 rounded-xl px-4 py-3 text-callout font-medium",
+        tone === "error" ? "bg-danger-tint text-danger" : "bg-fill text-ink-soft",
       )}
     >
       <Info className="mt-px h-4 w-4 shrink-0 opacity-80" strokeWidth={2.2} />
@@ -266,99 +204,81 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
 
   const signingIn = busy && step === "code";
 
+  const [showPw, setShowPw] = useState(false);
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+
+  // UI-SPEC E.1: get in fast. One static brand wash, a centred column, no marketing.
   return (
-    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-canvas">
-      <AuroraBackdrop />
-      <header className="relative z-[1] flex items-center justify-between px-5 pt-[calc(20px+env(safe-area-inset-top))] sm:px-10 sm:pt-8">
-        <Logo className="h-[26px]" />
-        <span className="hidden items-center gap-1.5 text-[12.5px] font-medium text-ink-mute sm:flex">
-          <Lock className="h-3.5 w-3.5" strokeWidth={2.2} /> Private workspace
-        </span>
-      </header>
-      {/* Top-anchored (not vertically centred), so the card does not jump between the shorter email step and the
-          taller code step; the offset still centres the taller step on common screens. */}
-      <main className="relative z-[1] flex flex-1 items-start justify-center px-4 pb-10 pt-[clamp(24px,calc(50dvh-372px),140px)] sm:px-10">
-        <div className="flex w-full max-w-[1120px] items-start justify-center gap-16 lg:justify-between">
-        <Hero />
-        <motion.div
-          initial={{ opacity: 0, y: 16, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ type: "spring", stiffness: 260, damping: 30, mass: 1 }}
-          className="glass-card w-full max-w-[440px] rounded-[28px] p-6 sm:p-9"
-        >
+    <div className="signin-wash relative flex min-h-dvh flex-col bg-canvas">
+      <main className="flex flex-1 justify-center px-4 pb-10 pt-[calc(72px+env(safe-area-inset-top))] lg:items-center lg:pt-10">
+        <div className="w-full max-w-[400px]">
           <AnimatePresence mode="wait" initial={false}>
             {step === "email" ? (
-              <motion.div key="email" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.28, ease }}>
-                <div className="mb-7 flex flex-col items-center text-center">
-                  <AppMark size={56} className="mb-6 shadow-lift" />
-                  <h2 className="text-[28px] font-bold leading-[34px] tracking-[-0.03em] text-ink">Sign in to Studio</h2>
-                  <p className="mt-2 text-body text-ink-mute">We'll email you a 6-digit code. No password needed.</p>
-                </div>
-                <form onSubmit={submitEmail} className="space-y-3" noValidate>
+              <motion.div key="email" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease }}>
+                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-[16px]" draggable={false} />
+                <h1 className="mt-6 text-title-1 font-bold text-ink">Sign in to Studio</h1>
+                <p className="mt-2 text-callout text-ink-mute">
+                  {backend.auth.signInWithPassword ? "Use your password, or leave it empty and we'll email you a code." : "We'll email you a 6-digit code."}
+                </p>
+                <form onSubmit={submitEmail} className="mt-6 space-y-3" noValidate>
                   <AnimatePresence initial={false}>{notice && !error && <Notice key="notice" tone="info">{notice}</Notice>}</AnimatePresence>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-faint" />
-                    <input
-                      ref={emailRef}
-                      type="email"
-                      name="email"
-                      autoComplete="email"
-                      inputMode="email"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      autoFocus
-                      placeholder="you@company.com"
-                      value={email}
-                      onChange={(e) => { setEmail(e.target.value); if (error) setError(null); }}
-                      className="input h-[50px] rounded-[14px] pl-11 text-[16px]"
-                      aria-label="Email"
-                      aria-invalid={!!error || undefined}
-                    />
-                  </div>
+                  <input
+                    ref={emailRef}
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    autoFocus
+                    placeholder="Email"
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); if (error) setError(null); }}
+                    className="input h-[50px] rounded-xl px-4 text-headline"
+                    aria-label="Email"
+                    aria-invalid={!!error || undefined}
+                  />
                   {backend.auth.signInWithPassword && (
-                    <input
-                      type="password"
-                      name="password"
-                      autoComplete="current-password"
-                      placeholder="Password (leave empty to get an email code)"
-                      value={password}
-                      onChange={(e) => { setPassword(e.target.value); if (error) setError(null); }}
-                      className="input h-[50px] rounded-[14px] px-4 text-[16px]"
-                      aria-label="Password"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPw ? "text" : "password"}
+                        name="password"
+                        autoComplete="current-password"
+                        placeholder="Password (optional)"
+                        value={password}
+                        onChange={(e) => { setPassword(e.target.value); if (error) setError(null); }}
+                        className="input h-[50px] rounded-xl pl-4 pr-12 text-headline"
+                        aria-label="Password"
+                      />
+                      <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-ink-mute hover:text-ink">
+                        {showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                      </button>
+                    </div>
                   )}
                   <AnimatePresence initial={false}>{error && <Notice key="err" tone="error">{error}</Notice>}</AnimatePresence>
-                  <Button type="submit" variant="primary" size="lg" className="h-[50px] w-full rounded-[14px] text-[16px]" loading={busy} iconRight={busy ? undefined : ArrowRight}>
+                  <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
                     {busy ? (password ? "Signing in…" : "Sending…") : (password ? "Sign in" : "Email me a code")}
                   </Button>
                   {DEMO_AVAILABLE && !demo && (
-                    <Button type="button" variant="ghost" size="md" className="w-full" icon={FlaskConical} onClick={onDemo}>Try it with sample data</Button>
+                    <Button type="button" variant="secondary" size="lg" className="w-full" onClick={onDemo}>Explore with sample data</Button>
                   )}
                   {demo && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.045] px-3.5 py-2.5 text-[12.5px] font-medium text-ink-soft">
-                      <span>Demo: any email works, the code is 123456.</span>
-                      {onLeaveDemo && <button type="button" onClick={onLeaveDemo} className="shrink-0 font-semibold underline-offset-2 hover:underline">Leave demo</button>}
-                    </div>
+                    <p className="text-center text-footnote text-ink-mute">
+                      Sample data · the code is 123456{onLeaveDemo && <> · <button type="button" onClick={onLeaveDemo} className="hit font-semibold text-ink underline underline-offset-2">Leave demo</button></>}
+                    </p>
                   )}
                 </form>
               </motion.div>
             ) : (
-              <motion.div key="code" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.28, ease }}>
-                <div className="mb-7 flex flex-col items-center text-center">
-                  <span className="mail-badge mb-6 flex h-14 w-14 items-center justify-center rounded-[16px] text-white">
-                    <Mail className="h-[26px] w-[26px]" strokeWidth={1.9} />
-                  </span>
-                  <h2 className="text-[28px] font-bold leading-[34px] tracking-[-0.03em] text-ink">Check your email</h2>
-                  <p className="mt-2 text-body text-ink-mute">{NEUTRAL_SENT}</p>
-                  <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-surface/70 px-3 py-1 text-callout shadow-[0_0_0_1px_var(--hairline)]">
-                    <Mail className="h-3.5 w-3.5 shrink-0 text-ink-mute" />
-                    <span className="truncate font-semibold text-ink" data-testid="login-email">{email}</span>
-                  </div>
-                </div>
+              <motion.div key="code" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease }}>
+                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-[16px]" draggable={false} />
+                <h1 className="mt-6 text-title-1 font-bold text-ink">Check your email</h1>
+                <p className="mt-2 text-callout text-ink-mute">
+                  If <span className="font-semibold text-ink" data-testid="login-email">{email}</span> has access, a 6-digit code is on its way. It works for 10 minutes.
+                </p>
 
-                <form onSubmit={(e) => { e.preventDefault(); if (code.length === CODE_LENGTH) verify(code); }} noValidate>
-                  <label className="mb-3 block text-center text-callout font-semibold text-ink-soft">Enter the 6-digit code</label>
+                <form className="mt-6" onSubmit={(e) => { e.preventDefault(); if (code.length === CODE_LENGTH) verify(code); }} noValidate>
                   <motion.div animate={shake}>
                     <CodeInput value={code} onChange={(v) => { setCode(v); if (error) setError(null); }} onComplete={verify} disabled={signingIn || verifying} invalid={!!error} />
                   </motion.div>
@@ -378,9 +298,23 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                   <button type="submit" className="sr-only" tabIndex={-1}>Verify code</button>
                 </form>
 
+                <div className="mt-1 flex flex-col items-start gap-1">
+                  <Button
+                    variant="plain"
+                    icon={RotateCw}
+                    onClick={() => send(email, { resend: true })}
+                    disabled={left > 0 || busy || verifying}
+                    aria-live="polite"
+                    className="-ml-3"
+                  >
+                    {left > 0 ? <span>Resend in <span className="tnum">{mmss}</span></span> : "Resend code"}
+                  </Button>
+                  <Button variant="plain" icon={ArrowLeft} onClick={differentEmail} disabled={signingIn} className="-ml-3">Use a different email</Button>
+                </div>
+
                 {backend.auth.verifyLink && (
                   <form
-                    className="mt-1"
+                    className="mt-6"
                     onSubmit={async (e) => {
                       e.preventDefault();
                       const link = new FormData(e.currentTarget).get("link");
@@ -390,47 +324,23 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                       catch (err) { setBusy(false); setError(err?.message?.startsWith("That does not") ? err.message : verifyErrorText(err)); }
                     }}
                   >
-                    <label htmlFor="login-link" className="mb-1.5 block text-footnote font-medium text-ink-mute">Got a link instead of a code? Press and hold the link in the email, copy it, and paste it here.</label>
+                    <label htmlFor="login-link" className="mb-1.5 block text-footnote text-ink-mute">Got a link instead of a code? Press and hold the link in the email, copy it, and paste it here.</label>
                     <div className="flex gap-2">
-                      <input id="login-link" name="link" type="url" inputMode="url" autoComplete="off" placeholder="Paste the link from the email" className="min-w-0 flex-1 rounded-xl border border-line bg-white/80 px-3 py-2.5 text-callout text-ink outline-none focus:border-brand" disabled={signingIn || verifying} />
-                      <button type="submit" disabled={signingIn || verifying} className="rounded-xl bg-ink px-4 py-2.5 text-callout font-semibold text-white disabled:opacity-50">Sign in</button>
+                      <input id="login-link" name="link" type="url" inputMode="url" autoComplete="off" placeholder="Paste the link from the email" className="input h-11 min-w-0 flex-1" disabled={signingIn || verifying} />
+                      <Button type="submit" variant="secondary" disabled={signingIn || verifying} className="h-11">Sign in</Button>
                     </div>
                   </form>
                 )}
-
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <button type="button" onClick={differentEmail} disabled={signingIn} className="inline-flex items-center gap-1.5 rounded-lg py-1.5 text-callout font-semibold text-ink-soft transition-colors hover:text-ink disabled:opacity-50">
-                    <ArrowLeft className="h-4 w-4" /> Use a different email
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => send(email, { resend: true })}
-                    disabled={left > 0 || busy || verifying}
-                    aria-live="polite"
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-callout font-semibold text-brand-ink transition-colors hover:bg-brand/[0.07] disabled:bg-transparent disabled:text-ink-faint"
-                  >
-                    <RotateCw className="h-3.5 w-3.5" />
-                    {left > 0 ? <span>Resend in <span className="tnum">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span></span> : "Resend code"}
-                  </button>
-                </div>
-
-                <p className="mt-5 rounded-2xl bg-ink/[0.035] px-4 py-3 text-[12.5px] leading-[18px] text-ink-mute">
-                  The email also has a sign-in link. Opening it in this browser signs you in without the code. The code expires after 10 minutes; only the newest one works.
-                  {demo && <span className="mt-1 block font-semibold text-ink-soft">Demo code: 123456</span>}
-                </p>
+                {demo && <p className="mt-4 text-footnote font-semibold text-ink-soft">Sample data · the code is 123456</p>}
               </motion.div>
             )}
           </AnimatePresence>
 
-          <p className="hairline-t mt-7 flex items-center justify-center gap-1.5 pt-5 text-center text-[12.5px] leading-[18px] text-ink-mute">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> Private workspace. Only approved accounts can sign in.
+          <p className="mt-10 flex items-center gap-1.5 text-footnote text-ink-mute">
+            <Lock className="h-4 w-4 shrink-0" /> Private workspace. Only approved accounts can sign in.
           </p>
-        </motion.div>
         </div>
       </main>
-      <footer className="relative z-[1] flex items-center justify-center gap-2 px-5 pb-[calc(20px+env(safe-area-inset-bottom))] text-[12px] text-ink-mute sm:px-10 sm:pb-7">
-        <span>Dhiti Services · Rural operations from Pune district</span>
-      </footer>
     </div>
   );
 }

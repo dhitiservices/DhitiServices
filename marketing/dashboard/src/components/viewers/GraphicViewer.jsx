@@ -36,7 +36,7 @@ export function GraphicStage({ item, variant, setVariant }) {
             <SignedImage
               path={asset.storage_path}
               eager
-              className={`w-full rounded-[18px] shadow-[0_0_0_1px_var(--hairline),0_24px_60px_-24px_rgb(var(--shadow)/0.4)] ${variant === "landscape" ? "aspect-[1200/627]" : "aspect-square"}`}
+              className={`w-full rounded-2xl ${variant === "landscape" ? "aspect-[1200/627]" : "aspect-square"}`}
             />
           </motion.div>
         </AnimatePresence>

@@ -30,7 +30,9 @@ function cleanLandingUrl(landing) {
 
 /**
  * Supabase backend. Everything the dashboard does goes through RLS as the signed-in team member:
- * reads on all marketing tables; writes limited to settings/topics/content_items UPDATE, jobs INSERT (queued),
+ * reads on all marketing tables; writes limited to the granted columns (v5.1 D6: content_items status, feedback,
+ * scheduled_for, approved_*, published_*; settings.data; topics.status; social_posts caption/first_comment/format/
+ * scheduled_for/status; lessons.status; playbook_proposals.status), jobs INSERT (queued),
  * library_assets INSERT/DELETE and storage uploads under `library/`.
  * The demo backend (src/demo/backend.js) implements the same interface.
  */
@@ -189,7 +191,7 @@ export function createSupabaseBackend() {
     /**
      * Calls the `engine` Edge Function as the signed-in owner: Authorization is the owner's access token (the
      * function checks it with auth.getUser and is_team()), apikey is the publishable key. Only the owner actions
-     * (owner_media_list, owner_remove_media) are allowed this way. Throws Error with `.status`.
+     * (owner_media_list, owner_remove_media, owner_save_blog) are allowed this way. Throws Error with `.status`.
      */
     async engine(action, payload = {}) {
       const token = (await sb.auth.getSession()).data.session?.access_token;
@@ -233,6 +235,11 @@ export function createSupabaseBackend() {
     },
     async updateTopic(id, patch) {
       return must(await sb.from("topics").update(patch).eq("id", id).select("*").single());
+    },
+    /** The settings data as stored now (saves merge into this, never into an older copy). */
+    async fetchSettings() {
+      const row = must(await sb.from("settings").select("data").eq("id", 1).maybeSingle());
+      return row?.data ?? {};
     },
     async updateSettings(data) {
       return must(await sb.from("settings").update({ data }).eq("id", 1).select("data,updated_at").single());

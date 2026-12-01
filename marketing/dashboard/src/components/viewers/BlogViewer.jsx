@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ExternalLink, AlertTriangle, CheckCircle2, Link2, Pencil, X, Download } from "lucide-react";
+import { Check, ExternalLink, AlertTriangle, CheckCircle2, Link2, Pencil, X, Download, Archive } from "lucide-react";
 import { renderMarkdown } from "../../lib/markdown.js";
 import { countWords, readMinutes, formatLongDay, dateOnly, hostOf, formatDateTime, toISTInput, fromISTInput } from "../../lib/format.js";
 import { coverOf, blogUrl } from "../../lib/model.js";
@@ -12,7 +12,8 @@ import { SignedImage } from "../Media.jsx";
 import { Button, Counter, Field, Kbd, cx } from "../ui.jsx";
 import { MetaSection, MetaRow } from "./Meta.jsx";
 import { safeHref } from "../../lib/safe.js";
-import { FactsBanner, FactsPanel } from "./Facts.jsx";
+import { FactsBanner } from "./Facts.jsx";
+import { removedLine } from "../../lib/learning.js";
 import { LinkedInPostCard } from "../linkedin/PostCard.jsx";
 
 function AutoTextarea({ value, onChange, className, ...rest }) {
@@ -71,8 +72,12 @@ export function blogVerdict(b = {}) {
   return { passed: messages.length === 0, messages, words, stale: false };
 }
 
+/** Statuses where the owner reviews the blog (fact card, checks, Edit). Never on approved, live or posted items (B8). */
+export const reviewing = (item) => ["pending_review", "changes_requested"].includes(item?.status);
+
 export function BlogArticle({ item, editing, setEditing }) {
-  const { assets, actions } = useData();
+  const { assets, actions, socialPosts } = useData();
+  const review = reviewing(item);
   const fm = item.body?.frontmatter || {};
   const cover = coverOf(assets, item);
   const [draft, setDraft] = useState(null);
@@ -110,75 +115,82 @@ export function BlogArticle({ item, editing, setEditing }) {
 
   return (
     <article className="mx-auto w-full max-w-[720px] pb-16">
-      {item.body?.owner_note && (
-        <div className="mb-6 flex gap-3 rounded-2xl bg-warn/[0.09] p-4 shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.2)]" role="note">
+      {review && item.body?.owner_note && (
+        <div className="mb-6 flex gap-3 rounded-2xl bg-warn-tint p-4" role="note">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
-          <div className="min-w-0 text-callout text-ink-soft"><span className="font-semibold text-ink">Check before approving. </span>{item.body.owner_note}</div>
+          <div className="min-w-0 text-callout text-ink-soft"><span className="font-semibold text-ink">Check this. </span>{item.body.owner_note}</div>
         </div>
       )}
-      <FactsBanner body={item.body} />
-      {/* After the owner removed the media the cover file is gone (the website keeps its own copy). */}
-      {!item.media_removed_at && <div className="relative">
-        <SignedImage path={cover?.storage_path} alt={fm.imageAlt || ""} eager className="aspect-[16/9] w-full rounded-[18px] shadow-[0_0_0_1px_var(--hairline),0_20px_50px_-20px_rgb(var(--shadow)/0.35)]" />
-        {cover && (
-          <button
-            onClick={() => downloadPath(cover.storage_path, downloadName(item.body?.slug, cover, "cover"))}
-            aria-label="Download cover image"
-            className="absolute right-3 top-3 flex h-8 items-center gap-1.5 rounded-full bg-black/40 px-3 text-[12px] font-semibold text-white backdrop-blur-md transition-opacity hover:bg-black/55 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:[div:hover>&]:opacity-100"
-          >
-            <Download className="h-3.5 w-3.5" /> Cover
-          </button>
-        )}
-      </div>}
+      {review && <FactsBanner body={item.body} />}
+      {/* After the owner deleted the files the cover is gone here (the website keeps its own copy). */}
+      {item.media_removed_at ? (
+        <div className="flex aspect-[16/9] w-full flex-col items-center justify-center rounded-3xl bg-surface-sunken text-center" data-testid="media-removed">
+          <Archive className="h-6 w-6 text-ink-mute" strokeWidth={1.75} />
+          <span className="mt-2 px-6 text-callout font-semibold text-ink-soft">{removedLine(item, socialPosts)}</span>
+        </div>
+      ) : (
+        <div className="relative">
+          <SignedImage path={cover?.storage_path} alt={fm.imageAlt || ""} eager className="aspect-[16/9] w-full rounded-3xl" />
+          {cover && (
+            <button
+              onClick={() => downloadPath(cover.storage_path, downloadName(item.body?.slug, cover, "cover"))}
+              aria-label="Save the cover photo"
+              className="hit absolute right-3 top-3 flex h-9 items-center gap-1.5 rounded-[10px] bg-surface/90 px-3 text-footnote font-semibold text-ink shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:bg-surface"
+            >
+              <Download className="h-4 w-4" /> Save
+            </button>
+          )}
+        </div>
+      )}
 
       <AnimatePresence mode="wait" initial={false}>
         {editing && draft ? (
           <motion.div key="edit" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="mt-8 space-y-5">
             <Field label="Title" counter={<Counter value={draft.title} max={70} />}>
-              <AutoTextarea rows={1} aria-label="Title" className="input text-[22px] font-bold leading-7 tracking-[-0.02em]" value={draft.title} onChange={(v) => setDraft({ ...draft, title: v.replace(/\n/g, " ") })} />
+              <AutoTextarea rows={1} aria-label="Title" className="input text-title-2 font-bold" value={draft.title} onChange={(v) => setDraft({ ...draft, title: v.replace(/\n/g, " ") })} />
             </Field>
             <Field label="Google summary" counter={<Counter value={draft.description} max={160} />} hint="Shown under the title in Google. 160 letters at most.">
               <AutoTextarea rows={2} className="input leading-[22px]" value={draft.description} onChange={(v) => setDraft({ ...draft, description: v.replace(/\n/g, " ") })} />
             </Field>
             <Field
               label="Blog text"
-              counter={<span className={cx("tnum text-[12px] font-semibold", draftWords < 1000 ? "text-warn" : "text-ink-faint")}>{draftWords.toLocaleString("en-IN")} words</span>}
+              counter={<span className={cx("tnum text-caption font-semibold", draftWords < 1000 ? "text-warn" : "text-ink-faint")}>{draftWords.toLocaleString("en-IN")} words</span>}
               hint="Start each section title with ##. No HTML and no long dashes (\u2014). We check it again before it goes live."
             >
-              <AutoTextarea rows={18} className="input min-h-[420px] text-[14.5px] leading-[23px] tracking-normal" value={draft.markdown} onChange={(v) => setDraft({ ...draft, markdown: v })} spellCheck />
+              <AutoTextarea rows={18} className="input min-h-[420px] text-headline leading-[26px] tracking-normal lg:text-callout lg:leading-[23px]" value={draft.markdown} onChange={(v) => setDraft({ ...draft, markdown: v })} spellCheck />
             </Field>
-            <div className="glass sticky bottom-3 z-10 flex items-center gap-2 rounded-2xl p-2 pl-4 shadow-pop">
-              <span className="min-w-0 flex-1 text-callout text-ink-mute">
+            <div className="raised sticky bottom-3 z-10 flex items-center gap-2 rounded-2xl p-2 pl-4">
+              <span className="min-w-0 flex-1 text-footnote text-ink-mute">
                 {dirty ? (restored ? "Restored your unsaved edit" : "Unsaved changes, kept if you leave") : "No changes yet"}
-                {dirty && live && !live.passed && <span className="block truncate text-[12px] text-warn">{live.messages[0]}</span>}
+                {dirty && live && !live.passed && <span className="block truncate text-caption text-warn">{live.messages[0]}</span>}
               </span>
-              {dirty ? <Button variant="ghost" icon={X} onClick={discard}>Discard</Button> : <Button variant="ghost" icon={X} onClick={() => setEditing(false)}>Cancel</Button>}
-              <Button variant="primary" icon={Check} onClick={save} loading={saving} disabled={!dirty || draft.description.length > 160 || !draft.title.trim()} kbd={`${MOD}S`}>Save</Button>
+              {dirty ? <Button variant="secondary" onClick={discard}>Cancel</Button> : <Button variant="secondary" onClick={() => setEditing(false)}>Cancel</Button>}
+              <Button variant="primary" icon={Check} onClick={save} loading={saving} disabled={!dirty || draft.description.length > 160 || !draft.title.trim()} kbd={`${MOD}S`}>Save changes</Button>
             </div>
           </motion.div>
         ) : (
           <motion.div key="read" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <div className="mt-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold">
-              <span className="text-brand-ink">{fm.category || "Blog"}</span>
-              <span className="text-ink-faint">·</span>
-              <span className="text-ink-mute">{readMinutes(words)} min read</span>
+            <div className="mt-8 text-footnote font-medium text-ink-mute">
+              {fm.category || "Blog"} · {readMinutes(words)} min read
             </div>
-            <h1 className="mt-3 text-[30px] font-bold leading-[1.15] tracking-[-0.028em] text-ink sm:text-[36px]">{fm.title || item.title}</h1>
-            {fm.description && <p className="mt-4 text-[19px] leading-[1.5] tracking-[-0.012em] text-ink-mute">{fm.description}</p>}
+            <h1 className="mt-2 text-title-l font-bold text-ink">{fm.title || item.title}</h1>
+            {fm.description && <p className="mt-3 text-title-3 font-normal text-ink-soft">{fm.description}</p>}
             <div className="mt-6 flex items-center gap-3 border-y border-[color:var(--hairline)] py-4">
-              <img src="/brand/dhiti-mark.webp" alt="" className="h-9 w-9 rounded-full bg-white object-cover shadow-[0_0_0_1px_var(--hairline)]" />
+              <img src="/brand/dhiti-mark.webp" alt="" className="h-9 w-9 rounded-full bg-white object-cover" />
               <div className="flex-1">
-                <div className="text-callout font-semibold text-ink">Dhiti Services</div>
-                <div className="text-[12.5px] text-ink-mute">{fm.date ? formatLongDay(dateOnly(fm.date)) : "Draft"}</div>
+                <div className="text-footnote font-semibold text-ink">Dhiti Services</div>
+                <div className="text-footnote text-ink-mute">{fm.date ? formatLongDay(dateOnly(fm.date)) : "Draft"}</div>
               </div>
-              <button onClick={() => setEditing(true)} className="flex h-8 items-center gap-1.5 rounded-full bg-ink/[0.05] px-3 text-[12.5px] font-semibold text-ink-soft transition-colors hover:bg-ink/[0.09] hover:text-ink">
-                <Pencil className="h-3.5 w-3.5" /> Edit <Kbd className="ml-0.5">E</Kbd>
-              </button>
+              {review && (
+                <button onClick={() => setEditing(true)} className="hit hidden h-9 items-center gap-1.5 rounded-[10px] bg-fill px-3 text-footnote font-semibold text-ink transition-colors hover:bg-fill-strong lg:flex" data-testid="blog-edit">
+                  <Pencil className="h-4 w-4" /> Edit <Kbd className="ml-0.5">E</Kbd>
+                </button>
+              )}
             </div>
             <div className="article mt-8" dangerouslySetInnerHTML={{ __html: html }} />
             {item.body?.meta?.faq?.length > 0 && (
               <section className="mt-12">
-                <h2 className="text-[22px] font-bold tracking-[-0.02em] text-ink">Frequently asked</h2>
+                <h2 className="text-title-2 font-bold text-ink">Frequently asked</h2>
                 <div className="mt-4 divide-y divide-[color:var(--hairline)] rounded-2xl bg-surface shadow-[0_0_0_1px_var(--hairline)]">
                   {item.body.meta.faq.map((f, i) => (
                     <details key={i} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
@@ -192,13 +204,35 @@ export function BlogArticle({ item, editing, setEditing }) {
                 </div>
               </section>
             )}
-            <FactsPanel body={item.body} />
+            {review && <ChecksCard item={item} />}
             <LinkedInPostCard blog={item} />
           </motion.div>
         )}
       </AnimatePresence>
     </article>
   );
+}
+
+/** E.4.1 step 5: website checks only while the owner reviews, and only when one fails (a warn card). */
+function ChecksCard({ item }) {
+  const checks = blogVerdict(item.body || {});
+  if (checks.passed) return null;
+  return (
+    <div className="mt-10 flex items-start gap-3 rounded-2xl bg-warn-tint p-4" role="note" data-testid="blog-checks-card">
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+      <div className="min-w-0 text-callout text-ink-soft">
+        <div className="font-semibold text-ink">Fix before approving</div>
+        {checks.messages.length === 1 ? <p className="mt-0.5">{websiteLine(checks.messages[0])}</p> : (
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">{checks.messages.map((m, i) => <li key={i}>{websiteLine(m)}</li>)}</ul>
+        )}
+      </div>
+    </div>
+  );
+}
+/** "948 words (minimum 1,000)" -> "The website needs at least 1,000 words (this has 948)." */
+function websiteLine(m) {
+  const w = String(m).match(/^([\d,]+) words \(minimum 1,000\)$/);
+  return w ? `The website needs at least 1,000 words (this has ${w[1]}).` : m;
 }
 
 export function BlogMeta({ item, topic }) {
@@ -220,11 +254,11 @@ export function BlogMeta({ item, topic }) {
         <MetaSection title="Goes live">
           <PublishTimePicker compact idPrefix="meta" value={when} onChange={setWhen} publishDays={settings?.publish_days || []} plannedDay={topic?.planned_publish_date} />
           <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-[12px] text-ink-mute">{item.scheduled_for ? `${formatDateTime(item.scheduled_for)} (India time)` : "No time set yet"}</span>
+            <span className="text-caption text-ink-mute">{item.scheduled_for ? `${formatDateTime(item.scheduled_for)} (India time)` : "No time set yet"}</span>
             <AnimatePresence>
               {changed && (
                 <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
-                  <Button size="sm" variant="tinted" onClick={() => actions.reschedule(item, fromISTInput(when))}>Save time</Button>
+                  <Button size="sm" variant="primary" onClick={() => actions.reschedule(item, fromISTInput(when))}>Save time</Button>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -234,46 +268,46 @@ export function BlogMeta({ item, topic }) {
 
       {item.status === "published" && url && (
         <MetaSection title="Live">
-          <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-callout font-semibold text-info hover:underline">
+          <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-footnote font-semibold text-info hover:underline">
             <Link2 className="h-4 w-4" /> <span className="truncate">{url.replace(/^https?:\/\//, "")}</span>
           </a>
         </MetaSection>
       )}
 
-      <MetaSection title="Google">
+      <MetaSection title="On Google">
         <MetaRow label="Web address"><span className="truncate">/blog/{b.slug}/</span></MetaRow>
         <MetaRow label="Category">{fm.category}</MetaRow>
         <MetaRow label="Search words">{b.meta?.primary_keyword || topic?.primary_keyword}</MetaRow>
         {b.meta?.secondary_keywords?.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
-            {b.meta.secondary_keywords.map((k) => <span key={k} className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 text-[11.5px] font-medium text-ink-soft">{k}</span>)}
+            {b.meta.secondary_keywords.map((k) => <span key={k} className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 text-caption font-medium text-ink-soft">{k}</span>)}
           </div>
         )}
         <div className="mt-3 rounded-xl bg-ink/[0.035] p-3">
           <div className="mb-1 flex items-center justify-between">
-            <span className="text-[11.5px] font-semibold text-ink-mute">Google summary</span>
+            <span className="text-caption font-semibold text-ink-mute">Google summary</span>
             <Counter value={desc} max={160} />
           </div>
-          <p className="text-[12.5px] leading-[18px] text-ink-soft">{desc || "No summary yet"}</p>
+          <p className="text-footnote leading-[18px] text-ink-soft">{desc || "No summary yet"}</p>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink/[0.06]">
-            <motion.div className={cx("h-full rounded-full", desc.length > 160 ? "bg-brand" : desc.length > 144 ? "bg-warn" : "bg-ok")} initial={{ scaleX: 0 }} animate={{ scaleX: Math.min(1, desc.length / 160) }} style={{ transformOrigin: "left" }} transition={{ type: "spring", stiffness: 200, damping: 30 }} />
+            <motion.div className={cx("h-full rounded-full", desc.length > 160 ? "bg-danger" : desc.length > 144 ? "bg-warn" : "bg-ok")} initial={{ scaleX: 0 }} animate={{ scaleX: Math.min(1, desc.length / 160) }} style={{ transformOrigin: "left" }} transition={{ type: "spring", stiffness: 200, damping: 30 }} />
           </div>
         </div>
       </MetaSection>
 
-      <MetaSection title="Website checks">
+      {reviewing(item) && <MetaSection title="Website checks">
         <MetaRow label="Words"><span className={cx("tnum", words < 1000 && "text-warn")}>{Number(words).toLocaleString("en-IN")}</span></MetaRow>
         <MetaRow label="Reading time">{readMinutes(words)} min</MetaRow>
-        <div className={cx("mt-2 flex items-start gap-2 rounded-xl px-3 py-2.5 text-[12.5px] font-medium", checks.passed ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn")} data-testid="blog-checks">
+        <div className={cx("mt-2 flex items-start gap-2 rounded-xl px-3 py-2.5 text-footnote font-medium", checks.passed ? "bg-ok-tint text-ok" : "bg-warn-tint text-warn")} data-testid="blog-checks">
           {checks.passed ? <CheckCircle2 className="mt-px h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-px h-4 w-4 shrink-0" />}
           <div className="min-w-0">
             {checks.passed
               ? (checks.stale ? "Your edit passes the website checks" : "Passes the website checks")
-              : checks.messages.length === 1 ? `Check before approving: ${checks.messages[0]}` : "Check before approving"}
-            {!checks.passed && checks.messages.length > 1 && <ul className="mt-1 list-disc pl-4 font-normal">{checks.messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
+              : checks.messages.length === 1 ? `Fix before approving: ${websiteLine(checks.messages[0])}` : "Fix before approving"}
+            {!checks.passed && checks.messages.length > 1 && <ul className="mt-1 list-disc pl-4 font-normal">{checks.messages.map((m, i) => <li key={i}>{websiteLine(m)}</li>)}</ul>}
           </div>
         </div>
-      </MetaSection>
+      </MetaSection>}
 
       {b.sources?.length > 0 && (
         <MetaSection title={`Sources · ${b.sources.length}`}>
@@ -281,10 +315,10 @@ export function BlogMeta({ item, topic }) {
             {b.sources.map((s, i) => (
               <li key={i}>
                 <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-2 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-ink/[0.04]">
-                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.05] text-[10px] font-bold uppercase text-ink-mute">{hostOf(s.url).charAt(0) || "?"}</span>
+                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.05] text-caption font-bold uppercase text-ink-mute">{hostOf(s.url).charAt(0) || "?"}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-[12.5px] font-medium leading-[17px] text-ink-soft group-hover:text-ink">{s.title || s.url}</span>
-                    <span className="text-[11.5px] text-ink-faint">{hostOf(s.url)}</span>
+                    <span className="line-clamp-2 text-footnote font-medium leading-[17px] text-ink-soft group-hover:text-ink">{s.title || s.url}</span>
+                    <span className="text-caption text-ink-faint">{hostOf(s.url)}</span>
                   </span>
                   <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-faint opacity-0 transition-opacity group-hover:opacity-100" />
                 </a>
@@ -296,7 +330,7 @@ export function BlogMeta({ item, topic }) {
 
       {b.cover_stock?.title && (
         <MetaSection title="Cover photo">
-          <p className="text-[12.5px] text-ink-soft">A stock photo we paid for on Magnific: “{b.cover_stock.title}”.</p>
+          <p className="text-footnote text-ink-soft">Stock photo, licensed: “{b.cover_stock.title}”.</p>
         </MetaSection>
       )}
     </>

@@ -96,7 +96,7 @@ const fmt = (n) => (Number.isFinite(n) ? `${Math.floor(n / 60)}:${String(Math.fl
  * Audio player with a real waveform: play/pause, click or arrow keys to seek, elapsed/total time.
  * Pass `file` (a local File before upload) or `path` (a storage path) or `url`.
  */
-export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voiceover", tone = "brand", className, onDuration }) {
+export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voiceover", tone = "ink", className, onDuration }) {
   const signed = useSignedUrl(path);
   const [objectUrl, setObjectUrl] = useState(null);
   useEffect(() => {
@@ -118,7 +118,7 @@ export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voi
   useEffect(() => { if (duration) onDuration?.(duration); }, [duration]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pct = duration ? Math.min(1, t / duration) : 0;
-  const color = tone === "ink" ? "bg-ink" : "bg-brand";
+  const color = "bg-ink";
   const track = useRef(null);
   const trackWidth = useWidth(track);
   const shown = fitPeaks(wave?.peaks, trackWidth);
@@ -145,7 +145,7 @@ export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voi
         onClick={toggle}
         disabled={!src}
         aria-label={playing ? `Pause ${label}` : `Play ${label}`}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition-transform active:scale-95 disabled:opacity-40"
+        className="hit flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition-transform active:scale-95 disabled:opacity-40"
       >
         {playing ? <Pause className="h-3.5 w-3.5" fill="currentColor" /> : <Play className="ml-0.5 h-3.5 w-3.5" fill="currentColor" />}
       </button>
@@ -161,7 +161,7 @@ export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voi
             ))}
           </div>
         ) : failed ? (
-          <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink-mute"><AudioLines className="h-4 w-4" /> Waveform unavailable</div>
+          <div className="flex items-center gap-1.5 text-caption font-medium text-ink-mute"><AudioLines className="h-4 w-4" /> Waveform unavailable</div>
         ) : (
           <div className="skeleton h-3 w-full rounded-full" />
         )}
@@ -178,7 +178,7 @@ export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voi
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
       </div>
-      <span className="tnum shrink-0 text-[12px] font-medium text-ink-mute">{playing || t ? `${fmt(t)} / ${fmt(duration)}` : fmt(duration)}</span>
+      <span className="tnum shrink-0 text-caption font-medium text-ink-mute">{playing || t ? `${fmt(t)} / ${fmt(duration)}` : fmt(duration)}</span>
     </div>
   );
 }

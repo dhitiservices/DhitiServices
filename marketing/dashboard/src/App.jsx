@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { MotionConfig, motion } from "framer-motion";
 import { ToastProvider, useToast } from "./components/Toast.jsx";
 import { IdleLock } from "./components/IdleLock.jsx";
-import { Sidebar, TabBar, MobileHeader, NAV, isActive } from "./components/Shell.jsx";
+import { Sidebar, TabBar, MobileHeader, OfflineBanner, NAV, isActive } from "./components/Shell.jsx";
 import { CommandPalette } from "./components/CommandPalette.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { CloudOff, RotateCw, LogOut } from "lucide-react";
@@ -14,7 +14,7 @@ import { useHotkeys } from "./lib/hotkeys.js";
 import { useLocation, match, navigate } from "./lib/router.jsx";
 import { demoRequested, setDemo } from "./lib/config.js";
 import { page } from "./lib/motion.js";
-import { Login, AuroraBackdrop } from "./pages/Auth.jsx";
+import { Login } from "./pages/Auth.jsx";
 import { AuthContext } from "./lib/auth.js";
 import {
   staleReason, markActive, lastActive, clearActivity, clearPending, REASON_TEXT, urlErrorText,
@@ -59,23 +59,21 @@ function fontsReady(timeout = 900) {
 function Splash({ error, onRetry, onSignOut }) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6" aria-busy={!error} aria-live="polite">
-      <AuroraBackdrop />
-      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }} className="relative">
-        <span className="splash-halo absolute -inset-8 rounded-[36px]" aria-hidden />
-        <AppMark size={64} className="relative shadow-lift" />
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.24 }} className="relative">
+        <AppMark size={64} className="relative" />
       </motion.div>
       {error ? (
-        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="glass-card relative mt-8 max-w-[340px] rounded-[22px] px-6 py-5 text-center">
+        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="card relative mt-8 max-w-[340px] px-6 py-5 text-center">
           <div className="text-headline font-semibold text-ink">Couldn't reach Studio</div>
-          <p className="mt-1 text-callout text-ink-mute">Check your internet. Nothing shows until we know it's you.</p>
+          <p className="mt-1 text-footnote text-ink-mute">Check your internet. Nothing shows until we know it's you.</p>
           <div className="mt-5 flex justify-center gap-2">
-            <Button variant="ghost" onClick={onSignOut}>Sign out</Button>
+            <Button variant="secondary" onClick={onSignOut}>Sign out</Button>
             <Button variant="primary" onClick={onRetry}>Try again</Button>
           </div>
         </motion.div>
       ) : (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.4 }} className="relative mt-9 h-[3px] w-28 overflow-hidden rounded-full bg-ink/[0.08]">
-          <div className="progress-indeterminate h-full w-1/3 rounded-full bg-gradient-to-r from-brand-bright to-brand-deep" />
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.24 }} className="relative mt-9 h-[3px] w-28 overflow-hidden rounded-full bg-fill">
+          <div className="progress-indeterminate h-full w-1/3 rounded-full bg-ink/60" />
         </motion.div>
       )}
       <span className="sr-only">{error ? "Connection problem" : "Checking your access"}</span>
@@ -197,7 +195,7 @@ const ROUTES = [
 
 function PageFallback() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-10">
+    <div className="mx-auto max-w-[1040px] px-4 py-8 md:px-6 lg:px-10 lg:py-10">
       <div className="skeleton mb-3 h-4 w-24" />
       <div className="skeleton mb-8 h-9 w-64" />
       <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-40 rounded-2xl" />)}</div>
@@ -216,23 +214,33 @@ function LoadError({ error, onRetry, onSignOut }) {
   return (
     <div className="flex min-h-[calc(100dvh-140px)] items-center justify-center px-4 py-10 lg:min-h-dvh" role="alert" aria-live="assertive" data-testid="load-error">
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }} className="card w-full max-w-[440px] p-7 text-center sm:p-8">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warn/[0.12] text-warn shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]">
-          <CloudOff className="h-6 w-6" strokeWidth={1.9} />
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-warn-tint text-warn">
+          <CloudOff className="h-6 w-6" strokeWidth={1.75} />
         </span>
         <h1 className="mt-5 text-title-2 font-bold text-ink">Couldn't load your work</h1>
         <p className="mt-2 text-body text-ink-mute">
           {offline ? "You're offline. Connect to the internet, then try again." : "Nothing came through, so we show nothing instead of an empty page. Your work is safe."}
         </p>
         {error?.message && (
-          <p className="tnum mx-auto mt-4 max-w-full break-words rounded-xl bg-ink/[0.04] px-3.5 py-2.5 text-left text-[12.5px] leading-[18px] text-ink-soft">
+          <p className="tnum mx-auto mt-4 max-w-full break-words rounded-xl bg-fill px-3.5 py-2.5 text-left text-footnote text-ink-soft">
             <span className="font-semibold text-ink">Details: </span>{error.message}
           </p>
         )}
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
-          <Button variant="ghost" icon={LogOut} onClick={onSignOut}>Sign out</Button>
+          <Button variant="secondary" icon={LogOut} onClick={onSignOut}>Sign out</Button>
           <Button variant="primary" icon={RotateCw} onClick={retry} loading={busy} disabled={busy}>{busy ? "Trying again…" : "Try again"}</Button>
         </div>
       </motion.div>
+    </div>
+  );
+}
+
+/** UI-SPEC E.17: demo builds only, a quiet strip at the very top. */
+function DemoStrip() {
+  return (
+    <div className="flex min-h-[44px] items-center justify-center gap-2 bg-fill px-4 text-caption font-medium text-ink-soft lg:min-h-[28px]">
+      <span>Sample data. Nothing here is real.</span>
+      <button type="button" onClick={() => { setDemo(false); window.location.assign("/?demo=0"); }} className="flex min-h-[44px] items-center px-1 font-semibold text-ink underline underline-offset-2 lg:min-h-[28px]">Leave demo</button>
     </div>
   );
 }
@@ -265,18 +273,20 @@ function Shell({ onSignOut, demo }) {
   useEffect(() => { if (!window.location.hash) window.scrollTo({ top: 0 }); }, [section]);
 
   const title = NAV.find((n) => isActive(n.to, pathname))?.label || "Studio";
+  // The one needs-you number (UI-SPEC principle 2) in the window title.
+  const needs = data.status === "ready" ? data.needsYou : 0;
   useEffect(() => {
-    const n = data.reviewCount;
-    document.title = `${n ? `(${n}) ` : ""}${title} · Dhiti Studio`;
-  }, [title, data.reviewCount]);
+    document.title = `${needs ? `(${needs}) ` : ""}${title} · Dhiti Studio`;
+  }, [title, needs]);
 
   return (
     <div className="relative flex min-h-dvh">
-      <div className="aurora pointer-events-none fixed inset-0 -z-0" aria-hidden />
       <Sidebar onSearch={() => setPalette(true)} onSignOut={onSignOut} demo={demo} />
       <div className="relative min-w-0 flex-1">
+        {demo && <DemoStrip />}
         <MobileHeader title={title} onSearch={() => setPalette(true)} />
-        <main className="pb-[calc(84px+var(--safe-bottom))] lg:pb-0">
+        <OfflineBanner />
+        <main className="pb-[calc(84px+var(--safe-bottom))] lg:pb-12">
           {/* Enter-only page transition: a keyed remount fades/slides the new page in. No exit wait, so a
               slow or interrupted exit can never leave the screen blank. */}
           <motion.div key={section} variants={page} initial="initial" animate="animate">

@@ -64,40 +64,40 @@ function QueueRow({ q, onChange, onRemove, onRetry }) {
     <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={spring} className="rounded-2xl bg-ink/[0.03] p-3 shadow-[inset_0_0_0_1px_var(--hairline)]">
       <div className="flex items-center gap-3">
         <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface shadow-card">
-          {q.group === "photo" ? <LocalThumb file={q.file} /> : q.group === "video" ? <Film className="h-5 w-5 text-ink-soft" /> : q.group === "audio" ? <Mic className="h-5 w-5 text-brand-ink" /> : <AlertCircle className="h-5 w-5 text-brand-ink" />}
+          {q.group === "photo" ? <LocalThumb file={q.file} /> : q.group === "video" ? <Film className="h-5 w-5 text-ink-soft" /> : q.group === "audio" ? <Mic className="h-5 w-5 text-ink-soft" /> : <AlertCircle className="h-5 w-5 text-brand-ink" />}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-callout font-semibold">{q.file.name}</div>
-          <div className="tnum text-[12px] text-ink-mute">
+          <div className="truncate text-footnote font-semibold">{q.file.name}</div>
+          <div className="tnum text-caption text-ink-mute">
             {bytes(q.file.size)}
             {q.meta?.width ? ` · ${q.meta.width}×${q.meta.height}` : ""}
             {q.meta?.duration ? ` · ${seconds(q.meta.duration)}` : ""}
           </div>
         </div>
-        {q.status === "uploading" && <span className="tnum text-[12px] font-semibold text-ink-soft">{Math.round(q.progress * 100)}%</span>}
+        {q.status === "uploading" && <span className="tnum text-caption font-semibold text-ink-soft">{Math.round(q.progress * 100)}%</span>}
         {q.status === "done" && <Chip tone="ok" size="sm"><Check className="h-3 w-3" /> Added</Chip>}
         {q.status === "error" && <IconButton icon={RotateCw} label="Retry upload" size="sm" onClick={onRetry} />}
         {(q.status === "ready" || q.status === "rejected" || q.status === "error") && <IconButton icon={X} label={`Remove ${q.file.name}`} size="sm" onClick={onRemove} />}
       </div>
       {q.status === "uploading" && (
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink/[0.07]" role="progressbar" aria-valuenow={Math.round(q.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Uploading ${q.file.name}`}>
-          <motion.div className="h-full rounded-full bg-gradient-to-r from-brand-bright to-brand-deep" initial={false} animate={{ width: `${Math.max(3, q.progress * 100)}%` }} transition={{ ease: "easeOut", duration: 0.2 }} />
+          <motion.div className="h-full rounded-full bg-ink" initial={false} animate={{ width: `${Math.max(3, q.progress * 100)}%` }} transition={{ ease: "easeOut", duration: 0.2 }} />
         </div>
       )}
       {(q.status === "rejected" || q.status === "error") && (
-        <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-brand/[0.07] px-3 py-2 text-[12.5px] font-medium text-brand-deep dark:text-brand-bright" role="alert">
+        <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-danger-tint px-3 py-2 text-footnote font-medium text-danger" role="alert">
           <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" /> {q.error}
         </div>
       )}
       {q.group === "audio" && q.status !== "rejected" && <WavePlayer file={q.file} className="mt-3" label={q.file.name} />}
       {editable && (
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_150px]">
-          <input className="input h-9 text-callout" value={q.title} maxLength={200} onChange={(e) => onChange({ title: e.target.value })} placeholder="Name" aria-label={`Name for ${q.file.name}`} />
-          <select aria-label={`Type of ${q.file.name}`} className="input h-9 text-callout" value={q.kind} onChange={(e) => onChange({ kind: e.target.value })}>
+          <input className="input h-11 lg:h-9 text-footnote" value={q.title} maxLength={200} onChange={(e) => onChange({ title: e.target.value })} placeholder="Name" aria-label={`Name for ${q.file.name}`} />
+          <select aria-label={`Type of ${q.file.name}`} className="input h-11 lg:h-9 text-footnote" value={q.kind} onChange={(e) => onChange({ kind: e.target.value })}>
             {KIND_CHOICES[q.group].map((k) => <option key={k} value={k}>{KINDS[k].one}</option>)}
           </select>
-          <input className="input h-9 text-callout sm:col-span-2" value={q.tags} onChange={(e) => onChange({ tags: e.target.value })} placeholder="Tags, comma separated: team, office, saswad" aria-label={`Tags for ${q.file.name}`} />
-          <textarea rows={2} className="input resize-none text-callout sm:col-span-2" value={q.notes} maxLength={1000} onChange={(e) => onChange({ notes: e.target.value })} placeholder="Notes: where it was taken, who is in it, when to use it" aria-label={`Notes for ${q.file.name}`} />
+          <input className="input h-11 lg:h-9 text-footnote sm:col-span-2" value={q.tags} onChange={(e) => onChange({ tags: e.target.value })} placeholder="Tags, comma separated: team, office, saswad" aria-label={`Tags for ${q.file.name}`} />
+          <textarea rows={2} className="input resize-none text-footnote sm:col-span-2" value={q.notes} maxLength={1000} onChange={(e) => onChange({ notes: e.target.value })} placeholder="Notes: where it was taken, who is in it, when to use it" aria-label={`Notes for ${q.file.name}`} />
         </div>
       )}
     </motion.div>
@@ -145,7 +145,7 @@ function DetailSheet({ row: current, onClose, onDelete }) {
           {isImage(row) ? <SignedImage path={row.storage_path} fit="contain" className="aspect-[4/3] w-full" eager /> : row.kind === "video" ? <div className="aspect-video"><VideoThumb path={row.storage_path} /></div> : <div className="p-3"><WavePlayer path={row.storage_path} bars={72} label={row.title} /></div>}
         </div>
         {linked && (
-          <div className="flex items-center gap-2 rounded-xl bg-ink/[0.045] px-3 py-2 text-[12.5px] font-medium text-ink-soft">
+          <div className="flex items-center gap-2 rounded-xl bg-ink/[0.045] px-3 py-2 text-footnote font-medium text-ink-soft">
             <Clapperboard className="h-4 w-4" /> Recorded for: <span className="truncate font-semibold">{linked.title}</span>
           </div>
         )}
@@ -164,21 +164,21 @@ function DetailSheet({ row: current, onClose, onDelete }) {
 /* --------------------------------------------------------------------------------------------- cards */
 
 const Tags = ({ tags, max = 4 }) => (tags?.length > 0 ? (
-  <div className="flex flex-wrap gap-1">{tags.slice(0, max).map((t) => <span key={t} className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">{t}</span>)}</div>
+  <div className="flex flex-wrap gap-1">{tags.slice(0, max).map((t) => <span key={t} className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 text-caption font-medium text-ink-soft">{t}</span>)}</div>
 ) : null);
 
 function AudioCard({ r, onOpen }) {
   const K = KINDS[r.kind] || KINDS.other;
   const linked = useData().itemById.get(r.content_item_id);
   return (
-    <div className="flex h-full flex-col gap-3 bg-gradient-to-br from-brand/[0.05] via-transparent to-transparent p-3.5">
+    <div className="flex h-full flex-col gap-3 p-3.5">
       <button type="button" onClick={onOpen} className="flex items-center gap-3 text-left" aria-label={`Open ${r.title || "file"}`}>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-brand-ink shadow-card"><K.icon className="h-[18px] w-[18px]" /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fill text-ink-soft"><K.icon className="h-[18px] w-[18px]" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-callout font-semibold text-ink">{r.title || "Untitled"}</span>
-          <span className="block truncate text-[11.5px] text-ink-mute">{K.one} · {relative(r.created_at)}{linked ? ` · for ${linked.title}` : ""}</span>
+          <span className="block truncate text-footnote font-semibold text-ink">{r.title || "Untitled"}</span>
+          <span className="block truncate text-caption text-ink-mute">{K.one} · {relative(r.created_at)}{linked ? ` · for ${linked.title}` : ""}</span>
         </span>
-        {r.used_count > 0 && <span className="shrink-0 text-[11.5px] font-semibold text-ok">Used {r.used_count}×</span>}
+        {r.used_count > 0 && <span className="shrink-0 text-caption font-semibold text-ok">Used {r.used_count}×</span>}
       </button>
       <WavePlayer path={r.storage_path} label={r.title} />
       <Tags tags={r.tags} max={6} />
@@ -194,8 +194,8 @@ function VisualCard({ r, onOpen }) {
         {r.kind === "video" ? <VideoThumb path={r.storage_path} /> : <SignedImage path={r.storage_path} className="h-full w-full transition-transform duration-500 ease-apple group-hover:scale-[1.03]" />}
       </div>
       <div className="p-3">
-        <div className="truncate text-callout font-semibold text-ink">{r.title || "Untitled"}</div>
-        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-ink-mute">
+        <div className="truncate text-footnote font-semibold text-ink">{r.title || "Untitled"}</div>
+        <div className="mt-1 flex items-center gap-1.5 text-caption text-ink-mute">
           <K.icon className="h-3 w-3" /> {K.one} · {relative(r.created_at)}
           {r.used_count > 0 && <span className="ml-auto font-semibold text-ok">Used {r.used_count}×</span>}
         </div>
@@ -300,14 +300,14 @@ export default function Library() {
       <button
         type="button"
         onClick={browse}
-        className="group mb-6 flex w-full items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-ink/[0.14] bg-surface/60 px-5 py-4 text-left transition-colors hover:border-brand/40 hover:bg-brand/[0.025]"
+        className="group mb-6 flex w-full items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-ink/[0.14] bg-surface/60 px-5 py-4 text-left transition-colors hover:border-ink/30"
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-brand/15 to-brand/5 text-brand-ink"><UploadCloud className="h-5 w-5" /></span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fill text-ink-soft"><UploadCloud className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">Drop photos or voice recordings here, or tap to choose</span>
-          <span className="block text-[12.5px] text-ink-mute">Photos: {ACCEPT.photo.label}, up to 40 MB · Voice: {ACCEPT.audio.label}, up to 50 MB · Videos: {ACCEPT.video.label}</span>
+          <span className="block text-footnote text-ink-mute">Photos: {ACCEPT.photo.label}, up to 40 MB · Voice: {ACCEPT.audio.label}, up to 50 MB · Videos: {ACCEPT.video.label}</span>
         </span>
-        <span className="hidden text-callout font-semibold text-brand-ink sm:block">Choose files</span>
+        <span className="hidden text-callout font-semibold text-ink sm:block">Choose files</span>
       </button>
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -322,17 +322,17 @@ export default function Library() {
         </div>
         <div className="relative sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-          <input className="input h-9 pl-9 text-callout" placeholder="Search names, tags, notes" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the library" />
+          <input className="input h-11 lg:h-9 pl-9 text-footnote" placeholder="Search names, tags, notes" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the library" />
         </div>
       </div>
 
       <AnimatePresence>
         {drag && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-brand/[0.06] backdrop-blur-[2px]">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-canvas/80 backdrop-blur-[2px]">
             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={spring} className="popover flex flex-col items-center px-10 py-8">
-              <UploadCloud className="h-8 w-8 text-brand-ink" />
+              <UploadCloud className="h-8 w-8 text-ink" />
               <div className="mt-3 text-headline font-semibold">Drop to add to the library</div>
-              <div className="mt-1 text-callout text-ink-mute">Photos, voice recordings and videos</div>
+              <div className="mt-1 text-footnote text-ink-mute">Photos, voice recordings and videos</div>
             </motion.div>
           </motion.div>
         )}
@@ -353,7 +353,7 @@ export default function Library() {
             { key: "visual", title: "Photos and videos", list: rows.filter((r) => !isAudio(r)), grid: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4", Card: VisualCard },
           ].filter((g) => g.list.length).map((g, _i, groups) => (
             <section key={g.key} aria-label={g.title}>
-              {groups.length > 1 && <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-faint">{g.title} · {g.list.length}</h2>}
+              {groups.length > 1 && <h2 className="mb-3 text-footnote font-semibold text-ink-mute">{g.title} · {g.list.length}</h2>}
               <motion.div layout className={g.grid}>
                 <AnimatePresence>
                   {g.list.map((r) => (
@@ -404,7 +404,7 @@ export default function Library() {
         tone="danger"
         onConfirm={() => d.actions.deleteLibrary(del)}
       >
-        <div className="rounded-xl bg-ink/[0.04] p-3 text-callout font-semibold">{del?.title}</div>
+        <div className="rounded-xl bg-ink/[0.04] p-3 text-footnote font-semibold">{del?.title}</div>
       </Confirm>
     </div>
   );

@@ -3,7 +3,7 @@ import { Check, Send } from "lucide-react";
 import { Sheet } from "./Sheet.jsx";
 import { Button, Kbd, Switch, cx } from "./ui.jsx";
 import { socialValues, DocumentPages, useUnseenPages, creativeLine } from "./linkedin/PostCard.jsx";
-import { formatOptions, captionChecks, commentChecks, blocking, FORMAT_LABEL } from "../lib/linkedin.js";
+import { formatOptions, captionChecks, commentChecks, blocking, FORMAT_LABEL, needsVoice } from "../lib/linkedin.js";
 import { claimSummary } from "../lib/claims.js";
 import { MOD } from "../lib/hotkeys.js";
 import { toISTInput, fromISTInput, formatDateTime, addDays, todayIST } from "../lib/format.js";
@@ -41,7 +41,8 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   const askLi = post && post.status === "pending_review";
   const values = askLi ? socialValues(post) : null;
   const opt = askLi ? formatOptions(item, items).find((o) => o.format === values.format) : null;
-  const liBlocked = askLi && (!opt?.ok || blocking(captionChecks(values.caption)) || blocking(commentChecks(values.first_comment)));
+  const voice = askLi && needsVoice(post, opt);
+  const liBlocked = askLi && (!opt?.ok || voice || blocking(captionChecks(values.caption)) || blocking(commentChecks(values.first_comment)));
   // A carousel that is approved together with the post: every page must have been looked at first.
   const unseen = useUnseenPages(askLi && !liBlocked && opt?.item?.status === "pending_review" ? opt.item : null);
   const also = askLi && !liBlocked ? creativeLine(opt, unseen) : null;
@@ -64,10 +65,10 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
       onClose={onClose}
       title={instead ? "Approve this version instead?" : "Approve this blog"}
       description={instead ? "You sent it back. This stops the fix we are making and uses this version as it is." : "Pick when it goes live on dhitiservices.com."}
-      width={480}
+      width={720}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button variant="primary" icon={Check} onClick={submit} disabled={!canSubmit} kbd="↵">{instead ? "Approve this version" : factsBad ? "Approve anyway" : "Approve"}</Button>
         </>
       }
@@ -85,25 +86,26 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
           idPrefix="approve"
           autoFocus
         />
-        <div className={cx("mt-4 rounded-xl px-3.5 py-3 text-callout", past ? "bg-warn/10 text-warn" : "bg-ink/[0.04] text-ink-soft")}>
-          {iso ? (past ? "That time has passed, so it goes live in about 30 minutes." : <>Goes live <span className="font-semibold text-ink">{formatDateTime(iso)}</span>.</>) : "Pick a day and time."}
+        <div className={cx("mt-4 rounded-xl px-4 py-3 text-callout", past ? "bg-warn-tint text-warn" : "bg-surface-sunken text-ink-soft")} data-testid="approve-summary">
+          {iso ? (past ? "That time has passed, so it goes live in about 30 minutes." : <>Goes live <span className="font-semibold text-ink">{formatDateTime(iso)}</span> (India time).</>) : "Pick a day and time."}
         </div>
 
         {askLi && (
-          <div className="mt-4 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--hairline-strong)]" data-testid="approve-linkedin">
+          <div className="mt-4 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--separator)]" data-testid="approve-linkedin">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <div id="approve-li-q" className="text-body font-semibold text-ink">Also post on LinkedIn after the blog is live?</div>
-                <div className="mt-0.5 text-[12.5px] text-ink-mute">
-                  {liBlocked
-                    ? (opt && !opt.ok ? `The ${FORMAT_LABEL[values.format].toLowerCase()} can't be posted yet: ${opt.why.toLowerCase()}.` : "Fix the LinkedIn post text first (see the LinkedIn card).")
-                    : `As a ${FORMAT_LABEL[values.format].toLowerCase()}, with the blog link in the first comment.`}
+                <div id="approve-li-q" className="text-callout font-semibold text-ink">Also post on LinkedIn after it goes live</div>
+                <div className="mt-0.5 text-footnote text-ink-mute">
+                  {voice ? "Record your voice first. This post uses the reel, and the reel has no voice yet."
+                    : liBlocked
+                      ? (opt && !opt.ok ? `The ${FORMAT_LABEL[values.format].toLowerCase()} can't be posted yet: ${opt.why.toLowerCase()}.` : "Fix the LinkedIn post text first (see the LinkedIn card).")
+                      : `As a ${FORMAT_LABEL[values.format].toLowerCase()}, with the blog link in the first comment.`}
                 </div>
               </div>
               <Switch checked={liOn} onChange={(v) => !liBlocked && !(also && !also.ok) && setPostLi(v)} label="Also post on LinkedIn after the blog is live" />
             </div>
             {also && (
-              <div className={cx("mt-3 rounded-xl px-3 py-2 text-[12.5px]", also.ok ? "bg-ink/[0.045] text-ink-soft" : "bg-warn/[0.1] font-medium text-warn")} data-testid="approve-pages">
+              <div className={cx("mt-3 rounded-xl px-3 py-2 text-footnote", also.ok ? "bg-fill text-ink-soft" : "bg-warn-tint font-medium text-warn")} data-testid="approve-pages">
                 {also.text}
               </div>
             )}
@@ -113,16 +115,16 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
               </div>
             )}
             {liOn && linkedin?.status !== "connected" && (
-              <div className="mt-3 rounded-xl bg-ink/[0.045] px-3 py-2 text-[12.5px] text-ink-soft">LinkedIn is not connected yet. The post waits until you connect it in Settings.</div>
+              <div className="mt-3 rounded-xl bg-ink/[0.045] px-3 py-2 text-footnote text-ink-soft">LinkedIn is not connected yet. The post waits until you connect it in Settings.</div>
             )}
           </div>
         )}
 
         {factsBad && (
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-brand/[0.07] p-4 shadow-[inset_0_0_0_1px_rgb(var(--brand)/0.2)]" data-testid="approve-facts">
-            <input type="checkbox" checked={factsOk} onChange={(e) => setFactsOk(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#C20600]" />
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-warn-tint p-4" data-testid="approve-facts">
+            <input type="checkbox" checked={factsOk} onChange={(e) => setFactsOk(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#161110] dark:accent-[#F6F1EC]" />
             <span className="min-w-0 text-callout text-ink-soft">
-              <span className="block font-semibold text-brand-ink">{!facts ? "This blog has no fact list" : facts.unchecked.length === 1 ? "1 fact is not checked" : `${facts.unchecked.length} facts are not checked`}</span>
+              <span className="block font-semibold text-warn">{!facts ? "This blog has no fact list" : facts.unchecked.length === 1 ? "1 fact is not checked" : `${facts.unchecked.length} facts are not checked`}</span>
               {!facts ? "I checked every fact and source myself and they are right." : `I checked ${facts.unchecked.length === 1 ? "it" : "them"} myself and ${facts.unchecked.length === 1 ? "it is" : "they are"} right.`}
             </span>
           </label>
@@ -133,14 +135,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   );
 }
 
-const SUGGESTIONS = [
-  "Make the opening more specific",
-  "Make it shorter",
-  "Use a different photo",
-  "Tone it down",
-  "Add a real source",
-  "Make the title more specific",
-];
+const SUGGESTIONS = ["Shorter", "Simpler words", "Different photo"];
 
 export function ChangesSheet({ open, onClose, item, onSubmit }) {
   const [text, setText] = useState("");
@@ -159,22 +154,23 @@ export function ChangesSheet({ open, onClose, item, onSubmit }) {
     <Sheet
       open={open}
       onClose={onClose}
-      title="Ask for changes"
-      description="Say what to change. We fix it and send it back to you, usually within a day."
+      title="What should change?"
+      description="Studio fixes it and sends it back after the next daily run."
       width={540}
       footer={
         <>
-          <span className="mr-auto hidden items-center gap-1 text-[12px] text-ink-mute sm:flex"><Kbd>{MOD}</Kbd><Kbd>↵</Kbd> to send</span>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="dark" icon={Send} onClick={submit} disabled={!ok} loading={busy}>Send</Button>
+          <span className="mr-auto hidden items-center gap-1 text-caption text-ink-mute lg:flex"><Kbd>{MOD}</Kbd><Kbd>↵</Kbd> to send</span>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" icon={Send} onClick={submit} disabled={!ok} loading={busy}>Send</Button>
         </>
       }
     >
       <textarea
         data-autofocus
         aria-label="What should change"
-        rows={6}
-        className="input min-h-[150px] resize-y leading-[22px]"
+        rows={5}
+        maxLength={4000}
+        className="input min-h-[120px] resize-y text-headline leading-[25px]"
         placeholder="What should change? For example: start with a real story, and add one more source."
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -185,12 +181,13 @@ export function ChangesSheet({ open, onClose, item, onSubmit }) {
           <button
             key={s}
             onClick={() => setText((t) => (t.trim() ? `${t.trim()}\n${s}.` : `${s}.`))}
-            className="h-7 rounded-full bg-ink/[0.05] px-3 text-[12.5px] font-medium text-ink-soft transition-colors hover:bg-ink/[0.09] hover:text-ink"
+            className="hit h-8 rounded-full bg-fill px-3 text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong hover:text-ink"
           >
             + {s}
           </button>
         ))}
       </div>
+      {text.length > 3500 && <div className="tnum mt-2 text-right text-footnote text-ink-mute">{text.length.toLocaleString("en-IN")} / 4,000</div>}
     </Sheet>
   );
 }
@@ -208,15 +205,15 @@ export function PostedSheet({ open, onClose, item, onSubmit }) {
       width={460}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button variant="primary" icon={Check} disabled={!valid} onClick={() => { onSubmit(url); onClose(); }}>Done</Button>
         </>
       }
     >
       <form onSubmit={(e) => { e.preventDefault(); if (valid) { onSubmit(url); onClose(); } }}>
         <input data-autofocus aria-label="Link to the post" type="url" inputMode="url" placeholder="https://www.linkedin.com/posts/…" className="input h-11" value={url} onChange={(e) => setUrl(e.target.value)} />
-        {!valid && <div className="mt-2 text-[12.5px] font-medium text-brand-ink">Enter a full link starting with https://</div>}
-        <div className="mt-3 text-[12.5px] text-ink-mute">{item?.title}</div>
+        {!valid && <div className="mt-2 text-footnote font-medium text-danger">Enter a full link starting with https://</div>}
+        <div className="mt-3 text-footnote text-ink-mute">{item?.title}</div>
       </form>
     </Sheet>
   );

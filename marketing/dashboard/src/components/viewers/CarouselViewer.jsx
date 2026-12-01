@@ -33,7 +33,7 @@ export function CarouselStage({ item }) {
   return (
     <div className="mx-auto flex w-full max-w-[560px] flex-col items-center">
       <div className="relative w-full">
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-ink/[0.05] shadow-[0_0_0_1px_var(--hairline),0_24px_60px_-24px_rgb(var(--shadow)/0.4)]">
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-surface-sunken">
           <AnimatePresence initial={false} custom={dir}>
             <motion.div
               key={index}
@@ -59,9 +59,6 @@ export function CarouselStage({ item }) {
               <SignedImage path={slides[index]?.storage_path} className="h-full w-full" eager alt={`Slide ${index + 1}`} />
             </motion.div>
           </AnimatePresence>
-          <div className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11.5px] font-semibold text-white backdrop-blur-md tnum">
-            {index + 1} / {slides.length}
-          </div>
         </div>
         <button onClick={() => go(-1)} disabled={index === 0} aria-label="Previous slide" className="absolute -left-5 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface-raised text-ink shadow-lift transition-opacity disabled:opacity-0 sm:flex">
           <ChevronLeft className="h-5 w-5" />
@@ -70,11 +67,15 @@ export function CarouselStage({ item }) {
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
-      <div className="no-scrollbar mt-4 flex max-w-full gap-2 overflow-x-auto px-1 py-1">
+      <div className="mt-3 flex items-center gap-3" aria-hidden>
+        <span className="flex gap-1.5">{slides.map((s, i) => <span key={s.id} className={cx("h-2 w-2 rounded-full", i === index ? "bg-ink" : "bg-ink-icon/50")} />)}</span>
+      </div>
+      <div className="tnum mt-1.5 text-footnote text-ink-mute" aria-live="polite" data-testid="page-count">Page {index + 1} of {slides.length}</div>
+      <div className="no-scrollbar mt-4 hidden max-w-full gap-2 overflow-x-auto px-1 py-1 lg:flex">
         {slides.map((s, i) => (
           <button key={s.id} onClick={() => setIndex([i, i > index ? 1 : -1])} className="relative shrink-0" aria-label={`Slide ${i + 1}`}>
             <SignedImage path={s.storage_path} className={cx("h-[60px] w-12 rounded-lg transition-opacity", i === index ? "opacity-100" : "opacity-55 hover:opacity-90")} />
-            {i === index && <motion.span layoutId={`slide-ring-${item.id}`} transition={spring} className="absolute -inset-[3px] rounded-[11px] ring-2 ring-brand" />}
+            {i === index && <motion.span layoutId={`slide-ring-${item.id}`} transition={spring} className="absolute -inset-[3px] rounded-[11px] ring-2 ring-accent" />}
           </button>
         ))}
       </div>

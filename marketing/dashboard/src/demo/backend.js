@@ -101,6 +101,16 @@ export function createDemoBackend() {
       db.jobs = db.jobs.filter((j) => j.kind !== "regenerate");
     }
   } catch { /* no URL */ }
+  // ?post=video: the first blog's LinkedIn post uses the reel, which still waits for the owner's voice (D7).
+  try {
+    if (new URLSearchParams(window.location.search).get("post") === "video") {
+      const p = db.socialPosts[0];
+      const blog = db.items.find((i) => i.id === p.blog_item_id);
+      // The blog is approved, so the post waits only for the owner's OK, which needs the voice first.
+      Object.assign(blog, { status: "approved", approved_at: new Date().toISOString(), approved_by: "demo-owner@example.com", scheduled_for: new Date(Date.now() + 3 * 86400000).toISOString() });
+      Object.assign(p, { format: "video", source_item_id: null, needs_voiceover: true });
+    }
+  } catch { /* no URL */ }
   const listeners = new Set();
   const emit = (table, eventType, row) => listeners.forEach((l) => l({ table, eventType, row: clone(row), old: { id: row.id } }));
   const sessionListeners = new Set();
@@ -181,9 +191,15 @@ export function createDemoBackend() {
       db.topics[i] = { ...db.topics[i], ...patch };
       return clone(db.topics[i]);
     },
+    async fetchSettings() { await wait(120); return clone(db.settings); },
     async updateSettings(data) {
       await wait(300);
-      db.settings = clone(data);
+      // Same guard as the database (settings_guard): owner safety keys stay on. The demo also checks the merge rule:
+      // a save that drops a key the row already had (storage_sweep_live, require_email_code) is a bug.
+      const dropped = Object.keys(db.settings).filter((k) => !(k in data));
+      if (dropped.length) throw new Error(`Settings save dropped ${dropped.join(", ")} (it must merge into the current row)`);
+      if ("storage_sweep_live" in data && typeof data.storage_sweep_live !== "boolean") throw new Error("storage_sweep_live must be true or false");
+      db.settings = { ...clone(data), stock_only: true, no_ai_generation: true };
       return { data: clone(db.settings), updated_at: new Date().toISOString() };
     },
     async insertJob(kind, payload, requestedBy) {
@@ -206,6 +222,7 @@ export function createDemoBackend() {
           if (it) {
             Object.assign(it, touch({ status: "pending_review", version: (it.version || 1) + 1, body: { ...it.body, voiceover: { library_asset_id: payload.library_asset_id, duration: vo?.duration || 27.4 } } }));
             emit("content_items", "UPDATE", it);
+            for (const p of db.socialPosts) if (p.blog_item_id === it.parent_id && p.format === "video" && p.needs_voiceover) { Object.assign(p, touch({ needs_voiceover: false })); emit("social_posts", "UPDATE", p); }
           }
           if (vo) { vo.used_count = (vo.used_count || 0) + 1; emit("library_assets", "UPDATE", vo); }
           Object.assign(row, { status: "done", finished_at: new Date().toISOString() });
@@ -221,6 +238,11 @@ export function createDemoBackend() {
       const old = db.socialPosts[i];
       const next = { ...old, ...patch };
       // The database trigger's rules (LINKEDIN.md 2.4), so the demo refuses what the real thing refuses.
+      const reel = db.items.filter((x) => x.parent_id === old.blog_item_id && x.type === "video").sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+      next.needs_voiceover = next.format === "video" && (!reel || reel.status === "awaiting_voiceover" || !reel.body?.voiceover);
+      if (["approved", "publishing"].includes(patch.status) && next.needs_voiceover) {
+        throw Object.assign(new Error("Record your voice first: this video post needs the reel with your voiceover"), { code: "23514" });
+      }
       if (patch.status === "approved") {
         const kid = db.items.filter((x) => x.parent_id === old.blog_item_id && x.type === next.format && ["approved", "published"].includes(x.status)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
         if (!kid) throw Object.assign(new Error(`approve the ${next.format} first`), { code: "P0001" });
@@ -248,6 +270,15 @@ export function createDemoBackend() {
       await wait(action === "owner_remove_media" ? 900 : 500);
       const it = db.items.find((x) => x.id === payload.content_item_id);
       if (!it) throw Object.assign(new Error("We could not find this post."), { status: 404 });
+      if (action === "owner_save_blog") {
+        if (it.type !== "blog") throw Object.assign(new Error("We could not find this blog."), { status: 404 });
+        if (!["pending_review", "changes_requested"].includes(it.status)) throw Object.assign(new Error(it.status === "approved" ? "Undo the approval first, then edit." : "This blog can't be edited now."), { status: 409 });
+        if (payload.expect_updated_at && payload.expect_updated_at !== it.updated_at) throw Object.assign(new Error("This blog changed since you opened it. Reload it and edit again."), { status: 409 });
+        const body = it.body || {};
+        const now = new Date().toISOString();
+        Object.assign(it, touch({ title: payload.title, body: { ...body, markdown: payload.markdown, word_count: payload.word_count, frontmatter: { ...(body.frontmatter || {}), title: payload.title, description: payload.description }, checks: { ...(body.checks || {}), stale: true, edited_at: now }, owner_edited_at: now } }));
+        return clone(it);
+      }
       const files = db.assets.filter((a) => a.content_item_id === it.id).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((a, i) => {
         const ext = { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg", "video/mp4": "mp4", "application/pdf": "pdf" }[a.mime] || "bin";
         const name = { blog_cover: "cover", carousel_slide: `slide-${(a.position ?? i) + 1}`, carousel_pdf: "carousel", graphic: a.meta?.variant || `graphic-${i + 1}`, video: "reel", video_poster: "poster" }[a.kind] || `file-${i + 1}`;

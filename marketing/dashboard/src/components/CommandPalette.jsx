@@ -101,7 +101,7 @@ export function CommandPalette({ open, onClose }) {
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={onKey}
                 placeholder="Search blogs, posts and pages"
-                className="h-[54px] flex-1 bg-transparent text-[16px] tracking-[-0.01em] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none"
+                className="h-[54px] flex-1 bg-transparent text-headline tracking-[-0.01em] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none"
                 aria-label="Search"
                 role="combobox"
                 aria-expanded={results.length > 0}
@@ -120,7 +120,7 @@ export function CommandPalette({ open, onClose }) {
                 const active = i === index;
                 return (
                   <div key={r.id} role="presentation">
-                    {header && <div role="presentation" className="px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-faint">{header}</div>}
+                    {header && <div role="presentation" className="px-3 pb-1 pt-2.5 text-footnote font-semibold text-ink-mute">{header}</div>}
                     <button
                       id={`cmdk-opt-${i}`}
                       role="option"
@@ -131,18 +131,18 @@ export function CommandPalette({ open, onClose }) {
                       onClick={() => run(r)}
                       className={cx("relative flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left transition-colors duration-100", active ? "bg-ink/[0.06]" : "bg-transparent")}
                     >
-                      <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-lg", active ? "bg-brand-deep text-white" : "bg-ink/[0.05] text-ink-soft")}>
+                      <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-lg", active ? "bg-accent text-on-accent" : "bg-fill text-ink-soft")}>
                         <Icon className="h-[15px] w-[15px]" strokeWidth={2.1} />
                       </span>
                       <span className="relative flex-1 truncate text-body font-medium text-ink">{r.label}</span>
-                      {r.hint && <span className="relative hidden text-callout text-ink-mute sm:block">{r.hint}</span>}
+                      {r.hint && <span className="relative hidden text-footnote text-ink-mute sm:block">{r.hint}</span>}
                       {active && <CornerDownLeft className="relative h-4 w-4 text-ink-mute" />}
                     </button>
                   </div>
                 );
               })}
             </div>
-            <div className="hairline-t hidden items-center gap-4 px-4 py-2.5 text-[11.5px] text-ink-mute sm:flex">
+            <div className="hairline-t hidden items-center gap-4 px-4 py-2.5 text-caption text-ink-mute sm:flex">
               <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
               <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> open</span>
               <span className="ml-auto flex items-center gap-1.5">Review shortcuts: <Kbd>J</Kbd><Kbd>K</Kbd><Kbd>A</Kbd><Kbd>R</Kbd></span>

@@ -7,7 +7,6 @@ import { PageHeader } from "../components/Shell.jsx";
 import { Button, IconButton, StatusChip, Skeleton, EmptyState, cx } from "../components/ui.jsx";
 import { Menu } from "../components/Menu.jsx";
 import { Confirm } from "../components/Sheet.jsx";
-import { ContentChips } from "../components/ItemBits.jsx";
 import { TOPIC_STATUS, ITEM_STATUS } from "../lib/model.js";
 import { weekStartIST, addDays, dateOnly, formatDate, todayIST, formatTime } from "../lib/format.js";
 import { spring } from "../lib/motion.js";
@@ -45,17 +44,17 @@ export default function Calendar() {
   const move = (n) => { setDir(n); setWeek(addDays(ws, n * 7)); };
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-8 lg:py-10">
+    <div className="mx-auto max-w-[1440px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
       <PageHeader
         title="Calendar"
         subtitle={`${weekTopics.filter((t) => t.status !== "skipped").length} blogs planned · they go live on ${publishDays.map((p) => p.slice(0, 3)).join(", ") || "no days yet"}`}
         actions={
-          <div className="flex items-center gap-1.5">
-            <Button variant="secondary" size="sm" onClick={() => { setDir(0); setWeek(weekStartIST()); }}>This week</Button>
-            <div className="flex items-center rounded-xl bg-surface shadow-[0_0_0_1px_var(--hairline-strong)]">
-              <IconButton icon={ChevronLeft} label="Previous week" size="sm" onClick={() => move(-1)} />
-              <span className="tnum min-w-[140px] text-center text-callout font-semibold">{formatDate(dateOnly(ws), { day: "numeric", month: "short" })} – {formatDate(dateOnly(addDays(ws, 6)), { day: "numeric", month: "short" })}</span>
-              <IconButton icon={ChevronRight} label="Next week" size="sm" onClick={() => move(1)} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button variant="secondary" onClick={() => { setDir(0); setWeek(weekStartIST()); }}>This week</Button>
+            <div className="flex items-center rounded-xl bg-fill">
+              <IconButton icon={ChevronLeft} label="Previous week" onClick={() => move(-1)} className="h-11 w-11 lg:h-10 lg:w-10" />
+              <span className="tnum min-w-[124px] text-center text-footnote font-semibold">{formatDate(dateOnly(ws), { day: "numeric", month: "short" })} – {formatDate(dateOnly(addDays(ws, 6)), { day: "numeric", month: "short" })}</span>
+              <IconButton icon={ChevronRight} label="Next week" onClick={() => move(1)} className="h-11 w-11 lg:h-10 lg:w-10" />
             </div>
           </div>
         }
@@ -77,13 +76,13 @@ export default function Calendar() {
             const isPublish = publishDays.includes(day.name);
             const past = day.ymd < today;
             return (
-              <div key={day.ymd} className={cx("flex flex-col rounded-2xl p-2", !emptyWeek && "md:min-h-[220px]", isPublish ? "bg-surface/70 shadow-[0_0_0_1px_var(--hairline)]" : "bg-ink/[0.02]", !loading && !topics.length && !isPublish && !isToday && "max-md:hidden")}>
+              <div key={day.ymd} className={cx("flex flex-col rounded-2xl p-2", !emptyWeek && "md:min-h-[220px]", isPublish ? "bg-surface-sunken" : "bg-fill/50", !loading && !topics.length && !isPublish && !isToday && "max-md:hidden")}>
                 <div className="flex items-center gap-2 px-1.5 pb-2 pt-1">
-                  <span className={cx("text-[12px] font-semibold uppercase tracking-[0.06em]", isToday ? "text-brand-ink" : past ? "text-ink-faint" : "text-ink-mute")}>{day.name.slice(0, 3)}</span>
-                  <span className={cx("tnum flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-[15px] font-bold", isToday ? "bg-brand-deep text-white" : past ? "text-ink-faint" : "text-ink")}>
+                  <span className={cx("text-footnote font-semibold", isToday ? "text-ink" : "text-ink-mute")}>{day.name.slice(0, 3)}</span>
+                  <span className={cx("tnum flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-callout font-bold", isToday ? "bg-accent text-on-accent" : past ? "text-ink-mute" : "text-ink")}>
                     {Number(day.ymd.slice(8))}
                   </span>
-                  {isPublish && <span className="ml-auto rounded-md bg-ok/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ok">Go live</span>}
+                  {isPublish && <span className="ml-auto rounded-full bg-ok-tint px-2 py-0.5 text-caption font-semibold text-ok">Go-live day</span>}
                 </div>
                 <div className={cx("flex flex-1 flex-col gap-2", emptyWeek && "hidden")}>
                   {loading ? (
@@ -91,7 +90,7 @@ export default function Calendar() {
                   ) : topics.length ? (
                     topics.map((t) => <TopicCard key={t.id} topic={t} onSkip={() => setSkip(t)} />)
                   ) : (
-                    <div className="hidden flex-1 items-center justify-center text-[12px] text-ink-faint md:flex">{isPublish && !past ? "Free" : ""}</div>
+                    <div className="hidden flex-1 items-center justify-center text-caption text-ink-faint md:flex">{isPublish && !past ? "Free" : ""}</div>
                   )}
                 </div>
               </div>
@@ -102,7 +101,7 @@ export default function Calendar() {
 
       {!loading && unscheduled.length > 0 && (
         <div className="mt-8">
-          <h2 className="mb-3 text-headline font-semibold">No date yet</h2>
+          <h2 className="mb-3 text-title-2 font-bold">No date yet</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{unscheduled.map((t) => <TopicCard key={t.id} topic={t} onSkip={() => setSkip(t)} />)}</div>
         </div>
       )}
@@ -110,21 +109,21 @@ export default function Calendar() {
       {!loading && nextTopics.length > 0 && (
         <section className="mt-8" aria-labelledby="cal-next">
           <div className="mb-3 flex items-end justify-between gap-3">
-            <h2 id="cal-next" className="text-headline font-semibold">Next week</h2>
-            <button type="button" onClick={() => move(1)} className="text-callout font-semibold text-brand-ink hover:underline">Open week of {formatDate(dateOnly(nextWs), { day: "numeric", month: "short" })}</button>
+            <h2 id="cal-next" className="text-title-2 font-bold">Next week</h2>
+            <button type="button" onClick={() => move(1)} className="hit text-callout font-semibold text-ink hover:underline">Open week of {formatDate(dateOnly(nextWs), { day: "numeric", month: "short" })}</button>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {nextTopics.slice(0, 6).map((t) => {
               const blog = d.items.find((i) => i.topic_id === t.id && i.type === "blog");
               return (
                 <button key={t.id} type="button" onClick={() => (blog ? navigate(`/review/${blog.id}`) : move(1))} className="card flex items-center gap-3 p-3 text-left transition-shadow hover:card-lift">
-                  <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-ink/[0.05] text-ink">
-                    <span className="text-[9.5px] font-bold uppercase leading-3 tracking-wider">{t.planned_publish_date ? formatDate(dateOnly(t.planned_publish_date), { weekday: "short" }) : "TBD"}</span>
-                    <span className="tnum text-[15px] font-bold leading-5">{t.planned_publish_date ? Number(t.planned_publish_date.slice(8)) : "–"}</span>
+                  <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-fill text-ink">
+                    <span className="text-caption font-semibold leading-3">{t.planned_publish_date ? formatDate(dateOnly(t.planned_publish_date), { weekday: "short" }) : "TBD"}</span>
+                    <span className="tnum text-callout font-bold leading-5">{t.planned_publish_date ? Number(t.planned_publish_date.slice(8)) : "–"}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-callout font-semibold text-ink">{t.title}</span>
-                    <span className="block truncate text-[12px] text-ink-mute">{t.category || "Blog idea"}</span>
+                    <span className="block truncate text-footnote font-semibold text-ink">{t.title}</span>
+                    <span className="block truncate text-caption text-ink-mute">{t.category || "Blog idea"}</span>
                   </span>
                   {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" />}
                 </button>
@@ -137,7 +136,7 @@ export default function Calendar() {
       {emptyWeek && (
         <div className="card mt-6">
           <EmptyState icon={CalendarDays} title="Nothing planned this week" action={<Button variant="secondary" onClick={() => d.actions.runWeekly()}>Make this week's blogs now</Button>}>
-            New blog ideas show up here after Monday morning.
+            New blogs arrive on Monday morning.
           </EmptyState>
         </div>
       )}
@@ -148,13 +147,19 @@ export default function Calendar() {
         title="Skip this blog idea?"
         description="It won't be made or go live. Anything already made stays in Review."
         confirmLabel="Skip it"
-        tone="danger"
         onConfirm={() => d.actions.skipTopic(skip)}
       >
-        <div className="rounded-xl bg-ink/[0.04] p-3 text-callout font-semibold">{skip?.title}</div>
+        <div className="rounded-xl bg-fill p-3 text-callout font-semibold">{skip?.title}</div>
       </Confirm>
     </div>
   );
+}
+
+/** "Blog · Carousel · 2 graphics · Reel" */
+function pieceWords(items) {
+  const k = (t) => items.filter((i) => i.type === t).length;
+  const part = (t, one, many) => (k(t) ? (k(t) === 1 ? one : `${k(t)} ${many}`) : null);
+  return [part("blog", "Blog", "blogs"), part("carousel", "Carousel", "carousels"), part("graphic", "Graphic", "graphics"), part("video", "Reel", "reels")].filter(Boolean).join(" · ");
 }
 
 function TopicCard({ topic, onSkip }) {
@@ -170,10 +175,10 @@ function TopicCard({ topic, onSkip }) {
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <div className="truncate pr-5 text-[11.5px] font-semibold tracking-[-0.003em] text-brand-ink" title={topic.category || undefined}>{topic.category || "Blog idea"}</div>
+          <div className="truncate pr-8 text-footnote text-ink-mute" title={topic.category || undefined}>{topic.category || "Blog idea"}</div>
           <button
             onClick={() => blog && navigate(`/review/${blog.id}`)}
-            className={cx("mt-1 text-left text-[13.5px] font-semibold leading-[18px] tracking-[-0.008em] text-ink", blog && "hover:underline", skipped && "line-through")}
+            className={cx("mt-1 line-clamp-3 min-h-[44px] w-full text-left text-headline font-medium text-ink lg:min-h-0 lg:text-callout", blog && "hover:underline", skipped && "line-through")}
           >
             {blog?.body?.frontmatter?.title || topic.title}
           </button>
@@ -183,23 +188,28 @@ function TopicCard({ topic, onSkip }) {
           <Menu
             items={[
               blog && { label: "Open blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}`) },
-              { label: "Skip this idea", icon: SkipForward, danger: true, onClick: onSkip },
+              { label: "Skip this idea", icon: SkipForward, onClick: onSkip },
             ]}
-            trigger={({ toggle, open, triggerProps }) => <IconButton icon={MoreHorizontal} label="More" size="sm" onClick={toggle} active={open} {...triggerProps} className="h-7 w-7 opacity-60 group-hover:opacity-100 focus-visible:opacity-100" />}
+            trigger={({ toggle, open, triggerProps }) => <IconButton icon={MoreHorizontal} label="More" onClick={toggle} active={open} {...triggerProps} className="h-11 w-11 lg:h-8 lg:w-8" />}
           />
         ) : (
-          <IconButton icon={Undo2} label="Bring it back" size="sm" className="h-7 w-7" onClick={() => d.actions.restoreTopic(topic)} />
+          <IconButton icon={Undo2} label="Bring it back" size="sm" onClick={() => d.actions.restoreTopic(topic)} />
         )}
         </div>
       </div>
       {topic.primary_keyword && (
-        <div className="mt-2 flex items-center gap-1 text-[11.5px] text-ink-mute"><Target className="h-3 w-3 shrink-0" /><span className="truncate">{topic.primary_keyword}</span></div>
+        <div className="mt-2 flex items-center gap-1 text-caption text-ink-mute"><Target className="h-3 w-3 shrink-0" /><span className="truncate">{topic.primary_keyword}</span></div>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={topic.status} size="sm" />}
-        {blog?.scheduled_for && blog.status === "approved" && <span className="tnum text-[11px] font-medium text-ink-mute">{formatTime(blog.scheduled_for)}</span>}
+        {blog?.scheduled_for && blog.status === "approved" && <span className="tnum text-caption font-medium text-ink-mute">{formatTime(blog.scheduled_for)}</span>}
       </div>
-      {items.length > 0 && <div className="mt-2.5"><ContentChips items={items} size="sm" compact onOpen={(i) => navigate(`/review/${i.id}`)} /></div>}
+      {items.length > 0 && (
+        <div className="mt-2.5 text-footnote text-ink-soft" data-testid="cal-pieces">
+          <div>{pieceWords(items)}</div>
+          <div className="text-ink-mute">{items.filter((i) => ["approved", "published"].includes(i.status)).length} of {items.length} approved</div>
+        </div>
+      )}
     </motion.div>
   );
 }

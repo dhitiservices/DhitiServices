@@ -1,27 +1,29 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutGrid, Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
-  Sun, Moon, Monitor, LogOut, Lightbulb,
+  Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
+  Sun, Moon, Monitor, LogOut, Lightbulb, ChevronRight,
 } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
 import { spring } from "../lib/motion.js";
 import { relative } from "../lib/format.js";
 import { MOD } from "../lib/hotkeys.js";
-import { cx, Kbd, Avatar, Logo, AppMark, Segmented } from "./ui.jsx";
+import { cx, Kbd, Avatar, Logo, Segmented, CountBadge } from "./ui.jsx";
 import { Sheet } from "./Sheet.jsx";
 
+// UI-SPEC E.0: first five, a gap, then four. Badges: Review = needs-you pieces (red); To post and Guides & lessons
+// are neutral counts.
 export const NAV = [
-  { to: "/", label: "Home", icon: LayoutGrid, group: "Work" },
-  { to: "/review", label: "Review", icon: Inbox, group: "Work", badge: "reviewCount" },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays, group: "Work" },
-  { to: "/ready", label: "Ready to post", short: "Ready", icon: Send, group: "Work", badge: "readyCount" },
-  { to: "/published", label: "Live", icon: Globe2, group: "Work" },
-  { to: "/research", label: "Research", icon: Telescope, group: "Your input" },
-  { to: "/library", label: "Library", icon: FolderOpen, group: "Your input" },
-  { to: "/lessons", label: "Lessons", icon: Lightbulb, group: "Your input", badge: "proposalCount" },
-  { to: "/settings", label: "Settings", icon: Settings2, group: "Your input" },
+  { to: "/", label: "Today", icon: Sun, group: 0 },
+  { to: "/review", label: "Review", icon: Inbox, group: 0, badge: "reviewCount", urgent: true },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays, group: 0 },
+  { to: "/ready", label: "To post", icon: Send, group: 0, badge: "readyCount" },
+  { to: "/published", label: "Live", icon: Globe2, group: 0 },
+  { to: "/lessons", label: "Guides & lessons", icon: Lightbulb, group: 1, badge: "guidesCount" },
+  { to: "/research", label: "Research", icon: Telescope, group: 1 },
+  { to: "/library", label: "Library", icon: FolderOpen, group: 1 },
+  { to: "/settings", label: "Settings", icon: Settings2, group: 1 },
 ];
 
 export const isActive = (to, pathname) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
@@ -63,50 +65,49 @@ function ago(d) {
 }
 
 function SyncBadge() {
-  const { live, lastSync, status, syncError } = useData();
+  const { live, lastSync } = useData();
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(t); }, []);
-  // A failed load or refresh always wins over the Live dot: the data on screen may be stale.
-  if (status === "error" || syncError) {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 rounded-full bg-warn/[0.12] px-2 py-0.5 text-[11.5px] font-medium text-warn"
-        title="We couldn't get the newest data. Trying again every 30 seconds."
-        role="status"
-        data-testid="sync-offline"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-warn" />
-        {lastSync ? `Offline · updated ${ago(lastSync)}` : "Offline"}
-      </span>
-    );
-  }
   return (
-    <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-mute" title={live ? "Updates show up by themselves" : "Checking for updates every 30 seconds"}>
-      <span className={cx("h-1.5 w-1.5 rounded-full", live ? "bg-ok shadow-[0_0_0_3px_rgb(var(--ok)/0.18)]" : "bg-ink-faint")} />
+    <span className="flex items-center gap-1.5 text-footnote font-medium text-ink-mute" title={live ? "Updates show up by themselves" : "Checking for updates every 30 seconds"}>
+      <span className={cx("h-1.5 w-1.5 rounded-full", live ? "bg-ok" : "bg-ink-mute")} aria-hidden />
       {live ? "Up to date" : lastSync ? `Updated ${relative(lastSync)}` : "Updating"}
     </span>
   );
 }
 
-/* ------------------------------------------------------------------ sidebar (desktop) */
+/** UI-SPEC E.17: offline / stale data banner under the top bar (replaces the sidebar Offline pill). */
+export function OfflineBanner() {
+  const { status, syncError, lastSync } = useData();
+  if (status !== "error" && !syncError) return null;
+  if (status === "error" && !lastSync) return null;
+  const at = lastSync ? new Date(lastSync).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : null;
+  return (
+    <div className="flex min-h-[36px] items-center justify-center gap-2 bg-warn-tint px-4 text-center text-footnote font-medium text-warn" role="status" data-testid="sync-offline">
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
+      {at ? `You're offline. Showing what was loaded at ${at}.` : "You're offline."}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ sidebar (desktop, UI-SPEC D.15) */
 export function Sidebar({ onSearch, onSignOut, demo }) {
   const { pathname } = useLocation();
   const data = useData();
   const [theme, setTheme] = useTheme();
-  const groups = [...new Set(NAV.map((n) => n.group))];
+  const ready = data.status === "ready";
 
   return (
-    <aside className="glass hairline-r sticky top-0 z-30 hidden h-dvh w-[252px] shrink-0 flex-col lg:flex">
-      <div className="flex items-center gap-2.5 px-5 pb-4 pt-5">
+    <aside className="hairline-r sticky top-0 z-30 hidden h-dvh w-[240px] shrink-0 flex-col bg-canvas lg:flex">
+      <div className="flex h-14 items-center gap-2.5 px-5">
         <Logo className="h-[22px]" />
-        <span className="mt-[3px] text-[13px] font-semibold tracking-[-0.01em] text-ink-mute">Studio</span>
-        {demo && <span className="ml-auto mt-0.5 rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-mute">Demo</span>}
+        <span className="mt-[3px] text-footnote font-semibold text-ink-mute">Studio</span>
       </div>
 
       <div className="px-3">
         <button
           onClick={onSearch}
-          className="flex h-9 w-full items-center gap-2 rounded-xl bg-ink/[0.045] px-3 text-callout text-ink-mute transition-colors hover:bg-ink/[0.07]"
+          className="flex h-9 w-full items-center gap-2 rounded-xl bg-fill px-3 text-footnote text-ink-mute transition-colors hover:bg-fill-strong"
         >
           <Search className="h-4 w-4" strokeWidth={2} />
           <span className="flex-1 text-left">Search</span>
@@ -114,20 +115,19 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
         </button>
       </div>
 
-      <nav className="mt-4 flex-1 overflow-y-auto px-3 pb-4">
-        {groups.map((g) => (
-          <div key={g} className="mb-5">
-            <div className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-faint">{g}</div>
+      <nav className="mt-4 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio">
+        {[0, 1].map((g) => (
+          <div key={g} className={g ? "mt-4" : ""}>
             {NAV.filter((n) => n.group === g).map((n) => {
               const active = isActive(n.to, pathname);
-              const count = n.badge ? data[n.badge] : 0;
+              const count = ready && n.badge ? data[n.badge] : 0;
               return (
                 <Link
                   key={n.to}
                   to={n.to}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "group relative flex h-[34px] items-center gap-2.5 rounded-[10px] px-3 text-[14px] font-medium tracking-[-0.008em] transition-colors",
+                    "group relative flex h-9 items-center gap-3 rounded-[10px] px-3 text-callout font-medium transition-colors",
                     active ? "text-ink" : "text-ink-soft hover:text-ink",
                   )}
                 >
@@ -135,28 +135,13 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
                     <motion.span
                       layoutId="nav-active"
                       transition={spring}
-                      className="absolute inset-0 rounded-[10px] bg-surface shadow-[0_0_0_1px_var(--hairline),0_1px_2px_rgb(var(--shadow)/0.06),0_2px_8px_-2px_rgb(var(--shadow)/0.08)] dark:bg-white/[0.07]"
+                      className="absolute inset-0 rounded-[10px] bg-surface shadow-[0_0_0_1px_var(--hairline),0_1px_2px_rgb(var(--shadow)/0.06)] dark:bg-surface-raised"
                     />
                   )}
-                  {!active && <span className="absolute inset-0 rounded-[10px] bg-ink/0 transition-colors group-hover:bg-ink/[0.04]" />}
-                  <n.icon className={cx("relative h-[17px] w-[17px] transition-colors", active ? "text-brand-ink" : "text-ink-mute group-hover:text-ink-soft")} strokeWidth={2} />
+                  {!active && <span className="absolute inset-0 rounded-[10px] transition-colors group-hover:bg-fill" />}
+                  <n.icon className={cx("relative h-5 w-5", active ? "text-ink" : "text-ink-mute group-hover:text-ink-soft")} strokeWidth={1.75} />
                   <span className="relative flex-1">{n.label}</span>
-                  <AnimatePresence>
-                    {count > 0 && (
-                      <motion.span
-                        initial={{ scale: 0.5, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        exit={{ scale: 0.5, opacity: 0 }}
-                        transition={spring}
-                        className={cx(
-                          "tnum relative min-w-[20px] rounded-full px-1.5 text-center text-[11px] font-bold leading-5",
-                          n.badge === "reviewCount" ? "bg-brand-deep text-white" : "bg-ink/[0.07] text-ink-soft",
-                        )}
-                      >
-                        {count}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
+                  <CountBadge count={count} urgent={n.urgent} className="relative" label={count ? `${count} waiting` : undefined} />
                 </Link>
               );
             })}
@@ -165,17 +150,17 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
       </nav>
 
       <div className="hairline-t space-y-3 px-4 py-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <SyncBadge />
           <Segmented size="sm" value={theme} onChange={setTheme} layoutId="theme-seg" label="Theme" options={THEME_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: "", ariaLabel: `${o.label} theme` }))} />
         </div>
         <div className="flex items-center gap-2.5">
           <Avatar email={data.user?.email} size={30} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-callout font-semibold text-ink">{data.user?.email?.split("@")[0] || "Team"}</div>
-            <div className="truncate text-[11.5px] text-ink-mute">{data.user?.email}</div>
+            <div className="truncate text-footnote font-semibold text-ink">{data.user?.email?.split("@")[0] || "Owner"}</div>
+            <div className="truncate text-caption text-ink-mute">{demo ? "Sample data" : data.user?.email}</div>
           </div>
-          <button onClick={onSignOut} title={demo ? "Sign out of demo" : "Sign out"} aria-label="Sign out" className="rounded-lg p-1.5 text-ink-mute transition-colors hover:bg-ink/[0.06] hover:text-ink">
+          <button onClick={onSignOut} title={demo ? "Sign out of demo" : "Sign out"} aria-label="Sign out" className="hit rounded-lg p-2 text-ink-mute transition-colors hover:bg-fill hover:text-ink">
             <LogOut className="h-4 w-4" />
           </button>
         </div>
@@ -184,95 +169,99 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
   );
 }
 
-/* ------------------------------------------------------------------ mobile chrome */
+/* ------------------------------------------------------------------ phone chrome (UI-SPEC D.14) */
 const TABS = ["/", "/review", "/calendar", "/ready"];
 
+/** The large title sits in the page; once it scrolls under the bar, the bar turns opaque and shows it. */
 export function MobileHeader({ title, onSearch }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 44);
+    const on = () => setScrolled(window.scrollY > 40);
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
   return (
-    <header className={cx("glass glass-strong sticky top-0 z-30 flex h-[calc(52px+env(safe-area-inset-top))] items-center gap-3 px-4 pt-[env(safe-area-inset-top)] transition-[box-shadow] lg:hidden", scrolled && "shadow-[0_1px_0_var(--hairline)]")}>
-      <AppMark size={28} />
-      <motion.span
-        key={title}
-        initial={false}
-        animate={{ opacity: scrolled ? 1 : 0, y: scrolled ? 0 : 6 }}
-        transition={{ duration: 0.2 }}
-        className="flex-1 truncate text-center text-headline font-semibold"
-        aria-hidden={!scrolled}
-      >
+    <header
+      className={cx(
+        "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow] duration-150 lg:hidden",
+        scrolled ? "glass glass-strong shadow-[0_1px_0_var(--hairline)]" : "bg-canvas",
+      )}
+    >
+      <span className="w-11 shrink-0" aria-hidden />
+      <span className={cx("flex-1 truncate text-center text-headline font-semibold transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} aria-hidden={!scrolled}>
         {title}
-      </motion.span>
-      <button onClick={onSearch} aria-label="Search" className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/[0.05] text-ink-soft active:bg-ink/10">
-        <Search className="h-[18px] w-[18px]" strokeWidth={2} />
+      </span>
+      <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-fill">
+        <Search className="h-[22px] w-[22px]" strokeWidth={1.75} />
       </button>
     </header>
   );
 }
 
-function Item({ active, icon: Icon, label, count, urgent, onClick, to }) {
+function Item({ active, icon: Icon, label, count, urgent, onClick, to, badgeLabel }) {
   const inner = (
     <>
       <span className="relative">
-        {active && <motion.span layoutId="tab-active" transition={spring} className="absolute -inset-x-3.5 -inset-y-1 rounded-full bg-brand/[0.1]" />}
-        <Icon className={cx("relative h-[22px] w-[22px] transition-colors", active ? "text-brand-ink" : "text-ink-mute")} strokeWidth={active ? 2.3 : 2} />
-        {count > 0 && <span className={cx("tnum absolute -right-2.5 -top-1.5 min-w-[17px] rounded-full px-1 text-center text-[10px] font-bold leading-[17px] ring-2 ring-canvas", urgent ? "bg-brand-deep text-white" : "bg-ink text-canvas")}>{count}</span>}
+        <Icon className={cx("h-6 w-6", active ? "text-ink" : "text-ink-mute")} strokeWidth={active ? 2 : 1.75} />
+        {count > 0 && (
+          <span className={cx("tnum absolute -right-3 -top-1.5 min-w-[20px] rounded-full px-1 text-center text-caption font-bold leading-5 ring-2 ring-canvas", urgent ? "bg-badge text-white" : "bg-fill-strong text-ink-soft")} aria-hidden>
+            {count}
+          </span>
+        )}
       </span>
-      <span className={cx("mt-1 text-[10.5px] font-semibold tracking-[-0.005em]", active ? "text-brand-ink" : "text-ink-mute")}>{label}</span>
+      <span className={cx("mt-0.5 text-caption font-semibold", active ? "text-ink" : "text-ink-mute")}>{label}</span>
+      {badgeLabel && <span className="sr-only">{badgeLabel}</span>}
     </>
   );
-  const cls = "flex flex-1 flex-col items-center justify-center pt-2 pb-1 active:opacity-70";
+  const cls = "flex h-[49px] flex-1 flex-col items-center justify-center active:opacity-70";
   return to ? <Link to={to} className={cls} aria-current={active ? "page" : undefined}>{inner}</Link> : <button onClick={onClick} className={cls} aria-expanded={active || undefined}>{inner}</button>;
 }
-
 
 export function TabBar({ onSignOut, demo }) {
   const { pathname } = useLocation();
   const data = useData();
   const [more, setMore] = useState(false);
-  const [theme, setTheme] = useTheme();
+  const ready = data.status === "ready";
   const tabs = NAV.filter((n) => TABS.includes(n.to));
   const inMore = !tabs.some((t) => isActive(t.to, pathname));
+  const waiting = ready ? data.guidesCount : 0;
 
   return (
     <>
-      <nav className="glass glass-strong fixed inset-x-0 bottom-0 z-40 flex shadow-[0_-1px_0_var(--hairline)] pb-[var(--safe-bottom)] lg:hidden">
-        {tabs.map((t) => (
-          <Item key={t.to} to={t.to} icon={t.icon} label={t.short || t.label} active={isActive(t.to, pathname)} count={t.badge ? data[t.badge] : 0} urgent={t.badge === "reviewCount"} />
-        ))}
-        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={NAV.filter((n) => !TABS.includes(n.to) && n.badge).reduce((k, n) => k + (data[n.badge] || 0), 0)} />
+      <nav className="glass glass-strong fixed inset-x-0 bottom-0 z-40 flex pb-[var(--safe-bottom)] shadow-[0_-1px_0_var(--hairline)] lg:hidden" aria-label="Studio">
+        {tabs.map((t) => {
+          const count = ready && t.badge ? data[t.badge] : 0;
+          return <Item key={t.to} to={t.to} icon={t.icon} label={t.label} active={isActive(t.to, pathname)} count={count} urgent={t.urgent} badgeLabel={count ? `, ${count} waiting` : null} />;
+        })}
+        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={waiting} badgeLabel={waiting ? `, Guides & lessons: ${waiting} waiting` : null} />
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More">
-        <div className="overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--hairline)]">
-          {NAV.filter((n) => !TABS.includes(n.to)).map((n, i) => (
-            <button
-              key={n.to}
-              onClick={() => { setMore(false); navigate(n.to); }}
-              className={cx("flex w-full items-center gap-3 px-4 py-3.5 text-left text-body font-medium active:bg-ink/[0.04]", i > 0 && "hairline-t")}
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-ink/[0.05]"><n.icon className="h-[17px] w-[17px] text-ink-soft" /></span>
-              <span className="flex-1">{n.label}</span>
-              {n.badge && data[n.badge] > 0 && <span className="tnum min-w-[20px] rounded-full bg-ink/[0.07] px-1.5 text-center text-[11px] font-bold leading-5 text-ink-soft" aria-label={`${data[n.badge]} waiting`}>{data[n.badge]}</span>}
-              {isActive(n.to, pathname) && <span className="h-2 w-2 rounded-full bg-brand" />}
-            </button>
-          ))}
+        <div className="overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--hairline)] dark:bg-surface-raised">
+          {NAV.filter((n) => !TABS.includes(n.to)).map((n, i) => {
+            const count = ready && n.badge ? data[n.badge] : 0;
+            return (
+              <button
+                key={n.to}
+                onClick={() => { setMore(false); navigate(n.to); }}
+                className="flex min-h-[56px] w-full items-center gap-3 pl-4 text-left text-headline font-medium active:bg-fill"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill"><n.icon className="h-5 w-5 text-ink-soft" strokeWidth={1.75} /></span>
+                <span className={cx("flex min-h-[56px] flex-1 items-center gap-2 pr-4", i > 0 && "hairline-t")}>
+                  <span className="flex-1">{n.label}{count > 0 && <span className="text-ink-mute"> · {count} waiting</span>}</span>
+                  <ChevronRight className="h-5 w-5 text-ink-icon" aria-hidden />
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-callout font-semibold text-ink-soft">Appearance</span>
-          <Segmented size="sm" value={theme} onChange={setTheme} layoutId="theme-seg-m" label="Theme" options={THEME_OPTIONS} />
-        </div>
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-[0_0_0_1px_var(--hairline)]">
-          <Avatar email={data.user?.email} size={34} />
+        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-[0_0_0_1px_var(--hairline)] dark:bg-surface-raised">
+          <Avatar email={data.user?.email} size={36} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-callout font-semibold">{data.user?.email}</div>
+            <div className="truncate text-callout font-semibold">{demo ? "Sample data" : data.user?.email}</div>
             <SyncBadge />
           </div>
-          <button onClick={onSignOut} className="rounded-xl bg-ink/[0.05] px-3 py-2 text-callout font-semibold text-ink-soft">Sign out</button>
+          <button onClick={onSignOut} className="h-11 rounded-xl bg-fill px-4 text-callout font-semibold text-ink">Sign out</button>
         </div>
       </Sheet>
     </>
@@ -281,22 +270,12 @@ export function TabBar({ onSignOut, demo }) {
 
 /* ------------------------------------------------------------------ page header */
 export function PageHeader({ title, subtitle, eyebrow, actions, className }) {
-  // Phone: the large title fades out as it slides under the compact top bar (which then shows the title).
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !window.matchMedia?.("(max-width: 1023px)").matches) return undefined;
-    const on = () => { el.style.opacity = String(Math.max(0, 1 - window.scrollY / 56)); };
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, []);
   return (
-    <div className={cx("mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between", className)}>
-      <div className="min-w-0" ref={ref}>
-        {eyebrow && <div className="eyebrow mb-1.5">{eyebrow}</div>}
-        <h1 className="text-title-1 font-bold text-ink sm:text-title-l">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-2xl text-body text-ink-mute">{subtitle}</p>}
+    <div className={cx("mb-8 flex flex-col gap-4 lg:mb-10 lg:flex-row lg:items-end lg:justify-between", className)}>
+      <div className="min-w-0">
+        {eyebrow && <div className="mb-1 text-footnote font-medium text-ink-mute">{eyebrow}</div>}
+        <h1 className="text-title-l font-bold text-ink">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-body text-ink-mute">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>

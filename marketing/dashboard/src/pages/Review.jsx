@@ -1,50 +1,70 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Check, MessageSquareWarning, X, ChevronUp, ChevronDown, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
-  Inbox, Sparkles, AlertTriangle, Send, RotateCcw, PartyPopper, Mic, Linkedin, FileText, Info, Trash2, Download,
+  Check, MessageSquareWarning, X, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
+  Inbox, AlertTriangle, Send, RotateCcw, Mic, Linkedin, FileText, Info, Trash2, Download, Link2, CalendarClock,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
 import { useHotkeys } from "../lib/hotkeys.js";
 import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, graphicKind } from "../lib/model.js";
-import { formatDate, dateOnly, relative } from "../lib/format.js";
-import { spring, softSpring } from "../lib/motion.js";
+import { formatDate, formatTime, dateOnly, fromISTInput, addDays, todayIST } from "../lib/format.js";
+import { softSpring } from "../lib/motion.js";
 import { Button, IconButton, Segmented, StatusChip, Skeleton, EmptyState, Kbd, Chip, cx } from "../components/ui.jsx";
 import { Menu } from "../components/Menu.jsx";
 import { Confirm } from "../components/Sheet.jsx";
 import { ItemThumb } from "../components/ItemBits.jsx";
 import { ApproveSheet, ChangesSheet, PostedSheet } from "../components/ReviewSheets.jsx";
-import { BlogArticle, BlogMeta } from "../components/viewers/BlogViewer.jsx";
-import { CarouselStage, CarouselMeta } from "../components/viewers/CarouselViewer.jsx";
+import { BlogArticle, BlogMeta, reviewing } from "../components/viewers/BlogViewer.jsx";
+import { CarouselStage, CarouselMeta, slidesOf } from "../components/viewers/CarouselViewer.jsx";
 import { GraphicStage, GraphicMeta, useGraphicVariant } from "../components/viewers/GraphicViewer.jsx";
-import { VideoStage, VideoMeta, voiceoverState, voiceoverChip, requestVoiceoverUpload } from "../components/viewers/VideoViewer.jsx";
+import { VideoStage, VideoMeta, voiceoverState, voiceoverChip, requestVoiceoverUpload, videoAssets } from "../components/viewers/VideoViewer.jsx";
 import { MetaSection } from "../components/viewers/Meta.jsx";
 import { openSafe } from "../lib/safe.js";
 import { useToast } from "../components/Toast.jsx";
-import { fromISTInput, addDays, todayIST } from "../lib/format.js";
 import { claimSummary, factsClear } from "../lib/claims.js";
 import { autoPostOf, autoPostWords } from "../lib/linkedin.js";
 import { canRemoveMedia } from "../lib/learning.js";
-import { MediaCard, MediaRemovedStage, RemoveMediaSheet } from "../components/RemoveMedia.jsx";
+import { downloadPath, downloadName, copyText } from "../lib/media.js";
+import { FreeSpaceCard, MediaRemovedStage, SaveDeleteSheet } from "../components/RemoveMedia.jsx";
 
+// For you holds what the owner can act on now: pieces to read and reels that need the voice (a reel whose voice is
+// being added waits under Sent back with the pieces being fixed). Done includes approved and live.
+const rendering = (i, jobs) => i.status === "awaiting_voiceover" && voiceoverState(i, jobs).state === "rendering";
 const FILTERS = {
-  review: { label: "For you", test: (i) => i.status === "pending_review" || i.status === "awaiting_voiceover" },
-  changes: { label: "Sent back", test: (i) => i.status === "changes_requested" || i.status === "generating" || i.status === "failed" },
-  approved: { label: "Approved", test: (i) => i.status === "approved" },
+  review: { label: "For you", test: (i, jobs) => i.status === "pending_review" || (i.status === "awaiting_voiceover" && !rendering(i, jobs)) },
+  changes: { label: "Sent back", test: (i, jobs) => i.status === "changes_requested" || i.status === "generating" || i.status === "failed" || rendering(i, jobs) },
+  done: { label: "Done", test: (i) => i.status === "approved" || i.status === "published" },
   all: { label: "All", test: (i) => i.status !== "rejected" },
 };
-const ALIAS = { voice: "review" };
+const ALIAS = { voice: "review", approved: "done" };
+const q = (f) => (f === "review" ? "" : `?filter=${f}`);
 
-function useIsDesktop(q = "(min-width: 1024px)") {
-  const [m, setM] = useState(() => window.matchMedia(q).matches);
+function useIsDesktop(qy = "(min-width: 1024px)") {
+  const [m, setM] = useState(() => window.matchMedia(qy).matches);
   useEffect(() => {
-    const mq = window.matchMedia(q);
+    const mq = window.matchMedia(qy);
     const on = () => setM(mq.matches);
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
-  }, [q]);
+  }, [qy]);
   return m;
+}
+
+/** Horizontal swipe on a bar (phone): left = next, right = previous. */
+function useSwipe(onStep) {
+  const start = useRef(null);
+  return {
+    onTouchStart: (e) => { const t = e.touches[0]; start.current = { x: t.clientX, y: t.clientY }; },
+    onTouchEnd: (e) => {
+      const s0 = start.current;
+      start.current = null;
+      if (!s0) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - s0.x;
+      if (Math.abs(dx) > 64 && Math.abs(dx) > 2 * Math.abs(t.clientY - s0.y)) onStep(dx < 0 ? 1 : -1);
+    },
+  };
 }
 
 export default function Review({ id }) {
@@ -55,14 +75,20 @@ export default function Review({ id }) {
     const f = search.get("filter");
     return FILTERS[ALIAS[f] || f] ? ALIAS[f] || f : "review";
   });
-  const setFilter = (f) => { setFilterState(f); navigate(`/review${id ? `/${id}` : ""}${f === "review" ? "" : `?filter=${f}`}`, { replace: true }); };
+  const setFilter = (f) => { setFilterState(f); navigate(`/review${id ? `/${id}` : ""}${q(f)}`, { replace: true }); };
+  // A link that names another filter while Review is open (Today rows, Live, search) switches to it.
+  const urlFilter = search.get("filter");
+  useEffect(() => {
+    const f = ALIAS[urlFilter] || urlFilter;
+    if (f && FILTERS[f] && f !== filter) setFilterState(f);
+  }, [urlFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const counts = useMemo(() => Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, d.items.filter(f.test).length])), [d.items]);
+  const counts = useMemo(() => Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, d.items.filter((i) => f.test(i, d.jobs)).length])), [d.items, d.jobs]);
 
   const groups = useMemo(() => {
     const test = FILTERS[filter].test;
     const map = new Map();
-    for (const it of d.items.filter(test)) {
+    for (const it of d.items.filter((i) => test(i, d.jobs))) {
       const key = it.topic_id || "none";
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(it);
@@ -70,32 +96,33 @@ export default function Review({ id }) {
     return [...map.entries()]
       .map(([key, items]) => ({ topic: d.topicById.get(key), key, items: items.sort(byType) }))
       // Topics with something waiting for review come first (matters in "All"), then by planned date.
-      .sort((a, b) => Number(b.items.some(FILTERS.review.test)) - Number(a.items.some(FILTERS.review.test))
+      .sort((a, b) => Number(b.items.some((i) => FILTERS.review.test(i, d.jobs))) - Number(a.items.some((i) => FILTERS.review.test(i, d.jobs)))
         || String(a.topic?.planned_publish_date || "9").localeCompare(String(b.topic?.planned_publish_date || "9")));
-  }, [d.items, d.topicById, filter]);
+  }, [d.items, d.jobs, d.topicById, filter]);
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
-  const selected = id ? d.itemById.get(id) : null;
-  const sel = selected;
+  const sel = id ? d.itemById.get(id) : null;
+  const [done, setDone] = useState(false); // the queue emptied after an action: show the done screen
 
   // Desktop: always show something in the viewer.
   useEffect(() => {
     if (d.status !== "ready" || !desktop) return;
-    if (!id && flat[0]) navigate(`/review/${flat[0].id}${search.toString() ? `?${search}` : ""}`, { replace: true });
+    if (!id && flat[0] && !done) navigate(`/review/${flat[0].id}${search.toString() ? `?${search}` : ""}`, { replace: true });
   }, [id, flat, desktop, d.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (id) setDone(false); }, [id]);
 
-  const open = (item) => navigate(`/review/${item.id}${filter === "review" ? "" : `?filter=${filter}`}`);
+  const open = (item) => navigate(`/review/${item.id}${q(filter)}`);
   const step = (dir) => {
     if (!flat.length) return;
     const i = flat.findIndex((x) => x.id === sel?.id);
     const next = flat[i === -1 ? 0 : Math.max(0, Math.min(flat.length - 1, i + dir))];
-    if (next && next.id !== sel?.id) navigate(`/review/${next.id}${filter === "review" ? "" : `?filter=${filter}`}`, { replace: true });
+    if (next && next.id !== sel?.id) navigate(`/review/${next.id}${q(filter)}`, { replace: true });
   };
   /** The next thing that still needs the owner (skips the item itself and anything approved with it). */
   const nextAfter = (item, skip = []) => {
     const i = flat.findIndex((x) => x.id === item.id);
     const gone = new Set([item.id, ...skip]);
-    const ok = (x) => x && !gone.has(x.id) && FILTERS.review.test(x);
+    const ok = (x) => x && !gone.has(x.id) && FILTERS.review.test(x, d.jobs);
     return flat.slice(i + 1).find(ok) || flat.slice(0, Math.max(0, i)).reverse().find(ok) || null;
   };
 
@@ -104,16 +131,18 @@ export default function Review({ id }) {
   const [changesOpen, setChangesOpen] = useState(false);
   const [postedOpen, setPostedOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [mediaOpen, setMediaOpen] = useState(false); // false | "files" | "confirm"
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [details, setDetails] = useState(false); // desktop below 1600 px: the Details panel slides in
   useEffect(() => setEditing(false), [id]);
   const sheetsOpen = approveOpen || changesOpen || postedOpen || publishOpen || mediaOpen;
 
-  const leaves = (item, nextStatus) => !FILTERS[filter].test({ ...item, status: nextStatus });
+  /** After an action: the next item that needs the owner, or the done screen when that was the last one. */
   const advanceFrom = (item, nextStatus, skip = []) => {
-    if (!leaves(item, nextStatus)) return;
+    if (FILTERS[filter].test({ ...item, status: nextStatus }, d.jobs)) return;
     const n = nextAfter(item, skip);
-    navigate(n ? `/review/${n.id}${filter === "review" ? "" : `?filter=${filter}`}` : `/review${filter === "review" ? "" : `?filter=${filter}`}`, { replace: true });
+    if (n) navigate(`/review/${n.id}${q(filter)}`, { replace: true });
+    else { setDone(filter === "review"); navigate(`/review${q(filter)}`, { replace: true }); }
   };
 
   const toast = useToast();
@@ -158,16 +187,17 @@ export default function Review({ id }) {
       a: () => act.approve(),
       "shift+a": () => act.quickApprove(),
       r: () => act.changes(),
+      i: () => (desktop ? setDetails((v) => !v) : false),
       u: () => {
         if (!sel || sel.status !== "awaiting_voiceover" || voiceoverState(sel, d.jobs).state === "rendering") return false;
         requestVoiceoverUpload();
       },
       e: () => {
         if (!sel || editing) return false;
-        if (sel.type !== "blog" || ["published", "generating"].includes(sel.status)) return why(sel, "edit");
+        if (sel.type !== "blog" || !reviewing(sel)) return why(sel, "edit");
         setEditing(true);
       },
-      escape: () => { if (editing) return false; if (!desktop && id) navigate(`/review${filter === "review" ? "" : `?filter=${filter}`}`); else return false; },
+      escape: () => { if (editing) return false; if (details) { setDetails(false); return; } if (!desktop && id) navigate(`/review${q(filter)}`); else return false; },
     },
     { enabled: !sheetsOpen && d.status === "ready" },
   );
@@ -185,45 +215,45 @@ export default function Review({ id }) {
     return () => els.forEach((e, i) => { e.style.overflow = prev[i]; });
   }, [mobileOpen]);
 
+  const nextLive = useMemo(() => d.items
+    .filter((i) => i.type === "blog" && i.status === "approved" && i.scheduled_for && new Date(i.scheduled_for) > new Date())
+    .sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0] || null, [d.items]);
+  const doneScreen = <DoneScreen nextLive={nextLive} onOther={() => { setDone(false); setFilter("all"); }} />;
+
   const queue = (
     <div className="flex h-full flex-col">
-      <div className="px-4 pb-3 pt-6 sm:px-5 lg:pt-7">
+      <div className="px-4 pb-3 pt-2 md:px-6 lg:px-4 lg:pt-8">
         <div className="flex items-end justify-between">
-          <h1 className="text-title-1 font-bold">Review</h1>
-          <span className="hidden items-center gap-1 pb-1 text-[11.5px] text-ink-faint lg:flex"><Kbd>J</Kbd><Kbd>K</Kbd> move</span>
+          <h1 className="text-title-l font-bold">Review</h1>
+          <span className="hidden items-center gap-1 pb-2 text-caption text-ink-mute lg:flex"><Kbd>J</Kbd><Kbd>K</Kbd> move</span>
         </div>
         <Segmented
           className="mt-4 w-full [&>button]:flex-1 [&>button]:justify-center"
-          size="sm"
           value={filter}
-          onChange={setFilter}
+          onChange={(f) => { setDone(false); setFilter(f); }}
           layoutId="review-filter"
-          options={Object.entries(FILTERS).map(([value, f]) => ({ value, label: f.label, count: value === "all" ? null : counts[value] }))}
+          label="Show"
+          options={Object.entries(FILTERS).map(([value, f]) => ({ value, label: f.label, count: value === "all" || value === "done" ? null : counts[value] }))}
         />
       </div>
-      {/* Only the desktop column scrolls itself; on phones the window scrolls, so the sticky group headers stick under the app header. */}
-      <div className="min-h-0 flex-1 px-2.5 pb-28 sm:px-3 lg:overflow-y-auto lg:pb-6">
+      {/* Only the desktop column scrolls itself; on phones the window scrolls, so the group headers stick under the bar. */}
+      <div className="min-h-0 flex-1 pb-28 lg:overflow-y-auto lg:pb-6" data-testid="review-queue">
         {loading ? (
-          <div className="space-y-2 px-1.5 pt-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="flex gap-3 p-2"><Skeleton className="h-12 w-12 shrink-0" /><div className="flex-1 space-y-2 pt-1"><Skeleton className="h-3.5 w-4/5" /><Skeleton className="h-3 w-1/3" /></div></div>)}</div>
+          <div className="space-y-2 px-4 pt-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="flex gap-3 py-2"><Skeleton className="h-12 w-14 shrink-0" /><div className="flex-1 space-y-2 pt-1"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-3 w-1/3" /></div></div>)}</div>
         ) : flat.length === 0 && desktop ? null : flat.length === 0 ? (
-          <EmptyState
-            icon={filter === "review" ? PartyPopper : Inbox}
-            tone={filter === "review" ? "brand" : "neutral"}
-            title={filter === "review" ? "You're all caught up" : "Nothing here"}
-          >
-            {filter === "review" ? "New blogs show up here after Monday morning." : "Nothing to show here right now."}
-          </EmptyState>
+          filter === "review" ? doneScreen : <EmptyState icon={Inbox} title="Nothing here">Nothing to show here right now.</EmptyState>
         ) : (
           groups.map((g) => (
-            <div key={g.key} className="mb-3">
-              <div className="sticky top-[calc(52px+env(safe-area-inset-top))] z-[1] -mx-2.5 flex items-center gap-2 bg-canvas/85 px-5 pb-1.5 pt-3 backdrop-blur-xl backdrop-saturate-150 sm:-mx-3 sm:px-6 lg:top-0 lg:mx-0 lg:bg-transparent lg:px-3 lg:backdrop-blur-none">
-                {/* The blog row right below carries the title, so the header names the slot: date and category. */}
-                <span className="tnum min-w-0 flex-1 truncate text-[12px] font-semibold text-ink-soft" title={g.topic?.title || undefined}>
-                  {[g.topic?.planned_publish_date ? formatDate(dateOnly(g.topic.planned_publish_date), { weekday: "short", day: "numeric", month: "short" }) : null, g.topic?.category].filter(Boolean).join(" · ") || g.topic?.title || "Other"}
+            <div key={g.key} className="mb-2">
+              {/* Opaque on every breakpoint, with a hairline: a sticky header never paints over a row (B1). */}
+              <div className="hairline-b sticky top-[calc(44px+env(safe-area-inset-top))] z-[2] flex min-h-[36px] items-center bg-canvas px-4 md:px-6 lg:top-0 lg:px-4" data-testid="group-header">
+                <span className="tnum min-w-0 flex-1 truncate text-footnote font-semibold text-ink-soft" title={g.topic?.title || undefined}>
+                  {[g.topic?.planned_publish_date ? formatDate(dateOnly(g.topic.planned_publish_date), { weekday: "short", day: "numeric", month: "short" }) : null, g.topic?.title].filter(Boolean).join(" · ") || "Other"}
                 </span>
-                {!g.items.some((i) => i.type === "blog") && g.topic?.title && <span className="min-w-0 max-w-[45%] shrink truncate text-[11.5px] text-ink-faint">{g.topic.title}</span>}
               </div>
-              {g.items.map((it) => <QueueRow key={it.id} item={it} topic={g.topic} jobs={d.jobs} active={it.id === sel?.id && desktop} onClick={() => open(it)} />)}
+              <div className="px-2 pt-1">
+                {g.items.map((it) => <QueueRow key={it.id} item={it} topic={g.topic} jobs={d.jobs} active={desktop && it.id === sel?.id} onClick={() => open(it)} />)}
+              </div>
             </div>
           ))
         )}
@@ -239,23 +269,24 @@ export default function Review({ id }) {
       index={index}
       total={flat.length}
       onStep={step}
-      onBack={() => navigate(`/review${filter === "review" ? "" : `?filter=${filter}`}`)}
+      onBack={() => navigate(`/review${q(filter)}`)}
       editing={editing}
       setEditing={setEditing}
+      details={details}
+      setDetails={setDetails}
       act={act}
       onPublish={() => setPublishOpen(true)}
       onPosted={() => setPostedOpen(true)}
-      onMedia={(step) => setMediaOpen(step === "confirm" ? "confirm" : "files")}
+      onMedia={() => setMediaOpen(true)}
     />
   ) : desktop && !loading ? (
     <div className="flex h-full items-center justify-center">
       {id ? (
-        <EmptyState icon={Sparkles} title="This is gone">It may have been replaced by a newer copy.</EmptyState>
-      ) : flat.length ? (
-        <EmptyState icon={Sparkles} title="Pick one on the left">Or press J to open the first one.</EmptyState>
-      ) : filter === "review" ? (
-        // The only empty state on screen: the queue column stays quiet so the two never repeat each other.
-        <EmptyState icon={PartyPopper} tone="brand" title="You're all caught up">New blogs show up here after Monday morning. You'll see them the moment they're ready.</EmptyState>
+        <EmptyState icon={Inbox} title="This is gone">It may have been replaced by a newer copy.</EmptyState>
+      ) : flat.length && !done ? (
+        <EmptyState icon={Inbox} title="Pick one on the left">Or press J to open the first one.</EmptyState>
+      ) : filter === "review" || done ? (
+        doneScreen
       ) : (
         <EmptyState icon={Inbox} title="Nothing here">Nothing in “{FILTERS[filter].label}” right now.</EmptyState>
       )}
@@ -266,8 +297,8 @@ export default function Review({ id }) {
     <>
       {desktop ? (
         <div className="flex h-dvh">
-          <div className="hairline-r w-[340px] shrink-0 xl:w-[360px]">{queue}</div>
-          <div className="min-w-0 flex-1">{viewer}</div>
+          <div className="hairline-r w-[320px] shrink-0">{queue}</div>
+          <div className="relative min-w-0 flex-1">{viewer}</div>
         </div>
       ) : (
         <>
@@ -278,7 +309,7 @@ export default function Review({ id }) {
                 key="mobile-viewer"
                 initial={{ x: "100%" }}
                 animate={{ x: 0 }}
-                exit={{ x: "100%" }}
+                exit={{ x: "100%", transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } }}
                 transition={softSpring}
                 className="fixed inset-0 z-50 bg-canvas"
               >
@@ -293,7 +324,7 @@ export default function Review({ id }) {
         <>
           <ApproveSheet open={approveOpen} onClose={() => setApproveOpen(false)} item={sel} topic={d.topicById.get(sel.topic_id)} onApprove={act.approveBlog} />
           <ChangesSheet open={changesOpen} onClose={() => setChangesOpen(false)} item={sel} onSubmit={act.submitChanges} />
-          <RemoveMediaSheet open={!!mediaOpen && canRemoveMedia(sel, d.socialPosts)} startAt={mediaOpen || "files"} onClose={() => setMediaOpen(false)} item={sel} />
+          <SaveDeleteSheet open={mediaOpen && canRemoveMedia(sel, d.socialPosts)} onClose={() => setMediaOpen(false)} item={sel} />
           <PostedSheet open={postedOpen} onClose={() => setPostedOpen(false)} item={sel} onSubmit={(url) => d.actions.markPosted(sel, url)} />
           <Confirm
             open={publishOpen && canPublishNow(sel)}
@@ -308,6 +339,25 @@ export default function Review({ id }) {
         </>
       )}
     </>
+  );
+}
+
+/** E.4.7: the queue emptied. No confetti. */
+function DoneScreen({ nextLive, onOther }) {
+  return (
+    <div className="mx-auto flex max-w-[400px] flex-col items-center px-6 py-16 text-center" data-testid="done-screen">
+      <motion.span initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ok-tint text-ok">
+        <Check className="h-7 w-7" strokeWidth={2} />
+      </motion.span>
+      <h2 className="mt-5 text-title-1 font-bold text-ink">All done for today</h2>
+      <p className="mt-2 text-callout text-ink-mute">
+        {nextLive ? `Next: ${formatDate(nextLive.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(nextLive.scheduled_for)}.` : "New blogs arrive on Monday morning."}
+      </p>
+      <div className="mt-6 flex w-full flex-col gap-2">
+        <Button variant="primary" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
+        <Button variant="plain" size="lg" onClick={onOther}>Review something else</Button>
+      </div>
+    </div>
   );
 }
 
@@ -330,37 +380,50 @@ function ItemStatus({ item, jobs, size = "sm" }) {
   return vo ? <Chip tone={vo.tone} pulse={vo.pulse} size={size}>{vo.label}</Chip> : <StatusChip map={ITEM_STATUS} status={item.status} size={size} />;
 }
 
-/** "now", "12m ago", "2h ago", "3d ago", then the date: compact enough for a queue row. */
+/** "now", "12m", "2h", "3d", then the date: compact enough for a queue row. */
 function shortAgo(v) {
   const m = Math.max(0, Math.round((Date.now() - new Date(v).getTime()) / 60000));
   if (!Number.isFinite(m)) return "";
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  if (m < 1440) return `${Math.round(m / 60)}h ago`;
-  if (m < 1440 * 7) return `${Math.round(m / 1440)}d ago`;
+  if (m < 1) return "now";
+  if (m < 60) return `${m} min`;
+  if (m < 1440) return `${Math.round(m / 60)} h`;
+  if (m < 1440 * 7) return `${Math.round(m / 1440)} d`;
   return formatDate(v, { day: "numeric", month: "short" });
 }
 
+/** "Blog title", "Carousel · 6 pages", "Number graphic", "Reel · 28 s". */
+function rowTitle(item, topic, assets) {
+  if (item.type === "blog") return itemTitle(item, topic);
+  if (item.type === "carousel") { const n = slidesOf(assets, item).length; return n ? `Carousel · ${n} pages` : "Carousel"; }
+  if (item.type === "graphic") return item.body?.kind ? `${graphicKind(item.body.kind)} graphic` : "Graphic";
+  if (item.type === "video") {
+    const secs = Number(item.body?.voiceover?.duration) || (item.body?.scenes || []).reduce((a, x) => a + (Number(x.duration) || 0), 0);
+    return secs ? `Reel · ${Math.round(secs)} s` : "Reel";
+  }
+  return TYPE_META[item.type]?.label || "Piece";
+}
+
 function QueueRow({ item, topic, jobs, active, onClick }) {
-  const T = TYPE_META[item.type];
+  const { assets } = useData();
   return (
-    <button onClick={onClick} aria-current={active ? "true" : undefined} className="group relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left">
-      {active && (
-        <motion.span
-          layoutId="queue-active"
-          transition={spring}
-          className="absolute inset-0 rounded-xl bg-surface shadow-[0_0_0_1px_var(--hairline),0_1px_2px_rgb(var(--shadow)/0.05),0_4px_14px_-6px_rgb(var(--shadow)/0.12)] dark:bg-white/[0.07]"
-        />
+    <button
+      onClick={onClick}
+      aria-current={active ? "true" : undefined}
+      className={cx(
+        "group relative flex min-h-[68px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors lg:min-h-[60px]",
+        active ? "bg-fill-strong" : "hover:bg-fill active:bg-fill-strong",
       )}
-      {!active && <span className="absolute inset-0 rounded-xl transition-colors group-hover:bg-ink/[0.035]" />}
-      <span className="relative flex w-[68px] shrink-0 justify-center">
-        <ItemThumb item={item} className={cx(item.type === "graphic" ? "h-12 w-12" : item.type === "blog" ? "h-12 w-[68px]" : "h-[54px] w-[44px]")} />
+      data-testid="queue-row"
+    >
+      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
+      <span className="flex w-14 shrink-0 justify-center">
+        <ItemThumb item={item} className={cx(item.type === "graphic" ? "h-11 w-11" : item.type === "blog" ? "h-10 w-14" : "h-[50px] w-10")} />
       </span>
-      <div className="relative min-w-0 flex-1">
-        <div className="line-clamp-2 text-[13.5px] font-semibold leading-[18px] tracking-[-0.006em] text-ink">{T.label === "Blog" ? itemTitle(item, topic) : `${T.label}${item.type === "graphic" && item.body?.kind ? ` · ${graphicKind(item.body.kind)}` : ""}`}</div>
-        <div className="mt-1 flex items-center gap-1.5">
+      <div className="min-w-0 flex-1">
+        <div className="line-clamp-2 text-headline font-medium text-ink lg:text-callout">{rowTitle(item, topic, assets)}</div>
+        <div className="mt-1 flex items-center gap-2">
           <ItemStatus item={item} jobs={jobs} />
-          <span className="ml-auto whitespace-nowrap text-[11px] text-ink-faint" title={item.updated_at ? `Updated ${new Date(item.updated_at).toLocaleString("en-IN")}` : undefined}>{item.updated_at ? "Updated " : "Created "}{shortAgo(item.updated_at || item.created_at)}</span>
+          <span className="tnum ml-auto whitespace-nowrap text-footnote text-ink-mute" title={item.updated_at ? `Updated ${new Date(item.updated_at).toLocaleString("en-IN")}` : undefined}>{shortAgo(item.updated_at || item.created_at)}</span>
         </div>
       </div>
     </button>
@@ -370,30 +433,47 @@ function QueueRow({ item, topic, jobs, active, onClick }) {
 function ViewerSkeleton() {
   return (
     <div className="flex h-full flex-col">
-      <div className="hairline-b flex h-[60px] items-center gap-3 px-6"><Skeleton className="h-5 w-48" /><div className="flex-1" /><Skeleton className="h-9 w-28" /><Skeleton className="h-9 w-28" /></div>
-      <div className="mx-auto w-full max-w-[720px] p-8"><Skeleton className="aspect-[16/9] w-full rounded-2xl" /><Skeleton className="mt-8 h-8 w-3/4" /><Skeleton className="mt-4 h-4 w-full" /><Skeleton className="mt-2 h-4 w-5/6" /></div>
+      <div className="hairline-b flex h-[60px] items-center gap-3 px-6"><Skeleton className="h-5 w-48" /><div className="flex-1" /><Skeleton className="h-10 w-28" /><Skeleton className="h-10 w-28" /></div>
+      <div className="mx-auto w-full max-w-[680px] p-8"><Skeleton className="aspect-[16/9] w-full rounded-3xl" /><Skeleton className="mt-8 h-8 w-3/4" /><Skeleton className="mt-4 h-4 w-full" /><Skeleton className="mt-2 h-4 w-5/6" /></div>
     </div>
   );
 }
 
-function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, setEditing, act, onPublish, onPosted, onMedia }) {
+function History({ item }) {
+  const day = (v) => formatDate(v, { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <MetaSection title="History">
+      <ul className="space-y-1.5 text-footnote text-ink-soft">
+        <li>Made {day(item.created_at)}</li>
+        {item.updated_at && item.updated_at !== item.created_at && <li>Changed {day(item.updated_at)}</li>}
+        {item.approved_at && <li>Approved {day(item.approved_at)}</li>}
+        {item.published_at && <li>Went live {day(item.published_at)}</li>}
+        {item.media_removed_at && <li>Files deleted {day(item.media_removed_at)}</li>}
+      </ul>
+    </MetaSection>
+  );
+}
+
+function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, setEditing, details, setDetails, act, onPublish, onPosted, onMedia }) {
   const d = useData();
   const T = TYPE_META[item.type];
   const [variant, setVariant] = useGraphicVariant(item);
   const baseName = item.body?.slug || topic?.primary_keyword || topic?.title || item.type;
   const parentBlog = item.parent_id ? d.itemById.get(item.parent_id) : null;
-  const wide = useIsDesktop("(min-width: 1280px)"); // meta panel as a side column (else inline under the stage)
+  const wide = useIsDesktop("(min-width: 1600px)"); // Details as a right column; below that a slide-in panel
+  const swipe = useSwipe(onStep);
+  const live = ["approved", "published"].includes(item.status);
 
   let stage, meta;
   if (item.status === "generating") {
     stage = (
       <div className="mx-auto max-w-[560px] pt-10">
-        <EmptyState icon={Sparkles} tone="brand" title="Making it now">It shows up here as soon as it's ready.</EmptyState>
+        <EmptyState icon={Inbox} title="Making it now">It shows up here as soon as it's ready.</EmptyState>
         <Skeleton className="mx-auto mt-2 aspect-[4/5] w-2/3 rounded-2xl" />
       </div>
     );
   } else if (item.media_removed_at && item.type !== "blog") {
-    // The files are gone (removed by the owner after posting): say so instead of broken pictures.
+    // The files are gone (deleted by the owner after posting): say so instead of broken pictures.
     stage = <MediaRemovedStage item={item} />;
     meta = item.type === "carousel" ? <CarouselMeta item={item} baseName={baseName} /> : item.type === "graphic" ? <GraphicMeta item={item} variant={variant} baseName={baseName} /> : <VideoMeta item={item} baseName={baseName} />;
   } else if (item.type === "blog") {
@@ -409,197 +489,227 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
     stage = <VideoStage item={item} />;
     meta = <VideoMeta item={item} baseName={baseName} />;
   }
+  const detailsPanel = meta ? <>{meta}<History item={item} /></> : null;
 
   // Each new item opens at the top.
   const scroller = useRef(null);
   useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [item.id]);
 
   const banner = item.status === "changes_requested" && item.feedback ? (
-    <div className="mx-auto mb-6 flex max-w-[720px] gap-3 rounded-2xl bg-warn/[0.09] p-4 shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]">
+    <div id="my-note" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-2xl bg-warn-tint p-4">
       <MessageSquareWarning className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="min-w-0 flex-1">
-        <div className="text-callout font-semibold text-ink">Sent back. We're fixing it.</div>
+        <div className="text-callout font-semibold text-ink">Sent back. Studio is fixing it.</div>
         <p className="mt-0.5 whitespace-pre-wrap text-callout text-ink-soft">{item.feedback}</p>
       </div>
     </div>
   ) : item.status === "failed" && item.error ? (
-    <div className="mx-auto mb-6 flex max-w-[720px] gap-3 rounded-2xl bg-brand/[0.07] p-4">
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-brand-ink" />
+    <div className="mx-auto mb-6 flex max-w-[680px] gap-3 rounded-2xl bg-danger-tint p-4">
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
       <div className="text-callout text-ink-soft"><span className="font-semibold text-ink">Something went wrong. </span>{item.error} Tap Try again and say what to change.</div>
     </div>
   ) : null;
 
-  // Creatives have no fact list: say so, so a number on a slide is checked by eye against the blog.
-  const creativeNote = item.type !== "blog" && item.status !== "generating" && !item.media_removed_at ? (
-    <div className="mx-auto mb-5 flex max-w-[720px] items-start gap-2.5 rounded-xl bg-ink/[0.045] px-3.5 py-2.5 text-[12.5px] text-ink-soft" data-testid="creative-facts-note">
+  // Creatives have no fact list: say so, so a number on a slide is checked by eye against the blog (review only).
+  const creativeNote = item.type !== "blog" && ["pending_review", "awaiting_voiceover"].includes(item.status) ? (
+    <div className="mx-auto mb-5 flex max-w-[680px] items-start gap-2.5 rounded-xl bg-fill px-4 py-3 text-footnote text-ink-soft" data-testid="creative-facts-note">
       <Info className="mt-px h-4 w-4 shrink-0 text-ink-mute" />
-      <span>We check facts in the blog only. Check that every number here is the same as in the blog.</span>
+      <span>Studio checks facts in the blog only. Check that every number here is the same as in the blog.</span>
     </div>
   ) : null;
 
-  const actions = <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} compact={!desktop} />;
+  const label = `${T.label}${total > 0 && index >= 0 ? ` · ${index + 1} of ${total}` : ""}`;
 
   return (
     <div className="flex h-full flex-col">
-      {/* toolbar */}
-      <div className={cx("glass glass-strong hairline-b z-20 flex shrink-0 items-center gap-2", desktop ? "h-[60px] px-4 xl:px-6" : "h-[calc(52px+env(safe-area-inset-top))] px-2 pt-[env(safe-area-inset-top)]")}>
-        {!desktop && <IconButton icon={ChevronLeft} label="Back" onClick={onBack} />}
-        {desktop && (
-          <div className="flex items-center">
-            <IconButton icon={ChevronUp} label="Previous (K)" size="sm" onClick={() => onStep(-1)} disabled={index <= 0} />
-            <IconButton icon={ChevronDown} label="Next (J)" size="sm" onClick={() => onStep(1)} disabled={index === -1 || index >= total - 1} />
+      {/* top bar */}
+      {desktop ? (
+        <div className="hairline-b z-20 flex h-[60px] shrink-0 items-center gap-2 bg-canvas px-4 xl:px-6">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-headline font-semibold" title={topic?.title || itemTitle(parentBlog) || undefined}>{rowTitle(item, topic, d.assets)}</span>
+              <span className="shrink-0"><ItemStatus item={item} jobs={d.jobs} /></span>
+            </div>
+            <div className="tnum truncate text-footnote text-ink-mute">{[total > 0 && index >= 0 ? `${index + 1} of ${total}` : "", item.type === "blog" ? topic?.category : topic?.title || itemTitle(parentBlog)].filter(Boolean).join(" · ")}</div>
           </div>
-        )}
-        <div className="min-w-0 flex-1 px-1">
-          <div className="flex items-center gap-2">
-            <T.icon className="h-4 w-4 shrink-0 text-ink-mute" strokeWidth={2} />
-            <span className="truncate text-[14.5px] font-semibold tracking-[-0.01em]">{T.label}{item.body?.kind && item.type === "graphic" ? ` · ${graphicKind(item.body.kind)}` : ""}</span>
-            <span className="hidden shrink-0 sm:inline"><ItemStatus item={item} jobs={d.jobs} /></span>
-          </div>
-          {/* Position first, so a long topic title is what truncates, never "5 of 9". */}
-          <div className="tnum truncate text-[11.5px] text-ink-faint">
-            {[desktop && total > 0 && index >= 0 ? `${index + 1} of ${total}` : "", topic?.title || itemTitle(parentBlog) || ""].filter(Boolean).join(" · ")}
-          </div>
+          <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} />
+          {!wide && meta && <Button variant={details ? "primary" : "secondary"} onClick={() => setDetails((v) => !v)} aria-expanded={details} kbd="I" data-testid="details-toggle">Details</Button>}
         </div>
-        {desktop && actions}
-        {!desktop && <span className="sm:hidden"><ItemStatus item={item} jobs={d.jobs} /></span>}
-        {!desktop && total > 1 && (
-          <div className="flex items-center">
-            <IconButton icon={ChevronUp} label="Previous" size="sm" onClick={() => onStep(-1)} disabled={index <= 0} />
-            <IconButton icon={ChevronDown} label="Next" size="sm" onClick={() => onStep(1)} disabled={index === -1 || index >= total - 1} />
-          </div>
-        )}
-      </div>
+      ) : (
+        <div className="glass glass-strong hairline-b z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
+          <button onClick={onBack} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-fill"><ChevronLeft className="h-7 w-7" strokeWidth={1.75} /></button>
+          <div className="tnum min-w-0 flex-1 truncate text-center text-headline font-semibold" data-testid="viewer-title">{label}</div>
+          <span className="w-11 shrink-0" aria-hidden />
+        </div>
+      )}
 
       {/* body */}
-      <div className="flex min-h-0 flex-1">
-        <div ref={scroller} className="min-w-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]" tabIndex={0} role="region" aria-label={`${T.label} preview`}>
+      <div className="relative flex min-h-0 flex-1">
+        <div ref={scroller} className="cq min-w-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]" tabIndex={0} role="region" aria-label={`${T.label} preview`}>
           <motion.div
-              key={item.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-              className={cx("px-4 sm:px-8", desktop ? "py-8 xl:py-10" : "py-5 pb-36")}
-            >
-              {banner}
-              {item.media_removed_at && item.type === "blog" && <MediaCard item={item} className="mb-6" />}
-              {creativeNote}
-              {stage}
-              {meta && !wide && (
-                <div className="card mx-auto mt-8 max-w-[720px] overflow-hidden">{meta}</div>
-              )}
-              {item.status !== "generating" && !item.media_removed_at && <MediaCard item={item} onOpen={onMedia} />}
+            key={item.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
+            className={cx("px-4 md:px-6", desktop ? "py-10 lg:px-10" : "pb-40 pt-4")}
+          >
+            {!desktop && (
+              <div className="mx-auto mb-4 flex max-w-[680px] items-center gap-2">
+                <ItemStatus item={item} jobs={d.jobs} size="md" />
+                {item.status === "published" && item.published_at && <span className="text-footnote text-ink-mute">Live since {formatDate(item.published_at, { weekday: "short", day: "numeric", month: "short" })}</span>}
+              </div>
+            )}
+            {banner}
+            {creativeNote}
+            <div className="mx-auto max-w-[680px]">{stage}</div>
+            {meta && !desktop && <div className="card mx-auto mt-10 max-w-[680px] overflow-hidden" data-testid="details-inline">{detailsPanel}</div>}
+            {item.status !== "generating" && live && <FreeSpaceCard item={item} onOpen={onMedia} />}
           </motion.div>
         </div>
-        {meta && wide && (
-          <aside className="hairline-l w-[340px] shrink-0 overflow-y-auto bg-surface/50">
-              <motion.div key={item.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
-                {meta}
-                <MetaSection title="History">
-                  <div className="space-y-1.5 text-[12.5px] text-ink-mute">
-                    <div>Created {relative(item.created_at)}</div>
-                    {item.updated_at && item.updated_at !== item.created_at && <div>Updated {relative(item.updated_at)}</div>}
-                    {item.approved_at && <div>Approved {relative(item.approved_at)}{item.approved_by ? ` by ${item.approved_by.split("@")[0]}` : ""}</div>}
-                    {item.published_at && <div>Went live {relative(item.published_at)}</div>}
-                  </div>
-                </MetaSection>
-              </motion.div>
-          </aside>
+        {desktop && meta && wide && (
+          <aside className="hairline-l w-[340px] shrink-0 overflow-y-auto bg-surface" data-testid="details-panel">{detailsPanel}</aside>
         )}
+        <AnimatePresence>
+          {desktop && meta && !wide && details && (
+            <motion.aside
+              key="details"
+              initial={{ x: 400 }}
+              animate={{ x: 0 }}
+              exit={{ x: 400, transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } }}
+              transition={softSpring}
+              className="popover absolute inset-y-0 right-0 z-30 w-[380px] overflow-y-auto rounded-none"
+              data-testid="details-panel"
+              aria-label="Details"
+            >
+              <div className="flex items-center justify-between px-5 pt-4">
+                <h2 className="text-title-3 font-semibold">Details</h2>
+                <IconButton icon={X} label="Close details" onClick={() => setDetails(false)} />
+              </div>
+              {detailsPanel}
+            </motion.aside>
+          )}
+        </AnimatePresence>
       </div>
 
-      {!desktop && <div className="glass glass-strong fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(10px+var(--safe-bottom))] pt-2.5 shadow-[0_-1px_0_var(--hairline)]">{actions}</div>}
+      {!desktop && (
+        <div className="glass glass-strong fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(12px+var(--safe-bottom))] pt-3 shadow-[0_-1px_0_var(--hairline)]" {...swipe} data-testid="action-bar">
+          <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} compact />
+        </div>
+      )}
     </div>
   );
 }
 
+/** "Goes live Mon 7 Dec, 10:00 am" */
+const goesLive = (iso) => `Goes live ${formatDate(iso, { weekday: "short", day: "numeric", month: "short" })}, ${formatTime(iso)}`;
+
+/**
+ * UI-SPEC E.4 action table. Phone: a grid [secondary 1fr] [primary 1.4fr] [More 50], labels of at most two words.
+ * Desktop: Ask for changes (R), primary (A), More.
+ */
 function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, compact }) {
   const d = useData();
+  const toast = useToast();
   const s = item.status;
   const size = compact ? "lg" : "md";
-  const grow = compact ? "flex-1" : "";
   // A creative that LinkedIn posts by itself: no manual posting, so it can never go out twice.
   const auto = autoPostOf(item, d.socialByBlog, d.items);
   const autoLocked = auto && ["approved", "publishing", "published"].includes(auto.status);
   const blog = item.parent_id ? d.itemById.get(item.parent_id) : null;
+  const vo = s === "awaiting_voiceover" ? voiceoverState(item, d.jobs) : null;
+  const voBusy = vo?.state === "rendering";
+  const url = item.type === "blog" ? blogUrl(item) : item.published_url;
+  const { video } = item.type === "video" ? videoAssets(d.assets, item) : {};
+  const copyLink = url && { label: "Copy link", icon: Link2, onClick: async () => { if (await copyText(url)) toast({ tone: "ok", title: "Link copied", duration: 2000 }); } };
   const more = [
-    item.type === "blog" && !["published", "generating"].includes(s) && { label: "Edit blog", icon: Pencil, onClick: () => setEditing(true), kbd: compact ? undefined : "E" },
-    s === "changes_requested" && { label: "Approve this version instead", icon: Check, onClick: () => act.approveInstead(item) },
-    // Never while it is being fixed, and never past the facts check.
-    canPublishNow(item) && { label: "Put live now", icon: Rocket, onClick: onPublish },
+    item.type === "blog" && reviewing(item) && { label: "Edit text", icon: Pencil, onClick: () => setEditing(true), kbd: compact ? undefined : "E" },
+    s === "changes_requested" && item.feedback && { label: "Show my note", icon: MessageSquareWarning, onClick: () => document.getElementById("my-note")?.scrollIntoView({ block: "start" }) },
+    canPublishNow(item) && { label: "Put it live now", icon: Rocket, onClick: onPublish },
+    item.type === "video" && video && !item.media_removed_at && { label: s === "awaiting_voiceover" ? "Download silent preview" : "Download", icon: Download, onClick: () => downloadPath(video.storage_path, downloadName(item.body?.slug || "reel", video, "reel")) },
+    voBusy && { label: "Replace the recording", icon: Mic, onClick: () => requestVoiceoverUpload() },
     item.type !== "blog" && s === "approved" && !auto && { label: "I posted it", icon: Send, onClick: onPosted },
     auto && blog && { label: "Open the blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}?filter=all`) },
+    s === "approved" && item.type === "blog" && { label: "Change time", icon: CalendarClock, onClick: () => document.querySelector('[data-testid="details-toggle"]')?.click() },
     ((s === "approved" && !autoLocked) || s === "rejected") && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
-    item.published_url && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(item.published_url || blogUrl(item)) },
-    canRemoveMedia(item, d.socialPosts) && { label: "Download files", icon: Download, onClick: () => onMedia("files") },
-    canRemoveMedia(item, d.socialPosts) && { label: "Remove media", icon: Trash2, onClick: () => onMedia("confirm") },
+    canRemoveMedia(item, d.socialPosts) && { label: "Save a copy and delete files", icon: Trash2, onClick: onMedia },
+    copyLink,
     "divider",
-    s !== "rejected" && s !== "published" && !autoLocked && { label: "Don't use this", icon: X, danger: true, onClick: () => act.reject(item) },
+    s !== "rejected" && s !== "published" && !autoLocked && { label: "Don't use it", icon: X, onClick: () => act.reject(item) },
   ].filter(Boolean);
   const cleanMore = more.filter((m, i, arr) => !(m === "divider" && (i === 0 || i === arr.length - 1 || arr[i - 1] === "divider")));
 
   const note = (icon, text, testid) => {
     const I = icon;
     return (
-      <div className={cx("flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl bg-surface px-3.5 py-2 text-callout font-medium text-ink-soft shadow-[0_0_0_1px_var(--hairline)]", grow)} data-testid={testid}>
+      <div className={cx("flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl bg-fill px-3.5 py-2 text-footnote font-medium text-ink-soft", compact && "min-h-[50px]")} data-testid={testid}>
         <I className="h-4 w-4 shrink-0 text-ink-mute" />
         <span className="min-w-0">{text}</span>
       </div>
     );
   };
+  const changes = (
+    <Button size={size} variant="secondary" icon={compact ? undefined : MessageSquareWarning} onClick={act.changes} kbd={compact ? null : "R"} data-testid="changes-action">
+      {compact ? "Changes" : "Ask for changes"}
+    </Button>
+  );
 
-  const primary = (() => {
-    if (s === "pending_review") {
-      return (
-        <>
-          <Button size={size} variant="secondary" icon={MessageSquareWarning} onClick={act.changes} kbd={compact ? null : "R"} className={grow}>
-            Ask for changes
-          </Button>
-          <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} kbd={compact ? null : "A"} title={item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} className={grow}>
-            Approve
-          </Button>
-        </>
-      );
-    }
-    if (s === "changes_requested") return note(MessageSquareWarning, "Sent back. We're fixing it.", "sent-back-state");
-    if (s === "awaiting_voiceover") {
-      // The owner's job here is the recording: that is the primary action, in the same slot as Approve.
-      const rendering = voiceoverState(item, d.jobs).state === "rendering";
-      return (
-        <>
-          <Button size={size} variant="secondary" icon={MessageSquareWarning} onClick={act.changes} kbd={compact ? null : "R"} className={grow}>
-            Ask for changes
-          </Button>
-          {!rendering && (
-            <Button size={size} variant="primary" icon={Mic} onClick={() => requestVoiceoverUpload()} kbd={compact ? null : "U"} title="U: choose your recording" className={compact ? "flex-[1.4]" : ""} data-testid="vo-upload-action">
-              Upload your voice
-            </Button>
-          )}
-        </>
-      );
-    }
-    if (s === "approved" && item.type === "blog") return <Button size={size} variant="dark" icon={Rocket} onClick={onPublish} className={grow}>Put live now</Button>;
-    if (s === "approved" && auto) return note(Linkedin, autoPostWords(auto), "auto-post-state");
-    if (s === "approved") return <Button size={size} variant="primary" icon={Send} onClick={onPosted} className={grow}>I posted it</Button>;
-    if (s === "rejected") return <Button size={size} variant="secondary" icon={Undo2} onClick={() => d.actions.unapprove(item)} className={grow}>Bring it back</Button>;
-    if (s === "published" && (item.published_url || item.type === "blog")) return <Button size={size} variant="secondary" icon={ExternalLink} onClick={() => openSafe(item.published_url || blogUrl(item))} className={grow}>See it live</Button>;
-    if (s === "failed") return <Button size={size} variant="secondary" icon={RotateCcw} onClick={act.changes} className={grow}>Try again</Button>;
-    return null;
-  })();
+  let secondary = null;
+  let primary = null;
+  if (s === "pending_review") {
+    secondary = changes;
+    primary = <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} kbd={compact ? null : "A"} title={item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>;
+  } else if (s === "changes_requested") {
+    primary = <Button size={size} variant="primary" icon={Check} onClick={() => act.approveInstead(item)}>Use this version</Button>;
+  } else if (s === "awaiting_voiceover") {
+    secondary = changes;
+    primary = (
+      <span className="flex min-w-0 flex-col items-stretch">
+        <Button size={size} variant="primary" icon={Mic} onClick={() => requestVoiceoverUpload()} disabled={voBusy} kbd={compact ? null : "U"} title="U: choose your recording" data-testid="vo-upload-action">
+          {voBusy ? "Adding your voice…" : "Add voice"}
+        </Button>
+      </span>
+    );
+  } else if (s === "approved" && item.type === "blog") {
+    secondary = changes;
+    primary = note(CalendarClock, item.scheduled_for ? goesLive(item.scheduled_for) : "Goes live at the next slot", "goes-live-state");
+  } else if (s === "approved" && auto) {
+    primary = note(Linkedin, autoPostWords(auto), "auto-post-state");
+  } else if (s === "approved") {
+    primary = <Button size={size} variant="primary" icon={Send} onClick={onPosted}>I posted it</Button>;
+  } else if (s === "rejected") {
+    primary = <Button size={size} variant="secondary" icon={Undo2} onClick={() => d.actions.unapprove(item)}>Bring it back</Button>;
+  } else if (s === "published" && url) {
+    primary = <Button size={size} variant="primary" icon={ExternalLink} onClick={() => openSafe(url)}>See it live</Button>;
+  } else if (s === "failed") {
+    primary = <Button size={size} variant="primary" icon={RotateCcw} onClick={act.changes}>Try again</Button>;
+  }
 
+  const menu = cleanMore.length > 0 && (
+    <Menu
+      items={cleanMore}
+      side={compact ? "top" : "bottom"}
+      trigger={({ toggle, open, triggerProps }) => (
+        <IconButton icon={MoreHorizontal} label="More actions" onClick={toggle} active={open} {...triggerProps} className={compact ? "h-[50px] w-[50px] bg-fill" : ""} />
+      )}
+      className="shrink-0"
+    />
+  );
+
+  if (compact) {
+    const cols = [secondary && "minmax(0,1fr)", primary && "minmax(0,1.4fr)", menu && "50px"].filter(Boolean).join(" ");
+    return (
+      <div className="grid items-center gap-2 [&_button]:w-full" style={{ gridTemplateColumns: cols }}>
+        {secondary}
+        {primary}
+        {menu}
+      </div>
+    );
+  }
   return (
     <div className="flex min-w-0 items-center gap-2">
+      {secondary}
       {primary}
-      {cleanMore.length > 0 && (
-        <Menu
-          items={cleanMore}
-          side={compact ? "top" : "bottom"}
-          trigger={({ toggle, open, triggerProps }) => (
-            <IconButton icon={MoreHorizontal} label="More actions" onClick={toggle} active={open} {...triggerProps} className={compact ? "h-11 w-11 bg-ink/[0.05]" : ""} />
-          )}
-          className="shrink-0"
-        />
-      )}
+      {menu}
     </div>
   );
 }

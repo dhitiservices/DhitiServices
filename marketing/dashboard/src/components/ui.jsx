@@ -6,22 +6,27 @@ import { copyText } from "../lib/media.js";
 
 export const cx = (...a) => a.filter(Boolean).join(" ");
 
-/* ---------------------------------------------------------------- Button */
+/* ---------------------------------------------------------------- Button (UI-SPEC D.1) */
+// Ink acts, red warns: primary is ink (warm white in dark). A filled red button exists only as `destructive`, the
+// final button of a delete step. `danger` is the quiet outline that opens a delete flow.
 const VARIANTS = {
-  primary:
-    "text-white bg-gradient-to-b from-[#E30700] to-[#C20600] shadow-glow hover:from-[#EE0800] hover:to-[#CC0700] active:from-[#C20600] active:to-[#A80500] disabled:opacity-50",
-  dark: "text-white bg-ink dark:text-[#161110] hover:bg-ink/90 shadow-[0_1px_2px_rgb(0_0_0/0.2),0_4px_12px_-4px_rgb(0_0_0/0.3)] disabled:opacity-50",
-  secondary:
-    "text-ink bg-surface shadow-[0_0_0_1px_var(--hairline-strong),0_1px_2px_rgb(var(--shadow)/0.06)] hover:bg-surface-sunken disabled:opacity-50",
-  ghost: "text-ink-soft hover:text-ink hover:bg-ink/[0.05] disabled:opacity-40",
-  tinted: "text-brand-ink bg-brand/[0.09] hover:bg-brand/[0.14] disabled:opacity-50",
-  danger: "text-brand-ink bg-surface shadow-[0_0_0_1px_var(--hairline-strong)] hover:bg-brand/[0.06] disabled:opacity-50",
+  primary: "bg-accent text-on-accent hover:opacity-90 disabled:opacity-40",
+  secondary: "bg-fill text-ink hover:bg-fill-strong disabled:opacity-40",
+  plain: "text-ink hover:bg-fill disabled:opacity-40",
+  danger: "bg-surface text-danger shadow-[0_0_0_1px_rgb(var(--danger)/0.4)] hover:bg-danger-tint disabled:opacity-40",
+  destructive: "bg-danger-fill text-white hover:opacity-90 disabled:opacity-40",
+  inverse: "bg-white text-[#161110] hover:bg-white/90 disabled:opacity-40",
 };
+// Old names still used here and there map to the new set.
+VARIANTS.dark = VARIANTS.primary;
+VARIANTS.ghost = VARIANTS.plain;
+VARIANTS.tinted = VARIANTS.secondary;
 const SIZES = {
-  sm: "h-8 px-3 text-callout gap-1.5 rounded-[10px]",
-  md: "h-9 px-3.5 text-callout gap-2 rounded-xl",
-  lg: "h-11 px-5 text-body gap-2 rounded-xl",
+  sm: "h-8 px-3 text-footnote gap-1.5 rounded-[10px]",
+  md: "h-10 px-4 text-callout gap-2 rounded-xl",
+  lg: "h-[50px] px-5 text-headline gap-2 rounded-[14px]",
 };
+const ICON = { sm: "h-4 w-4", md: "h-[18px] w-[18px]", lg: "h-5 w-5" };
 
 export const Button = forwardRef(function Button(
   { variant = "secondary", size = "md", icon: Icon, iconRight: IconRight, className, children, loading, kbd, ...rest },
@@ -33,15 +38,17 @@ export const Button = forwardRef(function Button(
       whileTap={rest.disabled ? undefined : { scale: 0.97 }}
       transition={snappy}
       className={cx(
-        "relative inline-flex select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,box-shadow,color,opacity] duration-150 disabled:cursor-not-allowed",
-        VARIANTS[variant], SIZES[size], className,
+        "hit relative inline-flex select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,box-shadow,color,opacity] duration-150 disabled:cursor-not-allowed",
+        VARIANTS[variant] || VARIANTS.secondary, SIZES[size], className,
       )}
       {...rest}
     >
-      {loading ? <Spinner className={size === "lg" ? "h-4 w-4" : "h-3.5 w-3.5"} /> : Icon && <Icon className={size === "lg" ? "h-[18px] w-[18px]" : "h-4 w-4"} strokeWidth={2.1} />}
+      {loading ? <Spinner className={ICON[size]} /> : Icon && <Icon className={ICON[size]} strokeWidth={size === "lg" ? 1.75 : 2} aria-hidden />}
       {children}
-      {IconRight && <IconRight className="h-4 w-4 opacity-70" strokeWidth={2.1} />}
-      {kbd && <Kbd className="ml-1 hidden sm:inline-flex" inverted={variant === "primary" || variant === "dark"}>{kbd}</Kbd>}
+      {IconRight && <IconRight className="h-4 w-4 opacity-70" strokeWidth={2} aria-hidden />}
+      {kbd && size !== "lg" && (variant === "primary" || variant === "secondary" || variant === "dark") && (
+        <Kbd className="ml-1 hidden lg:inline-flex" inverted={variant === "primary" || variant === "dark"}>{kbd}</Kbd>
+      )}
     </motion.button>
   );
 });
@@ -49,19 +56,19 @@ export const Button = forwardRef(function Button(
 export function IconButton({ icon: Icon, label, className, size = "md", active, ...rest }) {
   return (
     <motion.button
-      whileTap={{ scale: 0.92 }}
+      whileTap={{ scale: 0.94 }}
       transition={snappy}
       aria-label={label}
       title={label}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-xl text-ink-mute transition-colors hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40",
-        size === "sm" ? "h-8 w-8" : "h-9 w-9",
-        active && "bg-ink/[0.06] text-ink",
+        "hit inline-flex shrink-0 items-center justify-center rounded-xl text-ink-soft transition-colors hover:bg-fill hover:text-ink disabled:opacity-40",
+        size === "sm" ? "h-8 w-8" : size === "lg" ? "h-11 w-11" : "h-10 w-10",
+        active && "bg-fill text-ink",
         className,
       )}
       {...rest}
     >
-      <Icon className={size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]"} strokeWidth={2} />
+      <Icon className={size === "sm" ? "h-4 w-4" : "h-5 w-5"} strokeWidth={size === "sm" ? 2 : 1.75} />
     </motion.button>
   );
 }
@@ -79,8 +86,8 @@ export function Kbd({ children, className, inverted }) {
   return (
     <kbd
       className={cx(
-        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] px-1 text-[10.5px] font-semibold leading-none tracking-normal",
-        inverted ? "bg-white/20 text-white/90" : "bg-ink/[0.06] text-ink-mute shadow-[inset_0_-1px_0_rgb(var(--ink)/0.08)]",
+        "inline-flex h-5 min-w-[20px] items-center justify-center rounded-[6px] px-1 text-caption font-semibold leading-none tracking-normal",
+        inverted ? "bg-on-accent/20 text-on-accent" : "bg-fill text-ink-mute",
         className,
       )}
     >
@@ -89,32 +96,28 @@ export function Kbd({ children, className, inverted }) {
   );
 }
 
-/* ---------------------------------------------------------------- Status chip */
+/* ---------------------------------------------------------------- Status chip (UI-SPEC D.4) */
+// "brand" = needs you: neutral fill, ink text, a brand dot. The only red chip is "danger" (something went wrong).
 const TONES = {
-  brand: "bg-brand/[0.09] text-brand-ink dark:bg-brand/[0.16]",
-  ok: "bg-ok/[0.1] text-ok dark:bg-ok/[0.16]",
-  warn: "bg-warn/[0.12] text-warn dark:bg-warn/[0.16]",
-  danger: "bg-brand/[0.1] text-brand-deep dark:text-brand-bright",
-  info: "bg-info/[0.1] text-info dark:bg-info/[0.16]",
-  // In progress: neutral ink with a live red dot (one accent family, no extra hue).
-  active: "bg-ink/[0.07] text-ink-soft",
-  neutral: "bg-ink/[0.06] text-ink-mute",
+  brand: "bg-fill text-ink",
+  ok: "bg-ok-tint text-ok",
+  warn: "bg-warn-tint text-warn",
+  danger: "bg-danger-tint text-danger",
+  info: "bg-info-tint text-info",
+  active: "bg-fill text-ink-soft",
+  neutral: "bg-fill text-ink-soft",
 };
-const DOT = { brand: "bg-brand", ok: "bg-ok", warn: "bg-warn", danger: "bg-brand-deep", info: "bg-info", active: "bg-brand", neutral: "bg-ink-faint" };
+const DOT = { brand: "bg-brand", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", active: "bg-ink-mute", neutral: "bg-ink-mute" };
 
-export function Chip({ tone = "neutral", pulse, children, className, dot = true, size = "md" }) {
+export function Chip({ tone = "neutral", pulse, children, className, dot, size = "md" }) {
+  const showDot = dot ?? (tone !== "neutral" || pulse);
   return (
     <span className={cx(
       "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-semibold",
-      size === "sm" ? "h-5 px-2 text-[11px]" : "h-6 px-2.5 text-[12px]",
-      TONES[tone], className,
+      size === "sm" ? "h-6 px-2.5 text-caption" : "h-6 px-2.5 text-footnote max-lg:h-[26px]",
+      TONES[tone] || TONES.neutral, className,
     )}>
-      {dot && (
-        <span className="relative flex h-1.5 w-1.5">
-          {pulse && <span className={cx("absolute inset-0 animate-ping rounded-full opacity-60 motion-reduce:hidden", DOT[tone])} />}
-          <span className={cx("relative h-1.5 w-1.5 rounded-full", DOT[tone])} />
-        </span>
-      )}
+      {showDot && <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", DOT[tone] || DOT.neutral, pulse && "pulse-dot")} aria-hidden />}
       {children}
     </span>
   );
@@ -125,37 +128,47 @@ export function StatusChip({ map, status, size }) {
   return <Chip tone={m.tone} pulse={m.pulse} size={size}>{m.label}</Chip>;
 }
 
+/** Count badge (UI-SPEC D.5): red only for the needs-you count; everything else neutral. */
+export function CountBadge({ count, urgent, className, label }) {
+  if (!count) return null;
+  return (
+    <span
+      className={cx("tnum inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-caption font-bold", urgent ? "bg-badge text-white" : "bg-fill-strong text-ink-soft", className)}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      {count}
+    </span>
+  );
+}
+
 /* ---------------------------------------------------------------- Skeleton */
 export function Skeleton({ className, style }) {
   return <div className={cx("skeleton", className)} style={style} aria-hidden />;
 }
 
-/* ---------------------------------------------------------------- Empty state */
-export function EmptyState({ icon: Icon, title, children, action, className, tone = "neutral" }) {
+/* ---------------------------------------------------------------- Empty state (UI-SPEC D.12) */
+export function EmptyState({ icon: Icon, title, children, action, className }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
-      className={cx("flex flex-col items-center px-6 py-14 text-center", className)}
+      className={cx("mx-auto flex max-w-[360px] flex-col items-center px-6 py-12 text-center", className)}
     >
       {Icon && (
-        <div className={cx(
-          "relative mb-5 flex h-14 w-14 items-center justify-center rounded-2xl",
-          tone === "brand" ? "bg-gradient-to-b from-brand/15 to-brand/5 text-brand-ink" : "bg-gradient-to-b from-ink/[0.07] to-ink/[0.03] text-ink-soft",
-        )}>
-          <Icon className="h-6 w-6" strokeWidth={1.8} />
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_0_0_1px_var(--hairline)]" />
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-fill text-ink-mute">
+          <Icon className="h-6 w-6" strokeWidth={1.75} />
         </div>
       )}
-      <div className="text-headline font-semibold text-ink">{title}</div>
-      {children && <div className="mt-1.5 max-w-sm text-body text-ink-mute">{children}</div>}
+      <div className="text-title-3 font-semibold text-ink">{title}</div>
+      {children && <div className="mt-1.5 text-callout text-ink-mute">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
     </motion.div>
   );
 }
 
-/* ---------------------------------------------------------------- Segmented control (shared layout pill) */
+/* ---------------------------------------------------------------- Segmented control (UI-SPEC D.6) */
 export function Segmented({ value, onChange, options, className, size = "md", layoutId, label }) {
   const id = useId();
   // A single-choice control: radiogroup semantics with roving focus (arrow keys move and select).
@@ -168,8 +181,9 @@ export function Segmented({ value, onChange, options, className, size = "md", la
     onChange(next.value);
     requestAnimationFrame(() => e.currentTarget?.querySelector('[aria-checked="true"]')?.focus());
   };
+  const small = size === "sm";
   return (
-    <div className={cx("inline-flex rounded-[11px] bg-ink/[0.055] p-[3px]", className)} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+    <div className={cx("inline-flex rounded-xl bg-fill p-[2px]", className)} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -183,8 +197,8 @@ export function Segmented({ value, onChange, options, className, size = "md", la
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cx(
-              "relative flex items-center gap-1.5 whitespace-nowrap rounded-[8px] font-semibold transition-colors",
-              size === "sm" ? "h-7 px-2.5 text-[12.5px]" : "h-8 px-3 text-callout",
+              "relative flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] font-semibold transition-colors",
+              small ? "hit h-8 px-2.5 text-footnote" : "h-11 px-3 text-callout lg:h-9",
               active ? "text-ink" : "text-ink-mute hover:text-ink-soft",
             )}
           >
@@ -192,13 +206,13 @@ export function Segmented({ value, onChange, options, className, size = "md", la
               <motion.span
                 layoutId={layoutId || `seg-${id}`}
                 transition={spring}
-                className="absolute inset-0 rounded-[8px] bg-surface-raised shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_1px_3px_rgb(0_0_0/0.1),0_2px_6px_-2px_rgb(0_0_0/0.06)] dark:bg-[#3b3331]"
+                className="absolute inset-0 rounded-[10px] bg-surface shadow-[0_0_0_1px_var(--hairline),0_1px_2px_rgb(var(--shadow)/0.08)] dark:bg-surface-3"
               />
             )}
             <span className="relative z-[1] flex items-center gap-1.5">
-              {o.icon && <o.icon className="h-3.5 w-3.5" strokeWidth={2.2} />}
+              {o.icon && <o.icon className="h-4 w-4" strokeWidth={2} />}
               {o.label}
-              {o.count != null && o.count > 0 && <span className={cx("tnum text-[11px]", active ? "text-ink-mute" : "text-ink-faint")}>{o.count}</span>}
+              {o.count != null && o.count > 0 && <span className="tnum text-ink-mute">{o.count}</span>}
             </span>
           </button>
         );
@@ -215,7 +229,7 @@ export function Card({ className, children, as: As = "div", ...rest }) {
 export function SectionTitle({ children, action, className }) {
   return (
     <div className={cx("mb-3 flex items-end justify-between gap-3", className)}>
-      <h2 className="text-headline font-semibold text-ink">{children}</h2>
+      <h2 className="text-title-2 font-bold text-ink">{children}</h2>
       {action}
     </div>
   );
@@ -232,11 +246,11 @@ export function Field({ label, hint, counter, children, className, as = "label" 
   return (
     <Tag className={cx("block", className)} {...(Tag === "div" ? { role: "group", "aria-labelledby": `${id}-l` } : {})}>
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span id={`${id}-l`} className="text-callout font-semibold text-ink-soft">{label}</span>
+        <span id={`${id}-l`} className="text-footnote font-semibold text-ink-soft">{label}</span>
         {counter}
       </div>
       {children}
-      {hint && <div className="mt-1.5 text-[12.5px] leading-[17px] text-ink-mute">{hint}</div>}
+      {hint && <div className="mt-1.5 text-footnote leading-[17px] text-ink-mute">{hint}</div>}
     </Tag>
   );
 }
@@ -246,25 +260,27 @@ export function Counter({ value, max }) {
   const over = n > max;
   const near = !over && n > max * 0.9;
   return (
-    <span className={cx("tnum text-[12px] font-semibold transition-colors", over ? "text-brand-ink" : near ? "text-warn" : "text-ink-faint")}>
+    <span className={cx("tnum text-caption font-semibold transition-colors", over ? "text-danger" : near ? "text-warn" : "text-ink-faint")}>
       {n}/{max}
     </span>
   );
 }
 
-export function Switch({ checked, onChange, label }) {
+export function Switch({ checked, onChange, label, disabled }) {
   return (
     <button
+      type="button"
+      disabled={disabled}
       role="switch"
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cx("relative h-[26px] w-[44px] shrink-0 rounded-full p-[2px] transition-colors duration-200", checked ? "bg-ok" : "bg-ink/[0.16]")}
+      className={cx("hit relative h-[31px] w-[51px] shrink-0 rounded-full p-[2px] transition-colors duration-150", checked ? "bg-ok" : "bg-ink/[0.16]")}
     >
       <motion.span
         layout
         transition={spring}
-        className={cx("block h-[22px] w-[22px] rounded-full bg-white shadow-[0_2px_4px_rgb(0_0_0/0.2),0_0_0_0.5px_rgb(0_0_0/0.04)]", checked && "ml-auto")}
+        className={cx("block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_4px_rgb(0_0_0/0.2),0_0_0_0.5px_rgb(0_0_0/0.04)]", checked && "ml-auto")}
       />
     </button>
   );
@@ -272,10 +288,10 @@ export function Switch({ checked, onChange, label }) {
 
 export function Stepper({ value, onChange, min = 0, max = 10, label = "" }) {
   return (
-    <div className="inline-flex h-9 items-center rounded-xl bg-surface shadow-[0_0_0_1px_var(--hairline-strong)]">
-      <button className="flex h-full w-9 items-center justify-center rounded-l-xl text-ink-mute transition-colors hover:bg-ink/[0.04] hover:text-ink disabled:opacity-30" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label={`Decrease ${label}`.trim()}><Minus className="h-3.5 w-3.5" strokeWidth={2.4} /></button>
+    <div className="inline-flex h-11 items-center rounded-xl bg-fill lg:h-9">
+      <button className="flex h-full w-11 items-center justify-center rounded-l-xl lg:w-9 text-ink-mute transition-colors hover:bg-ink/[0.04] hover:text-ink disabled:opacity-30" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} aria-label={`Decrease ${label}`.trim()}><Minus className="h-3.5 w-3.5" strokeWidth={2.4} /></button>
       <motion.span key={value} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="tnum w-8 text-center text-body font-semibold">{value}</motion.span>
-      <button className="flex h-full w-9 items-center justify-center rounded-r-xl text-ink-mute transition-colors hover:bg-ink/[0.04] hover:text-ink disabled:opacity-30" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} aria-label={`Increase ${label}`.trim()}><Plus className="h-3.5 w-3.5" strokeWidth={2.4} /></button>
+      <button className="flex h-full w-11 items-center justify-center rounded-r-xl lg:w-9 text-ink-mute transition-colors hover:bg-ink/[0.04] hover:text-ink disabled:opacity-30" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} aria-label={`Increase ${label}`.trim()}><Plus className="h-3.5 w-3.5" strokeWidth={2.4} /></button>
     </div>
   );
 }
@@ -306,8 +322,8 @@ export function Avatar({ email = "", size = 28 }) {
   const initial = (email[0] || "D").toUpperCase();
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FF5A3C] to-[#C20600] font-semibold text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.2)]"
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
+      className={cx("inline-flex shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-canvas", size >= 34 ? "text-callout" : "text-footnote")}
+      style={{ width: size, height: size }}
     >
       {initial}
     </span>

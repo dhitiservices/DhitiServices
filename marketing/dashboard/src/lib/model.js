@@ -88,3 +88,24 @@ export function thumbOf(assets, item) {
 export function blogUrl(item) {
   return item?.published_url || (item?.body?.slug ? `https://www.dhitiservices.com/blog/${item.body.slug}/` : null);
 }
+
+/** One status label for a reel while the owner-voiceover step runs (replaces "Needs voiceover" while rendering). */
+export function voiceoverChip(item, jobs) {
+  if (item?.status !== "awaiting_voiceover") return null;
+  const vo = voiceoverState(item, jobs);
+  if (vo.state !== "rendering") return null;
+  return vo.job.status === "running" ? { label: "Adding your voice", tone: "neutral", pulse: true } : { label: "Your voice is next", tone: "neutral", pulse: true };
+}
+
+/** Where the owner-voiceover step stands for a reel: idle | rendering (queued/running) | failed. */
+export function voiceoverState(item, jobs) {
+  const list = jobs
+    .filter((j) => j.kind === "render_video" && j.payload?.content_item_id === item.id)
+    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  const latest = list[0];
+  if (latest && (latest.status === "queued" || latest.status === "running")) return { state: "rendering", job: latest };
+  // A failure belongs to this cycle only if it was requested after the item last changed (a new script resets it).
+  if (latest && latest.status === "failed" && (latest.created_at || "") > (item.updated_at || "")) return { state: "failed", job: latest };
+  return { state: "idle", job: null };
+}
+

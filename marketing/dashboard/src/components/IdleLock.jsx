@@ -68,6 +68,8 @@ export function IdleLock({ onExpire }) {
 
   const stay = () => { lastWrite.current = Date.now(); markActive(); setLeft(null); };
 
+  const mmss = left !== null ? `0:${String(left).padStart(2, "0")}` : "";
+  // UI-SPEC E.17: "Still there?" with Sign out and Stay signed in.
   return (
     <AnimatePresence>
       {left !== null && (
@@ -75,27 +77,24 @@ export function IdleLock({ onExpire }) {
           key="idle"
           role="alertdialog"
           aria-live="assertive"
-          aria-label="Signing out soon"
-          initial={{ opacity: 0, y: 24, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.16 } }}
+          aria-label="Still there?"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 12, transition: { duration: 0.16 } }}
           transition={spring}
-          className="fixed inset-x-0 z-[90] mx-auto flex w-[calc(100%-32px)] max-w-[440px] items-center gap-3 rounded-2xl bg-[#1f1918]/95 px-4 py-3 text-white shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_16px_40px_-12px_rgba(0,0,0,0.5)] backdrop-blur-xl bottom-[calc(88px+var(--safe-bottom))] lg:bottom-6 dark:bg-[#2c2423]/95"
+          className="raised fixed inset-x-0 z-[90] mx-auto w-[calc(100%-32px)] max-w-[440px] rounded-2xl p-4 bottom-[calc(96px+var(--safe-bottom))] lg:bottom-6"
         >
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden>
-              <circle cx="20" cy="20" r="17" fill="none" stroke="rgb(255 255 255 / 0.12)" strokeWidth="3" />
-              <circle cx="20" cy="20" r="17" fill="none" stroke="#FF5C48" strokeWidth="3" strokeLinecap="round" strokeDasharray={2 * Math.PI * 17} strokeDashoffset={2 * Math.PI * 17 * (1 - left / 60)} style={{ transition: "stroke-dashoffset 1s linear" }} />
-            </svg>
-            <Lock className="h-4 w-4 text-white/80" strokeWidth={2.2} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-callout font-semibold">Signing out in <span className="tnum">{left}</span> s</div>
-            <div className="mt-0.5 text-callout text-white/65">No activity for 29 minutes.</div>
+          <div className="flex items-start gap-3">
+            <Lock className="mt-0.5 h-5 w-5 shrink-0 text-ink-mute" strokeWidth={1.75} />
+            <div className="min-w-0 flex-1">
+              <div className="text-headline font-semibold text-ink">Still there?</div>
+              <div className="mt-0.5 text-callout text-ink-mute">Studio signs out in <span className="tnum">{mmss}</span> to keep your work safe.</div>
+            </div>
           </div>
-          <button onClick={stay} className="-my-1 shrink-0 rounded-lg px-2.5 py-1.5 text-callout font-semibold text-[#FF5C48] transition-colors hover:bg-white/10">
-            Stay signed in
-          </button>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button onClick={() => expire.current?.("manual")} className="h-11 rounded-xl bg-fill text-callout font-semibold text-ink hover:bg-fill-strong">Sign out</button>
+            <button onClick={stay} className="h-11 rounded-xl bg-accent text-callout font-semibold text-on-accent" autoFocus>Stay signed in</button>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
