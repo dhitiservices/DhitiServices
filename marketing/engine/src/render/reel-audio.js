@@ -113,7 +113,7 @@ export async function mixAudio(total, dir, { events = [], voice = null, voiceLea
   if (voice) {
     args.push('-i', voice);
     voiceIdx = idx++;
-    chains.push(`[${voiceIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,adelay=${Math.round(voiceLead * 1000)}:all=1,apad,atrim=0:${r3(total)},asplit=2[vo][vkey]`);
+    chains.push(`[${voiceIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,adelay=${Math.round(voiceLead * 1000)}:all=1,apad,atrim=0:${r3(total)}${music ? ',asplit=2[vo][vkey]' : '[vo]'}`);
     mixIn.unshift('[vo]');
   }
   if (music) {
@@ -123,7 +123,8 @@ export async function mixAudio(total, dir, { events = [], voice = null, voiceLea
     if (voice) chains.push('[mus0][vkey]sidechaincompress=threshold=0.025:ratio=10:attack=25:release=420:makeup=1[mus]');
     else chains.push('[mus0]volume=-4dB[mus]');
     mixIn.push('[mus]');
-  } else if (voice) chains.push('[vkey]anullsink');
+  }
+  // (No [vkey] branch without music: an unused sink branch makes the ffmpeg CLI abort, "best_input >= 0".)
   const out = path.join(dir, 'mix.wav');
   chains.push(`${mixIn.join('')}${mixIn.length > 1 ? `amix=inputs=${mixIn.length}:normalize=0:duration=first,` : ''}alimiter=limit=0.89:level=disabled,aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:${r3(total)}[mix]`);
   args.push('-filter_complex', chains.join(';'), '-map', '[mix]', '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2', out);

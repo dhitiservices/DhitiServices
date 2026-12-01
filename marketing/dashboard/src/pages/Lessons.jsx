@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Lightbulb, ShieldCheck, Check, X, ArrowUpRight, BookOpenText, RotateCcw, ChevronDown, AlertTriangle } from "lucide-react";
 import { useData } from "../lib/store.jsx";
-import { navigate, useLocation } from "../lib/router.jsx";
+import { navigate, useLocation, Link } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { Button, Card, Chip, StatusChip, Segmented, Skeleton, EmptyState, cx } from "../components/ui.jsx";
 import { Confirm } from "../components/Sheet.jsx";
@@ -242,11 +242,11 @@ function LessonCard({ l, rank }) {
               {sources.map((it) => {
                 const Icon = TYPE_META[it.type]?.icon;
                 return (
-                  <button key={it.id} type="button" onClick={() => navigate(`/review/${it.id}?filter=all`)} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-surface px-2.5 text-[12px] font-medium text-ink-soft shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:bg-surface-sunken hover:text-ink">
+                  <Link key={it.id} to={`/review/${it.id}?filter=all`} data-testid="lesson-source" className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-surface px-2.5 text-[12px] font-medium text-ink-soft shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:bg-surface-sunken hover:text-ink">
                     {Icon && <Icon className="h-3 w-3 shrink-0 text-ink-mute" />}
                     <span className="truncate">{it.type === "blog" ? itemTitle(it) : `${TYPE_META[it.type]?.label} · ${itemTitle(d.itemById.get(it.parent_id)) || itemTitle(it)}`}</span>
-                    <ArrowUpRight className="h-3 w-3 shrink-0 opacity-60" />
-                  </button>
+                    <ArrowUpRight className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
+                  </Link>
                 );
               })}
               {missing > 0 && <span className="text-[12px] text-ink-faint">{missing === 1 ? "1 older piece" : `${missing} older pieces`}</span>}

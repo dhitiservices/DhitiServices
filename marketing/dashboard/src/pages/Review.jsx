@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check, MessageSquareWarning, X, ChevronUp, ChevronDown, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
-  Inbox, Sparkles, AlertTriangle, Send, RotateCcw, PartyPopper, Mic, Linkedin, FileText, Info, Trash2,
+  Inbox, Sparkles, AlertTriangle, Send, RotateCcw, PartyPopper, Mic, Linkedin, FileText, Info, Trash2, Download,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
@@ -104,7 +104,7 @@ export default function Review({ id }) {
   const [changesOpen, setChangesOpen] = useState(false);
   const [postedOpen, setPostedOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
-  const [mediaOpen, setMediaOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false); // false | "files" | "confirm"
   const [editing, setEditing] = useState(false);
   useEffect(() => setEditing(false), [id]);
   const sheetsOpen = approveOpen || changesOpen || postedOpen || publishOpen || mediaOpen;
@@ -245,7 +245,7 @@ export default function Review({ id }) {
       act={act}
       onPublish={() => setPublishOpen(true)}
       onPosted={() => setPostedOpen(true)}
-      onMedia={() => setMediaOpen(true)}
+      onMedia={(step) => setMediaOpen(step === "confirm" ? "confirm" : "files")}
     />
   ) : desktop && !loading ? (
     <div className="flex h-full items-center justify-center">
@@ -293,7 +293,7 @@ export default function Review({ id }) {
         <>
           <ApproveSheet open={approveOpen} onClose={() => setApproveOpen(false)} item={sel} topic={d.topicById.get(sel.topic_id)} onApprove={act.approveBlog} />
           <ChangesSheet open={changesOpen} onClose={() => setChangesOpen(false)} item={sel} onSubmit={act.submitChanges} />
-          <RemoveMediaSheet open={mediaOpen && canRemoveMedia(sel, d.socialPosts)} onClose={() => setMediaOpen(false)} item={sel} />
+          <RemoveMediaSheet open={!!mediaOpen && canRemoveMedia(sel, d.socialPosts)} startAt={mediaOpen || "files"} onClose={() => setMediaOpen(false)} item={sel} />
           <PostedSheet open={postedOpen} onClose={() => setPostedOpen(false)} item={sel} onSubmit={(url) => d.actions.markPosted(sel, url)} />
           <Confirm
             open={publishOpen && canPublishNow(sel)}
@@ -531,7 +531,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, compac
     auto && blog && { label: "Open the blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}?filter=all`) },
     ((s === "approved" && !autoLocked) || s === "rejected") && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
     item.published_url && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(item.published_url || blogUrl(item)) },
-    canRemoveMedia(item, d.socialPosts) && { label: "Remove media", icon: Trash2, onClick: onMedia },
+    canRemoveMedia(item, d.socialPosts) && { label: "Download files", icon: Download, onClick: () => onMedia("files") },
+    canRemoveMedia(item, d.socialPosts) && { label: "Remove media", icon: Trash2, onClick: () => onMedia("confirm") },
     "divider",
     s !== "rejected" && s !== "published" && !autoLocked && { label: "Don't use this", icon: X, danger: true, onClick: () => act.reject(item) },
   ].filter(Boolean);

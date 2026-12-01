@@ -79,6 +79,27 @@
     return out;
   };
 
+  /** Shrinks a headline that crosses a face box (down to 60 % of its fitted size) before giving up. */
+  window.__clearFaces = function () {
+    var fixed = [];
+    for (var round = 0; round < 12; round++) {
+      var hits = window.__checkFaces();
+      if (!hits.length) break;
+      hits.forEach(function (h) {
+        var box = document.getElementById(h.beat).querySelector('[data-fit-box]');
+        if (!box) return;
+        var cur = Number(box.style.getPropertyValue('--fit')) || 1;
+        if (!box.dataset.fit0) box.dataset.fit0 = String(cur);
+        var floor = Number(box.dataset.fit0) * 0.6;
+        if (cur - 0.04 >= floor) {
+          box.style.setProperty('--fit', String(+(cur - 0.04).toFixed(3)));
+          if (fixed.indexOf(box.dataset.fitBox) < 0) fixed.push(box.dataset.fitBox);
+        }
+      });
+    }
+    return fixed;
+  };
+
   window.__seek = function (t) {
     var ms = t * 1000;
     var moving = false;

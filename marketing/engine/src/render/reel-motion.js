@@ -104,8 +104,8 @@ function thumbBeat(b, beat, ctx) {
     html: `<div class="beat thumb" id="${id}" data-beat>
       ${ctx.thumbStill ? `<img class="th-img" src="${ctx.thumbStill}" alt="">` : ''}
       <div class="th-shade"></div><div class="th-frame"></div>
-      <div class="bug left"><img src="${ctx.brand.logo.reverse}" alt="Dhiti"></div>
-      <div class="t-safe" data-fit-box="thumb" data-fit-min="0.5" data-text-scope>${kicker(b, beat.eyebrow, 0, false)}<h1 class="ht hook">${html}</h1></div>
+      <div class="bug left"><img src="${ctx.brand.logo.reverse}" alt="Dhiti"></div>${FACE(ctx.faces[beat.scene])}
+      <div class="t-safe" data-fit-tol="20" data-fit-box="thumb" data-fit-min="0.5" data-text-scope>${kicker(b, beat.eyebrow, 0, false)}<h1 class="ht hook">${html}</h1></div>
     </div>`,
   };
 }
@@ -126,7 +126,7 @@ function textBeat(b, beat, ctx) {
   return {
     id, theme: 'dark',
     html: `<div class="beat" id="${id}" data-beat><div class="scrim"></div>${logo}${FACE(ctx.faces[beat.scene])}
-      <div class="t-safe" data-fit-box="scene-${beat.scene + 1}" data-fit-min="0.45" data-text-scope>${kicker(b, s.eyebrow, t0 + 0.02, !beat.hook)}<h1 class="ht${beat.hook ? ' hook' : ''}">${html}</h1></div>
+      <div class="t-safe" data-fit-tol="20" data-fit-box="scene-${beat.scene + 1}" data-fit-min="0.45" data-text-scope>${kicker(b, s.eyebrow, t0 + 0.02, !beat.hook)}<h1 class="ht${beat.hook ? ' hook' : ''}">${html}</h1></div>
     </div>`,
   };
 }
@@ -155,7 +155,7 @@ function interludeBeat(b, beat, ctx) {
     ids.forEach((w, i) => b.anim(w.id, [{ transform: 'translateY(108%)' }, { transform: 'translateY(0%)' }], t0 + 0.16 + i * 0.055, 560, E.expo));
     const kt = b.id('kt');
     b.anim(kt, [{ transform: 'scale(1)' }, { transform: 'scale(1.035)' }], t0, (beat.end - beat.start) * 1000, 'linear');
-    inner = `<div class="il-c" data-fit-box="kinetic-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.1)}<h2 class="kt" id="${kt}" style="transform-origin:0 100%">${html}</h2></div>`;
+    inner = `<div class="il-c" data-fit-tol="20" data-fit-box="kinetic-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.1)}<h2 class="kt" id="${kt}" style="transform-origin:0 100%">${html}</h2></div>`;
   } else if (type === 'highlight') {
     const { html, ids } = wordSpans(b, beat.text);
     const landed = riseIn(b, ids, t0 + 0.12, { stagger: 0.03, d: 420, dist: 20, blur: 6 });
@@ -168,7 +168,7 @@ function interludeBeat(b, beat, ctx) {
       k++;
     });
     ctx.sfx.push({ kind: 'swish', t: at });
-    inner = `<div class="il-c" data-fit-box="highlight-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.08)}<h2 class="hs">${html}</h2></div>`;
+    inner = `<div class="il-c" data-fit-tol="20" data-fit-box="highlight-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.08)}<h2 class="hs">${html}</h2></div>`;
   } else if (type === 'counter') {
     const num = b.id('cn'), unit = b.id('cu'), line = b.id('cl'), txt = b.id('ct');
     b.counters.push({ id: num, start: r3(t0 + 0.12), dur: 0.8, from: 0, to: beat.value, decimals: beat.decimals || 0, prefix: beat.prefix || '', grouping: Boolean(beat.grouping) });
@@ -177,7 +177,7 @@ function interludeBeat(b, beat, ctx) {
     b.anim(line, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], t0 + 0.5, 560, E.expo);
     if (beat.text) b.anim(txt, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], t0 + 0.62, 460, E.rise);
     ctx.sfx.push({ kind: 'tick', t: t0 + 0.92 });
-    inner = `<div class="il-c" data-fit-box="counter-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.06)}
+    inner = `<div class="il-c" data-fit-tol="20" data-fit-box="counter-${beat.scene + 1}" data-fit-min="0.5">${label(beat.label, t0 + 0.06)}
       <div class="cn-row"><span class="cn-num" id="${num}">${escapeHtml(String(beat.prefix || '') + beat.value)}</span>${beat.unit ? `<span class="cn-unit" id="${unit}">${escapeHtml(beat.unit)}</span>` : ''}</div>
       <div class="cn-line" id="${line}"></div>${beat.text ? `<div class="cn-text" id="${txt}">${escapeHtml(beat.text)}</div>` : ''}</div>`;
   } else if (type === 'card') {
@@ -240,7 +240,7 @@ function outroBeat(b, beat, ctx, body) {
   return {
     id, theme: 'dark', caps: false,
     html: `<div class="beat theme-dark" id="${id}" data-beat>${bgHtml}
-      <div class="o-wrap" data-fit-box="outro" data-fit-min="0.6">
+      <div class="o-wrap" data-fit-tol="20" data-fit-box="outro" data-fit-min="0.6">
         <div class="o-logo"><img id="${letters}" src="${ctx.logoLetters}" alt="Dhiti"><img class="o-leaf" id="${leaf}" src="${ctx.logoLeaf}" alt=""></div>
         <div class="o-line" id="${line}"></div>
         <h2 class="o-tag">${html}</h2>
@@ -301,11 +301,12 @@ async function openPage(html) {
   page.setDefaultTimeout(120_000);
   await page.setContent(html, { waitUntil: 'load', timeout: 120_000 });
   const report = await page.evaluate(settleAndFit);
+  const shrunk = await page.evaluate(() => window.__clearFaces());
   const faces = await page.evaluate(() => window.__checkFaces());
   await page.evaluate(() => window.__build());
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
-  return { context, page, cdp, report, faces };
+  return { context, page, cdp, report, faces, shrunk };
 }
 
 /**
@@ -318,6 +319,7 @@ export async function captureFrames(html, nFrames, write, { workers = Math.max(1
   try {
     pages.push(await openPage(html));
     const first = pages[0];
+    if (first.shrunk.length) log.warn(`reel: headline made smaller to clear a face: ${first.shrunk.join(', ')}`);
     if (first.report.overflow.length) log.warn(`reel: text still overflows after fitting: ${JSON.stringify(first.report.overflow)}`);
     if (first.faces.length) {
       const e = new Error(`reel: ${first.faces.map((f) => `the text "${f.text}" crosses the face box`).join('; ')} (move focus, pick another shot, or shorten the text)`);

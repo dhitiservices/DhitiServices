@@ -33,10 +33,11 @@ function startDownload(url, name) {
 
 /**
  * Download first, then remove: step "files" lists every stored file with its size and a download link; step
- * "confirm" names the files and the total MB once more before anything is deleted. The delete sends exactly the list
- * the owner saw (the server refuses if it changed).
+ * "confirm" names the files and the total MB once more before anything is deleted (and still offers the download when
+ * the owner has not taken a copy). The delete sends exactly the list the owner saw (the server refuses if it changed).
+ * `startAt`: "files" (the Download button) or "confirm" (the Remove media button).
  */
-export function RemoveMediaSheet({ open, onClose, item }) {
+export function RemoveMediaSheet({ open, onClose, item, startAt = "files" }) {
   const d = useData();
   const [state, setState] = useState({ status: "idle", files: [], error: null });
   const [step, setStep] = useState("files");
@@ -55,11 +56,11 @@ export function RemoveMediaSheet({ open, onClose, item }) {
   };
   useEffect(() => {
     if (!open) return;
-    setStep("files");
+    setStep(startAt === "confirm" ? "confirm" : "files");
     setError(null);
     setDownloaded(false);
     load();
-  }, [open, item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, item?.id, startAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const files = state.files;
   const newest = Math.max(0, ...files.map((f) => versionOf(f.path) || 0));
@@ -99,16 +100,16 @@ export function RemoveMediaSheet({ open, onClose, item }) {
     </>
   ) : (
     <>
-      <Button variant="ghost" icon={ChevronLeft} onClick={() => setStep("files")} disabled={busy}>Back</Button>
+      {/* Focus starts on the safe choice: Enter never deletes by accident. */}
+      <Button variant="ghost" icon={ChevronLeft} onClick={() => setStep("files")} disabled={busy} data-autofocus>Back</Button>
       <button
         type="button"
-        data-autofocus
-        disabled={busy}
+        disabled={busy || state.status !== "ready" || !files.length}
         onClick={remove}
         data-testid="media-remove-confirm"
         className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand-deep px-4 text-callout font-semibold text-white transition-opacity hover:bg-[#A80500] disabled:opacity-60"
       >
-        <Trash2 className="h-4 w-4" />{busy ? "Removing…" : `Remove ${mb(total)}`}
+        <Trash2 className="h-4 w-4" />{busy ? "Removing…" : state.status === "ready" && files.length ? `Remove ${mb(total)}` : "Remove"}
       </button>
     </>
   );
@@ -118,10 +119,12 @@ export function RemoveMediaSheet({ open, onClose, item }) {
       open={open}
       onClose={busy ? () => {} : onClose}
       width={520}
-      title={step === "files" ? "Download, then free up space" : `Remove ${files.length} ${files.length === 1 ? "file" : "files"}?`}
+      title={step === "files" ? "Download, then free up space" : state.status === "ready" && files.length ? `Remove ${files.length} ${files.length === 1 ? "file" : "files"}?` : "Remove media?"}
       description={step === "files"
         ? `This ${label} went out on ${day(postedAt(item, d.socialPosts))}. Its files still take up space. Download a copy first if you want one.`
-        : `This deletes ${mb(total)} from storage. You can't undo it. ${live} The text, caption and link stay here.`}
+        : state.status === "ready" && files.length
+          ? `This deletes ${mb(total)} from storage. You can't undo it. ${live} The text, caption and link stay here.`
+          : `${live} The text, caption and link stay here.`}
       footer={footer}
     >
       <div data-testid="media-sheet" data-step={step}>
@@ -171,7 +174,10 @@ export function RemoveMediaSheet({ open, onClose, item }) {
               </div>
             )}
             {step === "confirm" && !downloaded && (
-              <p className="mt-3 text-[12.5px] text-ink-mute">You haven't downloaded a copy. Go Back if you want one first.</p>
+              <div className="mt-3 flex flex-col gap-2.5 rounded-xl bg-warn/[0.08] px-3.5 py-3 shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)] sm:flex-row sm:items-center" data-testid="media-no-copy">
+                <p className="min-w-0 flex-1 text-[12.5px] leading-[17px] text-ink-soft">You haven't downloaded a copy yet. Once removed, these files are gone for good.</p>
+                <Button size="sm" variant="secondary" icon={Download} onClick={downloadAll} className="shrink-0" data-testid="media-download-confirm">Download first</Button>
+              </div>
             )}
           </>
         )}
@@ -197,13 +203,18 @@ export function MediaCard({ item, onOpen, className = "mt-8" }) {
   }
   if (!canRemoveMedia(item, socialPosts)) return null;
   return (
-    <div className={cx("card mx-auto flex max-w-[720px] flex-col gap-3 p-4 sm:flex-row sm:items-center", className)} data-testid="media-card">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink/[0.05] text-ink-soft"><HardDrive className="h-[18px] w-[18px]" /></span>
-      <div className="min-w-0 flex-1">
-        <div className="text-callout font-semibold text-ink">Free up space</div>
-        <p className="mt-0.5 text-[12.5px] leading-[17px] text-ink-mute">It went out on {day(postedAt(item, socialPosts))}, so its files are no longer needed here. Download a copy, then remove them.</p>
+    <div className={cx("card mx-auto flex max-w-[720px] flex-col gap-3.5 p-4 sm:flex-row sm:items-center", className)} data-testid="media-card">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink/[0.05] text-ink-soft"><HardDrive className="h-[18px] w-[18px]" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-callout font-semibold text-ink">Free up space</div>
+          <p className="mt-0.5 text-[12.5px] leading-[17px] text-ink-mute">It went out on {day(postedAt(item, socialPosts))}, so its files are no longer needed here. Download a copy first, then remove them.</p>
+        </div>
       </div>
-      <Button variant="secondary" icon={Download} onClick={onOpen} data-testid="media-open">Download and remove</Button>
+      <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex">
+        <Button variant="dark" icon={Download} onClick={() => onOpen("files")} data-testid="media-open">Download</Button>
+        <Button variant="danger" icon={Trash2} onClick={() => onOpen("confirm")} data-testid="media-remove-open">Remove media</Button>
+      </div>
     </div>
   );
 }

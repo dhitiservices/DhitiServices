@@ -425,8 +425,11 @@ export const settleAndFit = async () => {
   // flex-end / centred boxes (unscrollable direction), so direct children's rects are checked too.
   const overflows = (box) => {
     const xOnly = box.dataset.fitAxis === 'x';
-    if (!xOnly && box.scrollHeight > box.clientHeight + 1) return true;
-    if (box.scrollWidth > box.clientWidth + 1) return true;
+    // data-fit-tol: px of tolerated scroll overflow (decorative descender padding / highlight bands that sit a few
+    // px past the box and are not clipped). Direct children's rects are still checked to 1 px.
+    const tol = Math.max(1, Number(box.dataset.fitTol) || 1);
+    if (!xOnly && box.scrollHeight > box.clientHeight + tol) return true;
+    if (box.scrollWidth > box.clientWidth + tol) return true;
     const b = box.getBoundingClientRect();
     for (const el of box.children) {
       const r = el.getBoundingClientRect();

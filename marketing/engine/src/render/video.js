@@ -509,6 +509,7 @@ export async function renderVideo(body, { brand, workDir, keepWork = false } = {
 
     const info = await probeMedia(outFile);
     if (info.width !== W || info.height !== H) throw new Error(`renderVideo: unexpected output size ${info.width}x${info.height}`);
+    if (Math.abs(info.duration - total) > 0.25) throw new Error(`renderVideo: output is ${info.duration.toFixed(2)}s, expected ${total.toFixed(2)}s (composite stopped early)`);
 
     // Timeline (output seconds) for review sheets and the item meta.
     const timeline = plan.sceneSpans.map((sp) => {
