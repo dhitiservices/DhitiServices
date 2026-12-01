@@ -9,7 +9,9 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 
 ## 2. Topic clusters (six services x four audiences)
 - Build clusters around the six services (quality-bar.md). Each new post links to 2-4 related existing posts with descriptive anchor text (not "click here"), and names the matching service naturally in the CTA section.
+<!-- protected -->
 - When a new post fits an older post, the revisions run may add one natural link from the older post to the new one (only if the older post is not locked/approved-pending and the sentence stays true).
+<!-- /protected -->
 
 ## 3. On-page checklist (check-blog enforces part of this)
 - Title 50-60 characters ideal (max 80): primary keyword near the start, a clear benefit or number, no clickbait. Description 140-155 characters: who it is for + what they get, includes the keyword.
@@ -19,7 +21,9 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 - "## Frequently asked questions" section with 3-5 "### Question?" headings and short, complete answers. The site turns this into FAQ structured data automatically.
 - Cover image: descriptive file name from the slug, alt text that describes the image and context (not keyword stuffing).
 - 1,500-2,200 words only when the topic needs it; no padding. Freshness: absolute dates, "As of <month year>" where rules change.
+<!-- protected -->
 - E-E-A-T: show first-hand operating detail, cite primary sources (claims ledger), name Dhiti's real process; no invented credentials or client results.
+<!-- /protected -->
 
 ## 4. After publishing
 - The LinkedIn post links to the blog in the first comment (UTM tagged) to bring early visits.

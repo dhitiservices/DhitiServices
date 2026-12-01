@@ -16,6 +16,7 @@ files in `content/blog/`). Match their rhythm: short paragraphs, plain sentences
    taxinformation.cbic.gov.in (CBIC), gstcouncil.gov.in, pib.gov.in, rbi.org.in, dgca.gov.in, egazette.gov.in and
    the ministry sites. Use trade press only for market statistics, and name the publisher in the sentence
    ("TTR Weekly's report on the ... study says"). Evergreen reference pages are fine for definitions.
+<!-- protected -->
 3. **Fetch every source with the engine** (this is what the claims ledger trusts; WebFetch is for reading only):
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js fetch-source "<url>" ["<url>" ...]
@@ -24,6 +25,7 @@ files in `content/blog/`). Match their rhythm: short paragraphs, plain sentences
    output; PDFs are converted to text). Read and grep that text file, not a snippet. A page the engine cannot fetch
    (DNS, 403, a JavaScript-only page) cannot back a claim: find another primary page or PDF that says the same
    thing, or drop the claim.
+<!-- /protected -->
 4. **Build `$WORK/<slug>/claims.json` while you write** (section 1b). Every number, %, ₹ amount, date, deadline, law,
    section, rule, circular, notification, named-company fact and quote in the post gets a claim with a verbatim
    quote copied from the fetched text. If a source does not say it, the sentence does not go in.
@@ -60,11 +62,13 @@ files in `content/blog/`). Match their rhythm: short paragraphs, plain sentences
     about a study is attributed as a report of that study, not as the study. In `sources.json`, note when a check
     relied on a saved copy because the live page could not be fetched.
 
+<!-- protected -->
 ## 1b. The claims ledger (`claims.json`): no claim, no sentence
 
 `save-blog` refuses the post (there is no override) unless every factual sentence is in this file and verified, and
 the engine server then runs the same checks again with its own copies of the sources before the owner sees the post.
 `check-blog --claims` runs the checks locally; run it after every edit.
+<!-- /protected -->
 
 **Sources.** `node src/cli.js fetch-source <url>` asks the engine server to download the page or PDF itself. It keeps
 the bytes, their sha256 and the text under `sources/<sha256>/` in storage, where no session can write, and the CLI
@@ -235,7 +239,9 @@ Follow the house pattern from published posts:
    Example: "Dhiti supports corporate travel and hotel businesses with back-office operations, accounts and
    finance, reporting and sales support, with more than 200 trained specialists. If debit memos are quietly eating
    into your margins, we would be glad to help you build a process that keeps that money in the business."
+<!-- protected -->
    Calm, specific, never pushy. Only facts from `quality-bar.md` section 1 (the sentence is a `dhiti` claim).
+<!-- /protected -->
 
 ## 8. Internal links
 

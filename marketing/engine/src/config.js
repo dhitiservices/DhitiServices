@@ -90,17 +90,91 @@ export function proposalFile(name) {
 }
 
 /**
- * Protected rules are never proposed: before/after text that mentions any of these is refused (v5 B; the database
- * CHECK refuses the contract's words, the engine adds the never-fabricate and no-AI-media rules on top).
+ * Protected rules are never proposed or learned (ARCHITECTURE.md v5.1 D2). Playbook proposals (before/after) and
+ * lessons (rule/evidence) that mention any of these subjects are refused. The same list lives in three places that
+ * must stay identical: this regex, PROTECTED_TEXT in supabase/functions/engine/index.ts and the SQL function
+ * public.playbook_text_protected() (which spells \b as \y). Text is normalised first (protectedNormalise).
  */
 export const PROTECTED_PROPOSAL_RE =
-  /approv|publish[\s_-]*gate|token|secret|password|\brls\b|row[\s_-]*level|budget|credit[\s_-]*cap|magnific[\s\S]{0,60}generat|generat[\s\S]{0,60}magnific|security|fabricat|ai[\s_-]*generated|non-negotiable/i;
+  /approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|remove media|sweep|linkedin.?(post|publish)/i;
 
-/** Returns the protected words found in a text ([] when none). */
+/** D2 normalisation: NFKC, Unicode format characters (\p{Cf}: zero-width spaces, joiners, BOM...) removed, lowercase. */
+export function protectedNormalise(text) {
+  return String(text ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '').toLowerCase();
+}
+
+/** Letters outside ASCII (Cyrillic "а", Greek "ο", accented letters...). Symbols such as ₹ and dashes are fine. */
+export function nonAsciiLetters(text) {
+  return [...new Set(String(text ?? '').normalize('NFKC').match(/[^\x00-\x7F]/gu)?.filter((c) => /\p{L}/u.test(c)) ?? [])];
+}
+
+/**
+ * Returns why a text may not be proposed or learned ([] when it is fine): every protected word found after
+ * normalisation, plus "non-ASCII letter X" for each look-alike letter.
+ */
 export function protectedWords(text) {
   const re = new RegExp(PROTECTED_PROPOSAL_RE.source, 'gi');
-  return [...new Set((String(text ?? '').match(re) || []).map((w) => w.toLowerCase()))];
+  const hits = (protectedNormalise(text).match(re) || []).map((w) => w.toLowerCase());
+  for (const c of nonAsciiLetters(text)) hits.push(`non-ASCII letter "${c}" (U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')})`);
+  return [...new Set(hits)];
 }
+
+/** Owner rules in the playbook files are fenced: <!-- protected --> ... <!-- /protected --> (v5.1 D2). */
+export const FENCE_OPEN_RE = /<!--\s*protected\s*-->/i;
+export const FENCE_CLOSE_RE = /<!--\s*\/\s*protected\s*-->/i;
+/** A proposal's `before` must stay at least this many lines away from a fence (the lines in between do not count). */
+export const FENCE_MARGIN_LINES = 3;
+
+/** Fenced blocks of a file as [{from, to}] (0-based line numbers of the open and close markers). An open fence with no close runs to the end. */
+export function protectedFences(text) {
+  const lines = String(text ?? '').split('\n');
+  const out = [];
+  let open = null;
+  lines.forEach((line, i) => {
+    if (open === null && FENCE_OPEN_RE.test(line)) open = i;
+    if (open !== null && FENCE_CLOSE_RE.test(line)) {
+      out.push({ from: open, to: i });
+      open = null;
+    }
+  });
+  if (open !== null) out.push({ from: open, to: lines.length - 1 });
+  return out;
+}
+
+/**
+ * Location guard for a proposal (v5.1 D2): `before` must appear exactly once in the current file, must not overlap a
+ * protected fence (or contain a fence marker) and must not be within FENCE_MARGIN_LINES lines of one.
+ * Returns null when the place is fine, else a plain reason. A missing file is refused (fail closed).
+ */
+export function proposalLocationProblem(fileText, before) {
+  if (typeof fileText !== 'string') return 'the current playbook file could not be read, so the change cannot be checked';
+  const b = String(before ?? '');
+  if (!b) return 'before is empty';
+  if (/<!--\s*\/?\s*protected\s*-->/i.test(b)) return 'it changes a protected-rule marker';
+  let n = 0;
+  let at = -1;
+  for (let i = fileText.indexOf(b); i !== -1; i = fileText.indexOf(b, i + 1)) {
+    n += 1;
+    if (at === -1) at = i;
+    if (n > 1) break;
+  }
+  if (n !== 1) return n === 0 ? 'the text it changes is not in the current file' : 'the text it changes appears more than once, so the place is not clear';
+  const startLine = fileText.slice(0, at).split('\n').length - 1;
+  const endLine = startLine + b.split('\n').length - 1;
+  for (const f of protectedFences(fileText)) {
+    if (endLine >= f.from - FENCE_MARGIN_LINES && startLine <= f.to + FENCE_MARGIN_LINES) {
+      return endLine >= f.from && startLine <= f.to
+        ? `it changes an owner rule (protected lines ${f.from + 1} to ${f.to + 1})`
+        : `it is within ${FENCE_MARGIN_LINES} lines of an owner rule (protected lines ${f.from + 1} to ${f.to + 1})`;
+    }
+  }
+  return null;
+}
+
+/** Lessons a session writes are suggestions only: status 'candidate', confidence below the house-rule level (v5.1 D1). */
+export const LESSON_STATUSES = Object.freeze(['active', 'candidate', 'retired']);
+export const CANDIDATE_MAX_CONFIDENCE = 0.49;
+export const HOUSE_RULE_CONFIDENCE = 0.5;
 
 export const LESSON_SCOPES = Object.freeze(['writing', 'seo', 'video', 'planning', 'stock', 'linkedin', 'general']);
 export const MAX_PROPOSALS_PER_RETRO = 3;

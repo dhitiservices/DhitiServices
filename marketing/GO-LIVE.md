@@ -21,7 +21,7 @@ runs the new code. Five small owner steps are left (section "Owner steps").
 | 3.4 | Old token `github publish` (the first one) | **Waiting on owner** | Still active. The lead's notes say the Action uses `github publish v2`, so the old one is spare (the logs do not name the token, so this is not measured). It has not been revoked because the owner has not said yes. |
 | 4 | Merge into `main` | **Done** | `main` has `marketing/` and `.github/workflows/marketing-publish.yml` (main is at `093791f`). The v5 work is still on `marketing-automation` and is not part of go-live. |
 | 4a | Render deployed `main` | **Done** | `https://www.dhitiservices.com/blog/customer-support-playbook/` has `BreadcrumbList` JSON-LD (Last-Modified 30 Nov 07:02). The blog index has `Blog` + 26 `BlogPosting` entries; it has no breadcrumb by design (the build adds it to article pages only). |
-| 4b | Publisher runs every 30 minutes | **Done, but slower than planned** | The cron is `*/30`, but GitHub ran it only 6 times from 28 Nov 22:41 to 30 Nov 12:59 (about every 6 to 10 hours), all green. Engine logs show no other publisher calls. GitHub's free scheduler skips runs when busy. The daily run (below) publishes any approved blog that is more than 2 hours late, so a blog can go live up to about a day after its time. To post on time: GitHub → Actions → "Marketing publish" → Run workflow. |
+| 4b | Publisher runs every 30 minutes | **Done, but slower than planned** | The cron is `*/30`, but GitHub ran it only 6 times from 28 Nov 22:41 to 30 Nov 12:59 (about every 6 to 10 hours), all green. Engine logs show no other publisher calls. GitHub's free scheduler skips runs when busy. From v5.1 the daily run (PLAYBOOK.md section 6, step 0) publishes every approved blog whose time has come, not only ones more than 2 hours late, so a blog goes live at its time or at the next daily run (10:07 IST), whichever is first. The scheduled task's own prompt still says "2 hours late"; the lead should update it to match (not changed here). To post on time: GitHub → Actions → "Marketing publish" → Run workflow. |
 | 5 | Scheduled tasks | **Done (changed plan)** | "Dhiti daily marketing run": on, every day 10:07 IST, runs in the lead's session (publish fallback, revisions, weekly on Mondays). Last run 30 Nov 04:37, succeeded. "Dhiti weekly content" and "Dhiti daily revisions" (fresh sessions) are off on purpose, so two runs never clash. |
 | 6.1–6.2 | Owner signs in on the real site | **Done** | Password sign-ins from `https://dhiti-studio.netlify.app` on 28 Nov 17:06 and 30 Nov 18:52, both HTTP 200 (owner's account, Windows Chrome). First sign-in by email link on 28 Nov 16:12. |
 | 6.3 | Turn off new sign-ups | **Waiting on owner** | Public auth settings show `disable_signup: false`. Strangers are still blocked by the database (`gate_signup`), but turning this off closes the last gap. |
@@ -60,12 +60,17 @@ font files. A cloud session or Git build made later will not have them, so it wo
 3. Check: open the site, DevTools → Network: the 3 font files load with 200; no CSP errors in the console.
 4. Keep the Netlify site unlinked from Git and keep visitor access on team SSO.
 
-## Notes for the lead (docs out of date)
+## Notes for the lead
 
-- `ARCHITECTURE.md` v3.1/v3.1.1 and `dashboard/README.md` ("Owner setup", "No passwords") still say "email code only,
-  no passwords, `strip_password` on INSERT OR UPDATE". The live system has owner password sign-in, `strip_password`
-  on INSERT only, and the "Extra safety" switch (checked by `public.session_ok`). The docs should say this.
-- The publisher cron runs far less often than every 30 minutes (see 4b). No change made.
+- Fixed in v5.1: `ARCHITECTURE.md` v3.1/v3.1.1 and `dashboard/README.md` now say what is live: password or email-code
+  sign-in, `strip_password` on INSERT only (checked: the trigger is `BEFORE INSERT ON auth.users`), and the
+  "Extra safety" switch (`public.session_ok()`, used by `is_team()`; checked 1 Dec 2026).
+- The publisher cron runs far less often than every 30 minutes (see 4b); the daily run is the fallback.
+- v5.1 (ARCHITECTURE.md "v5.1 addendum"): nothing in storage is deleted until the owner turns on "Automatic
+  clean-up" in Settings (off by default; every sweep only lists until then). Lessons a run saves wait for the owner's
+  Confirm. Playbook updates are recorded only for a commit that makes exactly that one change. The `metrics` function
+  (Search Console, D8) is meant to be deployed dormant (it does nothing until the owner adds the Vault secret
+  `gsc_service_account`); check the deployed function list before telling the owner it exists.
 
 ## Rules that stay true after go-live
 

@@ -345,7 +345,7 @@ const TABLE_DEFAULTS = {
   assets: () => ({ width: null, height: null, position: 0, meta: {}, created_at: nowISO() }),
   jobs: () => ({ payload: {}, status: 'queued', requested_by: null, error: null, created_at: nowISO(), started_at: null, finished_at: null }),
   social_posts: () => ({
-    source_item_id: null, platform: 'linkedin', recommended_format: null, recommendation_reason: null, caption: '', first_comment: '',
+    source_item_id: null, needs_voiceover: false, platform: 'linkedin', recommended_format: null, recommendation_reason: null, caption: '', first_comment: '',
     status: 'pending_review', stage: null, comment_status: 'none', approved_at: null, approved_by: null, scheduled_for: null, media_urn: null,
     media_status: null, thumbnail_urn_uploaded: false, post_urn: null, post_url: null, comment_id: null, comment_urn: null, comment_text_sent: null,
     attempts: 0, comment_attempts: 0, next_attempt_at: null, lock_until: null, last_error: null, published_at: null, created_by: 'engine',
@@ -353,7 +353,7 @@ const TABLE_DEFAULTS = {
   }),
   // v5 (ARCHITECTURE.md v5 addendum B)
   content_history: () => ({ version: 1, status: null, body: {}, changed_by: 'engine', created_at: nowISO() }),
-  lessons: () => ({ evidence: '', source_item_ids: [], confidence: 0.3, scope: 'general', status: 'active', run_id: null, created_at: nowISO(), updated_at: nowISO() }),
+  lessons: () => ({ evidence: '', source_item_ids: [], confidence: 0.3, scope: 'general', status: 'candidate', run_id: null, created_at: nowISO(), updated_at: nowISO() }),
   playbook_proposals: () => ({ section: '', rationale: '', lesson_ids: [], status: 'pending', decided_at: null, decided_by: null, applied_at: null, applied_commit: null, created_at: nowISO() }),
   scorecards: () => ({ metrics: {}, created_at: nowISO() }),
   storage_purges: () => ({ actor: 'sweep', content_item_id: null, paths: [], bytes: 0, run_id: null, created_at: nowISO() }),
@@ -476,6 +476,12 @@ function newestChild(data, blogId, type) {
   const kids = data.content_items.filter((i) => i.parent_id === blogId && i.type === type).sort(byCreated(false));
   return kids[0]?.id ?? null;
 }
+/** The reel carries the owner's voiceover (v5.1 D7): it left awaiting_voiceover and its body records the recording. */
+function reelHasVoiceover(reel) {
+  return Boolean(reel && reel.type === 'video' && reel.status !== 'awaiting_voiceover' && (reel.body?.voiceover?.library_asset_id || reel.body?.voiceover?.duration));
+}
+/** needs_voiceover for a post: a video post whose reel does not have the owner's voiceover yet (LINKEDIN.md 5.1). */
+const needsVoiceover = (data, row) => row.format === 'video' && !reelHasVoiceover(row.source_item_id ? findRow(data, 'content_items', row.source_item_id) : null);
 /** Caption / first comment / reason rules of LINKEDIN.md 5.3 (400 on failure). */
 function socialTextChecks(row) {
   if (row.caption !== undefined) {
@@ -608,17 +614,28 @@ function text(v, name, { min = 0, max = 4000 } = {}) {
   if (v.length > max) bad(`${name} is longer than ${max} characters`);
   return v;
 }
+/**
+ * Lesson fields from an engine session (v5.1 D1): rule and evidence pass the protected-text check, status is only
+ * ever 'candidate' (or 'retired' to withdraw a candidate) and confidence is clamped to at most 0.49. Only the owner
+ * confirms a lesson ('active') in the dashboard (DRY_RUN: decide_lesson).
+ */
 function lessonFields(row, { insert }) {
   if (row.rule !== undefined || insert) row.rule = text(row.rule, 'rule', { min: 1, max: 1000 }).trim();
   if (row.evidence !== undefined) row.evidence = text(row.evidence, 'evidence', { max: 4000 });
+  const hits = [...cfg.protectedWords(row.rule), ...cfg.protectedWords(row.evidence)];
+  if (hits.length) bad(`protected rule: a lesson may not be about ${[...new Set(hits)].join(', ')} (owner-only rules)`);
   if (row.source_item_ids !== undefined) row.source_item_ids = uuidList(row.source_item_ids, 'source_item_ids');
   if (row.confidence !== undefined) {
     const c = Number(row.confidence);
     if (typeof row.confidence !== 'number' || !Number.isFinite(c) || c < 0 || c > 1) bad('confidence must be a number from 0 to 1');
-    row.confidence = Math.round(c * 100) / 100;
+    row.confidence = Math.min(cfg.CANDIDATE_MAX_CONFIDENCE, Math.round(c * 100) / 100);
   }
   if (row.scope !== undefined) oneOf(row.scope, cfg.LESSON_SCOPES, 'scope');
-  if (row.status !== undefined) oneOf(row.status, ['active', 'retired'], 'status');
+  if (row.status !== undefined) {
+    oneOf(row.status, cfg.LESSON_STATUSES, 'status');
+    if (row.status === 'active') row.status = 'candidate'; // only the owner confirms a lesson
+    if (insert && row.status === 'retired') bad('a new lesson cannot be retired');
+  }
   if (row.run_id !== undefined) row.run_id = optUuid(row.run_id, 'run_id');
   return row;
 }
@@ -636,6 +653,16 @@ function proposalFields(row) {
   if (hits.length) bad(`protected rule: a playbook proposal may not touch text about ${[...new Set(hits)].join(', ')} (owner-only rules)`);
   return row;
 }
+/**
+ * Location guard (v5.1 D2). The server reads the file from GitHub main; the mirror reads it from REPO_ROOT. A file it
+ * cannot read is refused (fail closed).
+ */
+async function proposalLocation(row) {
+  const file = path.join(cfg.config.repoRoot, 'marketing', row.file);
+  const current = await fs.readFile(file, 'utf8').catch(() => null);
+  const why = cfg.proposalLocationProblem(current, row.before);
+  if (why) bad(`insert_proposal refused: ${why} (${row.file})`);
+}
 function metricOk(name, m) {
   if (!isObj(m)) bad(`metrics.${name} must be an object {value, unit, kind, note}`);
   const extra = Object.keys(m).filter((x) => !['value', 'unit', 'kind', 'note'].includes(x));
@@ -643,7 +670,9 @@ function metricOk(name, m) {
   if (String(m.unit ?? '').length > 20) bad(`metrics.${name}.unit must be at most 20 characters`);
   if (String(m.note ?? '').length > 500) bad(`metrics.${name}.note must be at most 500 characters`);
   if (m.value !== null && !(typeof m.value === 'number' && Number.isFinite(m.value))) bad(`metrics.${name}.value must be a number or null`);
-  oneOf(m.kind, ['measured', 'estimate'], `metrics.${name}.kind`);
+  oneOf(m.kind, ['measured', 'estimate', 'not connected', 'not measured'], `metrics.${name}.kind`);
+  // v5.1 D9: a missing number is null and labelled 'not connected' / 'not measured', never 'measured'
+  if ((m.value === null) !== ['not connected', 'not measured'].includes(m.kind)) bad(`metrics.${name}: a null value needs kind "not connected" or "not measured" (and only a null value may have them)`);
   if (typeof (m.unit ?? '') !== 'string' || typeof (m.note ?? '') !== 'string') bad(`metrics.${name}: unit and note must be strings`);
   return { value: m.value, unit: m.unit ?? '', kind: m.kind, note: m.note ?? '' };
 }
@@ -681,10 +710,12 @@ const localActions = {
       .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)))
       .map((i) => ({ ...i, assets: sortAssets(data.assets.filter((a) => a.content_item_id === i.id)) }));
     // v5 D: what the run learned (active lessons, highest confidence first, max 25) and owner-approved playbook updates
-    const lessons = data.lessons.filter((l) => l.status === 'active')
-      .sort((a, b) => b.confidence - a.confidence || String(b.updated_at).localeCompare(String(a.updated_at))).slice(0, 25);
+    // v5.1 D1: `lessons` are owner-confirmed (status active); candidates are the sessions' suggestions, never rules.
+    const byConf = (a, b) => b.confidence - a.confidence || String(b.updated_at).localeCompare(String(a.updated_at));
+    const lessons = data.lessons.filter((l) => l.status === 'active').sort(byConf).slice(0, 25);
+    const candidateLessons = data.lessons.filter((l) => l.status === 'candidate').sort(byConf).slice(0, 25);
     const approvedProposals = data.playbook_proposals.filter((x) => x.status === 'approved').sort(byCreated(true));
-    return { settings: settingsData(data), recent_topics: recent, pending_jobs: jobs, revisions, since, week_start: weekStartIST(), lessons, approved_proposals: approvedProposals };
+    return { settings: settingsData(data), recent_topics: recent, pending_jobs: jobs, revisions, since, week_start: weekStartIST(), lessons, candidate_lessons: candidateLessons, approved_proposals: approvedProposals };
   },
 
   create_run(p, k, data) {
@@ -955,6 +986,7 @@ const localActions = {
       fail(409, `source_item_id ${row.source_item_id} is not the newest ${row.format} of this blog (${derived ?? 'none'})`);
     }
     row.source_item_id = derived;
+    row.needs_voiceover = needsVoiceover(data, row);
     await gateSocial(data, row);
     return insertRow(data, 'social_posts', row);
   },
@@ -974,6 +1006,7 @@ const localActions = {
     if (patch.recommended_format != null) oneOf(patch.recommended_format, SOCIAL.formats, 'recommended_format');
     socialTextChecks(patch);
     if (patch.format !== undefined && patch.format !== row.format) Object.assign(patch, { source_item_id: newestChild(data, row.blog_item_id, patch.format), media_urn: null, media_status: null });
+    patch.needs_voiceover = needsVoiceover(data, { ...row, ...patch });
     await gateSocial(data, { ...row, ...patch });
     return Object.assign(row, patch, { updated_at: nowISO() });
   },
@@ -1023,16 +1056,37 @@ const localActions = {
   // ---- v5: storage lifecycle (ARCHITECTURE.md v5 C) ----
 
   /**
-   * Deletes stored files that are no longer needed, by four rules that are each checked against the state NOW
-   * (mirror of the engine function): failed_7d (every file of an item failed over 7 days ago), published_cover_copy
-   * (a published blog's stored files; the site keeps its own cover), src_after_final (items/<id>/src/ once approved,
-   * published or rejected), superseded_version (keep v<N> and v<N-1>; never a path an assets row references, never
-   * src/, never an item being made). Never touches sources/, code/ or library/. Logs every deletion in storage_purges.
+   * Deletes stored files that are no longer needed (mirror of the engine function, ARCHITECTURE.md v5 C + v5.1 D4).
+   * ONE switch: every call is a dry run unless settings.data.storage_sweep_live is true; a forced dry run answers
+   * {live:false, reason:"Automatic clean-up is off"}. Rules, each checked against the state NOW:
+   *   failed_7d            every file of an item failed 7+ days ago that never reached pending_review, approved or
+   *                        published (no approved_at, no such content_history row)
+   *   published_cover_copy a published blog's cover copies only (its blog_cover asset paths and v<n>/cover.* files)
+   *   src_after_final      items/<id>/src/ once the item is approved, published or rejected
+   *   superseded_version   keep v<N> and v<N-1>; older version folders go
+   * Every rule skips: any path a blog body or a social_post mentions, any path an asset row of an item that is not
+   * finished uses (src/ and version rules: any asset row at all), anything in a sources folder inside an item folder,
+   * items in awaiting_voiceover or generating, and everything outside items/ (sources/, code/, library/).
    */
   async storage_sweep(p, k, data) {
     if (k === 'publisher') fail(403, 'publisher tokens may not call storage_sweep');
-    const dryRun = p.dry_run === true;
-    const referenced = new Set(data.assets.map((a) => a.storage_path));
+    const live = settingsData(data).storage_sweep_live === true;
+    const dryRun = !live || p.dry_run === true;
+    const ITEM_PATH = /items\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^"\s\\]+/gi;
+    const mentioned = new Set();
+    const mention = (v) => { for (const m of JSON.stringify(v ?? null).match(ITEM_PATH) ?? []) mentioned.add(m.replace(/^items\/([^/]+)/, (x, id) => `items/${id.toLowerCase()}`)); };
+    for (const i of data.content_items) if (i.type === 'blog') mention(i.body);
+    for (const sp of data.social_posts) mention(sp);
+    const FINISHED = ['approved', 'published', 'rejected', 'failed'];
+    const itemOf = new Map(data.content_items.map((i) => [i.id, i]));
+    const assetRefs = new Map(); // path -> Set(item ids)
+    for (const a of data.assets) {
+      if (!assetRefs.has(a.storage_path)) assetRefs.set(a.storage_path, new Set());
+      assetRefs.get(a.storage_path).add(a.content_item_id);
+    }
+    const usedByAnyAsset = (f) => assetRefs.has(f);
+    const usedByOtherRow = (f, item) => [...(assetRefs.get(f) ?? [])].some((id) => id !== item.id || !FINISHED.includes(itemOf.get(id)?.status));
+    const reached = new Set(data.content_history.filter((h) => ['pending_review', 'approved', 'published'].includes(h.status)).map((h) => h.content_item_id));
     const files = await listStoredFiles('items');
     const plan = new Map(); // path -> {reason, item, bytes}
     const add = (f, reason, item) => { if (!plan.has(f.path)) plan.set(f.path, { reason, item, bytes: f.bytes }); };
@@ -1041,18 +1095,29 @@ const localActions = {
       const parts = f.path.split('/');
       const item = UUID.test(parts[1] ?? '') ? findRow(data, 'content_items', parts[1].toLowerCase()) : null;
       if (!item) continue; // unknown folders are left alone
+      if (['awaiting_voiceover', 'generating'].includes(item.status)) continue;
+      if (mentioned.has(f.path) || parts.includes('sources')) continue;
       // same order as the engine function: failed_7d, published_cover_copy, src_after_final, superseded_version
       if (item.status === 'failed') {
-        if (Date.parse(item.updated_at) < weekAgo) add(f, 'failed_7d', item);
+        const neverReviewed = !item.approved_at && !item.published_at && !reached.has(item.id);
+        if (neverReviewed && Date.parse(item.updated_at) < weekAgo && !usedByOtherRow(f.path, item)) add(f, 'failed_7d', item);
         continue;
       }
-      if (item.type === 'blog' && item.status === 'published') { add(f, 'published_cover_copy', item); continue; }
+      if (item.type === 'blog' && item.status === 'published') {
+        const coverAsset = data.assets.some((a) => a.storage_path === f.path && a.content_item_id === item.id && a.kind === 'blog_cover');
+        const coverFile = /^v\d+$/.test(parts[2] ?? '') && parts.length === 4 && /^cover\.[a-z0-9]+$/i.test(parts[3]);
+        if (coverAsset || coverFile) {
+          if (!usedByOtherRow(f.path, item)) add(f, 'published_cover_copy', item);
+          continue;
+        }
+        // any other file of a published blog: the src/ and version rules below (never the whole folder)
+      }
       if (parts[2] === 'src') {
-        if (['approved', 'published', 'rejected'].includes(item.status) && !referenced.has(f.path)) add(f, 'src_after_final', item);
+        if (['approved', 'published', 'rejected'].includes(item.status) && !usedByAnyAsset(f.path)) add(f, 'src_after_final', item);
         continue;
       }
       const m = /^v(\d+)$/.exec(parts[2] ?? '');
-      if (item.status !== 'generating' && m && Number(m[1]) < Number(item.version ?? 1) - 1 && !referenced.has(f.path)) add(f, 'superseded_version', item);
+      if (m && Number(m[1]) < Number(item.version ?? 1) - 1 && !usedByAnyAsset(f.path)) add(f, 'superseded_version', item);
     }
     const groups = new Map();
     for (const [sp, x] of plan) {
@@ -1085,13 +1150,16 @@ const localActions = {
     const total = done.reduce((n, g) => n + g.bytes, 0);
     const itemIds = new Set(files.map((f) => f.path.split('/')[1]?.toLowerCase()).filter((x) => UUID.test(x ?? '')));
     return {
-      dry_run: dryRun, deleted: done, files: done.reduce((n, g) => n + g.paths.length, 0), bytes: total, mb: mb(total), by_reason: byReason,
+      dry_run: dryRun, live, ...(live ? {} : { reason: 'Automatic clean-up is off' }), deleted: done, files: done.reduce((n, g) => n + g.paths.length, 0), bytes: total, mb: mb(total), by_reason: byReason,
       kind: 'measured', orphan_item_folders: [...itemIds].filter((x) => !findRow(data, 'content_items', x)), errors: [],
       storage: await localActions.storage_usage({}, k), checked_at: nowISO(),
     };
   },
 
-  /** Storage used in bucket `marketing`, measured from the stored objects' sizes. */
+  /**
+   * Storage used, measured from the stored objects' sizes. The server sums every bucket of the project (the 1 GB quota
+   * is project-wide); the mirror's local store holds every bucket it has (only `marketing`), so it counts them all too.
+   */
   async storage_usage(p, k) {
     if (k === 'publisher') fail(403, 'publisher tokens may not call storage_usage');
     const byPrefix = { items_src: 0, items_versions: 0, sources: 0, library: 0, code: 0, other: 0 };
@@ -1125,7 +1193,7 @@ const localActions = {
   list_lessons(p, k, data) {
     if (k === 'publisher') fail(403, 'publisher tokens may not call list_lessons');
     const limit = int(p.limit, 'limit', { min: 1, max: 200, dflt: 100 });
-    const status = inList(p.status, ['active', 'retired'], 'status');
+    const status = inList(p.status, cfg.LESSON_STATUSES, 'status');
     const scope = inList(p.scope, cfg.LESSON_SCOPES, 'scope');
     return data.lessons.filter((l) => (!status || status.includes(l.status)) && (!scope || scope.includes(l.scope)))
       .sort((a, b) => b.confidence - a.confidence || String(b.created_at).localeCompare(String(a.created_at))).slice(0, limit);
@@ -1141,8 +1209,7 @@ const localActions = {
   insert_lesson(p, k, data) {
     if (k === 'publisher') fail(403, 'publisher tokens may not call insert_lesson');
     const row = lessonFields(pick(p, LESSON_FIELDS, 'insert_lesson'), { insert: true });
-    if (row.status === undefined) row.status = 'active';
-    return insertRow(data, 'lessons', { confidence: 0.5, ...row });
+    return insertRow(data, 'lessons', { confidence: 0.3, ...row, status: 'candidate' });
   },
 
   update_lesson(p, k, data) {
@@ -1150,12 +1217,14 @@ const localActions = {
     const id = uuid(p.id);
     const patch = nonEmpty(lessonFields(pick(obj(p.patch, 'patch'), LESSON_FIELDS.filter((f) => f !== 'run_id'), 'update_lesson'), { insert: false }), 'update_lesson');
     const row = findRow(data, 'lessons', id) || fail(404, `lesson ${id} not found`);
+    if (row.status !== 'candidate') fail(409, `lesson ${id} is ${row.status}; only the owner changes a confirmed or dismissed lesson`);
     return Object.assign(row, patch, { updated_at: nowISO() });
   },
 
-  insert_proposal(p, k, data) {
+  async insert_proposal(p, k, data) {
     if (k === 'publisher') fail(403, 'publisher tokens may not call insert_proposal');
     const row = proposalFields(pick(p, PROPOSAL_FIELDS, 'insert_proposal'));
+    await proposalLocation(row);
     if (data.playbook_proposals.some((x) => x.status === 'pending' && x.file === row.file && x.before === row.before)) {
       fail(409, 'insert_proposal: a pending proposal already changes this text');
     }
@@ -1166,13 +1235,24 @@ const localActions = {
     return insertRow(data, 'playbook_proposals', { ...row, status: 'pending' });
   },
 
-  mark_proposal_applied(p, k, data) {
+  /**
+   * v5.1 D3: the commit must change exactly the proposal's file and nothing but its before -> after replacement. The
+   * server reads the commit from the GitHub API; the mirror checks it with git in REPO_ROOT (same rule as the CLI).
+   */
+  async mark_proposal_applied(p, k, data) {
     if (k === 'publisher') fail(403, 'publisher tokens may not call mark_proposal_applied');
     const id = uuid(p.id);
     const commit = typeof p.applied_commit === 'string' && /^[0-9a-f]{7,40}$/.test(p.applied_commit) ? p.applied_commit : bad('applied_commit must be a git commit sha');
     const row = findRow(data, 'playbook_proposals', id) || fail(404, `proposal ${id} not found`);
     if (row.status !== 'approved') fail(409, `proposal ${id} is ${row.status}; only an approved proposal can be marked applied`);
-    return Object.assign(row, { status: 'applied', applied_at: nowISO(), applied_commit: commit });
+    const pb = await import('./publish/playbook.js');
+    let full;
+    try {
+      full = await pb.verifyProposalCommit(cfg.config.repoRoot, commit, row, { requireRemote: false });
+    } catch (err) {
+      bad(`mark_proposal_applied refused: ${err.message}`);
+    }
+    return Object.assign(row, { status: 'applied', applied_at: nowISO(), applied_commit: full });
   },
 
   upsert_scorecard(p, k, data) {
@@ -1205,6 +1285,41 @@ const localActions = {
     const row = findRow(data, 'playbook_proposals', id) || fail(404, `proposal ${id} not found`);
     if (row.status !== 'pending') fail(409, `proposal ${id} is ${row.status}`);
     return Object.assign(row, { status, decided_at: nowISO(), decided_by: p.decided_by ?? 'owner@dry-run' });
+  },
+
+  // DRY_RUN only: the owner's Settings save (dashboard). Merges keys into settings.data, e.g. {storage_sweep_live: true}.
+  dry_set_settings(p, k, data) {
+    const patch = obj(p.data, 'data');
+    let row = data.settings.find((r) => r.id === 1);
+    if (!row) {
+      row = { id: 1, data: { ...CONTRACT_SETTINGS } };
+      data.settings.push(row);
+    }
+    row.data = { ...row.data, ...patch };
+    return row.data;
+  },
+
+  // DRY_RUN only: the owner confirms ('active', a house rule at confidence 0.5+) or dismisses ('retired') a lesson.
+  decide_lesson(p, k, data) {
+    const id = uuid(p.id);
+    const status = oneOf(p.status, ['active', 'retired'], 'status');
+    const row = findRow(data, 'lessons', id) || fail(404, `lesson ${id} not found`);
+    const patch = { status, updated_at: nowISO() };
+    if (p.confidence !== undefined) patch.confidence = Math.min(1, Math.max(0, Number(p.confidence)));
+    return Object.assign(row, patch);
+  },
+
+  // DRY_RUN only: the owner's Approve of a LinkedIn post, with the database trigger's rule (v5.1 D7): a video post
+  // waiting for the reel's voiceover cannot be approved.
+  decide_social_post(p, k, data) {
+    const id = uuid(p.id);
+    const status = oneOf(p.status, ['approved', 'publishing', 'cancelled', 'draft', 'pending_review'], 'status');
+    const row = findRow(data, 'social_posts', id) || fail(404, `social post ${id} not found`);
+    if (['approved', 'publishing'].includes(status) && row.format === 'video') {
+      const reel = row.source_item_id ? findRow(data, 'content_items', row.source_item_id) : null;
+      if (!reelHasVoiceover(reel)) fail(409, 'Record your voice first: this video post needs the reel with your voiceover');
+    }
+    return Object.assign(row, { status, ...(status === 'approved' ? { approved_at: nowISO(), approved_by: 'owner@dry-run' } : {}), updated_at: nowISO() });
   },
 
   // DRY_RUN only: a blog_metrics row as the `metrics` function would write it (tests).

@@ -1,10 +1,12 @@
 # Stock selection: photos and footage (licensed stock only)
 
+<!-- protected -->
 Every image and clip Dhiti publishes is either the owner's own media (the library) or licensed Magnific (Freepik)
 stock. **Never** call any Magnific generation or editing tool (`images_generate`, `video_generate`, upscale,
 relight, expand, reimagine, TTS, music, SFX, anything that creates or alters media). The only Magnific tools you
 may call are `stock_search`, `stock_get`, `stock_download` and `account_balance`. Always pass
 `ai_generated: "excluded"` to `stock_search`, and reject any result whose `aiGenerated` is true.
+<!-- /protected -->
 
 ## 1. Owner library first
 
@@ -56,7 +58,9 @@ Query craft:
 
 ## 3. Look before you buy
 
+<!-- protected -->
 Titles lie. Never download (spend credits) on an item you have not seen.
+<!-- /protected -->
 
 **Photos:** download 6 to 12 promising previews (free, no credits) and tile them into one contact sheet, then Read
 the sheet:

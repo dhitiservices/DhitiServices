@@ -5,8 +5,10 @@ Instagram Reels, LinkedIn and YouTube Shorts: real stock footage, burned-in capt
 records themselves. Output: `$WORK/<slug>/video.json`, reviewed with `cli.js preview video`, saved with
 `cli.js make-video`.
 
+<!-- protected -->
 **No generated media of any kind.** No AI video, no AI images, no TTS, no AI music or SFX. Footage and stills are
 Magnific stock or the owner's library; the voice is the owner's upload.
+<!-- /protected -->
 
 ## 1. How the reel is made (v3 flow)
 
@@ -75,10 +77,12 @@ Rules for every scene:
 
 ## 4. Footage and stills: budget-aware
 
+<!-- protected -->
 - **Motion first:** at least 5 of 6 scenes are motion clips (4 to 5 stock clips, `content_type: "video"`,
   `video_type: "footage"`, `orientation: "portrait"`, `ai_generated: "excluded"`) or the owner's own footage. **Never
   more than 5 stock clips per reel**: each costs 600 Magnific credits. A still (owner photo first) fills at most one
   scene, or two when the credit cap leaves no room (log it). A reel of mostly Ken Burns stills reads as a slideshow.
+<!-- /protected -->
 - Free 1098-/1262-series Freepik photos are on thousands of sites: use them as reel stills only when nothing else fits.
 - Choose with `stock-selection.md`: inspect each candidate's watermarked preview strip before buying. Look for
   Indian/South Asian professionals, real offices, hotels, airports, travel desks, hands on documents and keyboards,

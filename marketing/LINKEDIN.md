@@ -967,11 +967,19 @@ records `has_refresh_token`:
 | Recommend | When |
 |---|---|
 | `carousel` (PDF document post) | The blog is a how-to, checklist, framework or step list with 5 or more scannable points, and the carousel item exists. This is the default for most Dhiti guides. |
-| `video` (reel) | The blog opens with a scenario or story, the reel has the owner's voiceover (`body.voiceover` set), and its status is approved. |
+| `video` (reel) | The blog opens with a scenario or story, and the reel has the owner's voiceover (`body.voiceover` set) or is waiting for it (`awaiting_voiceover`). The post can be approved only once the voiced reel exists and is approved. |
 | `graphic` | The blog has one standout statistic, quote or tip that works alone. Also used when the other two are not approved. |
 
 `recommendation_reason` states the reason in one sentence, for example "7-step checklist: a document post lets readers
 swipe the steps".
+
+**Video before the voiceover (v5.1, ARCHITECTURE.md v5.1 D7).** `save-social` / `insert_social_post` may save a
+`video` post while its reel is `awaiting_voiceover`. The row then carries `needs_voiceover = true`. A database
+trigger refuses to move such a post to `approved` or `publishing` while its reel has no owner voiceover
+(`body.voiceover` empty or the reel still `awaiting_voiceover`). The dashboard shows "Record your voice first" on the
+post and disables Approve; the owner can record the voice (the next revisions run re-renders the reel) or switch the
+format to the carousel or a graphic. A reel that has no voiceover and is not waiting for one is refused (the CLI says
+to recommend another format).
 
 ### 5.2 Caption: Dhiti editorial policy for a B2B company page
 

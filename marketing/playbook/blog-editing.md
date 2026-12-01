@@ -73,7 +73,7 @@ Claims messages and what to do:
 - `not fetched by the engine` / `not fetched by the engine server`: run `fetch-source` for it; if the server cannot
   fetch it, find another primary source.
 
-The lint script is written during setup (PLAYBOOK.md section 1). Lint notes: "journey" and "navigate" are fine only in their literal travel sense ("the traveller's journey from
+The lint script is written during setup (PLAYBOOK.md section 1.4). Lint notes: "journey" and "navigate" are fine only in their literal travel sense ("the traveller's journey from
 Pune to Dubai" is acceptable; "the outsourcing journey" is not). Link URLs are ignored by the lint.
 
 Then verify by hand:
@@ -93,6 +93,7 @@ Then verify by hand:
 Repeat Steps 2 and 3 until `check-blog` passes and every rubric score is 4 or 5. If `check-blog` still fails after
 three rounds, read its messages carefully: they are the site's exact rules. Do not save a failing blog.
 
+<!-- protected -->
 ## Step 4: independent fact-check (a fresh sub-agent that did not write the post)
 
 The writer cannot check their own facts. First make the sheet the checker fills in:
@@ -140,3 +141,4 @@ changed.
 
 If the session has no Agent tool, the post cannot be saved: mark the topic failed with the reason "no independent
 fact-check available" (PLAYBOOK.md section F).
+<!-- /protected -->

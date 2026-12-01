@@ -21,7 +21,7 @@ export CHROMIUM_PATH=/opt/pw-browsers/chromium   # optional: any Playwright Chro
 | `ENGINE_URL` | defaults to `https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/engine` |
 | `DRY_RUN=1` | local JSON backend in `out/` (`out/db.json`, `out/storage/`): no network, no push |
 | `REPO_ROOT` | website checkout used by `check-blog`, `context` and `publish` (default: this repo) |
-| `GIT_PUSH=0` | `publish` commits but does not pull or push. In `DRY_RUN` nothing is pushed unless `GIT_PUSH=1` |
+| `GIT_PUSH=0` | `publish` refuses to run (a commit that is not pushed is not live; v5.1). In `DRY_RUN` nothing is pushed unless `GIT_PUSH=1`, and `publish` commits locally only |
 | `OUT_DIR`, `LOG_QUIET=1` | where the dry-run store and work files go, and how to silence stderr logs |
 | `RUN_ID` | the run id from `run start` (kept in `env.sh`); new and revised items record it in `body.generating` so `sweep` never fails another live run's items |
 | `SOURCES_DIR` | where `fetch-source` saves sources and the claims ledger looks for them (default `$WORK/sources`, else `out/work/sources`) |
@@ -33,7 +33,7 @@ Every command prints **one JSON value on stdout** and writes logs to stderr. Exi
 
 | command | what it does |
 |---|---|
-| `context` | settings, brand (colours, voice rules and samples, existing posts, categories, `nextOrder`), suggested publish dates, recent topics, pending jobs, revisions, `lessons` (active, highest confidence first, max 25) and `approved_proposals` (owner-approved playbook updates not yet applied) |
+| `context` | settings, brand (colours, voice rules and samples, existing posts, categories, `nextOrder`), suggested publish dates, recent topics, pending jobs, revisions, `lessons` (confirmed by the owner, highest confidence first, max 25; house rules at confidence 0.5+), `candidate_lessons` (the runs' suggestions, never rules) and `approved_proposals` (owner-approved playbook updates not yet applied) |
 | `fetch <url> --out <file>` | downloads a stock file immediately. Magnific links expire after about 5 min (video) or 15 min (photo). It rejects HTML or JSON error pages and adds the file extension |
 | `fetch library/<uuid>/<file> --out <file>` | downloads owner library media (photo, clip, voiceover) from the `marketing` bucket |
 | `run start --kind weekly` / `run finish --id X --status succeeded [--log file]` | run bookkeeping |
@@ -50,18 +50,18 @@ Every command prints **one JSON value on stdout** and writes logs to stderr. Exi
 | `make-video --parent B --spec video.json [--item I] [--voiceover vo.mp3 --voiceover-asset id]` | 1080x1920 H.264 reel and a JPEG poster. With `voiceover_script` and no voiceover, the item waits in `awaiting_voiceover` |
 | `make-video --item I --voiceover vo.mp3 [--voiceover-asset id]` | re-renders from the stored sources (no spec and no re-download needed). Scenes are re-timed to the recording in proportion to each scene's `vo_line` word count (lead 0.25 s, tail 0.45 s, minimum 1.5 s per scene, up to 90 s); the voiceover is loudness-normalised to -14 LUFS (true peak -1.5 dB) and replaces the silent track; clip audio is always muted. The item returns to `pending_review` |
 | `preview carousel\|graphic\|video --spec f --out dir [--publish-date YYYY-MM-DD]` / `preview cover --cover photo --out dir [--md draft.md]` | renders locally without uploading, for self-review. Prints `warnings` (dates without a year, dates before the publish date); video previews also write `safe-zone-sheet.jpg` (one frame per scene with the platform UI zones shaded) |
-| `save-social --blog B --format carousel\|video\|graphic --source-item C --caption caption.txt --first-comment comment.txt --reason "..." [--item P] [--draft]` | the blog's LinkedIn post (`social_posts`, LINKEDIN.md 2.5/5): checks the caption (link, domain, em dash, hashtags on the last line, hook in the first 200 characters, emoji, @mentions, the claims rule) and the first comment (one line, no link, the claims rule; the UTM link is shown in `first_comment_preview`), and that the source item is the blog's newest creative of that format. The reason is checked by the claims rule too, and the engine server repeats the claims rule. Saved as `pending_review`; only the owner approves |
+| `save-social --blog B --format carousel\|video\|graphic --source-item C --caption caption.txt --first-comment comment.txt --reason "..." [--item P] [--draft]` | the blog's LinkedIn post (`social_posts`, LINKEDIN.md 2.5/5): checks the caption (link, domain, em dash, hashtags on the last line, hook in the first 200 characters, emoji, @mentions, the claims rule) and the first comment (one line, no link, the claims rule; the UTM link is shown in `first_comment_preview`), and that the source item is the blog's newest creative of that format. The reason is checked by the claims rule too, and the engine server repeats the claims rule. Saved as `pending_review`; only the owner approves. A `video` post may be saved while the reel is `awaiting_voiceover`: it returns `needs_voiceover: true` and cannot be approved until the voiced reel exists (LINKEDIN.md 5.1); a reel with no voiceover that is not waiting for one is refused |
 | `social list [--blog B]` · `social get --id P` | read LinkedIn posts |
-| `sweep [--dry-run] [--run R] [--hours 2] [--items-only]` | marks stuck `generating` items failed (revisions go back to their previous status and content; never an item whose run, `body.generating.run_id` from `RUN_ID`, is still running), then runs the storage clean-up (`storage_sweep`) and reports the storage meter. `--dry-run` (or the old `--dry-list`) changes nothing and lists what would happen; `--items-only` skips the storage part. Output: `{failed, kept, storage: {files, mb, by_reason, paths, message}, usage: {used_mb, pct, level, message}}` |
-| `storage` | storage used in bucket `marketing` (measured from the stored objects), percent of the 1 GB free plan, `level` `ok`, `warn` (70% or more) or `alert` (85% or more), and a plain-English `message` |
-| `lesson add --rule "..." --evidence "..." --items I[,I] --scope S [--confidence C]` · `lesson retire --id L` | records a lesson (the revisions playbook records the owner's feedback as a candidate, confidence 0.3). A rule with the same words as an active lesson is merged into it: items joined, evidence appended, confidence +0.1 |
-| `retro --week YYYY-MM-DD [--out F]` | the week's evidence pack (written to `--out`, default `$WORK/retro-<week>.json`): owner edits (last `pending_review` body vs the approved body, line by line), feedback (from `regenerate` jobs), rejects, revision rounds, failures, `blog_metrics`, active lessons and candidates, the allowed playbook files and a `plan_template` |
-| `retro --week W --apply plan.json [--dry-run]` | saves the session's plan: lessons (insert, merge, retire) and at most 3 playbook proposals. All or nothing: a proposal must name an allowed file, copy `before` exactly as it appears once in the current file, link its lessons, and never touch protected rules (approval, publishing, tokens, secrets, passwords, RLS, budgets, credit caps, Magnific generation, security, fabrication, AI media). Proposals wait for the owner |
-| `apply-proposals [--check]` | applies the owner-approved proposals to `marketing/playbook/*.md` in `REPO_ROOT` (only where `before` still matches once); prints `files_changed` and per proposal `applied_now`, `already_in_file`, `conflict` or `refused` (exit 1 when any could not be applied). It never commits |
-| `apply-proposals --commit SHA` | after the run committed and pushed those files: verifies the commit is on `origin/main`, changes only `marketing/playbook/*.md` and contains each new text, then marks the proposals applied with that sha |
-| `scorecard --week YYYY-MM-DD [--credits N] [--dry-run]` | computes and upserts the week's `scorecards` row: first-pass approval rate, revision rounds, QA failures (from `content_history`), Magnific credits per blog (measured with `--credits`, else a labelled lower-bound estimate from the stock trail), storage MB and %, blogs published, Search Console clicks and impressions and LinkedIn engagement over 30 days (`blog_metrics`; null until connected). Every metric is `{value, unit, kind: measured|estimate, note}` |
+| `sweep [--dry-run] [--run R] [--hours 2] [--items-only]` | marks stuck `generating` items failed (revisions go back to their previous status and content; never an item whose run, `body.generating.run_id` from `RUN_ID`, is still running), then runs the storage clean-up (`storage_sweep`) and reports the storage meter. The server deletes only when the owner turned on "Automatic clean-up" (`settings.storage_sweep_live`); otherwise it answers `live: false, reason: "Automatic clean-up is off"` and only lists. `--dry-run` (or the old `--dry-list`) changes nothing and lists what would happen; `--items-only` skips the storage part. Output: `{failed, kept, storage: {live, reason?, files, mb, by_reason, paths, message}, usage: {used_mb, pct, level, message}}` |
+| `storage` | storage used in every bucket of the project (measured from the stored objects; the 1 GB quota is project-wide), percent of the 1 GB free plan, `level` `ok`, `warn` (70% or more) or `alert` (85% or more), and a plain-English `message` |
+| `lesson add --rule "..." --evidence "..." --items I[,I] --scope S [--confidence C]` · `lesson retire --id L` | records a lesson **candidate** (v5.1 D1: a run never writes a rule; confidence 0.3 for 1 item, 0.4 for 2, 0.45 for 3, at most 0.49; only the owner confirms). A rule with the same words as a candidate is merged into it (items joined, evidence appended); one that matches an owner-confirmed lesson is left alone. Rule and evidence must pass the protected-text check (no owner, approval, publishing, security, money or generation subjects; ASCII letters only). `retire` withdraws a candidate; a confirmed lesson is retired only by the owner |
+| `retro --week YYYY-MM-DD [--out F]` | the week's evidence pack (written to `--out`, default `$WORK/retro-<week>.json`): owner edits (last `pending_review` body vs the approved body, line by line), feedback (from `regenerate` jobs), rejects, revision rounds, failures, `blog_metrics`, confirmed lessons and candidates, the allowed playbook files and a `plan_template` |
+| `retro --week W --apply plan.json [--dry-run]` | saves the session's plan: lesson candidates (insert, merge, withdraw) and at most 3 playbook proposals. All or nothing: a proposal must name an allowed file, copy `before` exactly as it appears once in the current file and at least 3 lines away from any `<!-- protected -->` block, link its lessons, and never touch protected text (`config.js` `PROTECTED_PROPOSAL_RE`, after NFKC normalisation and with no non-ASCII letters). Proposals wait for the owner |
+| `apply-proposals [--check]` | first records approved proposals that are already on `main` (finds the exact commit and verifies it), then applies ONE owner-approved proposal to `marketing/playbook/*.md` in `REPO_ROOT` (only where `before` still matches once, outside the protected blocks); prints `applied_id`, `files_changed`, `recorded` and per proposal `applied_now`, `already_in_file`, `applied_uncommitted`, `waiting`, `conflict` or `refused` (exit 1 when any could not be applied). It never commits |
+| `apply-proposals --commit SHA [--id P]` | after the run committed and pushed that one file: verifies the commit is on `origin/main`, has one parent, changes only that proposal's file, and that the file after it is the file before it with exactly `before` replaced by `after` (v5.1 D3); then marks that proposal applied with the full sha. The server checks the commit on GitHub too |
+| `scorecard --week YYYY-MM-DD [--credits N] [--dry-run]` | computes and upserts the week's `scorecards` row: first-pass approval rate, revision rounds, QA failures (from `content_history`), Magnific credits per blog (the measured balance change with `--credits`, else null `not measured`; no list-price guess), storage MB and %, blogs published, Search Console clicks and impressions and LinkedIn engagement over 30 days (`blog_metrics`). Every metric is `{value, unit, kind, note}` with kind `measured`, `estimate`, or, for a missing (null) number, `not connected` / `not measured` (never `measured`) |
 | `topic --id T --status ready` · `job claim [--kinds regenerate]` · `job finish --id J --status done` · `item --id I` | bookkeeping |
-| `publish [--dry-list]` | publishes the approved blogs that are due or have a `publish_now` job |
+| `publish [--dry-list]` | publishes the approved blogs that are due (`scheduled_for` <= now) or have a `publish_now` job. Needs a publisher token, `REPO_ROOT` on `main` and pushing on (refuses `GIT_PUSH=0` outside `DRY_RUN`). Idempotent: an item no longer `approved` is skipped, a post already on `main` is only marked published |
 
 `--item` revises an item: it first moves it to `generating` (the server refuses once a person approved it, and the
 dashboard hides Approve meanwhile), bumps `version`, uploads under `items/<id>/v<version>/`, inserts the new asset
@@ -137,20 +137,28 @@ may only state facts the blog's verified claims state (`derivedTextErrors`), and
 
 ### Storage lifecycle and learning loop (v5)
 
-`storage_sweep` (engine function; also run daily by pg_cron) deletes only what a rule allows now: versions older
-than the current and previous one (never a path an `assets` row uses), `items/<id>/src/` once the item is approved,
-published or rejected (never a path an `assets` row uses), everything of an item that failed over 7 days ago, and the
-stored files of a published blog (the website keeps its own cover). It never touches `sources/`, `code/` or `library/`, and logs every deletion with
-its bytes in `storage_purges`. The weekly run reports the meter and warns at 70% and alerts at 85% of the 1 GB plan.
+`storage_sweep` (engine function; also run daily by pg_cron) is a dry run unless the owner turned on "Automatic
+clean-up" (`settings.storage_sweep_live`, v5.1 D4; the server enforces it for every caller). When on, it deletes
+only what a rule allows now: versions older than the current and previous one, `items/<id>/src/` once the item is
+approved, published or rejected (neither ever a path an `assets` row uses), the files of an item that failed over 7
+days ago and never reached review, and a published blog's cover copies only (the website keeps its own cover). Every
+rule skips paths a blog body or a LinkedIn post mentions, `sources/` folders, and reels waiting for the owner's voice.
+It never touches `sources/`, `code/` or `library/`, and logs every deletion with its bytes in `storage_purges`. The weekly run reports the meter and warns at 70% and alerts at 85% of the 1 GB plan.
 
-The learning loop: `context.lessons` are applied at the start of each run; the revisions playbook records the
-owner's feedback as lesson candidates (`lesson add`); the weekly run ends with `sweep`, `scorecard` and `retro`;
-the owner approves or rejects playbook proposals in the dashboard; the next weekly run applies the approved ones
-(`apply-proposals`, a playbook-only commit on `main`) and marks them applied.
+The learning loop: `context.lessons` (owner-confirmed) are applied at the start of each run and
+`context.candidate_lessons` are hints only; the revisions playbook records the owner's feedback as lesson candidates
+(`lesson add`); the weekly run ends with `sweep`, `scorecard` and `retro`; the owner confirms lessons and approves or
+rejects playbook proposals in the dashboard; the next weekly run applies the approved ones (`apply-proposals`, one
+verified single-file commit per proposal on `main`) and marks them applied.
 
 In `DRY_RUN` the local store mirrors all of it: `content_history` rows are written on every insert and status
 change, the four sweep rules run over `out/storage/`, and two test-only actions stand in for the dashboard and the
 metrics function: `decideProposal(id, 'approved')` and `seedBlogMetric({...})` (both refuse outside `DRY_RUN`).
+v5.1 adds DRY_RUN-only `decide_lesson` (the owner's Confirm / Dismiss), `decide_social_post` (the owner's Approve,
+with the "Record your voice first" trigger rule) and `dry_set_settings` (the Settings save, e.g.
+`{storage_sweep_live: true}`), all through `store.engineCall(...)`. `mark_proposal_applied` in the mirror verifies
+the commit with git in `REPO_ROOT`; `insert_proposal` reads the playbook file from `REPO_ROOT` (the server reads
+GitHub `main`).
 
 ## Publishing
 
@@ -178,6 +186,7 @@ keep it `approved` with an `error` note, and the next run tries again. Render de
 export DRY_RUN=1 OUT_DIR=/tmp/dhiti-out CHROMIUM_PATH=/opt/pw-browsers/chromium
 node src/cli.js check-blog draft.md
 node src/cli.js preview carousel --spec carousel.json --out /tmp/preview
+node --test test/*.test.mjs   # v5.1 guards: protected text, fences, commit checks, sweep switch, lessons, scorecard labels
 # publish against a throwaway checkout, never the real one:
 git worktree add --detach /tmp/wt && REPO_ROOT=/tmp/wt GIT_PUSH=0 node src/cli.js publish
 git worktree remove --force /tmp/wt

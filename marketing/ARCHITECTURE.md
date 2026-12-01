@@ -213,7 +213,14 @@ Every command prints a single JSON object to stdout (logs to stderr) and exits n
 5. Cover images, carousel and graphic photos, and reel footage must be top-tier: authentic, high resolution,
    editorial, on-topic; never cheesy, never AI-generated (`ai_generated: "excluded"`).
 
-## v3.1 Security addendum (owner: "only I can access this portal"; login = email code only, NO authenticator app) — binding
+## v3.1 Security addendum (owner: "only I can access this portal"; NO authenticator app) — binding
+
+**Updated after go-live (owner decision, recorded in v5.1):** the owner signs in with a **password or an email
+code**. `strip_password` now runs on INSERT only (nobody can plant a password at sign-up; the signed-in owner can set
+or change it in Settings → Password). **"Extra safety"** (Settings, off by default; stored as
+`settings.data.require_email_code`) makes the database accept only sessions that signed in with an email code
+(`public.session_ok()`, checked by `is_team()`); turning it on signs out every device. Lines below that say "email
+code only" or "no passwords" are superseded by this paragraph.
 
 Applied in migrations `owner_only_security` + `email_code_only_login(_fix)`:
 - `gate_signup` trigger on `auth.users`: any sign-up whose email is not in `allowed_users` is rejected inside the database (tested: stranger insert blocked). Email changes to a non-allowlisted address are rejected too (`gate_email_change`).
@@ -221,7 +228,9 @@ Applied in migrations `owner_only_security` + `email_code_only_login(_fix)`:
 - `is_allowlisted()` (authenticated only) for the dashboard's post-login check.
 - No two-factor / TOTP anywhere. Do not build an authenticator screen.
 
-Dashboard login flow (must implement exactly):
+Dashboard login flow (must implement exactly; password sign-in added after go-live, see above):
+0. Email + password → `signInWithPassword` (refused by the database while Extra safety is on). Leave the password
+   empty to get an email code instead (steps 1 and 2).
 1. Email → `signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: window.location.origin } })` sending a 6-digit code (the same email's link also signs in: implicit flow, `detectSessionInUrl`, URL cleaned after). Show the same neutral message for any email ("If this email has access, a code is on its way") — never reveal whether an email is allowed. Resend button with a 60 s cooldown.
 2. 6-box code input (paste-aware, auto-submit) → `verifyOtp({ email, token, type: 'email' })`.
 3. `rpc('is_allowlisted')` false → sign out, neutral error.
@@ -236,9 +245,10 @@ OTP expiry to 600 s and tighten the OTP send/verify rate limits (README "Owner s
 
 ### v3.1.1 hardening (migrations `no_passwords_strip_encrypted_password`, `jobs_insert_policy_strict`, `library_uploads_type_and_path_checks`, `least_privilege_table_grants`)
 
-- **No passwords, enforced in the database.** Trigger `strip_password` (BEFORE INSERT OR UPDATE OF encrypted_password on
-  `auth.users`) sets `encrypted_password = ''`, so `/auth/v1/signup` with a password and the password grant can never
-  produce a usable login. This closes the pre-account takeover where someone plants a password on the allowlisted
+- **No planted passwords, enforced in the database.** (Originally "no passwords": since go-live `strip_password` runs
+  on INSERT only, so the owner can set a password after signing in; see the v3.1 update above.) Trigger
+  `strip_password` (BEFORE INSERT on `auth.users`) sets `encrypted_password = ''`, so `/auth/v1/signup` with a
+  password can never produce a usable login. This closes the pre-account takeover where someone plants a password on the allowlisted
   address before the owner's first code sign-in. Tested in a rolled-back transaction: insert with a bcrypt hash →
   stored ''; later UPDATE of the hash → ''; confirmed owner row still passes `is_team()`; strangers still blocked.
 - **Jobs** (`jobs.team_insert`): only `run_weekly {source:'dashboard'}`, `regenerate {content_item_id, feedback<=4000}`
@@ -431,3 +441,65 @@ Warnings: storage_usage pct >= 70 warn, >= 85 alert (dashboard Overview + weekly
 - Dashboard: Overview shows storage meter + scorecard trend; "Lessons" list; "Playbook updates" with before/after diff and
   Approve / Reject (plain English); "Remove media" on posted creatives and published blogs (Download first, then confirm
   dialog with file names + MB; afterwards "Media removed — posted on <date>").
+
+## v5.1 addendum (lead decisions D1 to D10, 2026-12-01; engine API 2.8.0) — binding, supersedes v5 where they differ
+
+Owner rules unchanged: nothing public without the owner's Approve; never fabricate (every number `measured` or
+`estimate`, or empty and labelled); no paid services or new costs; no secrets, fonts, lead or client data in the repo.
+
+- **D1 Lessons.** A lesson written by an engine session is always status `candidate` (new status) with confidence
+  clamped to at most 0.49. Only the owner (dashboard, RLS: status only) confirms a lesson (`active`) or dismisses it
+  (`retired`). `rule` and `evidence` pass the protected-text check (DB CHECK + server + CLI). `context` returns
+  `lessons` (status `active`; a house rule only when confidence >= 0.5) and `candidate_lessons` separately
+  (suggestions only, never rules). A session may update or withdraw only candidates. PLAYBOOK 1.7 matches.
+- **D2 Protected text** (proposals `before`/`after`, lessons `rule`/`evidence`). Normalise: NFKC, strip Unicode format
+  characters (`\p{Cf}`), lowercase; refuse any non-ASCII letter (`\p{L}` outside ASCII; symbols such as ₹ and dashes
+  are fine). Protected patterns, identical in the SQL function `playbook_text_protected` (with `\y` for `\b`),
+  `PROTECTED_TEXT` in `functions/engine/index.ts` and `PROTECTED_PROPOSAL_RE` in `engine/src/config.js`:
+  `approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|remove media|sweep|linkedin.?(post|publish)`.
+  Location guard: owner rules in the 9 allowed playbook files are fenced with `<!-- protected -->` ...
+  `<!-- /protected -->`. `insert_proposal` fetches the current file from
+  `https://raw.githubusercontent.com/dhitiservices/DhitiServices/main/marketing/<file>` and refuses when `before` is
+  not found exactly once, overlaps a fence (or contains a fence marker) or is within 3 lines of one; a failed fetch
+  refuses (fail closed). `apply-proposals` and `retro --apply` run the same check on the local file.
+- **D3 Applied means verified.** `mark_proposal_applied` fetches
+  `https://api.github.com/repos/dhitiservices/DhitiServices/commits/<sha>` and requires that the commit changes exactly
+  one file (the proposal's, under `marketing/`) and that its patch removes `before` and adds `after` and nothing
+  else of substance (one hunk). The CLI (`publish/playbook.js verifyProposalCommit`) checks the same locally and
+  stricter: one parent, only that file, and the file after the commit equals the file before it with `before`
+  replaced by `after`, on `origin/main`. So every approved update gets its own commit (PLAYBOOK 1.7).
+- **D4 Storage sweep: one switch.** Every `storage_sweep` call (cron or session) is a dry run unless
+  `settings.data.storage_sweep_live = true`, enforced on the server; a forced dry run answers
+  `{live: false, reason: "Automatic clean-up is off", dry_run: true, ...}`. The owner turns it on in dashboard Settings
+  ("Automatic clean-up", off by default, plain explanation and a confirm). Hardened rules: `published_cover_copy`
+  deletes only the cover copies (the item's `blog_cover` asset paths and `items/<id>/v<n>/cover.*`), never the whole
+  folder, and sets nothing else; every rule skips any path mentioned by any blog body, any social_post, the library,
+  any asset row of an unfinished item (the version and src rules: any asset row), anything in a `sources/` folder,
+  and items in `awaiting_voiceover` or `generating`; `failed_7d` only for items failed >= 7 days that never reached
+  pending_review, approved or published and whose files no other row uses. The DRY_RUN mirror in
+  `engine/src/store.js` follows the same rules; `storage_usage` counts all buckets (the 1 GB quota is project-wide).
+  PLAYBOOK runs plain `sweep`; the server decides live or dry.
+- **D5** `owner_remove_media` refuses while any social_post that uses the item is not final (anything but
+  `published`, `failed` or `cancelled`; the social_posts enum has no rejected status), and for blogs that are not live yet.
+- **D6 Column grants.** `authenticated` has no blanket UPDATE on `content_items`; only the columns the dashboard
+  writes (status and feedback-type columns). `media_removed_at`, `body`, `claims` and stamps are not owner-writable
+  directly. Same review for `social_posts`, `lessons` (status only), `playbook_proposals` (status only) and
+  `settings` (data, but the server ignores changes to protected keys).
+- **D7 LinkedIn video before voiceover.** `save-social` may save a `video` post while the reel is
+  `awaiting_voiceover`; the post stores `needs_voiceover = true`. A DB trigger refuses `approved`/`publishing` for such
+  a post while its reel has no owner voiceover; the dashboard shows "Record your voice first" and disables Approve
+  (the owner can switch the format). LINKEDIN.md 5.1.
+- **D8 Metrics.** `list_blog_metrics {source?, window_days? (7|30|90), content_item_id?}` on the live engine
+  (matches the CLI wrapper and the mirror). Edge function `metrics` (contract v5 D) is built dormant: it returns
+  `{connected: false}` unless Vault secret `gsc_service_account` exists; then it reads `sc-domain:dhitiservices.com`
+  from the Search Console API with a service-account JWT and writes `blog_metrics` 7/30/90-day rows (measured).
+  Deployed with verify_jwt true, no cron yet.
+- **D9 Scorecard labels.** A metric is `{value, unit, kind, note}` with kind `measured` | `estimate` | `not connected`
+  | `not measured`; a missing number is null and never `measured` (Search Console / LinkedIn: `not connected`;
+  anything else: `not measured`). `magnific_credits_per_blog` is the measured Magnific balance change when supplied
+  (`--credits`), else null `not measured`; no list-price figure (the measured balance stayed 95,487 before and after
+  the 9 stock clip downloads of the week of 30 Nov 2026, so stock downloads are not shown as a cost).
+- **D10 Daily run.** PLAYBOOK section 6 step 0 publishes every approved blog whose time is due (`scheduled_for` <=
+  now), not only ones over 2 h late, with a 1-hour publisher token and a worktree of `origin/main`. Publishing is
+  idempotent (a blog no longer `approved` is skipped; a post already on `main` with the same content is only marked
+  published), and `cli.js publish` refuses to run with `GIT_PUSH=0` (a local commit is not live).

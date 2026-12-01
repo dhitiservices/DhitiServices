@@ -65,7 +65,9 @@ Plan your queries before you start; adapt as you learn. Example queries are star
   with no data, and anything behind a hard paywall you cannot read.
 - **Verify with WebFetch** every page whose claim you will put in the brief. Confirm the number, the date and the
   context. If the page does not say it, drop the claim.
+<!-- protected -->
 - **Copy URLs exactly** as fetched (after redirects). Never construct, shorten or guess a URL. https only.
+<!-- /protected -->
 
 ## 4. brief.json shape (exactly)
 

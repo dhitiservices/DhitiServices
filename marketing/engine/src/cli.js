@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import matter from 'gray-matter';
-import { config, requireEnv, BLOG_CATEGORIES, STORAGE_LIMIT_BYTES, storageLevel, proposalFile, protectedWords, PROPOSAL_FILES, LESSON_SCOPES, MAX_PROPOSALS_PER_RETRO } from './config.js';
+import { config, requireEnv, BLOG_CATEGORIES, STORAGE_LIMIT_BYTES, storageLevel, proposalFile, protectedWords, proposalLocationProblem, PROPOSAL_FILES, LESSON_SCOPES, MAX_PROPOSALS_PER_RETRO, CANDIDATE_MAX_CONFIDENCE, HOUSE_RULE_CONFIDENCE } from './config.js';
 import { log } from './log.js';
 import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage, weekStart, lineDiff, countOccurrences } from './util.js';
 import * as store from './store.js';
@@ -42,15 +42,18 @@ const HELP = `Dhiti marketing engine
             --first-comment <comment.txt> --reason "<one line the owner sees>" [--item <socialPostId>] [--draft]
   social list [--blog <id>] | social get --id <id>
   sweep [--dry-run] [--run <runId>] [--hours 2] [--items-only]   stuck 'generating' items cleaned up (never a live run's),
-            then the storage clean-up rules and the storage meter (>= 70% warn, >= 85% alert)
+            then the storage clean-up rules (the server deletes only when the owner turned on "Automatic clean-up";
+            otherwise it only lists) and the storage meter (>= 70% warn, >= 85% alert)
   storage                                   storage used (measured), warning level and a plain-English line
   lesson add --rule "<rule>" --evidence "<why>" --items <id[,id]> --scope writing|seo|video|planning|stock|linkedin|general [--confidence 0.3]
-  lesson retire --id <lessonId>             record (or retire) one lesson; the owner's feedback becomes a lesson candidate
+  lesson retire --id <lessonId>             record a lesson candidate (or withdraw one); only the owner confirms lessons
   retro --week YYYY-MM-DD [--out <file>]    the week's evidence: owner edits, feedback, rejects, revision rounds, metrics, lessons
   retro --week YYYY-MM-DD --apply <plan.json> [--dry-run]   save lessons and at most 3 playbook proposals (owner approves)
-  apply-proposals [--check]                 apply owner-approved playbook updates to marketing/playbook/*.md here
-  apply-proposals --commit <sha>            after committing and pushing those files: verify and mark them applied
-  scorecard --week YYYY-MM-DD [--credits <n>] [--dry-run]   the week's numbers (measured from tables, else labelled estimate)
+  apply-proposals [--check]                 apply ONE owner-approved playbook update to marketing/playbook/*.md here
+                                            (already-committed ones are verified and recorded)
+  apply-proposals --commit <sha> [--id <proposalId>]   after committing and pushing that one file: verify and mark it applied
+  scorecard --week YYYY-MM-DD [--credits <n>] [--dry-run]   the week's numbers: measured, estimate, or null labelled
+            "not connected" / "not measured" (--credits = the measured Magnific balance change)
   make-carousel --parent <blogId> --spec <carousel.json> [--item <id>]
   make-graphic  --parent <blogId> --spec <graphic.json>  [--item <id>]
   make-video    --parent <blogId> --spec <video.json>    [--item <id>] [--voiceover <file>] [--voiceover-asset <id>]
@@ -62,7 +65,8 @@ const HELP = `Dhiti marketing engine
   job claim [--kinds regenerate,run_weekly] [--limit 5]
   job finish --id <id> --status done|failed|queued [--error <msg>]
   item --id <id>                            item + assets
-  publish [--dry-list]                      publish approved blogs that are due (or have a publish_now job)
+  publish [--dry-list]                      publish approved blogs that are due (or have a publish_now job); needs a
+            publisher token, REPO_ROOT on main and pushing on (GIT_PUSH not 0)
 `;
 
 // =====================================================================================================================
@@ -409,7 +413,9 @@ async function cmdContext() {
     pending_jobs: ctx.pending_jobs ?? [],
     revisions: ctx.revisions ?? [],
     // v5: apply these lessons in this run (highest confidence first); approved playbook updates waiting to be applied
+    // v5.1 D1: `lessons` are owner-confirmed (house rules at confidence 0.5+); candidates are suggestions only
     lessons: ctx.lessons ?? [],
+    candidate_lessons: ctx.candidate_lessons ?? [],
     approved_proposals: ctx.approved_proposals ?? [],
     backend: store.backendName?.() ?? (config.isDryRun ? 'dry-run' : 'edge'),
   };
@@ -1341,7 +1347,12 @@ async function cmdSaveSocial({ opts }) {
   if (['rejected', 'failed'].includes(src.status)) problems.push(`--source-item is ${src.status}; make the ${format} again first`);
   const kids = (await store.listItems({ parent_id: blogId, type: format })).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   if (kids[0] && kids[0].id !== sourceId) problems.push(`--source-item is not the newest ${format} of this blog (${kids[0].id}); the post always uses the newest one`);
-  if (format === 'video' && !src.body?.voiceover?.library_asset_id && !src.body?.voiceover?.duration) problems.push('recommend video only when the reel has the owner\'s voiceover (LINKEDIN.md 5.1); recommend the carousel or a graphic now');
+  // LINKEDIN.md 5.1 (v5.1 D7): a video post may be drafted while its reel waits for the owner's voice; it is marked
+  // needs_voiceover and cannot be approved until the reel carries the recording ("Record your voice first").
+  const hasVoice = src.status !== 'awaiting_voiceover' && Boolean(src.body?.voiceover?.library_asset_id || src.body?.voiceover?.duration);
+  const needsVoiceover = format === 'video' && !hasVoice;
+  if (needsVoiceover && src.status !== 'awaiting_voiceover') problems.push('this reel has no voiceover and is not waiting for one (LINKEDIN.md 5.1); recommend the carousel or a graphic, or make the reel again');
+  if (needsVoiceover && src.status === 'awaiting_voiceover') warnings.push('needs_voiceover: the reel waits for the owner\'s voice; the owner cannot approve this post until the voiced reel is re-rendered (or switches the format)');
   if (!['approved', 'published'].includes(src.status)) warnings.push(`the ${format} is ${src.status}: the owner must approve it before this post can be approved`);
   if (problems.length) {
     const err = new UsageError(`LinkedIn post not saved: ${problems.join(' | ')}`);
@@ -1375,6 +1386,7 @@ async function cmdSaveSocial({ opts }) {
     recommended_format: saved.recommended_format,
     recommendation_reason: saved.recommendation_reason,
     source_item_id: saved.source_item_id,
+    needs_voiceover: saved.needs_voiceover ?? needsVoiceover,
     caption_chars: caption.length,
     hook: caption.slice(0, 200),
     commentary_chars: commentary.length,
@@ -1494,9 +1506,14 @@ function sweepSummary(r) {
     byReason[reason] = typeof v === 'object' && v ? { files: v.files ?? v.count ?? null, mb: toMb(v.bytes) } : { files: null, mb: toMb(v) };
   }
   const bytes = Number(r?.bytes ?? deleted.reduce((n, d) => n + (Number(d.bytes) || 0), 0));
+  // v5.1 D4: the server decides. Unless the owner turned on "Automatic clean-up" every sweep only lists.
+  const forcedDry = r?.live === false;
+  const off = forcedDry ? `${r?.reason || 'Automatic clean-up is off'}: nothing was deleted. ` : '';
   return {
     ok: !(r?.errors?.length),
     dry_run: Boolean(r?.dry_run),
+    live: r?.live ?? null,
+    ...(forcedDry ? { reason: r?.reason || 'Automatic clean-up is off' } : {}),
     files: deleted.length,
     mb: toMb(bytes),
     bytes,
@@ -1505,9 +1522,9 @@ function sweepSummary(r) {
     ...(deleted.length > 50 ? { more: deleted.length - 50 } : {}),
     ...(r?.errors?.length ? { errors: r.errors } : {}),
     ...(r?.orphan_item_folders?.length ? { orphan_item_folders: r.orphan_item_folders.length } : {}),
-    message: deleted.length
+    message: off + (deleted.length
       ? `${r?.dry_run ? 'Would free' : 'Freed'} ${toMb(bytes)} MB (${deleted.length} old file${deleted.length === 1 ? '' : 's'}).`
-      : 'Nothing to clean up.',
+      : 'Nothing to clean up.'),
   };
 }
 
@@ -1552,9 +1569,12 @@ async function cmdStorage() {
 // ---------------------------------------------------------------------------------------------
 
 const normRule = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-/** Default confidence from how many items show the pattern: 1 item 0.3, 2 items 0.5, 3 items 0.65, 4+ 0.8. */
-const confidenceFor = (n) => (n >= 4 ? 0.8 : n === 3 ? 0.65 : n === 2 ? 0.5 : 0.3);
-const clamp01 = (x) => Math.min(1, Math.max(0, Math.round(Number(x) * 100) / 100));
+/**
+ * Confidence of a lesson candidate from how many items show the pattern (v5.1 D1: a session never reaches the
+ * house-rule level of 0.5; only the owner confirms a lesson): 1 item 0.3, 2 items 0.4, 3 items 0.45, 4+ 0.49.
+ */
+const confidenceFor = (n) => (n >= 4 ? CANDIDATE_MAX_CONFIDENCE : n === 3 ? 0.45 : n === 2 ? 0.4 : 0.3);
+const clampCandidate = (x) => Math.min(CANDIDATE_MAX_CONFIDENCE, Math.max(0, Math.round(Number(x) * 100) / 100));
 
 /** A week argument: any date in the week; returns its Monday (IST weeks start on Monday). */
 function weekArg(opts) {
@@ -1574,52 +1594,62 @@ function cleanLesson(l, label) {
   const evidence = String(l.evidence ?? '').trim();
   if (!evidence) throw new UsageError(`${label}: evidence is required (what the owner said or changed, with item ids)`);
   if (evidence.length > 4000) throw new UsageError(`${label}: evidence is longer than 4000 characters`);
+  const hits = [...new Set([...protectedWords(rule), ...protectedWords(evidence)])];
+  if (hits.length) throw new UsageError(`${label}: protected rule (${hits.join(', ')}): lessons never touch the owner's rules (approval, publishing, security, budgets, generation, ...)`);
   const ids = [...new Set([].concat(l.source_item_ids ?? []).map((x) => String(x).toLowerCase()))];
   if (!ids.length || ids.some((x) => !isUuid(x))) throw new UsageError(`${label}: source_item_ids needs the uuid of every item the lesson comes from`);
   const scope = l.scope ?? 'general';
   if (!LESSON_SCOPES.includes(scope)) throw new UsageError(`${label}: scope must be one of ${LESSON_SCOPES.join(', ')}`);
-  if (l.confidence !== undefined && !(Number(l.confidence) >= 0 && Number(l.confidence) <= 1)) throw new UsageError(`${label}: confidence must be from 0 to 1`);
-  if (l.status !== undefined && !['active', 'retired'].includes(l.status)) throw new UsageError(`${label}: status must be active or retired`);
-  return { ...(l.id ? { id: l.id.toLowerCase() } : {}), rule, evidence, source_item_ids: ids, scope, confidence: l.confidence === undefined ? undefined : clamp01(l.confidence), status: l.status ?? 'active' };
+  if (l.confidence != null && !(Number(l.confidence) >= 0 && Number(l.confidence) <= 1)) throw new UsageError(`${label}: confidence must be from 0 to 1`);
+  if (l.status !== undefined && !['candidate', 'active', 'retired'].includes(l.status)) throw new UsageError(`${label}: status must be candidate or retired`);
+  if (l.status === 'active') throw new UsageError(`${label}: only the owner confirms a lesson (status active); a run saves candidates`);
+  return { ...(l.id ? { id: l.id.toLowerCase() } : {}), rule, evidence, source_item_ids: ids, scope, confidence: l.confidence == null ? undefined : clampCandidate(l.confidence), status: 'candidate' };
 }
 
 /**
- * Writes one lesson: a retire, an update by id, or an insert. A rule that matches an existing active lesson (same
- * words) is merged into it instead: source items joined, evidence appended, confidence up by 0.1 (at most 0.95).
+ * Writes one lesson candidate (v5.1 D1): a withdraw ('retired'), an update by id, or an insert. A rule that matches an
+ * existing candidate (same words) is merged into it: source items joined, evidence appended, confidence raised (at
+ * most 0.49). A rule that matches an owner-confirmed lesson is left alone (it is already a house rule).
  */
 async function writeLesson(l, existing, runId) {
   if (l.status === 'retired' && l.id && l.rule === undefined) {
+    const cur = existing.find((x) => x.id === l.id);
+    if (cur && cur.status !== 'candidate') throw new UsageError(`lesson ${l.id} was confirmed by the owner; only the owner retires it (log an owner action with the evidence)`);
     const row = await store.updateLesson(l.id, { status: 'retired' });
     return { id: row.id, action: 'retired', rule: row.rule };
   }
-  const same = l.id ? existing.find((x) => x.id === l.id) : existing.find((x) => normRule(x.rule) === normRule(l.rule));
+  const confirmed = existing.find((x) => x.status === 'active' && (l.id ? x.id === l.id : normRule(x.rule) === normRule(l.rule)));
+  if (confirmed) return { id: confirmed.id, action: 'already_confirmed', rule: confirmed.rule, note: 'the owner already confirmed this lesson; nothing changed' };
+  const same = existing.find((x) => x.status === 'candidate' && (l.id ? x.id === l.id : normRule(x.rule) === normRule(l.rule)));
   if (same) {
     const ids = [...new Set([...(same.source_item_ids ?? []), ...l.source_item_ids])];
-    const conf = l.confidence ?? Math.min(0.95, Math.max(Number(same.confidence) || 0, confidenceFor(ids.length)) + 0.1);
+    const conf = l.confidence ?? Math.max(Number(same.confidence) || 0, confidenceFor(ids.length));
     const evidence = same.evidence && !same.evidence.includes(l.evidence) ? `${same.evidence}\n${l.evidence}`.slice(-4000) : l.evidence;
-    const row = await store.updateLesson(same.id, { rule: l.rule, evidence, source_item_ids: ids.slice(0, 50), scope: l.scope, confidence: clamp01(conf), status: l.status });
+    const row = await store.updateLesson(same.id, { rule: l.rule, evidence, source_item_ids: ids.slice(0, 50), scope: l.scope, confidence: clampCandidate(conf), status: 'candidate' });
     Object.assign(same, row);
-    return { id: row.id, action: 'updated', rule: row.rule, confidence: row.confidence, scope: row.scope };
+    return { id: row.id, action: 'updated', status: row.status, rule: row.rule, confidence: row.confidence, scope: row.scope };
   }
-  if (l.id) throw new UsageError(`lesson ${l.id} is not an active lesson (context lists the active ones)`);
-  const row = await store.insertLesson({ rule: l.rule, evidence: l.evidence, source_item_ids: l.source_item_ids, scope: l.scope, confidence: l.confidence ?? confidenceFor(l.source_item_ids.length), status: l.status, ...(runId ? { run_id: runId } : {}) });
+  if (l.id) throw new UsageError(`lesson ${l.id} is not a lesson candidate (context lists them under candidate_lessons)`);
+  const row = await store.insertLesson({ rule: l.rule, evidence: l.evidence, source_item_ids: l.source_item_ids, scope: l.scope, confidence: clampCandidate(l.confidence ?? confidenceFor(l.source_item_ids.length)), status: 'candidate', ...(runId ? { run_id: runId } : {}) });
   existing.push(row);
-  return { id: row.id, action: 'inserted', rule: row.rule, confidence: row.confidence, scope: row.scope };
+  return { id: row.id, action: 'inserted', status: row.status, rule: row.rule, confidence: row.confidence, scope: row.scope };
 }
 
 const runIdEnv = () => (isUuid(process.env.RUN_ID) ? process.env.RUN_ID.toLowerCase() : undefined);
 
-/** lesson add | lesson retire: the revisions playbook records the owner's feedback as a lesson candidate. */
-/** Active lessons (list_lessons, up to 200), else the 25 that context carries. */
+/** Owner-confirmed (active) lessons and candidates (list_lessons, up to 200 each), else what context carries. */
 async function activeLessons() {
   try {
-    return await store.listLessons({ status: 'active', limit: 200 });
+    // no status filter (works on every server version); retired lessons are dropped here
+    return (await store.listLessons({ limit: 200 })).filter((l) => ['active', 'candidate'].includes(l.status));
   } catch (err) {
     if (!store.isUnknownAction(err)) throw err;
-    return [...((await store.context({ weeks: 1 })).lessons ?? [])];
+    const ctx = await store.context({ weeks: 1 });
+    return [...(ctx.lessons ?? []), ...(ctx.candidate_lessons ?? [])];
   }
 }
 
+/** lesson add | lesson retire: the revisions playbook records the owner's feedback as a lesson candidate. */
 async function cmdLesson({ pos, opts }) {
   ensureAuth();
   const sub = pos[0];
@@ -1774,17 +1804,18 @@ async function retroEvidence(ws) {
     revision_rounds: decided.filter((d) => d.rounds > 0).map((d) => ({ item_id: d.item_id, type: d.type, title: d.title, rounds: d.rounds, outcome: d.status })),
     failures: review.failures.map((f) => ({ ...meta(f.item_id), at: f.at, error: items.get(f.item_id)?.error ?? null })),
     metrics: { ...metrics, rows: metrics.rows.map((r) => ({ ...r, title: items.get(r.content_item_id)?.title ?? null })) },
+    // v5.1 D1: active = confirmed by the owner (house rules at confidence 0.5+); candidates = the runs' suggestions
     lessons: {
-      active: lessons.filter((l) => Number(l.confidence) >= 0.5),
-      candidates: lessons.filter((l) => Number(l.confidence) < 0.5),
+      active: lessons.filter((l) => l.status === 'active'),
+      candidates: lessons.filter((l) => l.status === 'candidate'),
     },
     playbook_files: files,
     rules: {
-      lessons: 'One general rule per lesson, with evidence (the owner\'s words or edit) and the uuid of every item it comes from. Never invent a pattern the evidence does not show.',
-      proposals: `At most ${MAX_PROPOSALS_PER_RETRO}. Only these files: ${PROPOSAL_FILES.join(', ')}. "before" is copied exactly from the current file and appears there once. Never text about approval, publishing, tokens, secrets, passwords, RLS, budgets, credit caps, Magnific generation, security, fabrication or AI media (protected rules).`,
+      lessons: 'One general rule per lesson, with evidence (the owner\'s words or edit) and the uuid of every item it comes from. Never invent a pattern the evidence does not show. Every lesson a run saves is a candidate (confidence at most 0.49); only the owner confirms it. Never about the protected subjects below.',
+      proposals: `At most ${MAX_PROPOSALS_PER_RETRO}. Only these files: ${PROPOSAL_FILES.join(', ')}. "before" is copied exactly from the current file, appears there once, and is at least 3 lines away from any <!-- protected --> block. Never text about approval, publishing, the owner or review, security, tokens, keys, secrets, passwords, credentials, RLS, auth, budgets, credits, costs, paid or premium items, generation, TTS, upscaling, AI media, fabrication, deleting or sweeping media, or LinkedIn posting (protected rules). Plain ASCII letters only.`,
     },
     plan_template: {
-      lessons: [{ rule: '', evidence: '', source_item_ids: [], scope: 'writing', confidence: null }],
+      lessons: [{ rule: '', evidence: '', source_item_ids: [], scope: 'writing' }],
       proposals: [{ file: 'playbook/voice.md', section: '', before: '', after: '', rationale: '', lesson_refs: [0] }],
     },
   };
@@ -1821,11 +1852,15 @@ async function checkRetroPlan(plan, existing) {
     const n = text == null ? -1 : countOccurrences(text, before);
     if (n === -1) problems.push(`${label}: ${file} is not in this checkout (${config.repoRoot})`);
     else if (n !== 1 && before) problems.push(`${label}: before must match the current ${file} exactly once (found ${n} times)`);
-    else if (before) texts.set(file, text.replace(before, () => after)); // later proposals see this one applied
+    else if (before) {
+      const where = proposalLocationProblem(text, before);
+      if (where) problems.push(`${label}: ${where}`);
+      else texts.set(file, text.replace(before, () => after)); // later proposals see this one applied
+    }
     const refs = [].concat(p.lesson_refs ?? []);
     if (refs.some((r) => !Number.isInteger(r) || r < 0 || r >= lessons.length)) problems.push(`${label}: lesson_refs must be indexes into lessons (0 to ${lessons.length - 1})`);
     const ids = [].concat(p.lesson_ids ?? []).map((x) => String(x).toLowerCase());
-    if (ids.some((x) => !isUuid(x) || !existing.some((l) => l.id === x))) problems.push(`${label}: lesson_ids must be ids of active lessons`);
+    if (ids.some((x) => !isUuid(x) || !existing.some((l) => l.id === x))) problems.push(`${label}: lesson_ids must be ids of current lessons (confirmed or candidates)`);
     if (!refs.length && !ids.length) problems.push(`${label}: link the lesson(s) it comes from (lesson_refs or lesson_ids)`);
     clean.push({ file, section: String(p.section ?? '').slice(0, 200), before, after, rationale: rationale.slice(0, 2000), refs, ids });
   }
@@ -1873,49 +1908,91 @@ async function cmdRetro({ opts }) {
   return { ...ev, written_to: out };
 }
 
-/** apply-proposals: owner-approved playbook updates into marketing/playbook/*.md, then (--commit) mark them applied. */
+/**
+ * apply-proposals (v5.1 D2/D3): owner-approved playbook updates, ONE proposal per commit.
+ *   (no flag)        records every approved proposal that is already in the file (it finds the exact commit on
+ *                    origin/main and verifies it), then applies the next ready one to the checkout
+ *   --check          only reports
+ *   --commit <sha>   verifies that commit against the approved proposal it makes (or --id) and marks it applied
+ */
 async function cmdApplyProposals({ opts }) {
   ensureAuth();
   const ctx = await store.context({ weeks: 1 });
   const approved = ctx.approved_proposals ?? [];
   const pb = await import('./publish/playbook.js');
   const commit = optStr(opts, 'commit');
+  const onlyId = optStr(opts, 'id') ? needUuid(opts, 'id') : null;
+  const requireRemote = !config.isDryRun;
   if (!approved.length) return { approved: 0, results: [], files_changed: [], message: 'No approved playbook updates are waiting.' };
-  if (!commit) {
-    const check = opts.check === true;
-    const { results, filesChanged } = await pb.applyProposals(approved, { repoRoot: config.repoRoot, write: !check });
-    const blocked = results.filter((r) => ['conflict', 'refused'].includes(r.state));
-    const ready = results.filter((r) => ['applied_now', 'ready', 'already_in_file'].includes(r.state));
-    const result = {
-      approved: approved.length,
-      mode: check ? 'check' : 'apply',
-      results,
-      files_changed: filesChanged,
-      next: ready.length && !check
-        ? `Commit only ${filesChanged.length ? filesChanged.join(', ') : 'the playbook files'} on main, push, then run: node src/cli.js apply-proposals --commit <sha>`
-        : null,
-      ...(blocked.length ? { owner_action: `${blocked.length} approved playbook update(s) could not be applied: ${blocked.map((b) => `${b.file} (${b.reason})`).join('; ')}` } : {}),
-    };
-    return { result, exitCode: blocked.length ? 1 : 0 };
-  }
-  const sha = await pb.verifyCommit(config.repoRoot, commit, { requireRemote: !config.isDryRun });
-  const marked = [];
-  const notMarked = [];
-  for (const p of approved) {
-    const file = proposalFile(p.file);
-    const s = pb.proposalState(p, file ? await pb.fileAtCommit(config.repoRoot, sha, file) : null);
-    if (s.state !== 'applied') {
-      notMarked.push({ id: p.id, file: p.file, reason: s.state === 'ready' ? 'that commit does not contain the change' : s.reason });
-      continue;
-    }
+  const mark = async (p, sha, list, bad) => {
     try {
       const row = await store.markProposalApplied(p.id, sha);
-      marked.push({ id: row.id, file: row.file, applied_commit: row.applied_commit });
+      list.push({ id: row.id, file: row.file, applied_commit: row.applied_commit });
     } catch (err) {
-      notMarked.push({ id: p.id, file: p.file, reason: errorMessage(err) });
+      bad.push({ id: p.id, file: p.file, reason: errorMessage(err) });
+    }
+  };
+  if (commit) {
+    const pool = onlyId ? approved.filter((p) => p.id === onlyId) : approved;
+    if (onlyId && !pool.length) throw new UsageError(`proposal ${onlyId} is not an approved proposal waiting to be applied`);
+    const marked = [];
+    const notMarked = [];
+    const reasons = [];
+    let match = null;
+    for (const p of pool) {
+      try {
+        match = { p, sha: await pb.verifyProposalCommit(config.repoRoot, commit, p, { requireRemote }) };
+        break;
+      } catch (err) {
+        reasons.push(`${p.file}: ${err.message}`);
+      }
+    }
+    if (match) await mark(match.p, match.sha, marked, notMarked);
+    else notMarked.push({ id: onlyId, file: null, reason: `commit ${commit} is not exactly one approved change: ${reasons.join(' | ')}` });
+    return { result: { commit: match?.sha ?? commit, marked, not_marked: notMarked }, exitCode: notMarked.length ? 1 : 0 };
+  }
+  const check = opts.check === true;
+  const { results } = await pb.applyProposals(approved, { repoRoot: config.repoRoot, write: false });
+  // Already in the file: find and verify the commit that made exactly this change, then record it.
+  const recorded = [];
+  const notRecorded = [];
+  if (!check) {
+    for (const r of results.filter((x) => x.state === 'already_in_file')) {
+      const p = approved.find((x) => x.id === r.id);
+      if (await pb.fileDirty(config.repoRoot, proposalFile(p.file))) {
+        Object.assign(r, { state: 'applied_uncommitted', reason: 'applied in this checkout; commit and push it, then run apply-proposals --commit <sha>' });
+        continue;
+      }
+      const sha = await pb.findProposalCommit(config.repoRoot, p, { requireRemote, ref: requireRemote ? undefined : 'HEAD' });
+      if (sha) await mark(p, sha, recorded, notRecorded);
+      else notRecorded.push({ id: p.id, file: p.file, reason: 'the text is in the file but no single commit on main makes exactly this change' });
     }
   }
-  return { result: { commit: sha, marked, not_marked: notMarked }, exitCode: notMarked.length ? 1 : 0 };
+  let applied = { results: [], filesChanged: [] };
+  // one proposal per commit: while one is applied but not committed, apply nothing else
+  if (!check && !results.some((r) => r.state === 'applied_uncommitted')) {
+    const left = approved.filter((p) => results.find((r) => r.id === p.id)?.state === 'ready');
+    if (left.length) applied = await pb.applyProposals(left, { repoRoot: config.repoRoot, write: true, limit: 1 });
+  }
+  const merged = results.map((r) => applied.results.find((x) => x.id === r.id) ?? r);
+  const blocked = merged.filter((r) => ['conflict', 'refused'].includes(r.state));
+  const now = applied.results.find((r) => r.state === 'applied_now');
+  const result = {
+    approved: approved.length,
+    mode: check ? 'check' : 'apply',
+    results: merged,
+    recorded,
+    ...(notRecorded.length ? { not_recorded: notRecorded } : {}),
+    files_changed: applied.filesChanged,
+    applied_id: now?.id ?? null,
+    next: now
+      ? `Commit only ${applied.filesChanged[0]} on main, push, then run: node src/cli.js apply-proposals --commit <sha> --id ${now.id}; then run apply-proposals again for the next one`
+      : null,
+    ...(blocked.length || notRecorded.length
+      ? { owner_action: `${blocked.length + notRecorded.length} approved playbook update(s) could not be applied: ${[...blocked, ...notRecorded].map((b) => `${b.file} (${b.reason})`).join('; ')}` }
+      : {}),
+  };
+  return { result, exitCode: blocked.length || notRecorded.length ? 1 : 0 };
 }
 
 /** Magnific stock files in a stored body: photos and clips (library media is free and not counted). */
@@ -1935,7 +2012,15 @@ function stockCounts(value, out = { photos: new Set(), clips: new Set() }) {
   return out;
 }
 
-const metric = (value, unit, kind, note) => ({ value: value == null || !Number.isFinite(Number(value)) ? null : Math.round(Number(value) * 100) / 100, unit, kind, note });
+/**
+ * One scorecard number (v5.1 D9). A missing number is null and never labelled measured: 'not connected' when its
+ * source (Search Console, LinkedIn) is not connected, else 'not measured'.
+ */
+const NULL_KINDS = ['not connected', 'not measured'];
+const metric = (value, unit, kind, note) => {
+  const v = value == null || !Number.isFinite(Number(value)) ? null : Math.round(Number(value) * 100) / 100;
+  return { value: v, unit, kind: v === null ? (NULL_KINDS.includes(kind) ? kind : 'not measured') : kind, note };
+};
 
 /** scorecard --week: the week's numbers, measured from the tables; anything else is labelled estimate. */
 async function cmdScorecard({ opts }) {
@@ -1954,18 +2039,18 @@ async function cmdScorecard({ opts }) {
   }
   if (!review) {
     const why = 'content_history is not on the engine server yet';
-    m.first_pass_approval_rate = metric(null, '%', 'measured', why);
-    m.revision_rounds_avg = metric(null, 'rounds', 'measured', why);
-    m.qa_failures = metric(null, 'items', 'measured', why);
+    m.first_pass_approval_rate = metric(null, '%', 'not measured', why);
+    m.revision_rounds_avg = metric(null, 'rounds', 'not measured', why);
+    m.qa_failures = metric(null, 'items', 'not measured', why);
   } else {
     const d = review.decided;
     const fp = d.filter((x) => x.first_pass).length;
     m.first_pass_approval_rate = d.length
       ? metric((100 * fp) / d.length, '%', 'measured', `${fp} of ${d.length} items approved without a change request (content_history)`)
-      : metric(null, '%', 'measured', 'no item was approved or rejected this week');
+      : metric(null, '%', 'not measured', 'no item was approved or rejected this week');
     m.revision_rounds_avg = d.length
       ? metric(d.reduce((n, x) => n + x.rounds, 0) / d.length, 'rounds', 'measured', `change requests per decided item, ${d.length} items (content_history)`)
-      : metric(null, 'rounds', 'measured', 'no item was approved or rejected this week');
+      : metric(null, 'rounds', 'not measured', 'no item was approved or rejected this week');
     const failed = new Set(review.failures.map((f) => f.item_id));
     m.qa_failures = metric(failed.size, 'items', 'measured', 'items that ended in "failed" this week (content_history)');
   }
@@ -1976,21 +2061,20 @@ async function cmdScorecard({ opts }) {
     const n = Number(credits);
     if (credits.trim() === '' || !Number.isFinite(n) || n < 0) throw new UsageError('--credits must be the Magnific credits used that week (a number)');
     m.magnific_credits_per_blog = blogsMade.length
-      ? metric(n / blogsMade.length, 'credits', 'measured', `${n} credits used (account balance before and after each run, runs.usage) / ${blogsMade.length} blogs made`)
-      : metric(null, 'credits', 'measured', `${n} credits used, but no blog was made this week`);
+      ? metric(n / blogsMade.length, 'credits', 'measured', `${n} credits used (Magnific account balance before and after each run, runs.usage) / ${blogsMade.length} blogs made`)
+      : metric(null, 'credits', 'not measured', `${n} credits used (measured balance change), but no blog was made this week`);
   } else {
+    // v5.1 D9: no list-price guess. Stock downloads have not moved the measured balance so far (95,487 before and
+    // after the 30 Nov clip downloads), so a price list would show a cost the account never paid.
     const made = [...items.values()].filter((i) => inRange(i.created_at, from, to));
     const c = stockCounts(made.map((i) => i.body));
-    const est = c.photos.size * 40 + c.clips.size * 600;
-    m.magnific_credits_per_blog = blogsMade.length
-      ? metric(est / blogsMade.length, 'credits', 'estimate', `lower bound: ${c.photos.size} photos x 40 + ${c.clips.size} clips x 600 credits (PLAYBOOK section B prices) / ${blogsMade.length} blogs; pass --credits for the measured figure`)
-      : metric(null, 'credits', 'estimate', 'no blog was made this week');
+    m.magnific_credits_per_blog = metric(null, 'credits', 'not measured', `no measured balance for every run this week (${c.photos.size} stock photos and ${c.clips.size} clips used); pass --credits with the measured balance change`);
   }
 
   const usage = await usageOrError();
   if (usage.ok === false) {
-    m.storage_used_mb = metric(null, 'MB', 'measured', usage.error);
-    m.storage_pct = metric(null, '%', 'measured', usage.error);
+    m.storage_used_mb = metric(null, 'MB', 'not measured', usage.error);
+    m.storage_pct = metric(null, '%', 'not measured', usage.error);
   } else {
     m.storage_used_mb = metric(usage.used_mb, 'MB', 'measured', 'storage_usage (stored object sizes) at the time of the scorecard');
     m.storage_pct = metric(usage.pct, '%', 'measured', `of the 1 GB free plan; ${usage.level === 'ok' ? 'fine' : usage.level === 'warn' ? 'warning (70% or more)' : 'alert (85% or more)'}`);
@@ -2003,17 +2087,27 @@ async function cmdScorecard({ opts }) {
   const gsc = metrics.rows.filter((r) => r.source === 'gsc' && Number(r.window_days) === 30);
   const li = metrics.rows.filter((r) => r.source === 'linkedin' && Number(r.window_days) === 30);
   const notConnected = (what) => `${what} is not connected yet`;
-  m.gsc_clicks_30d = gsc.length ? metric(sum(gsc, ['clicks']), 'clicks', 'measured', `Search Console, last 30 days, ${gsc.length} blogs`) : metric(null, 'clicks', 'measured', notConnected('Search Console'));
-  m.gsc_impressions_30d = gsc.length ? metric(sum(gsc, ['impressions']), 'impressions', 'measured', `Search Console, last 30 days, ${gsc.length} blogs`) : metric(null, 'impressions', 'measured', notConnected('Search Console'));
-  m.linkedin_engagement_30d = li.length ? metric(sum(li, ['reactions', 'comments', 'shares']), 'interactions', 'measured', `reactions + comments + shares on LinkedIn, last 30 days, ${li.length} posts`) : metric(null, 'interactions', 'measured', notConnected('LinkedIn analytics'));
+  m.gsc_clicks_30d = gsc.length ? metric(sum(gsc, ['clicks']), 'clicks', 'measured', `Search Console, last 30 days, ${gsc.length} blogs`) : metric(null, 'clicks', 'not connected', notConnected('Search Console'));
+  m.gsc_impressions_30d = gsc.length ? metric(sum(gsc, ['impressions']), 'impressions', 'measured', `Search Console, last 30 days, ${gsc.length} blogs`) : metric(null, 'impressions', 'not connected', notConnected('Search Console'));
+  m.linkedin_engagement_30d = li.length ? metric(sum(li, ['reactions', 'comments', 'shares']), 'interactions', 'measured', `reactions + comments + shares on LinkedIn, last 30 days, ${li.length} posts`) : metric(null, 'interactions', 'not connected', notConnected('LinkedIn analytics'));
 
   const dryRun = opts['dry-run'] === true;
   let saved = false;
   if (!dryRun) {
-    await store.upsertScorecard(ws, m);
+    try {
+      await store.upsertScorecard(ws, m);
+    } catch (err) {
+      // A server older than v5.1 knows only measured|estimate. Store a missing number as estimate (value null, the
+      // note says why); the summary below still says "not connected" / "not measured".
+      if (!(err.name === 'EngineError' && err.status === 400 && /\.kind/.test(err.message))) throw err;
+      log.warn(`scorecard: the server does not accept the v5.1 labels yet (${err.message}); missing numbers stored as estimate with their note`);
+      await store.upsertScorecard(ws, Object.fromEntries(Object.entries(m).map(([k, v]) => [k, NULL_KINDS.includes(v.kind) ? { ...v, kind: 'estimate', note: `${v.kind}: ${v.note}`.slice(0, 500) } : v])));
+    }
     saved = true;
   }
-  const lines = Object.entries(m).map(([k, v]) => `${k}: ${v.value === null ? 'n/a' : `${v.value} ${v.unit}`} (${v.kind}${v.note ? `; ${v.note}` : ''})`);
+  const lines = Object.entries(m).map(([k, v]) => (v.value === null
+    ? `${k}: n/a (${v.kind}${v.note ? `; ${v.note}` : ''})`
+    : `${k}: ${v.value} ${v.unit} (${v.kind}${v.note ? `; ${v.note}` : ''})`));
   return { week_start: ws, saved, metrics: m, summary: lines };
 }
 
@@ -2027,6 +2121,8 @@ async function cmdPublish({ opts }) {
   ensureAuth();
   const now = Date.now();
   const dryList = Boolean(opts['dry-list']);
+  // A publish that is not pushed is not live: never mark an item published from a local-only commit.
+  if (!dryList && !config.gitPush && !config.isDryRun) throw new UsageError('publish must push to main to put a blog live, but GIT_PUSH=0 is set; run it with GIT_PUSH=1 on a checkout of main (PLAYBOOK.md section 6)');
   const approved = await store.listItems({ status: 'approved', type: 'blog' }, { limit: 200 });
   if (dryList) {
     return {

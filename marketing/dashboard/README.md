@@ -42,8 +42,8 @@ deploy from a machine that has them in `public/fonts/`: `npm run build && npx ne
    guessing a code.
 4. **Do your first sign-in now**, then turn **Authentication → Sign In / Providers → Allow new users to sign up**
    off. Until the owner account exists, the allowlisted address is the only one the database accepts as a new user.
-   Passwords cannot be planted on it (the `strip_password` trigger blanks every password, so the password grant never
-   works), but closing sign-ups ends the window completely. Before that first sign-in you can confirm nothing is
+   Passwords cannot be planted on it (the `strip_password` trigger blanks any password given at sign-up; you set your
+   own password later in Settings → Password), but closing sign-ups ends the window completely. Before that first sign-in you can confirm nothing is
    waiting: `select count(*) from auth.users where email_confirmed_at is null;` must be 0 (delete any such row).
 5. **Authentication → Rate Limits**: lower the limits for sending OTP emails and for verifying tokens (for example 5
    emails and 15 verifications per hour per IP) so a code cannot be brute-forced. Optional extra: Supabase CAPTCHA
@@ -64,6 +64,10 @@ returns no data because every policy checks the allowlist).
 
 ## Sign-in and sessions
 
+- Two ways in: **email + password** (`signInWithPassword`; set or change it in Settings → Password, at least 10
+  characters), or leave the password empty for an **email code**. **Settings → Extra safety** (off by default,
+  `settings.require_email_code`) makes the database accept only email-code sessions (`public.session_ok()` inside
+  `is_team()`); turning it on signs out every device.
 - Email step: `signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: origin } })`. Every
   address gets the same message ("If this email has access, a code is on its way."); only network problems, a
   malformed address and real rate limits are shown, never whether an address is allowed.
@@ -76,7 +80,7 @@ returns no data because every policy checks the allowlist).
 - Idle lock: 30 min without pointer, key, touch or scroll input → sign out (60 s countdown first; shared across tabs).
   A tab hidden for more than 12 h, or a browser reopened after the idle limit, also signs out.
   **Settings → Account and security → Sign out everywhere** = `signOut({ scope: 'global' })`.
-- No passwords and no authenticator app anywhere.
+- No authenticator app anywhere. Passwords: only one the signed-in owner sets; none can be planted at sign-up.
 
 ## Pages
 

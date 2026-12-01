@@ -17,7 +17,7 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 | `playbook/blog-writing.md`, `playbook/blog-editing.md` | Before step 4 |
 | `playbook/stock-selection.md` | Before buying any photo or clip |
 | `playbook/carousel.md`, `playbook/graphics.md`, `playbook/video.md` | Before step 5 |
-| `playbook/linkedin.md` | Before step 5.5 (the blog's LinkedIn post) |
+| `playbook/linkedin.md` | Before section 5, step 5 (the blog's LinkedIn post) |
 | `playbook/revisions.md` | Before step R |
 
 ## Non-negotiable rules
@@ -38,8 +38,9 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
    start of their paragraph ("For example", "Take an illustrative case"). No relative dates.
 4. **No em dashes (—)** anywhere. No banned phrases (`quality-bar.md` section 5).
 5. **Never commit, push or edit files in the repository.** All work files live in `~/dhiti-work/`. Publishing is
-   done later by GitHub Actions after the owner approves. The one exception: playbook updates the owner approved in
-   the dashboard (section 1.7), committed alone, only `marketing/playbook/*.md`, with the exact commands given there.
+   done by GitHub Actions after the owner approves (and by section 6 step 0 when the Action is late). The one
+   exception: playbook updates the owner approved in the dashboard (section 1.7), one update per commit, only that
+   one `marketing/playbook/*.md` file, with the exact commands given there.
 6. **Never leave anything half-done in the database:** no item in `generating`, no job in `running`, no run in
    `running`. Always finish the run (section F).
 7. **Every Bash command after setup step 1.3 starts with `source ~/dhiti-work/env.sh &&`** (shell variables do not
@@ -204,7 +205,7 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js run start --kind w
 - If a flag in this playbook differs from the CLI's own help, follow the CLI and note it in the run log.
 - From `ctx.json` you need: `settings` (blogs_per_week, publish_days, audience, avoid_topics, extra_guidance, any
   credit cap), the brand context (existing posts with slug/title/category, categories, next `order`, voice
-  samples), `recent_topics`, `pending_jobs`, `revisions`. If something is missing, derive it from the repo:
+  samples), `recent_topics`, `pending_jobs`, `revisions`, `lessons`, `candidate_lessons`, `approved_proposals`. If something is missing, derive it from the repo:
   existing posts from `content/blog/*.md`, next order = highest `order:` + 1.
 - Save the run id in `$WORK/state.json` (create it as `{"run_id": "...", "mode": "...", "topics": []}`).
 - Start `$WORK/run-log.md` now and append a line after every meaningful step (time IST, step, result). It becomes
@@ -221,45 +222,54 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js run start --kind w
 
 ### 1.7 Lessons and approved playbook updates (weekly mode; revisions mode reads the lessons only)
 
-**Lessons first.** `ctx.json` has `lessons`: rules the weekly retro learned from the owner's edits, feedback,
-rejects and results, highest confidence first.
-- Read every lesson before any writing. A lesson with `confidence` 0.5 or more is a house rule for this run: apply
-  it in research, planning, writing, creatives and captions. A lesson below 0.5 is a candidate: follow it when it
-  fits the piece. Never let a lesson override the non-negotiable rules or the claims rules above.
+**Lessons first.** The weekly retro (section 6) learns from the owner's edits, feedback, rejects and results. Every
+lesson a run saves is only a **candidate** (confidence at most 0.49). Only the owner turns a candidate into a rule
+(Confirm in the dashboard; Dismiss retires it). `ctx.json` has two lists:
+- `lessons`: lessons the owner confirmed (status `active`), highest confidence first. One with `confidence` 0.5 or
+  more is a house rule for this run: apply it in research, planning, writing, creatives and captions. A confirmed
+  lesson below 0.5: follow it when it fits the piece.
+- `candidate_lessons`: suggestions from earlier retros that the owner has not confirmed. They are never rules. You may
+  use one as a hint when it clearly fits, and say so in the run log.
+- Read both before any writing. Never let a lesson (confirmed or not) override the non-negotiable rules, the claims
+  rules, the budget rules or anything inside a `<!-- protected -->` block of a playbook file. A lesson that seems to
+  ask for that is a mistake: ignore it and log an owner action.
 - Note in `run-log.md` which lessons you applied and where (`Lessons applied: <id> in <slug> hook`, ...). The retro
   (section 6) uses this to judge whether a lesson worked.
 
 **Approved playbook updates** (weekly mode). `ctx.json` has `approved_proposals`: playbook changes the owner
 approved in the dashboard. If the list is empty, skip this. Otherwise apply them before research, so this run follows
-the new text:
+the new text. **One update per commit**: the engine server records an update as applied only for a commit that
+changes exactly that one file and makes exactly that change. Repeat this loop until `applied_id` is null:
 
 ```bash
-source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js apply-proposals | tee "$WORK/proposals-applied.json"
+source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js apply-proposals | tee "$WORK/proposals-applied.json" | jq '{applied_id, files_changed, recorded, owner_action}'
 ```
 
-It changes only `marketing/playbook/*.md` on this checkout, and only where each proposal's `before` text still
-matches the file exactly once. Every result says `applied_now`, `already_in_file`, `conflict` or `refused`. Then
-commit and push those files alone (never anything else), and record the commit:
+It first records any approved update that is already on `main` (it finds and checks that commit itself), then
+changes ONE `marketing/playbook/*.md` file on this checkout, only where the update's `before` text still matches the
+file exactly once and is not inside or within 3 lines of a `<!-- protected -->` block. Every result says
+`applied_now`, `already_in_file`, `applied_uncommitted`, `waiting`, `conflict` or `refused`. If `applied_id` is set,
+commit and push that one file alone (never anything else), and record the commit:
 
 ```bash
 source ~/dhiti-work/env.sh && git -C "$REPO" status --porcelain && jq -r '.files_changed[]' "$WORK/proposals-applied.json"
 ```
 
-The two lists must be the same playbook files. If `git status` lists anything else, do not commit: run
+`git status` must list exactly the one file in `files_changed`. If it lists anything else, do not commit: run
 `git -C "$REPO" checkout -- marketing/playbook`, log it as an owner action and carry on. Otherwise:
 
 ```bash
-source ~/dhiti-work/env.sh && cd "$REPO" && git add -- $(jq -r '.files_changed[]' "$WORK/proposals-applied.json") && git -c user.name="Dhiti Marketing Bot" -c user.email="marketing-bot@dhitiservices.com" commit -m "Playbook: apply owner-approved updates" && git pull --rebase origin main && git push origin HEAD:main && git rev-parse HEAD
-source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js apply-proposals --commit "<sha printed above>"
+source ~/dhiti-work/env.sh && cd "$REPO" && F=$(jq -r '.files_changed[0]' "$WORK/proposals-applied.json") && git add -- "$F" && git -c user.name="Dhiti Marketing Bot" -c user.email="marketing-bot@dhitiservices.com" commit -m "Playbook: apply owner-approved update" -- "$F" && git pull --rebase origin main && git push origin HEAD:main && git rev-parse HEAD
+source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js apply-proposals --commit "<sha printed above>" --id "$(jq -r .applied_id "$WORK/proposals-applied.json")"
 ```
 
-- If nothing changed (`files_changed` is empty because every result is `already_in_file`), skip the commit and run
-  `apply-proposals --commit "$(git -C "$REPO" log -1 --format=%H -- marketing/playbook)"` to record them.
-- `apply-proposals --commit` marks a proposal applied only when that commit is on `origin/main`, changes nothing but
-  `marketing/playbook/*.md`, and contains the new text.
+- `apply-proposals --commit` marks the update applied only when that commit is on `origin/main`, has one parent,
+  changes only that file, and the file after it equals the file before it with exactly the approved replacement.
+  The engine server checks the same commit on GitHub before it records it.
 - If the push fails, run `git -C "$REPO" reset --hard origin/main`, log an owner action ("Approved playbook updates
   could not be pushed: <reason>"), and carry on with the old text. A `conflict` (the file changed since the proposal)
-  is an owner action too: the next retro may propose it again against the current text.
+  or `refused` (it touches an owner rule) is an owner action too: the next retro may propose it again against the
+  current text.
 - Re-read every playbook file that changed before you use it.
 
 ---
@@ -344,7 +354,9 @@ two creatives of the same blog (the engine refuses it). Each format gets its own
    and the first-comment line in Dhiti's voice, and save it with `node src/cli.js save-social --blog <blog item id>
    --format carousel|video|graphic --source-item <that creative's id> --caption <file> --first-comment <file>
    --reason "<one line>"`. The claims rule covers the caption, the first comment and the reason. The owner approves
-   it in the dashboard; never try to approve or publish it.
+   it in the dashboard; never try to approve or publish it. A `video` post may be saved while the reel waits for the
+   owner's voice: it comes back with `needs_voiceover: true`, and the owner cannot approve it until the voiced reel is
+   re-rendered (LINKEDIN.md 5.1).
 6. `node src/cli.js topic --id <topic id> --status ready` once the blog is saved, its creatives and its LinkedIn post
    are done (or have failed and been logged; see section F).
 
@@ -358,18 +370,43 @@ arrived during the run.
 
 ## 6. Finish
 
-Both modes run step 1. Weekly mode then runs the scorecard (step 2) and the retro (step 3). Revisions mode goes
-from step 1 straight to step 4.
+Both modes run steps 0 and 1. Weekly mode then runs the scorecard (step 2) and the retro (step 3). Revisions mode
+goes from step 1 straight to step 4.
 
+0. **Publish what is due** (both modes, every day). The GitHub Action "Marketing publish" should publish approved
+   blogs every 30 minutes, but GitHub often runs it hours late. Publish here every approved blog whose time has come
+   (`scheduled_for` at or before now), not only ones that are hours late. Check with the Supabase connector:
+   ```sql
+   select id, title, scheduled_for from public.content_items
+   where type = 'blog' and status = 'approved' and (scheduled_for is null or scheduled_for <= now()) order by scheduled_for;
+   ```
+   No rows: skip this step. Otherwise get a short-lived **publisher** token (a session token cannot publish), with
+   today's date in the label, and keep it out of logs exactly like the session token:
+   ```sql
+   select public.issue_engine_token('publisher', 1, 'publish fallback 2026-12-05') as token;
+   ```
+   ```bash
+   source ~/dhiti-work/env.sh && PUB=~/dhiti-work/publish-main && (git -C "$REPO" worktree remove --force "$PUB" 2>/dev/null; git -C "$REPO" fetch origin main && git -C "$REPO" worktree add --detach "$PUB" origin/main) >/dev/null && printf 'export PUBLISH_TOKEN="%s"\n' '<paste the publisher token here>' > ~/dhiti-work/publish.env && chmod 600 ~/dhiti-work/publish.env
+   source ~/dhiti-work/env.sh && source ~/dhiti-work/publish.env && cd "$ENGINE" && ENGINE_TOKEN="$PUBLISH_TOKEN" REPO_ROOT=~/dhiti-work/publish-main GIT_PUSH=1 node src/cli.js publish | tee "$WORK/publish.json" | jq '{published: [.published[]?.title], skipped, failed}'
+   rm -f ~/dhiti-work/publish.env; git -C "$REPO" worktree remove --force ~/dhiti-work/publish-main
+   ```
+   Then revoke it: `update public.engine_tokens set revoked = true where label = 'publish fallback <date>';`.
+   Publishing is idempotent: a blog the Action published a moment earlier is skipped (it is no longer `approved`)
+   or found already on `main` and only marked published; a blog changed or un-approved meanwhile is never pushed.
+   `publish` refuses to run with `GIT_PUSH=0`, because a commit that is not pushed is not live. Report what went
+   live in the summary; a `failed` entry is an owner action with its reason.
 1. **Sweep.** No item of this run left in `generating`, no claimed job left `running` (section F), and the storage
    clean-up:
    ```bash
-   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js sweep | tee "$WORK/sweep.json" | jq '{failed, storage: .storage.message, usage: .usage.message, level: .usage.level}'
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js sweep | tee "$WORK/sweep.json" | jq '{failed, storage: .storage.message, live: .storage.live, usage: .usage.message, level: .usage.level}'
    ```
-   It fails stuck `generating` items (section F), then deletes stored files that are no longer needed (older
-   versions, source clips of finished items, failed items after 7 days, the stored copy of a published blog; never
-   owner library media, fetched sources, or a file an item in review still uses) and reports the storage meter. `--dry-run` only
-   lists. **Storage warning:** if `.usage.level` is `warn` (70% or more of the 1 GB plan), add an owner action
+   It fails stuck `generating` items (section F), then runs the storage clean-up rules and reports the storage meter.
+   Always run plain `sweep`: the engine server decides whether files are deleted. Nothing is deleted until the owner
+   turns on "Automatic clean-up" in the dashboard (Settings); until then every sweep only lists what it would free
+   (`.storage.live` is false and the message starts "Automatic clean-up is off"). When it is on, it deletes older
+   versions, source clips of finished items, files of items that failed over 7 days ago and never reached review,
+   and the stored cover copies of a published blog; never owner library media, fetched sources, anything a blog
+   body, a LinkedIn post or an unfinished item still uses, or a reel waiting for the owner's voice. **Storage warning:** if `.usage.level` is `warn` (70% or more of the 1 GB plan), add an owner action
    "Storage is N% full. Remove media from posted items soon."; if it is `alert` (85% or more), put "Storage is N%
    full. Remove media from posted items now." at the top of the summary. If `.storage.ok` is false, log the error.
 2. **Scorecard** (weekly mode) for the week that just ended (the run is on Monday, so the review week is last
@@ -383,32 +420,45 @@ from step 1 straight to step 4.
      and started_at <  ('<REVIEW_WEEK monday>'::date::timestamp at time zone 'Asia/Kolkata') + interval '7 days';
    ```
    Pass `--credits <credits>` only when `runs_with_figure` equals `runs` (every run of that week recorded its
-   spend); otherwise leave it out and the scorecard shows a labelled lower-bound estimate.
+   measured balance change); otherwise leave it out and the credits figure stays empty, labelled `not measured`.
+   Never pass a figure worked out from list prices: the measured Magnific balance did not move for the stock clips
+   downloaded in the week of 30 Nov 2026, so list prices would show a cost the account never paid.
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js scorecard --week "$(TZ=Asia/Kolkata date -d '7 days ago' +%F)" [--credits <credits>] | tee "$WORK/scorecard.json" | jq -r '.summary[]'
    ```
-   Every number is measured from the tables or labelled `estimate`. Never type a number into the summary that the
-   scorecard did not print.
+   Every number is measured from the tables or labelled `estimate`; a missing number is empty and labelled
+   `not connected` (Search Console, LinkedIn) or `not measured`, never `measured`. Never type a number into the
+   summary that the scorecard did not print.
 3. **Retro** (weekly mode, same review week): what did the owner change, ask for, reject, and how did posts do?
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js retro --week "$(TZ=Asia/Kolkata date -d '7 days ago' +%F)" --out "$WORK/retro.json" | jq '.summary'
    ```
    Read `$WORK/retro.json`: `owner_edits` (what the owner rewrote before approving, line by line), `feedback` (their
    words when they asked for changes), `rejects`, `revision_rounds`, `failures`, `metrics` (Search Console and
-   LinkedIn, once connected), and the current `lessons` (`active` and `candidates`). Then write
-   `$WORK/retro-plan.json` in the shape of `plan_template`:
+   LinkedIn, once connected), and the current `lessons` (`active` = confirmed by the owner, `candidates` = not yet).
+   Then write `$WORK/retro-plan.json` in the shape of `plan_template`:
    - `lessons`: one general, reusable rule per pattern ("Open reels with the number, not the scene"), with
-     `evidence` (the owner's words or edit, short) and the `source_item_ids` it comes from. Only patterns the
-     evidence shows; a one-off taste note ("use another photo of this hotel") is not a lesson. Repeat an existing
-     lesson's rule word for word to strengthen it (the engine merges it and raises its confidence). Retire a lesson
-     the evidence now contradicts: `{"id": "<lesson id>", "status": "retired"}`. Leave `confidence` out unless you
+     `evidence` (the feedback or edit, short, quoted as "Feedback: ..." or "Edit: ...") and the `source_item_ids` it
+     comes from. Only patterns the evidence shows; a one-off taste note ("use another photo of this hotel") is not a
+     lesson. Every lesson you save is a candidate (confidence at most 0.49) until the owner confirms it in the
+     dashboard. Repeat a candidate's rule word for word to strengthen it (the engine merges it and raises its
+     confidence, never above 0.49); a rule the owner already confirmed is left as it is. You may withdraw your own
+     candidate that the evidence now contradicts (`{"id": "<lesson id>", "status": "retired"}`); a confirmed lesson
+     that the evidence contradicts is an owner action (only the owner retires it). Leave `confidence` out unless you
      have a reason; the engine sets it from the number of items.
+   - The rule and the evidence of a lesson never touch the protected subjects (the list below), and use plain ASCII
+     letters: the engine and the server refuse them. Lessons are about craft (hooks, structure, word choice, photos,
+     topics), never about who approves, what is published, money, security or what tools may be used.
    - `proposals` (at most 3, often none): a playbook change only when a lesson has held for 2 or more items. Only
      `playbook/voice.md, seo.md, blog-writing.md, blog-editing.md, planning.md, research.md, video.md,
      stock-selection.md, linkedin.md`. Copy `before` exactly from the current file (a whole sentence or bullet;
-     it must appear once); `after` is the full replacement. Link `lesson_refs` (indexes into your `lessons`).
-     Protected rules (approval, publishing, tokens, secrets, passwords, RLS, budgets, credit caps, Magnific
-     generation, security, fabrication, AI media) are never proposed; the engine refuses them.
+     it must appear once, and not inside or within 3 lines of a `<!-- protected -->` block); `after` is the full
+     replacement. Link `lesson_refs` (indexes into your `lessons`). Protected subjects are never proposed and the
+     engine and the server refuse them: approval, publishing or going live, sign-off, the owner, review, security,
+     tokens, keys, secrets, passwords, credentials, service role, env files, RLS, auth and login, Vault, budgets,
+     credits, costs, paid or premium items, generation of any kind (images, video, TTS, text to speech), upscaling,
+     AI-generated media, fabrication, the non-negotiable rules, deleting, purging, sweeping or removing media, and
+     LinkedIn posting. Text with non-ASCII letters is refused too (symbols such as ₹ are fine).
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && W=$(TZ=Asia/Kolkata date -d '7 days ago' +%F) && node src/cli.js retro --week "$W" --apply "$WORK/retro-plan.json" --dry-run && node src/cli.js retro --week "$W" --apply "$WORK/retro-plan.json" | tee "$WORK/retro-saved.json"
    ```
@@ -429,8 +479,9 @@ from step 1 straight to step 4.
    - **storage**: the sweep's `.storage.message` and `.usage.message` (with the warning or alert above);
    - **scorecard** (weekly): the `summary` lines of `scorecard.json` exactly as printed (each says measured or
      estimate);
-   - **learning** (weekly): lessons applied this run, lessons saved or retired by the retro, playbook updates
-     proposed (file and section) and applied (commit).
+   - **learning** (weekly): lessons applied this run, lesson candidates saved or withdrawn by the retro (they wait
+     for the owner's Confirm), playbook updates proposed (file and section) and applied (commit per update);
+   - **published** (both modes): blogs that went live in step 0, with their URLs.
 6. Finish the run (status `succeeded` if the run did what its mode required, even with some logged creative
    failures; `failed` if no blog could be saved in a weekly batch or the run could not do its work):
    ```bash
@@ -469,8 +520,9 @@ from step 1 straight to step 4.
   It reads `RUN_ID` from `env.sh` and fails (or, for a revision, puts back to its previous status and content) every
   `generating` item that this run left behind, that belongs to a run that is no longer running (or has run for over
   12 hours), or that has no run and was not updated for 2 hours. It never touches an item whose run is still
-  running: another session may be making it. `--dry-run` shows what it would do. After a crash mid-run, add
-  `--items-only` to skip the storage clean-up until section 6.
+  running: another session may be making it. `--dry-run` shows what it would do (items and storage). After a crash
+  mid-run, add `--items-only` to skip the storage clean-up until section 6. Whether storage files are deleted is the
+  server's decision (the owner's "Automatic clean-up" switch), never the run's.
 - **Jobs:** every claimed job ends with `job finish --status done` or `--status failed --error "<reason>"`.
 - **Out of time:** if the session is close to its limit, stop starting new creatives, make sure every started item
   is saved or marked failed, and run section 6. Topics with a saved blog stay `producing` if creatives are missing,
@@ -514,12 +566,13 @@ node src/cli.js fetch URL --out FILE                      -> {path, bytes, mime}
 node src/cli.js save-blog --topic ID --md F --claims claims.json --factcheck factcheck.json --cover F --stock F --meta F [--item ID]
 node src/cli.js save-social --blog ID --format carousel|video|graphic --source-item ID --caption F --first-comment F --reason "..." [--item POST_ID]
 node src/cli.js social list --blog ID                     -> the blog's LinkedIn post
-node src/cli.js sweep [--dry-run] [--items-only]          -> stuck generating items cleaned up (never a live run's), storage clean-up + meter
+node src/cli.js sweep [--dry-run] [--items-only]          -> stuck generating items cleaned up (never a live run's), storage clean-up (live only when the owner turned it on) + meter
 node src/cli.js storage                                   -> storage used (measured), level ok|warn (>=70%)|alert (>=85%)
-node src/cli.js lesson add --rule "..." --evidence "..." --items ID --scope writing   -> lesson candidate (revisions)
-node src/cli.js retro --week YYYY-MM-DD [--out F]         -> evidence pack; --apply plan.json [--dry-run] saves lessons + <=3 proposals
-node src/cli.js apply-proposals [--check] | --commit SHA  -> owner-approved playbook updates (section 1.7)
-node src/cli.js scorecard --week YYYY-MM-DD [--credits N] -> the week's numbers, measured or labelled estimate
+node src/cli.js lesson add --rule "..." --evidence "..." --items ID --scope writing   -> lesson candidate (the owner confirms)
+node src/cli.js retro --week YYYY-MM-DD [--out F]         -> evidence pack; --apply plan.json [--dry-run] saves lesson candidates + <=3 proposals
+node src/cli.js apply-proposals [--check] | --commit SHA --id ID  -> owner-approved playbook updates, one per commit (section 1.7)
+node src/cli.js scorecard --week YYYY-MM-DD [--credits N] -> the week's numbers: measured, estimate, or empty (not connected / not measured)
+node src/cli.js publish [--dry-list]                      -> publisher token + REPO_ROOT on main + GIT_PUSH=1: publish approved blogs that are due (section 6 step 0)
 node src/cli.js preview carousel|graphic|video --spec F --out DIR
 node src/cli.js make-carousel|make-graphic|make-video --parent BLOG_ITEM_ID --spec F [--item ID] [--voiceover F]
 node src/cli.js job finish --id ID --status done|failed [--error MSG]
@@ -527,9 +580,13 @@ node src/cli.js run finish --id ID --status succeeded|failed --log run-log.md
 ```
 
 `$WORK` layout: `ctx.json`, `run.json`, `state.json`, `run-log.md`, `credits.jsonl`, `library.json`, `brief.json`,
-`proposals-applied.json`, `sweep.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
+`proposals-applied.json`, `publish.json`, `sweep.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
 `topics.json`, `stock/<id>.<ext>`, `sources/` (local copies of the server-fetched sources: `manifest.json`, raw files, `<sha>.txt`),
 `prev/` (previews and contact sheets), `<slug>/` (draft, `claims.json`, `factcheck-sheet.json`, `factcheck.json`, `factcheck.md`, `meta.json`, stock.json,
 specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions).
 
 Fixed (2026-12-01, engine v2.7.0, claims-core 4.2.0): the server stamp hashes canonical sorted-key JSON, so stored blogs keep a valid stamp and no manual stamp workaround is needed.
+v5.1 (engine 2.8.0): lessons saved by a run are candidates until the owner confirms them; protected text and
+`<!-- protected -->` blocks guard playbook updates and lessons; one playbook update per verified commit; the storage
+clean-up deletes only when the owner turned on "Automatic clean-up"; video LinkedIn posts may wait for the voiceover;
+missing scorecard numbers say "not connected" / "not measured"; section 6 step 0 publishes every due blog.
