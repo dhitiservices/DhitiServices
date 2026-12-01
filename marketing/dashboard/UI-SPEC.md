@@ -1,0 +1,1137 @@
+# Dhiti Studio: UI audit and redesign spec (v5.1)
+
+Owner brief: "make it much better, think like the best UI designer in the world". Apple x Stripe x Notion, SF Pro
+Display only, very simple English, easy flow, great on iPhone, owner-only app, nothing decorative that does not work.
+
+This file is binding for the next dashboard build, together with `marketing/ARCHITECTURE.md` (v3.2 language rules,
+v5 and v5.1 addenda). Where this spec and the contract differ, the contract wins and this file is fixed.
+
+- Part A: what the app looks like today, measured (audit).
+- Part B: design principles.
+- Part C: tokens (type, spacing, radii, colour, elevation, motion).
+- Part D: components.
+- Part E: screens, with layout and exact copy.
+- Part F: copy changes (old to new).
+- Part G: where every review finding and lead decision lands.
+- Part H: build order and acceptance checks.
+
+**Evidence.** Every screen and state was shot from the demo build (`VITE_DEMO=1`, served with the exact CSP from
+`netlify.toml`) at 1440x900 and iPhone 14 Pro (393x852 @3x), light and dark: 255 screenshots plus the remove-media and
+lessons flow set (`flow/`). They live in the session scratchpad (`v51/ui/before/`, not committed: they are working
+evidence, and the build that made them uses the licensed fonts). File names are cited below as `before/<name>`.
+The tour script (`v51/ui/shoot.mjs`) also measured every visible tap target and every rendered font size per screen.
+The older flow script (axe-core, WCAG 2.2 AA) reports **0 violations on all 26 checked states**, so accessibility of
+colour contrast and labels is a strength to keep, not a problem to fix.
+
+---
+
+## A. Audit (honest, measured)
+
+### A.1 What is already good (keep it)
+
+- The owner's words are used almost everywhere ("Ready for you", "Needs your voice", "Sent back", "Live").
+- Safety: the approve gate, the remove-media confirm with file names and MB, idle lock, undo toasts on reversible
+  actions, focus starts on the safe button in confirms, no page errors and no CSP violations in the whole tour.
+- Real, honest numbers: storage and scorecard carry "Measured" / "Estimate" labels.
+- Desktop keyboard flow (J/K, A, R, U, E, Cmd+K) is fast.
+- Bottom sheets on phone really do drag to close (`Sheet.jsx` uses drag controls), so the grab handle earns its place.
+- Dark mode is complete; nothing breaks in dark.
+
+### A.2 Real bugs found in the tour (fix first, they are visible to the owner)
+
+| # | Bug | Evidence | Cause |
+|---|---|---|---|
+| B1 | On desktop the sticky day header in the Review list paints over the row under it ("Wed, 9 Dec · Hotel operations" on top of "Reel / Ready for you"). | `before/desktop-light-037-…-scrolled.png`, `before/desktop-light-048-…-live-.png` | `Review.jsx` group header uses `lg:bg-transparent lg:backdrop-blur-none` while staying sticky. |
+| B2 | iPhone reel viewer: the "More" (…) button is cut off the right edge, because "Upload your voice" is wider than the space. | `before/iphone-light-036-item-04-reel-needs-your-voice-.png` | Action bar has fixed button widths and no wrap rule. |
+| B3 | Script hint reads "Best length: 22 to 35 seconds (15 to 40 works)". "works" is a typo and the numbers in brackets are seconds the render accepts, not words. | `before/desktop-light-036-…` | `VideoViewer.jsx` line 210. |
+| B4 | Sign-in card says "We'll email you a 6-digit code. No password needed." directly above a password field (production). | `pages/Auth.jsx` line 295 vs 318 | Text not updated when password sign-in came back. |
+| B5 | Home hero says "1 blog is ready for you" while the Review badge says 6. Both are true, but the owner sees two numbers for "what needs me". | `before/desktop-light-004-home-full.png` | Hero counts blogs, badge counts every piece. |
+| B6 | Storage card says "Nothing to do. We clear old copies every night." With D4 the nightly clean-up is off by default, so this is untrue. | `before/desktop-light-004-…` | Copy predates D4. |
+| B7 | Scorecard shows "Stock credits per blog 520 · Estimate". D9 removes list-price figures (the measured balance did not move for stock downloads). An odd cell count leaves an empty bottom-right cell. | `before/desktop-light-004-…` | Fixture + `METRICS` list. |
+| B8 | A live blog still shows "Check before approving" (48 words, minimum 1,000...), "No fact list ... before you approve" and an Edit button. It makes the owner think something broken went out. | `before/desktop-light-048-item-10-…-live-.png` | Approval panels are not hidden for approved, published and posted items. |
+| B9 | iPhone tab bar: page text shows through it ("Coming up", "Ready for you" ghosting behind the labels). | `before/iphone-light-003-home.png`, `before/iphone-light-024-review-list-foryou.png` | Glass at 93% alpha over high-contrast text. |
+| B10 | iPhone Review list keeps a grey "selected" background on the last opened row after going back. | `before/iphone-light-024-…` | Desktop "active" style leaks to phone. |
+| B11 | "Free up space" card squeezes its text to 3 to 4 words per line in the desktop viewer column. | `before/flow/desktop-07-blog-media-card.png` | `sm:flex-row` reads the viewport, not the column. |
+| B12 | "You haven't downloaded a copy yet" shows even after the owner downloaded (separate sheets reset the flag). | review 2, finding 1 | `downloaded` is sheet-local state. |
+
+### A.3 Hierarchy
+
+- Home has five equal-weight blocks under the hero (Coming up, Storage, This week's numbers, This week's research,
+  Recently). Nothing says which matters. On iPhone the hero alone fills the first screen (`before/iphone-light-003-home.png`):
+  the owner sees one task and four pill buttons, then must scroll past Storage and Numbers to see the week.
+- "Also waiting" is a row of pills at 32 px height. They are the second most important thing on the screen and they
+  look like tags.
+- The Review viewer at 1440 px is four columns: sidebar 252, queue 360, article ~460, details 340
+  (`before/desktop-light-028-…`). The thing being reviewed gets the narrowest column. A 34 px article title wraps to
+  two lines in it.
+- On the reel waiting for a voice, the script fills the first screen; the reel itself is not visible until the owner
+  scrolls. The owner is asked to record before they have watched (`before/iphone-light-036-…`).
+
+### A.4 Typography
+
+- Measured: **20 different font sizes** on screen (10, 10.5, 11, 11.5, 12, 12.5, 12.6, 13, 13.5, 14, 14.5, 15, 17, 19,
+  21, 22, 28, 30, 34, 36 px). The config has a 7-step scale, but most components use arbitrary `text-[12.5px]` values.
+- Body text on iPhone is 15 px. iOS body is 17 pt; the owner reads long blogs on the phone.
+- Lots of 10 to 11.5 px text: tab labels 10.5, chips 11, timestamps 11, eyebrows 11 uppercase, kbd 10.5.
+- Uppercase letter-spaced eyebrows ("GOES LIVE", "WEBSITE CHECKS", "YOUR VOICE") are used as section labels in the
+  viewer. They read as shouting next to SF Pro and are hard to scan.
+- Weight: Medium (500) stands in for Semibold, so headings, labels, buttons, chips and nav all sit at 500. There is
+  almost no contrast between a label and a heading except size.
+
+### A.5 Spacing and rhythm
+
+- Card paddings vary: 12, 14, 16, 20, 24, 28 px. Section gaps vary from 24 to 48. The eye cannot find a rhythm.
+- Settings is one 2,950 px page (`before/desktop-light-022-page-settings-full.png`): 9 sections, no index, no
+  grouping by how often the owner needs them.
+- Ready to post on desktop uses one 270 px card per row and leaves 70% of the width empty
+  (`before/desktop-light-012-page-ready-full.png`).
+
+### A.6 Colour
+
+- Brand red is used for at least 9 different meanings: primary button, "Ready for you" chip, "Needs your voice" chip,
+  "Needs your OK" chip, review badge, links ("Calendar", "See all"), category labels, the "Planned" legend dot, the
+  "Remove 3.5 MB" delete button, errors. When everything is red, nothing is urgent.
+- The delete button (`Remove 3.5 MB`, `before/flow/iphone-12-carousel-confirm.png`) is the same filled red as
+  Approve and Review now. Review 2 rates this high.
+- Coming up rows carry five small chips each with a coloured dot (`before/desktop-light-004-…`): 15 dots in one card.
+
+### A.7 Density and targets
+
+- Measured on iPhone: Review filter segments 89x28, viewer Previous/Next 32x32, "Download 2" / "Copy text" / "I posted
+  it" 32 px tall, time chips in Approve 87x28, Library filters 32 px, Search 36x36, "Pause LinkedIn posting" switch
+  44x26, Calendar content chips 40x24. Rule for touch is 44x44.
+- Desktop: nav rows 34 px, most buttons 32 or 36 px (fine with a mouse, but the same sizes ship to the phone).
+
+### A.8 Motion
+
+- Good: springs on press, enter-only page transition, reduced motion respected.
+- Not earning its place: login aurora blobs drift for 26 to 38 s, an 18 s "sheen" sweeps the Home hero, a breathing
+  halo on the splash, grain overlays. They run on the owner's battery and say nothing.
+
+### A.9 Empty, loading, error states
+
+- Present and mostly well written (LoadError, "You're all caught up", offline badge). Gaps: storage card when usage is
+  unknown, scorecard when no week exists, Lessons with zero candidates, Ready with nothing to post.
+
+### A.10 Copy
+
+- Internal words still visible: "Playbook updates", "playbook", "Magnific" (Settings rules, cover photo note "A stock
+  photo we paid for on Magnific"), "IST" (Approve sheet), "Media" ("Remove media", "Media removed").
+- Sign-in sells the app to its owner ("Your marketing, on autopilot. Approved by you.", feature list). The owner
+  already owns it; this is decoration.
+- Ambiguous numbers: "75% ↗ from 57%" (from when?), "Rounds of changes per piece 0.4", "934 MB of 1 GB used · 91.2%"
+  (1 GB is 1,024 MB here; 934/1000 is 93.4%).
+- Undo copy on approving a guide change points to "reject a future suggestion or ask us" (wrong and unclear).
+
+### A.11 Navigation
+
+- 9 destinations in two sidebar groups ("Work", "Your input"). The Lessons badge (2) counts guide changes, not lessons.
+- iPhone: 4 tabs + More. Lessons (which needs the owner's OK) is hidden in More, behind a badge on "More" that does not
+  say what it is.
+- iPhone top bar is a 52 px strip holding only the app mark and a search button; the page title appears in it only
+  after scrolling. About 100 px of the most valuable screen space shows nothing useful.
+- Viewer on iPhone puts Previous/Next chevrons at the top right: the hardest place for a thumb to reach.
+
+### A.12 The daily owner flow, timed by taps (iPhone, today)
+
+Open app -> Home hero "Review now" (1) -> blog opens (fact banner + article) -> scroll -> Approve (2) -> Approve
+sheet: day + time + LinkedIn toggle + carousel warning -> Approve (3) -> app jumps to the next item (carousel) ->
+swipe pages -> Approve (4) -> graphics x2 (5, 6) -> reel waiting for voice: script first, reel not seen -> Copy script
+-> leave app to record -> come back -> find the reel again (Home pill or Review) -> Upload your voice (7+) -> file
+picker -> done. There is no "You're done for today" moment, and the step the owner most often forgets (the voice) is
+the one most buried.
+
+---
+
+## B. Design principles
+
+1. **One screen, one question.** Every screen answers "What do I need to do now?" first. Everything else sits below,
+   quieter.
+2. **One count everywhere.** "Needs you" is one number, computed once (`needsYouCount`), shown on the app badge, the
+   Review tab, the Today headline and the document title. It counts things the owner must act on: pieces ready for
+   review, reels waiting for a voice, LinkedIn posts waiting for an OK, guide changes, suggested lessons.
+3. **Ink acts, red warns.** The primary action is warm ink (black in light, warm white in dark). Dhiti red appears
+   in three places only: the logo, the "needs you" badge, and danger (errors, delete). A filled red button always
+   means "this deletes something for good". Never anything else.
+4. **Thumb first.** On a phone every primary action sits in the bottom 40% of the screen, every target is at least
+   44x44, and Next / Previous are swipes plus a bottom button, never top-corner chevrons.
+5. **Honest numbers.** Every number says where it came from (Measured / Estimate / Not connected / Not measured), what
+   it compares to ("last week"), and uses whole words when a decimal confuses ("2 of 5 pieces needed changes").
+6. **Nothing decorative that does not work.** No drifting blobs, sheens, grain, tilted photo cards, unlabelled
+   dots. A gradient is allowed only on the one "Needs you" card, where it marks the single most important surface.
+7. **Calm density.** Fewer, larger elements. One accent per card. Generous, rhythmic space (8 pt grid).
+8. **The owner's words.** Very simple English. No internal words (see F).
+
+---
+
+## C. Tokens
+
+Implement as CSS variables in `src/index.css` (`:root` light, `:root[data-theme="dark"]` dark) and map them in
+`tailwind.config.js`. Remove every arbitrary `text-[..px]`, `rounded-[..px]`, `h-[..px]` that duplicates a token.
+
+### C.1 Type (SF Pro Display only; 400, 500, 700)
+
+The licensed faces are Regular, Medium and Bold. Keep the `semibold -> 500` remap. Use **700 for titles and big
+numbers, 500 for labels and buttons, 400 for reading text.** Display cut at small sizes runs tight, so small sizes get
+slightly positive tracking.
+
+| Token | Size / line | Tracking | Weight | Use |
+|---|---|---|---|---|
+| `display` | 40 / 46 | -0.026em | 700 | Today headline on desktop only |
+| `title-l` | 34 / 40 | -0.022em | 700 | Page title (large title) |
+| `title-1` | 28 / 34 | -0.020em | 700 | Today headline on phone, sheet titles on desktop |
+| `title-2` | 22 / 28 | -0.016em | 700 | Card titles, sheet titles on phone, section titles |
+| `title-3` | 19 / 25 | -0.010em | 500 | Sub-section titles, row titles in big lists |
+| `headline` | 17 / 22 | -0.006em | 500 | Row titles, button labels (lg), nav |
+| `body` | 17 / 25 phone, 15 / 22 desktop (>=1024) | -0.004em | 400 | All reading text in the app |
+| `callout` | 15 / 20 | 0 | 400 / 500 | Secondary lines, button labels (md) |
+| `footnote` | 13 / 18 | +0.004em | 400 / 500 | Meta lines, timestamps, hints, chips |
+| `caption` | 12 / 16 | +0.012em | 500 | Tab bar labels, legends. **Nothing renders below 12 px.** |
+| `number-l` | 34 / 38 | -0.02em | 700, `tnum` | Meter and scorecard values |
+| `article` | 18 / 30 phone, 19 / 32 desktop | -0.008em | 400 | Blog preview body; h2 26/32 700, h3 21/28 700 |
+
+Rules: no uppercase eyebrows (use `footnote` 500 in `ink-3`, sentence case). `tnum` on every number in a list,
+meter, table or timer. `text-wrap: balance` on titles, `pretty` on paragraphs (already there). Max line length for
+reading text 68ch.
+
+### C.2 Spacing (8 pt grid, 4 pt half-steps)
+
+`space-1` 4, `space-2` 8, `space-3` 12, `space-4` 16, `space-5` 20, `space-6` 24, `space-8` 32, `space-10` 40,
+`space-12` 48, `space-16` 64.
+
+| Use | Phone (<768) | Tablet (768 to 1023) | Desktop (>=1024) |
+|---|---|---|---|
+| Page side gutter | 16 (+ `env(safe-area-inset-left/right)`) | 24 | 40 |
+| Page top (below bar) | 8 | 16 | 40 |
+| Section gap | 32 | 40 | 48 |
+| Card padding | 16 | 20 | 24 |
+| Gap between cards in a stack | 12 | 16 | 16 |
+| List row height (min) | 56 single line, 68 two lines | same | 48 single, 60 two |
+| Row inner gap (icon to text) | 12 | 12 | 12 |
+| Content max width | 100% | 720 | reading 680, pages 1040 |
+| Bottom space above tab bar | 84 + safe-area-bottom | same | 48 |
+
+### C.3 Radii
+
+`r-xs` 6 (kbd, tiny tags), `r-sm` 10 (chips, small buttons, inputs inside cards), `r-md` 12 (buttons, inputs,
+segmented), `r-lg` 16 (cards, thumbnails), `r-xl` 22 (hero card, media frames), `r-sheet` 14 on phone sheets' top
+corners (iOS), 20 on desktop dialogs, `r-full` 999 (pills, avatar, badges). Nested radius = outer minus padding
+(a 16 radius card with 12 inset holds 4 radius children; round up to 6).
+
+### C.4 Colour
+
+All pairs below were checked for WCAG contrast (ratio in brackets, text on the given background).
+
+**Light**
+
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#FAF7F2` | App background |
+| `surface` | `#FFFFFF` | Cards, sheets, lists |
+| `surface-2` | `#F3EFE8` | Grouped background, sunken wells, quote boxes |
+| `fill` | `rgb(22 17 16 / 0.05)` | Control backgrounds (segmented, secondary button) |
+| `fill-strong` | `rgb(22 17 16 / 0.09)` | Pressed state |
+| `hairline` | `rgb(22 17 16 / 0.08)` | Card outline, row separators |
+| `separator` | `rgb(22 17 16 / 0.14)` | Input outline, strong dividers |
+| `ink` | `#161110` | Titles, primary text (17.5:1 on canvas) |
+| `ink-2` | `#4A403E` | Body secondary (9.4:1) |
+| `ink-3` | `#6B605D` | Meta, hints (5.7:1 canvas, 5.3:1 surface-2) |
+| `ink-4` | `#8F8481` | Placeholder, disabled, icons only (3.4:1, never for text people must read) |
+| `accent` | `#161110` | Primary button fill, selected states, focus ring |
+| `on-accent` | `#FFFFFF` | Text on accent (18.7:1) |
+| `brand` | `#EE0800` | Logo, needs-you dot, meter fill when full |
+| `badge` | `#C20600` | Needs-you count badge background, white text (6.3:1) |
+| `danger` | `#C20600` | Danger text and icons (5.9:1 canvas), danger button fill (white 6.3:1) |
+| `danger-tint` | `#FDECEA` | Danger notice background (danger text 5.5:1) |
+| `ok` / `ok-tint` | `#0B6A3E` / `#E7F3EC` | Approved, done (5.9:1) |
+| `warn` / `warn-tint` | `#864E00` / `#FBF1E1` | Sent back, check this (6.1:1) |
+| `info` / `info-tint` | `#1C5CC8` / `#E8EFFB` | Live, scheduled, links (5.3:1) |
+
+**Dark**
+
+| Token | Value | Use |
+|---|---|---|
+| `canvas` | `#100C0C` | App background |
+| `surface` | `#1A1514` | Cards, lists |
+| `surface-2` | `#221C1B` | Raised rows, wells |
+| `surface-3` | `#2B2423` | Sheets, dialogs, menus (elevation by lightness, not shadow) |
+| `fill` / `fill-strong` | `rgb(255 240 235 / 0.07)` / `/ 0.12` | Controls |
+| `hairline` / `separator` | `rgb(255 240 235 / 0.08)` / `/ 0.14` | Lines |
+| `ink` | `#F6F1EC` | (17.3:1 on canvas) |
+| `ink-2` | `#CEC5C0` | (10.7:1 on surface) |
+| `ink-3` | `#A0968F` | (6.3:1 surface, 5.3:1 surface-3) |
+| `ink-4` | `#7A706C` | Placeholder, disabled, icons only |
+| `accent` / `on-accent` | `#F6F1EC` / `#161110` | Primary button (16.7:1) |
+| `brand` | `#FF3322` | Logo, needs-you dot |
+| `badge` | `#D92314` | Count badge, white text (5.0:1) |
+| `danger` | `#FF5A48` text (5.9:1 on surface); fill `#D92314` with white (5.0:1) |
+| `danger-tint` | `#3C1210` | (danger-text `#FF705E` on it 6.0:1) |
+| `ok` / `ok-tint` | `#34C77B` / `#15301F` | (6.5:1) |
+| `warn` / `warn-tint` | `#FFB340` / `#3A2A10` | (7.8:1) |
+| `info` / `info-tint` | `#6EA8FF` / `#142340` | (6.5:1) |
+
+Brand-coloured text (`brand-ink` today) is retired: links are `info` in body copy and `ink` with an arrow in
+navigation ("See all ->"). Category labels are `ink-3`.
+
+`theme-color` meta: light `#FAF7F2`, dark `#100C0C` (unchanged).
+
+### C.5 Elevation
+
+| Level | Light | Dark | Use |
+|---|---|---|---|
+| 0 flat | none | none | Rows inside a card |
+| 1 card | `0 0 0 1px hairline, 0 1px 2px rgb(46 26 20 / .04)` | `0 0 0 1px hairline` on `surface` | Cards |
+| 2 raised | `0 0 0 1px separator, 0 8px 24px -8px rgb(46 26 20 / .18)` | `surface-2` + hairline | Menus, popovers, toasts |
+| 3 modal | `0 0 0 1px separator, 0 24px 64px -16px rgb(46 26 20 / .32)` | `surface-3` + separator | Sheets, dialogs, palette |
+| Scrim | `rgb(22 17 16 / .32)` + 8 px backdrop blur | `rgb(0 0 0 / .56)` | Behind level 3 |
+
+Glass (backdrop blur) only on the phone top bar and tab bar, at **97% alpha in light and 96% in dark** with
+`saturate(180%) blur(24px)`, and a hairline. This fixes B9 (no readable text through the bar).
+
+### C.6 Motion
+
+| Token | Duration | Easing | Use |
+|---|---|---|---|
+| `press` | 100 ms | `cubic-bezier(.2, 0, 0, 1)` | Scale 0.97 on buttons, 0.98 on rows |
+| `quick` | 160 ms | `cubic-bezier(.2, 0, 0, 1)` | Hover, colour, chip, toggle |
+| `standard` | 240 ms | `cubic-bezier(.2, 0, 0, 1)` | Page enter (opacity + 8 px), segmented thumb |
+| `sheet` | 380 ms in / 240 ms out | spring `stiffness 380, damping 38` in; `cubic-bezier(.4, 0, 1, 1)` out | Sheets, dialogs, phone viewer push |
+| `success` | 600 ms | spring | Check mark draw on Approve, then the row leaves |
+| `progress` | linear | | Upload, meter fill on first paint (600 ms, once) |
+
+Rules: animate only `transform` and `opacity`. Nothing loops except a spinner, an upload bar or the "Making it" dot
+(1.6 s pulse). Remove `aurora-blob` drift, `mesh-sheen`, `splash-halo`, `grain`, `aurora-grid`. Under
+`prefers-reduced-motion: reduce` every transform becomes a 120 ms crossfade.
+
+Haptics: none available on iOS Safari web; do not fake them with sound.
+
+### C.7 Icons
+
+lucide-react, 20 px in rows and buttons (18 px in md buttons, 24 px in tab bar), stroke 1.75 (2 at 18 px and below).
+An icon never appears without a text label except Search, Close, More (…), Back, Play, and each has an `aria-label`.
+
+---
+
+## D. Components
+
+Each component lists sizes, states and the exact rules. "Phone" means `(pointer: coarse)` or width < 1024.
+
+### D.1 Buttons
+
+| Variant | Look (light / dark) | Use |
+|---|---|---|
+| `primary` | `accent` fill, `on-accent` text, no gradient, no glow | The one main action on a screen or sheet: Approve, Review now, Upload your voice, Save |
+| `secondary` | `fill` background, `ink` text | Ask for changes, Copy text, Download, Cancel (in sheets) |
+| `plain` | no background, `ink` text, `fill` on hover/press | Tertiary: See all, Show more, Back |
+| `danger-quiet` | `surface` background, 1px `danger` at 40% outline, `danger` text, trash icon | Opens a delete flow: "Delete files..." |
+| `danger` | `danger` fill, white text, trash icon | **Only** the final button inside a Delete sheet, after the gate (D.10) |
+
+Sizes:
+
+| Size | Height | Padding x | Radius | Label | Icon |
+|---|---|---|---|---|---|
+| `lg` (phone default) | 50 | 20 | 14 | `headline` 17/500 | 20 |
+| `md` (desktop default) | 40 | 16 | 12 | `callout` 15/500 | 18 |
+| `sm` (desktop only, in dense rows) | 32 | 12 | 10 | `footnote` 13/500 | 16 |
+
+On phone, `md` and `sm` render as `lg`, or keep their visual size with an invisible hit area of at least 44x44
+(`::after { inset: -6px }`). States: hover (desktop) darkens fill 6%; pressed scales 0.97; focus-visible shows a 2 px
+`accent` ring with 2 px offset; disabled is 40% opacity with `cursor: not-allowed` and **always a reason nearby**
+(e.g. under a disabled Approve: "Record your voice first"). Loading replaces the icon with a spinner and keeps the
+label ("Approving..."). Keyboard hints (`Kbd`) show only on desktop and only on `primary`/`secondary` md.
+
+Approve has one special touch: on success the check icon draws (`success`), the label becomes "Approved", then the
+viewer moves on after 450 ms.
+
+### D.2 Cards
+
+`surface`, `r-lg`, elevation 1, padding per C.2. Header: title `title-2` (or `headline` in dense cards) + optional
+right-side `plain` button. One accent per card: either a status chip or a coloured icon tile, never both in the same
+header. Cards never nest cards; inside a card use rows and wells (`surface-2`, `r-sm`).
+
+Container rule (fixes B11): cards that sit in the viewer column use CSS container queries (`container-type:
+inline-size` on the column; plain CSS in `index.css`, no new dependency). Buttons sit beside text only when the
+container is at least 560 px wide; otherwise they stack under the text, full width on phone.
+
+### D.3 Lists (inset grouped, iOS style)
+
+A list is a card with rows separated by a hairline that starts at the text (inset 16 + icon 32 + 12 = 60 px), not at
+the card edge. Row anatomy: leading (icon tile 32x32 `r-sm` `fill`, or thumbnail 44x44 / 56x40 for blogs), title
+`headline`, subtitle `footnote ink-3`, trailing (chip, value or chevron). Whole row is the target; min heights per
+C.2. Pressed state `fill`. Selected state (desktop only): `fill-strong` + 3 px `accent` bar on the left, inside the
+radius. Phone rows have no persistent selected state (fixes B10).
+
+Sticky section headers (Review queue, Calendar) are opaque (`canvas` at 100% with a bottom hairline when stuck) on
+every breakpoint (fixes B1).
+
+### D.4 Status chips (pills)
+
+Height 24 (phone 26), padding 10, `r-full`, `footnote` 500, a 6 px dot before the label. Background is the tint,
+text is the tone colour. One chip per row.
+
+| Status (data) | Label | Tone |
+|---|---|---|
+| `pending_review` | Ready for you | **neutral with brand dot**: `fill` bg, `ink` text, `brand` dot |
+| `awaiting_voiceover` | Needs your voice | neutral with brand dot |
+| social post `pending_review` | Needs your OK | neutral with brand dot |
+| `generating` | Making it | neutral, `ink-3` text, pulsing `ink-3` dot |
+| `changes_requested` | Sent back | warn |
+| `approved` | Approved | ok |
+| `approved` + `scheduled_for` | Goes live Mon 7 Dec | ok |
+| `published` | Live | info |
+| `rejected` | Not used | neutral, no dot |
+| `failed` | Something went wrong | danger (the only red chip) |
+| media removed | Files deleted | neutral, no dot |
+| lesson `candidate` | Suggested | neutral with brand dot |
+| lesson `active` | Following | ok |
+| lesson `retired` | Not used | neutral |
+| proposal `pending` | Needs your OK | neutral with brand dot |
+| proposal `applied` | In the guide | info |
+| social post `needs_voiceover` | Record your voice first | warn |
+
+### D.5 Count badge
+
+Min 20x20, `r-full`, `caption` 700, `tnum`, `badge` background, white text, 2 px ring in the surface colour.
+Shown only for the needs-you count (Review tab, Today tab on phone, app title). Other counts (Ready to post, Guide
+changes) use a neutral badge (`fill-strong`, `ink-2`).
+
+### D.6 Segmented control
+
+Height 36 desktop, 40 phone (segments are the full height, so 44 hit area with 2 px outer padding), `fill` track,
+`surface` thumb with elevation 1, `callout` 500, counts in `ink-3` after the label. Max 4 segments on phone; if the
+labels do not fit at 393 px, it scrolls horizontally with 16 px edge fade.
+
+### D.7 Sheets and dialogs
+
+- **Phone:** bottom sheet, `surface` (dark `surface-3`), top radius 14, grab handle 36x5 `ink-4` (drag to close works
+  today; keep). Two heights: `medium` (content up to 60% of the viewport) and `large` (92%, then content scrolls). The
+  footer is sticky: hairline on top, padding 12 16 + `safe-area-inset-bottom`, primary button full width on the
+  right half or full width alone, secondary on the left. Title `title-2`, description `callout ink-3`.
+- **Desktop:** centred dialog 520 wide (`wide` 720 for diff and Approve), `r-sheet` 20, elevation 3, close button
+  top right, footer right-aligned (secondary then primary), Esc closes, Enter triggers primary only when focus is
+  not in a textarea.
+- Focus moves to the first field, or to the safe button in a destructive sheet. Background scroll is locked (iOS:
+  `overflow: hidden` on html and body plus `overscroll-behavior: contain` on the sheet).
+
+### D.8 Toasts
+
+Phone: bottom centre, 12 px above the tab bar or the action bar; desktop: bottom right, 24 px in. `surface-2`
+(elevation 2), `r-md`, max width 420, icon + one line title + optional one line description + optional action
+("Undo"). Duration 4 s; 6 s with Undo; errors stay until closed. At most 2 visible; newest on top. Announced with
+`role="status"` (errors `role="alert"`).
+
+### D.9 Storage meter
+
+- Bar 8 px high, `r-full`, track `fill`, fill `ok` below 70%, `warn` 70 to 84.9%, `danger` at 85% and up.
+- Two tick marks at 70% and 85%, labelled underneath in `caption ink-3`: "Warning" and "Almost full" (fixes the
+  unexplained "70% / 85%").
+- Headline line: `number-l` value + unit: "412 MB used". Second line (`callout ink-3`): "About 612 MB left of
+  1,024 MB". Both numbers use 1 MB = 1,048,576 bytes and say "1,024 MB", so the arithmetic the owner does matches
+  (fixes "934 MB of 1 GB · 91.2%"). No decimal percent anywhere.
+- Label chip: "Measured" with the time ("Measured 10:42"). If the call fails: "Couldn't check storage" + Try again,
+  never a zero bar.
+- Breakdown (tap "What uses the space" to expand): one row per prefix with MB and a tiny proportional bar, biggest
+  first, in plain words (Reel clips, Older versions, Fact-check sources, Your library, Website code copies, Other).
+
+### D.10 Delete (destructive) flow pattern
+
+One sheet, two steps, used for "Free up space" and anything else that deletes files.
+
+1. **Save a copy** step: file list with a Save button per file (see E.9), progress "3 of 5 saved".
+2. **Delete** step: the sheet gets a 3 px `danger` top border and a `danger` trash icon next to the title. Title names
+   the object and the amount: "Delete 5 files (3.5 MB) for good?". The body says what stays. A gate row: checkbox
+   "I understand these files can't be brought back" (unchecked by default). The `danger` button "Delete 3.5 MB" is
+   disabled until the box is checked. Secondary "Back" has focus first. No other screen in the app has a filled red
+   button.
+
+Reversible actions (stop following a lesson, reject a guide change, sign out) never use danger styles: they use
+`secondary` and an Undo toast or a neutral confirm.
+
+### D.11 Diff view (guide changes)
+
+- Tokenise words with their trailing whitespace; run LCS on tokens; then **merge** any del/add runs separated only by
+  whitespace into one span; never render a whitespace-only span highlighted; drop trailing newline tokens.
+- If more than 50% of the tokens changed, show plain "Now" and "After the change" text with no highlights and a note
+  "Most of this text changes".
+- Layout: desktop two columns (Now | After the change), phone stacked. Deleted text: `danger-tint` background,
+  `danger` text, strikethrough 1 px; added text: `ok-tint` background, `ok` text, no underline. Radius 4, padding 0 2,
+  `box-decoration-break: clone`.
+- Decided proposals (approved, applied, rejected) show plain text, muted (`ink-3`), no colour.
+
+### D.12 Empty states
+
+Centred in the card or column, max width 360: 48 px icon tile (`fill`, `ink-3` icon), `title-3` title, `callout
+ink-3` one-line reason, optional one `secondary` button. Never a party popper. Copy per screen in E.
+
+### D.13 Loading
+
+Skeletons match the final layout exactly (same row heights), `fill` blocks, shimmer 1.4 s (kept; it is the one loop
+that tells the owner something is coming). After 8 s show "Still loading..." under the skeleton. Never show zero
+counts before data arrives (rule already in the code; keep).
+
+### D.14 Phone chrome
+
+- **Top bar:** height 44 + `safe-area-inset-top`. At rest it is transparent and shows nothing but the trailing
+  actions (Search 44x44). The page's large title (`title-l`) sits directly under it in the content. When the large
+  title scrolls under the bar, the bar turns opaque glass (C.5) and shows the title centred in `headline`. No app
+  mark (fixes the empty 100 px; the app icon is on the home screen already).
+- **Tab bar:** height 49 + `safe-area-inset-bottom`, 5 tabs, icon 24 + `caption` label, active `accent` (ink), inactive
+  `ink-3`. Count badge on the icon's top right. No pill highlight behind the active icon (it was decoration).
+- **Action bar** (viewer): sticky bottom, height 50 + 12 + 12 + safe-area-bottom, `surface` 97% glass with a top
+  hairline. Layout grid: `[secondary 1fr] [primary 1.4fr] [more 50]`, gap 8, 16 px side gutters. Labels are short
+  enough to fit at 320 px (see E.4): never more than 2 words + icon. Fixes B2.
+
+### D.15 Desktop chrome
+
+Sidebar 240 wide, `canvas` (not glass), hairline right. Logo row 56 high. Search field 36 high. Nav rows 36 high,
+`headline`-sized label at 15/500, icon 20, active row `surface` with elevation 1 and `ink` text and icon (no red).
+Footer: sync state, theme switch (3 icons, 32x32 each), account row. Keyboard: Cmd/Ctrl+K palette (keep).
+
+### D.16 Media frames
+
+Blog cover 16:9, `r-xl`, no inset hairline border (review 2: decorative). Carousel and graphic frames sit on
+`surface-2` wells, `r-lg`. Reel player 9:16, max height `min(72vh, 720px)` on desktop, full width minus gutters on
+phone, `r-xl`, native controls hidden, custom: big Play/Pause (56), scrubber (44 hit area), sound toggle, time
+`tnum`. A "Silent preview" label (`caption` on a 60% ink pill, top left) when the reel has no voice yet.
+
+---
+
+## E. Screens
+
+Breakpoints: phone < 768, tablet 768 to 1023 (phone layout, wider gutters, 2 columns where noted), desktop >= 1024,
+wide >= 1600. All copy below is final unless it shows a placeholder in angle brackets.
+
+### E.0 Navigation and names
+
+| Today | Desktop sidebar | Phone tab bar |
+|---|---|---|
+| Home | **Today** | Today |
+| Review | Review (needs-you badge) | Review (badge) |
+| Calendar | Calendar | Calendar |
+| Ready to post | **To post** (neutral badge) | To post (neutral badge) |
+| Live | Live | More |
+| Lessons | **Guides & lessons** (neutral badge = guide changes + suggested lessons waiting) | More |
+| Research | Research | More |
+| Library | Library | More |
+| Settings | Settings | More |
+
+Sidebar groups: no group headers ("Work", "Your input" go). A single 16 px gap separates the first five from the
+last four. The phone "More" tab shows a neutral badge only when Guides & lessons has something waiting, and the More
+sheet row says "Guides & lessons · 2 waiting".
+
+The needs-you count (principle 2) =
+`pieces in pending_review + reels in awaiting_voiceover (not rendering) + social posts in pending_review (not
+needs_voiceover) + guide changes pending + lessons candidate`. Review's badge shows only the first two (that is what
+Review holds); Today shows the total, split in words.
+
+### E.1 Sign in
+
+Purpose: get in fast. The owner already owns the app; no marketing.
+
+Layout (all sizes): `canvas` with one static soft brand gradient at the top (no animation, no grid, no grain).
+Centred column, max width 400, vertically centred on desktop, top-aligned with 72 px top space on phone.
+
+1. App icon 64 (the real `app-icon-180.png`), 24 px gap.
+2. `title-1` "Sign in to Studio".
+3. `callout ink-3`: "Use your password, or leave it empty and we'll email you a code."
+4. Email field (50 high, 16 px text, `autocomplete="email"`), 12 gap, Password field (50 high, placeholder
+   "Password (optional)", show/hide eye button 44x44).
+5. Primary `lg` full width: "Sign in" when a password is typed, else "Email me a code".
+6. Footer `footnote ink-3` with lock icon: "Private workspace. Only approved accounts can sign in."
+7. Demo builds only: a `secondary` button "Explore with sample data", and inside demo a quiet line "Sample data · the
+   code is 123456 · Leave demo".
+
+Code step: `title-1` "Check your email", `callout`: "We sent a 6-digit code to <email>. It works for 10 minutes."
+Six boxes 48x56 (phone 46x56), gap 8, `title-2` digits, paste-aware, auto-submit. Below: "Resend code" (`plain`,
+disabled with countdown "Resend in 0:42"), "Use a different email" (`plain`). Errors in a `danger-tint` notice:
+"That code didn't work. Check the newest email and try again."
+
+Remove: left marketing column, feature list, "Your marketing, on autopilot", aurora blobs, grid, grain, the
+"Magnific" mention.
+
+### E.2 Today (was Home)
+
+Question it answers: "What needs me, and is everything else fine?"
+
+**Phone layout (393 wide)**
+
+```
+[top bar: transparent | Search]
+Tuesday 1 December                      <- footnote ink-3
+Good afternoon                          <- title-1
+                                         (gap 16)
++--------------------------------------+  <- Needs-you card (the only gradient)
+| 6 things need you                    |  title-1, white
+| About 15 minutes                     |  callout, white 72%
+|                                      |
+| (o) 1 blog to read            >      |  rows: 56 high, white text,
+| (o) 4 pictures and reels      >      |  white 12% separators,
+| (o) 1 reel needs your voice   >      |  icon 20 in a 32 tile (white 12%)
+| (o) 2 guide changes           >      |
+|                                      |
+| [ Start with the blog  ->          ] |  primary lg, inverted: white fill,
++--------------------------------------+  ink text, full width
+                                         (gap 32)
+This week                     Calendar ->   <- title-2 + plain
+[ Mon 7  A second-check desk for...   ]     <- list card, 3 rows (68 high):
+[        Ready for you · 1 of 5 done  ]        date tile 44, title headline 1 line,
+[ Wed 9  Group rooming lists...       ]        footnote "Approved · goes live 10:00",
+[ Fri 11 Support quality without...   ]        chip trailing
+                                         (gap 32)
+Storage                                     <- title-2
+[ meter card, D.9 ]
+                                         (gap 32)
+Last week's numbers           Week of 30 Nov
+[ 2-column grid of 6 tiles, see below ]
+                                         (gap 32)
+This week's research
+[ 1 card: week, 2-line summary, "Read it ->" ]
+                                         (gap 24)
+[ plain: "See what Studio did lately ->" ]  <- opens Settings > History
+[84 px + safe area]
+[tab bar]
+```
+
+Needs-you card rules:
+- Background: `.mesh-ink` (ink to Dhiti red, static; delete `.mesh-sheen`), `r-xl`, padding 20 (desktop 28),
+  elevation 2. The only gradient in the app after login.
+- Headline is the needs-you total: "1 thing needs you" / "6 things need you". Subline is an honest estimate from
+  counts: blog 5 min each, picture 1 min, reel 2 min plus recording ("About 15 minutes"). Label it nowhere as measured.
+- Rows only for non-zero groups, in this fixed order: blogs to read, pictures and reels to check, reels that need your
+  voice, LinkedIn posts to OK, guide changes, suggested lessons, storage almost full (only at >= 85%), something went
+  wrong (failed runs or posts; danger icon). Each row navigates to the exact place (Review filtered to that type,
+  first item open; Guides & lessons tab; Live with the Free up space filter).
+- Button label names the first row: "Start with the blog", "Record your voice", "Check the pictures".
+- Remove the tilted photo card (decorative). Remove the "Also waiting" pills.
+
+All-clear state (count 0): the card turns `surface` (no gradient), check icon tile `ok-tint`, `title-2` "You're
+done for today", `callout ink-3` "Next: <weekday>'s blog goes live at <time>." or "New blogs arrive on Monday
+morning." One `secondary` button "Make this week's blogs now" appears only when no blogs exist for the coming week
+and no weekly run is queued (it inserts `run_weekly {source:'dashboard'}`; confirm sheet: "Make this week's blogs
+now?" / "Studio starts the weekly work now. New blogs show up here in about an hour." / Cancel, Start).
+
+**This week** rows: one per topic for the next 7 days. Subline counts pieces in words: "Ready for you · 1 of 5
+approved". Tap opens Review at the blog. No per-piece chips on Today (they move to Calendar).
+
+**Numbers tiles** (2 columns phone, 3 desktop; always an even/complete grid: 6 tiles):
+
+| Tile | Value | Change line | Kind |
+|---|---|---|---|
+| Approved the first time | "3 of 4" when the scorecard note carries the counts, else "75%" | "Last week: 2 of 4" / "Last week: 57%" | Measured |
+| Changes asked per piece | "0.4 on average" | "Last week: 0.9" | Measured |
+| Pieces that went wrong | "0" | "Last week: 1" | Measured |
+| Blogs that went live | "3" | "Last week: 2" | Measured |
+| Google clicks, 30 days | "—" | "Not connected yet" | Not connected |
+| LinkedIn reactions, 30 days | "46" or "—" | "Last week: 31" / "Not connected yet" | Measured / Not connected |
+
+Never invent a count the scorecard does not store: whole-number wording is used only when the metric's `note` or a
+measured table gives both numbers. Tile anatomy: label `footnote 500 ink-3` (2 lines max), value `number-l`, change line `footnote ink-3` with a
+12 px arrow coloured `ok` when better, `warn` when worse (never red), kind chip `caption` neutral ("Measured",
+"Estimate", "Not connected", "Not measured"). Tap a tile: popover/sheet with the metric `note` in plain words.
+Stock credits: shown only when the metric has `kind: measured` (`--credits` supplied); label "Stock credits used
+this week", note "Measured from the account balance before and after". Otherwise the tile is not shown at all
+(D9; not a fake 520).
+
+**Desktop (1440):** page max width 1040, centred in the content area. Row 1: Needs-you card full width (rows in two
+columns inside the card when 4 or more). Row 2: two columns 7/5: left "This week" + "Last week's numbers", right
+Storage + Research. Activity link at the bottom. Greeting `display` 40.
+
+States: loading = skeleton of the card + 3 rows; error = LoadError (keep copy); offline = top banner (E.14).
+
+### E.3 Review list
+
+Question: "What's left to check?"
+
+- Large title "Review". Under it a segmented control: **For you (6) · Sent back (3) · Done (4) · All**. ("Approved"
+  becomes "Done" to fit 393 px at 40 high; "Done" includes approved.)
+- Groups by blog: sticky header (opaque, D.3) "Mon 7 Dec · A second-check desk for airline ADMs" (`footnote 500`,
+  `ink-2`, truncate). Rows: thumbnail (blog 56x40 `r-sm`; carousel and reel 40x50; graphic 44x44), title `headline`
+  ("Blog", "Carousel · 6 pages", "Number graphic", "Tip graphic", "Reel · 28 s"), chip on the second line, time
+  `footnote ink-4` trailing ("2 h"). The blog row shows the blog's title instead of "Blog".
+- For you is empty: empty state, icon check, "You're done for today", "New blogs arrive on Monday morning."
+- Desktop: queue column 320 wide; the viewer takes the rest (E.4).
+
+### E.4 Viewer (one piece)
+
+**Desktop (>= 1024):** two columns only: queue 320 | viewer. Viewer top bar 60 high: back-less; title
+(`headline`) + chip; right side: Ask for changes (`secondary md`, kbd R), primary (`md`, kbd A), More (…). The
+content column is max 680, centred. Details (Goes live, Google, Website checks, Files, Caption, History) move into a
+**Details panel**: at >= 1600 a 340 px right column; below 1600 a toggle button "Details" (kbd I) in the top bar
+that slides the panel in over the content (elevation 3, 380 wide). Result at 1440: the article gets 680 px instead
+of 460.
+
+**Phone:** full-screen push from the right (`sheet` spring). Top bar 44 + safe area: Back (44x44, chevron + nothing),
+centred type + position ("Blog · 1 of 6"), More (…) 44x44. Content scrolls. Bottom action bar (D.14). Swipe left /
+right on the bar area or the header moves to next / previous; Previous/Next chevrons at the top are removed. After an
+action the viewer moves to the next item that needs the owner; after the last one it shows the done screen (E.4.7).
+
+Action labels (max 2 words, fits at 320 px with icons):
+
+| Item state | Secondary | Primary | In More (…) |
+|---|---|---|---|
+| Blog, ready | Changes | Approve | Put it live now, Edit text, Don't use it, Copy link |
+| Carousel / graphic, ready | Changes | Approve | Download, Don't use it |
+| Reel, needs voice | Changes | Add voice | Download silent preview, Don't use it |
+| Reel, ready (voiced) | Changes | Approve | Download, Don't use it |
+| LinkedIn post, ready | Edit | Approve (disabled with reason when `needs_voiceover`) | Change format, Don't post it |
+| Sent back | (none) | Use this version | Show my note |
+| Approved, not live | Changes | (none; chip "Goes live Mon 7 Dec, 10:00") | Change time, Put it live now |
+| Live / posted | (none) | See it live | Save a copy and delete files (only when D5 allows), Copy link |
+
+"Changes" opens the Ask for changes sheet (E.6). The full phrase "Ask for changes" is used on desktop.
+
+#### E.4.1 Blog
+
+Order (phone and desktop):
+1. **Fact check card** (only while ready or sent back): one line summary, collapsed by default. Ok tone when every
+   fact has a quote: "8 facts checked against their sources" + chevron. Expanded: the existing Facts list. Warn tone
+   when something needs a look: "2 facts need your eye". Hide entirely on approved, live and posted items (fixes B8).
+2. Cover (16:9, `r-xl`), with a small `secondary` "Save" button on the image (top right, 36 high with 44 hit area).
+3. Category · read time (`footnote ink-3`), title (`title-l`), description (`title-3` 400 `ink-2`).
+4. Article (C.1 `article`).
+5. Website checks: shown only while ready or sent back and only when a check fails, as a warn card **above the
+   Approve button area** on phone ("Fix before approving: The website needs at least 1,000 words (this has 948).").
+   Approve stays enabled only when the server rules allow it (unchanged logic).
+6. Details (desktop panel / phone section at the end): "Goes live", "On Google" (web address, summary with counter),
+   "Cover photo" ("Stock photo, licensed. Source: <title>" — no vendor name), "History" (plain events with dates).
+
+Edit (desktop E, phone More > Edit text): the article becomes an editable textarea with the same type; top bar
+shows "Cancel" and "Save changes" (primary). Not offered on approved/live items (fixes B8).
+
+#### E.4.2 Carousel
+
+Pages in a horizontal snap scroller, 4:5 frames, page dots (8 px, `ink-4`, active `ink`) and "Page 2 of 6" `footnote`.
+The app tracks which pages were seen; the Approve sheet for the blog keeps its "look at every page first" rule but the
+copy becomes: "Swipe through all 6 pages before you post this on LinkedIn. You've seen 1."
+
+#### E.4.3 Graphic
+
+Square and wide variants in a segmented control ("Square · Wide"), frame on a `surface-2` well. Caption below with
+Copy.
+
+#### E.4.4 Reel: the voice flow (the core of the daily flow)
+
+Order changes so the owner **watches first, then records**. Phone screen, top to bottom:
+
+1. **Step header** (`footnote 500 ink-3`): "Step 1 of 2 · Watch the reel".
+2. Reel player (D.16) with "Silent preview" label and captions burned in. Below it `callout ink-3`: "28 seconds.
+   Your voice replaces the silence."
+3. **Step 2 card** ("Step 2 of 2 · Read it aloud and add your voice"):
+   - Script in a well, `title-3` 400 at 21/32 (phone 20/30), max 6 lines visible, "Show all" if longer.
+   - Line under it: "64 words · about 28 seconds at a normal pace."
+   - Buttons row: `secondary` "Copy script", `secondary` "Big text" (opens a full-screen reading view: script at
+     28/40 on `canvas`, auto-dim off, "Done" top right — for reading aloud while recording on another device).
+   - Hint (`footnote ink-3`): "Record in your usual app. Recordings between 15 and 40 seconds work." (fixes B3)
+4. Action bar primary: **Add voice** (mic icon). It opens the file picker (`accept="audio/*,.m4a,.mp3,.wav"`). On
+   iPhone the picker offers Files and Voice Memos exports.
+
+After choosing a file:
+- Inline card shows the file name, duration (`tnum`), a Play button, and a thin upload bar. Checks before upload:
+  duration 15 to 40 s, else warn notice: "This recording is 52 seconds. Reels need 15 to 40 seconds. Record it a
+  little faster." with "Choose another" (`secondary`).
+- Success: chip changes to "Adding your voice" (neutral, pulsing), the card says: "Got it. Studio adds your voice in
+  the next daily run, then the reel comes back here for your OK." and the viewer moves to the next item.
+- While rendering, the action bar primary is disabled with the reason "Adding your voice..." and More offers
+  "Replace the recording".
+
+Desktop: same order in the 680 column; the player sits left (max 300 wide) and Step 2 right when the column is at
+least 640 wide (container query), else stacked.
+
+#### E.4.5 LinkedIn post (in Review and To post)
+
+Preview card styled like LinkedIn (keep), then "Post as" format choice (Carousel / Reel / Graphic), each an option
+row 56 high with radio, label, one-line reason, "Best" tag on the recommended one.
+
+**D7 state** (`social_posts.needs_voiceover = true`, format `video`):
+- Chip on the post: "Record your voice first" (warn).
+- Warn notice above the action bar: icon mic, title "Record your voice first", body "This post uses the reel, and the
+  reel has no voice yet. Add your voice to the reel, or post it as a carousel instead." Buttons: `secondary` "Open the
+  reel" (navigates to the reel viewer), `plain` "Use the carousel" (changes format; then the notice disappears).
+- Approve is disabled (`aria-disabled`, reason text visible under the button: "Record your voice first"). If the server
+  still refuses (the trigger), toast: "Record your voice first. This post can't be approved until the reel has your
+  voice."
+
+#### E.4.6 Live and posted items
+
+Header chip "Live" (info) + `footnote` "Live since Mon 30 Nov". No approval panels, no fact banner, no Edit. A
+"Free up space" card at the end (container rules, D.2): icon tile, `headline` "Free up space", `callout ink-3`
+"Posted 26 Nov. Save a copy, then delete the files to free 3.5 MB." Buttons (stacked under the text below 560 px):
+`secondary` "Save a copy" and `danger-quiet` "Delete files...". Both open the one two-step sheet (E.9).
+
+Shown only when D5 allows it (blog live; no social post using the item in draft, pending_review, approved or
+publishing). When a post still uses the files, the card is replaced by a `footnote ink-3` line: "Files stay until the
+LinkedIn post is done."
+
+After deletion: the media area shows a `surface-2` placeholder with icon and "Files deleted · posted on 26 Nov 2026"
+(replaces "Media removed — posted on ...").
+
+#### E.4.7 Done screen (phone and desktop viewer when the queue empties)
+
+Centred: check icon draws (`success`), `title-1` "All done for today", `callout ink-3` "Next: Monday's blog goes live
+at 10:00." Buttons: `primary` "Back to Today", `plain` "Review something else". No confetti.
+
+### E.5 Approve a blog (sheet)
+
+Desktop `wide` dialog; phone `large` sheet.
+
+1. Title "Approve this blog", description "Pick when it goes live on dhitiservices.com."
+2. "Day": 2-week strip (7 per row), each day 44x56 min, `title-3` number, `caption` weekday; today labelled "Today";
+   go-live days have an `ok` dot; the planned day has an `accent` ring. Legend under it in `caption ink-3`: "Green dot:
+   a go-live day". (The red "Planned" dot goes.)
+3. "Time (India)": segmented "9:00 · 10:00 · 12:00 · Other" (Other opens a native time input).
+4. Summary well: "Goes live Mon 7 Dec at 10:00 am (India time)."
+5. LinkedIn row (only when connected): switch row "Also post on LinkedIn after it goes live", subline "As a carousel,
+   with the blog link in the first comment." When the carousel has unseen pages and the switch is on: warn notice
+   "Swipe through all 6 pages first. You've seen 1." with `secondary` "Show the pages".
+6. Footer: Cancel · **Approve** (primary, kbd Enter on desktop).
+
+### E.6 Ask for changes (sheet)
+
+`medium` sheet. Title "What should change?", textarea (min 4 lines, 17 px, counter `footnote` "0 / 4,000" shown after
+3,500), 3 quick chips that insert text ("Shorter", "Simpler words", "Different photo"). Footer: Cancel · Send
+(primary). After send: toast "Sent back. The fix comes back after the next daily run." with Undo (6 s).
+
+### E.7 Calendar
+
+- Desktop: week view, 7 columns but weekend columns 50% width when empty. Each blog is a card: category `footnote
+  ink-3`, title `headline` 3 lines max, chip, then **labelled** piece rows instead of icon dots: "Blog · Carousel ·
+  2 graphics · Reel" with a single summary line "3 of 5 approved". Week switcher: "This week" `secondary`, prev/next
+  44x44.
+- Phone: agenda list by day (only days with something), same card content, full width.
+- Empty week: "Nothing planned this week. New blogs arrive on Monday morning."
+
+### E.8 To post (was Ready to post)
+
+Question: "What do I post by hand, and what posts by itself?"
+
+- Section 1 "Post these yourself" (only if any). Desktop grid: cards 320 wide, as many columns as fit (2 at 1440 with
+  sidebar). Card: media frame, `headline` "Quote graphic", `footnote` "For: <blog title>", caption text (3 lines,
+  "Show all"), buttons `lg` on phone / `md` desktop: "Save" (downloads or shares, see E.9 rules), "Copy text",
+  then primary full width "I posted it" (opens a small sheet asking for the post link, optional).
+- The info note becomes one line: "This blog also posts on LinkedIn by itself. Post this only if you want a second
+  post."
+- Section 2 "Posts by itself on LinkedIn": list rows (thumb, format, blog title, chip "After the blog is live" or
+  "Record your voice first" for D7).
+- Empty: "Nothing to post by hand. Approved LinkedIn posts go out by themselves."
+
+### E.9 Save a copy and delete files (one sheet, two steps)
+
+Replaces `RemoveMediaSheet` + `MediaCard` two-sheet flow (fixes B12 and review findings on Download all).
+
+State: a per-item map in the data store, `savedCopies[item.id] = { savedPaths: Set, at: Date }`, kept in memory and
+mirrored to `sessionStorage` (wrapped in try/catch). It is set **per file only when the owner taps Save on that file
+and the download or share starts without an error**. The sheet opens on step 1 when nothing is saved, on step 2 when
+every file is saved.
+
+**Step 1: Save a copy**
+- Title "Save a copy first", description "These files are on our storage. Save them to your phone or computer before
+  you delete them."
+- File rows (56 high): type icon, file name (`headline`, shortened: "Slide 1", "Carousel PDF", "Cover photo",
+  "Reel video"), size `tnum` trailing, then a Save button (`secondary sm`, 44 hit area) that turns into "Saved" with
+  a check (`ok`).
+- iPhone / iPad (`navigator.canShare?.({ files })` true): Save fetches the file and calls `navigator.share({ files:
+  [file] })`, so videos and photos can go to Photos. Otherwise an `<a download>` click. Desktop also offers a "Save
+  all" `secondary` button that saves one by one with a 450 ms gap; on iPhone "Save all" is not shown and a
+  `footnote` says "On iPhone, save each file."
+- Signed links: refresh the list (`owner_media_list`) before a Save when the list is older than 8 minutes.
+- Progress line: "3 of 5 saved". Footer: Close · **Next** (primary; enabled always, but when not everything is saved
+  the next step shows the warning).
+
+**Step 2: Delete** (danger pattern D.10)
+- Title "Delete 5 files (3.5 MB) for good?" with danger icon; top border `danger`.
+- Body: "The post stays where you posted it. The text, caption and link stay in Studio." (blog: "The blog stays live
+  on the website.")
+- File list (read only) and a Total row.
+- Saved state line: all saved = `ok` "You saved a copy at 10:42."; some = warn notice "You saved 3 of 5 files. The
+  other 2 will be gone for good." with "Save the rest" (`secondary`, goes to step 1).
+- Gate checkbox "I understand these files can't be brought back".
+- Footer: Back (focus first) · **Delete 3.5 MB** (`danger`, disabled until checked).
+- Result: toast "Files deleted. 3.5 MB freed." (no Undo; it cannot be undone). The item shows the deleted state.
+- Server refusal (D5): toast with the server's plain message, e.g. "A LinkedIn post still uses these files. Delete
+  them after it's posted."
+
+### E.10 Live
+
+Segmented "Blogs · Social posts". Rows: cover thumb, title, "Live since 30 Nov", trailing "Open" (44x44 external
+link icon, `aria-label="See it live on dhitiservices.com"`). Storage hint at the top only when storage >= 70%: warn
+card "Storage is filling up. Save a copy and delete files from older posts." with filter chip "Show posts with files"
+(sorts by size). Rows whose files were deleted show the neutral chip "Files deleted".
+
+### E.11 Guides & lessons (was Lessons)
+
+Large title "Guides & lessons", subtitle "How Studio learns from your reviews. Nothing changes until you say yes."
+Segmented: **Guide changes (2) · Lessons (5)**.
+
+**How this works** card (collapsed after first visit; remembered per browser): "Studio follows writing guides for
+your blogs, pictures and reels. When your reviews show a pattern, it suggests a change or a lesson. You decide."
+Second line, with a lock icon: "Rules about safety, approval, costs and stock photos can never be changed here."
+
+**Guide changes tab**
+- Card per pending change: `headline` "Blog writing guide · Openings", `footnote ink-3` "Suggested 20 hours ago",
+  "Why" paragraph, diff (D.11), "Based on" lesson quote, footer: `secondary` "Reject" · `primary` "Approve".
+- Approve confirm (sheet, neutral, not red): "Approve this change?" / "Studio adds it to the Blog writing guide in the
+  next weekly run. You can undo it later from Earlier changes." / Cancel · Approve change. (Fixes the confusing undo
+  copy.) If "Change back" is not built in this release, the body says instead: "To undo it later, ask for the guide
+  to be edited back."
+- Reject: no confirm; Undo toast "Change rejected." (6 s).
+- "Earlier changes (2)" disclosure: decided cards muted, chip Approved / In the guide / Rejected.
+- Empty: "No guide changes waiting. Studio suggests them after the weekly run when it sees a pattern."
+
+**Lessons tab** (D1)
+- Three groups, in this order, with counts:
+  1. **"Suggested · not used yet (n)"** = status `candidate`. Group note: "Studio noticed these. They are not used
+     until you confirm them." Card: rule (`headline`), "Why: <evidence>" (`callout ink-2`), meta line `footnote ink-3`:
+     "Seen in 2 blogs · How sure: Low (estimate)" — the word only, never a percent (the stored number is an engine
+     estimate capped below 0.5). "Seen in" links to the items (chips, 44 hit area). Footer: `secondary` "Dismiss" ·
+     `primary` "Confirm". Confirm: no dialog; toast "Lesson confirmed. Studio follows it from the next run." with
+     Undo. Dismiss: toast "Lesson dismissed." with Undo.
+  2. **"Following (n)"** = status `active`. Meta: "You confirmed this on 28 Nov · Seen in 2 blogs". No confidence
+     shown (on confirm the database raises it to at least 0.5; that number is not a measurement). Footer: `plain`
+     "Stop following" -> toast "Studio stops following this lesson." with Undo (status `retired`; not red, not a
+     confirm dialog: it is reversible).
+  3. **"Not used (n)"** = status `retired`, collapsed, muted cards, footer `plain` "Follow again" (status `active`).
+- Empty: "No lessons yet. Studio suggests lessons after the weekly run."
+- Badge rule: the nav badge counts pending guide changes + suggested lessons, and the More row says
+  "Guides & lessons · 3 waiting".
+
+### E.12 Research
+
+List of weeks (segmented chips "7 Dec · 30 Nov" become a list on phone). Week page: summary (`body`), "What's
+happening" cards (title, detail, source links as `info` text links with external icon), "Sources" list. No change in
+structure; apply tokens.
+
+### E.13 Library
+
+Large title "Library", primary `md` "Upload" (phone: in the top bar as "+" 44x44 with label "Upload"). Segmented
+"All · Photos · Videos · Voice" (counts). Search field 44 high. Grid: photos/videos 2 columns phone, 4 desktop,
+`r-lg` tiles with title under; voice recordings as list rows with Play (44x44), title, duration. Upload sheet: drop
+zone (desktop) / "Choose files" (phone), then per-file rows with type picker and title field. Empty: "Your photos,
+videos and voice recordings live here. Studio prefers your photos over stock."
+
+### E.14 Settings
+
+Phone: iOS-style grouped list, each section opens its own page (push). Desktop: two columns, a 200 px section index on
+the left (sticky), sections on the right, max 720.
+
+Sections, in this order (most used first):
+
+1. **Each week**: Blogs per week (stepper), Carousels, Graphics, Reels per blog, total line "Every week you review 15
+   pieces". Go-live days (7 toggles 44x44 min, selected = `accent` fill, not red outline), "Blogs go live at 10:00 am
+   India time on these days."
+2. **Who we write for**: Readers, Topics to avoid (tags), Notes for the writer. Save is automatic with a "Saved" toast
+   after 800 ms idle; errors keep the text and show "Couldn't save. Try again."
+3. **LinkedIn**: connection card (status, "Works for 52 more days"), warnings, Pause switch, setup steps.
+   "Disconnect" is `danger-quiet` with a neutral confirm sheet ("Disconnect LinkedIn?" / "Nothing posts until you
+   connect again." / Cancel · Disconnect). It does not delete anything, so its final button is `primary`, not
+   `danger`.
+4. **Storage and clean-up** (new, D4): see E.14.1.
+5. **Our rules** (read only, lock icons): "Only real stock photos and videos, and your own", "No AI pictures, videos or
+   voices", "Nothing goes out without you". No vendor names.
+6. **Account and security**: email, Sign out, Password (set/change), "Signs out by itself", Extra safety switch,
+   "Sign out everywhere" (`secondary`, confirm sheet; not red).
+7. **Look**: Light · Dark · Auto. Desktop also keeps the 3-icon switch in the sidebar footer; the phone More sheet no
+   longer has one.
+8. **History**: runs list (keep), "Show more".
+
+Saving rule (all sections): `updateSettings` must merge into the **current** `settings.data` read fresh from the row
+(`{...current, ...changes}`), never replace it from a stale copy, so keys the page does not show
+(`storage_sweep_live`, `require_email_code`, future keys) are never dropped.
+
+#### E.14.1 Storage and clean-up (D4)
+
+```
+Storage                                       <- section title
+[ meter (D.9) ]
+
+[ Automatic clean-up                   (switch, off) ]
+[ Off. Studio deletes nothing by itself.            ]   <- footnote ink-3, changes with the switch
+[ What it would delete >                             ]   <- disclosure
+
+Last clean-up: 28 Nov, 46 MB freed                     <- only when storage_purges has actor 'sweep' rows
+```
+
+- Switch reads `settings.data.storage_sweep_live === true`; default off.
+- Off subline: "Off. Studio deletes nothing by itself." On subline: "On. Every night Studio deletes old copies it no
+  longer needs."
+- "What it would delete" (disclosure, plain list): "Versions older than the last two", "Reel clips once the reel is
+  approved, live or not used", "Website cover copies once the blog is live (the website keeps its own copy)",
+  "Work that failed more than 7 days ago and was never approved". Then "Never deleted": "Your library", "Fact-check
+  sources", "Anything a blog or LinkedIn post still uses", "Reels waiting for your voice", "Anything being made".
+- Turning **on** opens a confirm sheet (neutral styling, the deletion happens later and is limited by the rules):
+  title "Turn on automatic clean-up?", body "Every night Studio will delete old copies it no longer needs, using the
+  rules above. Deleted files can't be brought back. You can turn this off at any time.", buttons Cancel · "Turn on".
+  On success toast "Automatic clean-up is on."
+- Turning **off**: no confirm; toast "Automatic clean-up is off. Nothing is deleted by itself."
+- The server decides (forced dry run answers `{live:false, reason:"Automatic clean-up is off"}`); the UI never claims
+  more than the switch state and the logged purges. The Today storage card copy follows the switch:
+  - calm + on: "Plenty of space. Studio clears old copies every night."
+  - calm + off: "Plenty of space. Automatic clean-up is off."
+  - warn: "Storage is filling up. Save a copy, then delete files from older posts." + "Free up space ->" (to Live).
+    If off, add "Or turn on automatic clean-up in Settings."
+  - alert (>= 85%): "Storage is almost full. Save a copy, then delete files from live posts. When it's full, new
+    blogs and reels can't be saved." + primary-tinted link "Free up space ->". (Keeps "save a copy" in the most urgent
+    state; fixes review 2.)
+
+### E.15 Search (desktop palette, phone sheet)
+
+Desktop palette 640 wide, elevation 3, input 52 high `title-3`, results grouped "Go to", "Pieces", "Actions", rows 44
+high with kbd hints. Phone: Search button opens a `large` sheet with the same content and the keyboard up.
+
+### E.16 More sheet (phone)
+
+`medium` sheet, title "More". Inset list: Live, Research, Library, Guides & lessons (with "3 waiting" neutral badge),
+Settings. Account row at the bottom: avatar, email, sync state, `secondary` "Sign out". Theme switch removed (it is in
+Settings > Look).
+
+### E.17 System states
+
+- **Offline / stale data:** a 36 px banner under the top bar, `warn-tint`: "You're offline. Showing what was loaded at
+  10:42." It replaces the sidebar "Offline" pill.
+- **Load error:** keep `LoadError`; button labels "Try again", "Sign out".
+- **Idle lock warning (60 s before):** `medium` sheet "Still there?" / "Studio signs out in 0:59 to keep your work
+  safe." / "Sign out" (`secondary`) · "Stay signed in" (`primary`).
+- **Error boundary:** "Something went wrong on this screen. Your work is safe." + "Reload".
+- **Demo mode:** a 28 px neutral strip at the very top: "Sample data. Nothing here is real." + "Leave demo".
+
+---
+
+## F. Copy changes (old -> new)
+
+| Where | Old | New |
+|---|---|---|
+| Nav | Home | Today |
+| Nav | Ready to post | To post |
+| Nav, page | Lessons | Guides & lessons |
+| Lessons tab, Home pill | Playbook updates / 2 playbook updates | Guide changes / 2 guide changes |
+| Hero | 1 blog is ready for you | 6 things need you |
+| Hero | Also waiting: ... | (rows inside the card) |
+| Storage calm | Nothing to do. We clear old copies every night. | Plenty of space. Automatic clean-up is off. (or "...Studio clears old copies every night." when on) |
+| Storage alert | ...Remove media from live posts now. | Save a copy, then delete files from live posts. |
+| Meter | 934 MB of 1 GB used · 91.2% | 934 MB used · About 90 MB left of 1,024 MB |
+| Meter ticks | 70% / 85% | Warning / Almost full |
+| Scorecard | 75% ↗ from 57% | 75% · Last week: 57% (or "3 of 4" when the counts are stored) |
+| Scorecard | Rounds of changes per piece 0.4 | Changes asked per piece: 0.4 on average · Last week: 0.9 |
+| Scorecard | Stock credits per blog 520 · Estimate | (tile hidden unless measured) |
+| Media card | Free up space / It went out on 26 Nov 2026, so its files are no longer needed here. Download a copy first, then remove them. | Free up space / Posted 26 Nov. Save a copy, then delete the files to free 3.5 MB. |
+| Media buttons | Download / Remove media | Save a copy / Delete files... |
+| Confirm | Remove 5 files? / Remove 3.5 MB | Delete 5 files (3.5 MB) for good? / Delete 3.5 MB |
+| Confirm | You haven't downloaded a copy yet. | You saved 3 of 5 files. The other 2 will be gone for good. |
+| Removed | Media removed — posted on ... | Files deleted · posted on ... |
+| Voice | Read at a normal pace. Best length: 22 to 35 seconds (15 to 40 works). | Record in your usual app. Recordings between 15 and 40 seconds work. |
+| Voice button | Upload your voice | Add voice |
+| Sign in | We'll email you a 6-digit code. No password needed. | Use your password, or leave it empty and we'll email you a code. |
+| Sign in | Your marketing, on autopilot... (left column) | (removed) |
+| Settings rule | Only real, paid-for photos / Photos and videos come from Magnific stock... | Only real stock photos and videos, and your own / We keep the licence for every file. |
+| Cover photo | A stock photo we paid for on Magnific: "manager.jpg". | Stock photo, licensed: "manager.jpg". |
+| Approve sheet | Time (IST) | Time (India) |
+| Approve sheet | Look at every page of the carousel first. You have not looked at pages 2 to 6. | Swipe through all 6 pages first. You've seen 1. |
+| Guide change confirm | To change it back later, reject a future suggestion or ask us to undo it. | You can undo it later from Earlier changes. |
+| Lessons tab | We follow these in every weekly run, most certain first. | Suggested · not used yet / Following / Not used |
+| Lesson | How sure: High (86%) · Estimate | Seen in 2 blogs · How sure: Low (estimate) (candidates only) |
+| Lesson button | Stop using | Stop following |
+| Empty Review | You're all caught up / New blogs show up here after Monday morning. | You're done for today / New blogs arrive on Monday morning. |
+| Review filter | Approved | Done |
+| Viewer (phone) | Ask for changes | Changes (desktop keeps "Ask for changes") |
+
+Words never shown: item, asset, job, run, revision, slug, playbook, Magnific, media, sweep, purge, candidate,
+pending_review, awaiting_voiceover, status codes, UUIDs, percent decimals.
+
+---
+
+## G. Where every finding lands
+
+### G.1 Review 2 (UI and media reviewer)
+
+| Finding | Severity | Spec |
+|---|---|---|
+| "You haven't downloaded a copy" wrong after download | high | E.9 (per-item saved map, one sheet, "You saved a copy at 10:42") |
+| Destructive delete looks like Approve | high | Principle 3, D.1 (`danger` only in the delete step), D.10, E.9; "Stop using it" becomes `plain` + Undo (E.11) |
+| Reel captions repeat headline, red pill on every word | high | Not dashboard (engine reel renderer; owned by the reel agent). The dashboard shows "Silent preview" honestly (D.16). |
+| Counter interlude shows 11 -> 14 | medium | Not dashboard (reel renderer). |
+| Card interlude text too small | medium | Not dashboard (reel renderer). |
+| Highlight band breaks / clips | medium | Not dashboard (reel renderer). |
+| Download all unreliable on iPhone, marks downloaded even when it failed | medium | E.9 (per-file Save, `navigator.share`, refresh links after 8 min, "3 of 5 saved") |
+| Playbook diff noisy, stray red mark | medium | D.11 (merge runs, no whitespace highlight, >50% plain, decided muted) |
+| Low-confidence lessons followed every run | medium | E.11 + D1 (candidates are suggestions; confirmed = Following; word only, sample size) |
+| Free up space text squeezed on desktop | medium | D.2 container rule, E.4.6 copy (fixes B11) |
+| Red storage alert drops "download first"; numbers look inconsistent | medium | D.9, E.14.1 alert copy |
+| Approve confirm explains undo confusingly | low | E.11 approve confirm copy |
+| "Playbook" jargon; nav badge hides what it counts | low | E.0, E.11, F |
+| Scorecard needs "last week" and the reason for Estimate | low | E.2 numbers tiles (change line "Last week:", note on tap, whole-number wording, full grid) |
+| Decorative elements (hero outline, thumbnail hairline, drag handle) | low | E.2 (tilted card removed), D.16 (no hairline), D.7 (handle kept: drag to close works) |
+| Reel logo jumps sides / ghosted transitions | low | Not dashboard (reel renderer). |
+| Thumbnail and end card typography | low | Not dashboard (reel renderer). |
+| Live item still shows "Check before approving" | low | E.4.1 step 1 and 5, E.4.6 (fixes B8) |
+
+### G.2 Dashboard parts of reviews 0 and 1
+
+| Finding | Spec |
+|---|---|
+| Sweep live/dry policy disagrees; dashboard "We clear old copies every night" untrue; Settings save may drop `storage_sweep_live` | E.14 saving rule, E.14.1 (switch + honest copy) |
+| "Download all" may start only the first file on iPhone | E.9 |
+| owner_remove_media can break a LinkedIn post not yet approved | E.4.6 (card hidden while a post uses the files; server message shown) |
+| Missing scorecard numbers labelled "measured" | E.2 tiles: kind chips "Not connected" / "Not measured" |
+| Lessons are an unchecked instruction channel | E.11 (candidates never shown as rules; Confirm is the only way in) |
+| Test rows in production content_items | Not UI. The UI must never hide real failures to look tidy; the "Something went wrong" row on Today stays. |
+
+### G.3 Lead decisions with a UI part
+
+- **D1:** E.11 Lessons groups, Confirm / Dismiss, Following, Not used; badge counts suggested lessons; Today row
+  "1 suggested lesson".
+- **D4:** E.14.1 "Automatic clean-up" (off by default, plain explanation, confirm on turning on), Today storage copy
+  per switch state, settings merge rule.
+- **D5:** E.4.6 Free up space only when allowed; server refusal message in a toast.
+- **D6:** The dashboard writes only: `content_items` status/feedback-type columns and `scheduled_for` (via the
+  existing actions), `lessons.status`, `playbook_proposals.status`, `settings.data` (merged), `social_posts` fields
+  already used. No new write paths in this redesign; blog text edits keep going through the existing allowed path.
+- **D7:** E.4.5 and E.8: "Record your voice first" chip and notice, Approve disabled with the reason, "Open the reel"
+  and "Use the carousel".
+- **D9:** E.2 numbers tiles (no list-price credits; kinds shown as chips).
+
+---
+
+## H. Build order and acceptance checks
+
+### H.1 Order (each step ships on its own)
+
+1. Bugs B1 to B12 and the copy in F (small, high value).
+2. Tokens (C) in `index.css` and `tailwind.config.js`; Button, Chip, Badge, Segmented, Sheet footer, Toast, List row
+   (D.1 to D.8). Delete decorative CSS (C.6 list).
+3. Phone chrome (D.14) and desktop sidebar (D.15), nav names (E.0), needs-you count.
+4. Today (E.2) and storage meter (D.9).
+5. Viewer: two-column desktop + Details panel, phone action bar, reel voice flow, live items (E.4), done screen.
+6. Save-and-delete sheet (E.9) and Free up space card.
+7. Guides & lessons (E.11) with D1 states and the diff (D.11).
+8. Settings regrouping and Automatic clean-up (E.14, E.14.1).
+9. Calendar, To post (D7), Live, Library, Research, Sign in (E.1, E.7, E.8, E.10, E.12, E.13).
+
+No new runtime dependencies are needed: container queries and `navigator.share` are platform features; the diff merge
+is a few lines in `lib/learning.js`.
+
+### H.2 Acceptance checks (extend the screenshot tour, `v51/ui/shoot.mjs`)
+
+Run on the demo build with the production CSP, desktop 1440x900 and iPhone 14 Pro, light and dark:
+
+1. **Type scale:** every rendered text node's computed font size is one of 12, 13, 15, 17, 18, 19, 20, 21, 22, 26,
+   28, 34, 40 px (article sizes included). Fails on any other value.
+2. **Targets:** with a coarse pointer (iPhone context), every visible button, link, radio, switch and input is at least
+   44x44 (hit area via `elementFromPoint` sampling at the 44 box edges is acceptable for `sm` visuals).
+3. **Red discipline:** no element with computed background equal to the `danger`/`badge` colour is a `button`, except
+   the final button in the delete step and count badges (`aria-hidden` digits next to a labelled tab).
+4. **One count:** the Review tab badge, the Today headline number (minus guide changes and lessons) and the document
+   title agree.
+5. **No clipping:** at 320, 375 and 393 px widths no element overflows the viewport horizontally (`scrollWidth ===
+   clientWidth`), and the viewer action bar shows all its buttons fully (fixes B2).
+6. **Sticky headers:** at any scroll position no sticky header overlaps a row's text (bounding-box check; B1).
+7. **Live items:** a live blog shows no "Check before", no fact banner, no Edit (B8).
+8. **Save-and-delete:** Save on 3 of 5 files shows "3 of 5 saved"; reopening the sheet keeps the count; the delete
+   button stays disabled until the checkbox is ticked; the delete step has the danger border.
+9. **Automatic clean-up:** off by default; turning on shows the confirm; saving any other setting keeps
+   `storage_sweep_live` in `settings.data` (demo backend asserts the merge).
+10. **D7:** a video post with `needs_voiceover` shows "Record your voice first" and a disabled Approve with the reason.
+11. **D1:** a candidate lesson shows Confirm / Dismiss and no percent; confirming moves it to Following with an Undo
+    toast.
+12. **axe-core** WCAG 2.2 AA: 0 violations on every state above (today's level; must not regress).
+13. **Reduced motion:** with `reducedMotion: "reduce"`, no element has a running CSS animation except spinners and
+    progress bars.
+14. **Root checks:** root `npm run build` and `npm run test:blog` pass; dashboard `npm run build` emits no demo chunk.
