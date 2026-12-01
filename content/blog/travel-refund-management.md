@@ -33,7 +33,7 @@ A refund is not one task. It is a chain of small steps, and each one is a place 
 - **The supplier claim is late or incomplete,** missing a booking reference or document.
 - **The money arrives unmatched,** mixed in with other payments and impossible to trace.
 - **The client payout waits for approval,** because nobody knows the funds have landed.
-- **Credits and vouchers are forgotten,** and expire before anyone uses them.
+- **Credits and vouchers are forgotten,** and expire before anyone uses them. The same happens to [unused airline tickets](../unused-airline-tickets/).
 
 **Each step looks small. Together, they turn a two-week refund into a two-month complaint.**
 
