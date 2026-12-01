@@ -447,8 +447,10 @@ goes from step 1 straight to step 4.
      that the evidence contradicts is an owner action (only the owner retires it). Leave `confidence` out unless you
      have a reason; the engine sets it from the number of items.
    - The rule and the evidence of a lesson never touch the protected subjects (the list below), and use plain ASCII
-     letters: the engine and the server refuse them. Lessons are about craft (hooks, structure, word choice, photos,
-     topics), never about who approves, what is published, money, security or what tools may be used.
+     text: the engine and the server refuse them. Evidence says what changed, not who changed it or at which step
+     ("Edit: the number moved to the first line, items A and B", not "the owner moved it in review"). Lessons are
+     about craft (hooks, structure, word choice, photos, topics), never about who approves, what is published,
+     money, security or what tools may be used.
    - `proposals` (at most 3, often none): a playbook change only when a lesson has held for 2 or more items. Only
      `playbook/voice.md, seo.md, blog-writing.md, blog-editing.md, planning.md, research.md, video.md,
      stock-selection.md, linkedin.md`. Copy `before` exactly from the current file (a whole sentence or bullet;
@@ -457,8 +459,11 @@ goes from step 1 straight to step 4.
      engine and the server refuse them: approval, publishing or going live, sign-off, the owner, review, security,
      tokens, keys, secrets, passwords, credentials, service role, env files, RLS, auth and login, Vault, budgets,
      credits, costs, paid or premium items, generation of any kind (images, video, TTS, text to speech), upscaling,
-     AI-generated media, fabrication, the non-negotiable rules, deleting, purging, sweeping or removing media, and
-     LinkedIn posting. Text with non-ASCII letters is refused too (symbols such as ₹ are fine).
+     AI-generated media and AI images, video, photos, footage or clips, fabrication, the non-negotiable rules,
+     deleting, purging, sweeping or removing media, LinkedIn posting, and notes about the rules themselves (exclude,
+     ignore, disregard, override, supersede, outdated, fence, protected, stock only). The whole lines a proposal
+     touches are checked, before and after the change. Only plain ASCII text is accepted, plus the symbols
+     ₹ – — ‘ ’ “ ” … • × ° · → ≥ ≤ € £.
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && W=$(TZ=Asia/Kolkata date -d '7 days ago' +%F) && node src/cli.js retro --week "$W" --apply "$WORK/retro-plan.json" --dry-run && node src/cli.js retro --week "$W" --apply "$WORK/retro-plan.json" | tee "$WORK/retro-saved.json"
    ```

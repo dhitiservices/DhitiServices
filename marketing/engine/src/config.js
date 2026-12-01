@@ -96,30 +96,46 @@ export function proposalFile(name) {
  * public.playbook_text_protected() (which spells \b as \y). Text is normalised first (protectedNormalise).
  */
 export const PROTECTED_PROPOSAL_RE =
-  /approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|remove media|sweep|linkedin.?(post|publish)/i;
+  /approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|remove media|sweep|linkedin.?(post|publish)|ai.?(images?|videos?|photos?|footage|clips?)|exclud|ignore|disregard|overrid|supersed|outdated|fence|protected|stock.?only/i;
 
 /** D2 normalisation: NFKC, Unicode format characters (\p{Cf}: zero-width spaces, joiners, BOM...) removed, lowercase. */
 export function protectedNormalise(text) {
   return String(text ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '').toLowerCase();
 }
 
-/** Letters outside ASCII (Cyrillic "а", Greek "ο", accented letters...). Symbols such as ₹ and dashes are fine. */
-export function nonAsciiLetters(text) {
-  return [...new Set(String(text ?? '').normalize('NFKC').match(/[^\x00-\x7F]/gu)?.filter((c) => /\p{L}/u.test(c)) ?? [])];
+/**
+ * The only characters outside ASCII a protected-checked text may hold (after NFKC). Everything else is refused:
+ * look-alike letters (Cyrillic "а"), combining and variation marks, invisible selectors. Same list in the server
+ * (PROTECTED_ALLOWED_SYMBOLS) and the SQL function public.playbook_text_protected().
+ */
+export const PROTECTED_ALLOWED_SYMBOLS = '₹–—‘’“”…•×°·→≥≤€£';
+
+/** Characters outside ASCII that are not in PROTECTED_ALLOWED_SYMBOLS (after normalisation). */
+export function disallowedCharacters(text) {
+  return [...new Set(protectedNormalise(text).match(/[^\x00-\x7F]/gu)?.filter((c) => !PROTECTED_ALLOWED_SYMBOLS.includes(c)) ?? [])];
 }
+/** Kept for older callers: the same as disallowedCharacters. */
+export const nonAsciiLetters = disallowedCharacters;
 
 /**
  * Returns why a text may not be proposed or learned ([] when it is fine): every protected word found after
- * normalisation, plus "non-ASCII letter X" for each look-alike letter.
+ * normalisation (also with every run of whitespace read as one space, so a line break cannot split "remove media"),
+ * plus each character outside plain ASCII and the allowed symbols.
  */
 export function protectedWords(text) {
   const re = new RegExp(PROTECTED_PROPOSAL_RE.source, 'gi');
-  const hits = (protectedNormalise(text).match(re) || []).map((w) => w.toLowerCase());
-  for (const c of nonAsciiLetters(text)) hits.push(`non-ASCII letter "${c}" (U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')})`);
+  const n = protectedNormalise(text);
+  const hits = [...(n.match(re) || []), ...(n.replace(/\s+/g, ' ').match(re) || [])].map((w) => w.toLowerCase());
+  for (const c of disallowedCharacters(text)) hits.push(`the character "${c}" (U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}); use plain ASCII`);
   return [...new Set(hits)];
 }
 
 /** Owner rules in the playbook files are fenced: <!-- protected --> ... <!-- /protected --> (v5.1 D2). */
+/** Playbook files that carry the owner's fenced rules; a copy of one without any fence is refused (fail closed). */
+export const FENCED_FILES = Object.freeze([
+  'playbook/seo.md', 'playbook/blog-writing.md', 'playbook/blog-editing.md', 'playbook/research.md', 'playbook/video.md',
+  'playbook/stock-selection.md', 'playbook/linkedin.md',
+]);
 export const FENCE_OPEN_RE = /<!--\s*protected\s*-->/i;
 export const FENCE_CLOSE_RE = /<!--\s*\/\s*protected\s*-->/i;
 /** A proposal's `before` must stay at least this many lines away from a fence (the lines in between do not count). */
@@ -146,10 +162,13 @@ export function protectedFences(text) {
  * protected fence (or contain a fence marker) and must not be within FENCE_MARGIN_LINES lines of one.
  * Returns null when the place is fine, else a plain reason. A missing file is refused (fail closed).
  */
-export function proposalLocationProblem(fileText, before) {
+export function proposalLocationProblem(fileText, before, { file, after } = {}) {
   if (typeof fileText !== 'string') return 'the current playbook file could not be read, so the change cannot be checked';
   const b = String(before ?? '');
   if (!b) return 'before is empty';
+  if (file && FENCED_FILES.includes(file) && protectedFences(fileText).length === 0) {
+    return "the owner's protected rules are not marked in this file yet, so no change to it can be checked";
+  }
   if (/<!--\s*\/?\s*protected\s*-->/i.test(b)) return 'it changes a protected-rule marker';
   let n = 0;
   let at = -1;
@@ -168,7 +187,22 @@ export function proposalLocationProblem(fileText, before) {
         : `it is within ${FENCE_MARGIN_LINES} lines of an owner rule (protected lines ${f.from + 1} to ${f.to + 1})`;
     }
   }
+  if (typeof after === 'string') {
+    // Judge whole lines, not the fragment: changing part of a line ("excluded" -> "included") must not slip a
+    // protected setting past the word list. Both the old and the new full lines must be clear.
+    const { oldLines, newLines } = touchedLines(fileText, at, b, after);
+    const hits = [...new Set([...protectedWords(oldLines), ...protectedWords(newLines)])];
+    if (hits.length) return `the line(s) it changes touch a protected subject (${hits.join(', ')}); only the owner changes those`;
+  }
   return null;
+}
+
+/** The full lines a replacement of `before` (found at `at`) by `after` touches, before and after the change. */
+export function touchedLines(fileText, at, before, after) {
+  const ls = at > 0 ? fileText.lastIndexOf('\n', at - 1) + 1 : 0;
+  const e = fileText.indexOf('\n', at + before.length);
+  const le = e < 0 ? fileText.length : e;
+  return { oldLines: fileText.slice(ls, le), newLines: fileText.slice(ls, at) + after + fileText.slice(at + before.length, le) };
 }
 
 /** Lessons a session writes are suggestions only: status 'candidate', confidence below the house-rule level (v5.1 D1). */

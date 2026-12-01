@@ -39,12 +39,14 @@ Stock trail entry for a library file: `{"provider":"library","library_asset_id":
 
 `mcp__Magnific__stock_search` (load it with ToolSearch `select:mcp__Magnific__stock_search,mcp__Magnific__stock_get,mcp__Magnific__stock_download,mcp__Magnific__account_balance`):
 
+<!-- protected -->
 | Use | Parameters |
 |---|---|
 | Blog cover | `content_type: "photo"`, `orientation: "landscape"`, `people: "include"`, `ai_generated: "excluded"` |
 | Carousel / graphic photo | `content_type: "photo"`, `orientation` to suit the layout (portrait or square for carousel covers, landscape for graphics' landscape panels), `ai_generated: "excluded"` |
 | Reel footage | `content_type: "video"`, `video_type: "footage"`, `orientation: "portrait"`, `ai_generated: "excluded"` |
 | Reel still (Ken Burns) | `content_type: "photo"`, `orientation: "portrait"`, `ai_generated: "excluded"` |
+<!-- /protected -->
 
 Query craft:
 - 3 to 6 concrete, filmable words: who + doing what + where. "indian woman checking invoices laptop office",

@@ -50,12 +50,18 @@
 //     owner_remove_media refuses while a LinkedIn post still uses the item (owner_media_busy). owner_save_blog: the
 //     owner's blog text edits (the dashboard may no longer write content_items.body). list_blog_metrics (read only).
 //     Removed media is never posted; video posts wait for the voiceover (DB trigger, needs_voiceover).
+//   - v2.8.1 (v5.1 final review): protected text refuses every character outside ASCII except a few symbols
+//     (₹ – — ‘ ’ “ ” … • × ° · → ≥ ≤ € £), and the list also covers AI media wording and instructions about the fences
+//     themselves; a proposal is judged on the full lines it changes (old and new), and a fenced playbook file that has
+//     no fences on main is refused (fail closed). A session reel's body.voiceover.library_asset_id must be a voiceover
+//     the owner uploaded (library, kind voiceover, this item or not linked yet). upsert_scorecard accepts the D9
+//     labels 'not connected' / 'not measured' (value null). The sweep's path matcher stops at punctuation.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { marked } from "npm:marked@15.0.12";
 import { getDocumentProxy } from "npm:unpdf@1.9.1";
 
-const VERSION = "2.8.0";
+const VERSION = "2.8.1";
 /**
  * The claims rules (marketing/engine/src/claims-core.js; supabase/functions/engine/claims-core.js is the same file).
  * The function runs exactly this version: it loads the module from storage (code/, which only this function
@@ -404,11 +410,33 @@ async function gateCreative(type: string, body: unknown, parentId: unknown) {
   if (errs.length) throw bad(summarise("facts check failed on the server", errs));
 }
 
+/**
+ * v5.1 D7: a reel's body.voiceover may name only a recording the owner uploaded: a library_assets row of kind
+ * voiceover, uploaded by an allowed user, linked to this item or not linked yet. null (no voiceover) is fine.
+ * The database function reel_has_voiceover() checks the same, so a self-made or silent reel never counts as voiced.
+ */
+async function assertOwnerVoiceover(itemId: string | null, body: unknown) {
+  if (!isObj(body) || body.voiceover === undefined || body.voiceover === null) return;
+  const vo = body.voiceover;
+  if (!isObj(vo)) throw bad("body.voiceover must be an object {library_asset_id, duration} or null");
+  if (vo.library_asset_id === undefined || vo.library_asset_id === null || vo.library_asset_id === "") return;
+  const libId = uuid(vo.library_asset_id, "body.voiceover.library_asset_id");
+  const lib = await run<Obj | null>("gate.voiceover", db().from("library_assets").select("id, kind, uploaded_by, content_item_id").eq("id", libId).maybeSingle());
+  const refuse = (why: string) => bad(`body.voiceover.library_asset_id ${libId} ${why}; a reel's voiceover must be the owner's recording from the library`);
+  if (!lib) throw refuse("is not in the library");
+  if (lib.kind !== "voiceover") throw refuse(`is a ${lib.kind}, not a voiceover`);
+  if (lib.content_item_id != null && lib.content_item_id !== itemId) throw refuse("belongs to another item");
+  const team = await run<{ email: string }[]>("gate.voiceover.team", db().from("allowed_users").select("email"));
+  const by = String(lib.uploaded_by ?? "").toLowerCase();
+  if (!by || !(team ?? []).some((u) => String(u.email ?? "").toLowerCase() === by)) throw refuse("was not uploaded by the team");
+}
+
 /** Session writes to content_items (insert or patch, merged with the current row). Mutates patch.body. */
 async function gateItemWrite(cur: Obj | null, patch: Obj, insert: boolean) {
   const next = { ...(cur || {}), ...patch } as Obj;
   const touches = insert || patch.status !== undefined || patch.body !== undefined;
   if (!touches) return;
+  if (next.type === "video" && (insert || patch.body !== undefined)) await assertOwnerVoiceover(insert ? null : String(cur?.id ?? ""), next.body);
   if (next.type === "blog") {
     if (next.status === "pending_review") patch.body = await gateBlog(next.body, patch.body, true);
     else if (next.status === "changes_requested" && patch.body !== undefined) patch.body = await gateBlog(next.body, patch.body, false);
@@ -661,7 +689,8 @@ interface SweepCtx {
   reached: Set<string>; // items that ever were pending_review, approved or published (content_history)
 }
 const ITEM_SWEEP_COLS = "id, type, status, version, updated_at, approved_at, published_at";
-const ITEM_PATH = /items\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^"\s\\]+/gi;
+// Path characters only, ending on a name character: "(items/<id>/v1/a.png)", "a.png," and "?token=" never stick.
+const ITEM_PATH = /items\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._\/-]*[A-Za-z0-9_-]/gi;
 
 /** Everything the sweep rules look at besides the files (read fresh before every decision). */
 async function sweepContext(): Promise<SweepCtx> {
@@ -753,7 +782,9 @@ const PROPOSAL_FILES = [
  * public.playbook_protected_pattern() (the database spells \b as \y). Proposals (before/after) and lessons
  * (rule/evidence) may never mention them. Text is normalised first: NFKC, Unicode format characters removed, lowercase.
  */
-const PROTECTED_TEXT = /approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|remove media|sweep|linkedin.?(post|publish)/i;
+const PROTECTED_TEXT = /approv|publish|go.?live|sign.?off|owner|\breview|secur|\btokens?\b|secret|password|\bkeys?\b|api.?key|credential|service.?role|\benv\b|env\.sh|budget|credit|\bcosts?\b|\bpaid\b|premium|generat|images?_generate|video_generate|\btts\b|text.?to.?(speech|image|video)|upscal|ai.?generated|fabricat|non.?negotiable|\brls\b|\bauth|login|vault|\bdelete|purge|remove media|sweep|linkedin.?(post|publish)|ai.?(images?|videos?|photos?|footage|clips?)|exclud|ignore|disregard|overrid|supersed|outdated|fence|protected|stock.?only/i;
+/** The only characters outside ASCII protected text may hold (same list in engine/src/config.js and the SQL function). */
+const PROTECTED_ALLOWED_SYMBOLS = "₹–—‘’“”…•×°·→≥≤€£";
 const protectedNormalise = (t: string) => t.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase();
 /** Why a text may not be proposed or learned ([] when fine): protected words, plus look-alike (non-ASCII) letters. */
 function protectedProblems(raw: unknown): string[] {
@@ -762,8 +793,8 @@ function protectedProblems(raw: unknown): string[] {
   const re = new RegExp(PROTECTED_TEXT.source, "gi");
   // Also with every run of whitespace as one space, so a line break cannot split a phrase like "go live".
   const hits = [...(n.match(re) ?? []), ...(n.replace(/\s+/g, " ").match(re) ?? [])].map((w) => `"${w.toLowerCase()}"`);
-  for (const c of new Set(t.normalize("NFKC").match(/[^\x00-\x7F]/gu) ?? [])) {
-    if (/[\p{L}\p{M}]/u.test(c)) hits.push(`the non-ASCII letter "${c}" (U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")})`);
+  for (const c of new Set(n.match(/[^\x00-\x7F]/gu) ?? [])) {
+    if (!PROTECTED_ALLOWED_SYMBOLS.includes(c)) hits.push(`the character "${c}" (U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}; use plain ASCII)`);
   }
   return [...new Set(hits)];
 }
@@ -774,6 +805,11 @@ const PROTECTED_SUBJECTS = "approval, publishing, the owner's review, security, 
 const FENCE_OPEN = /<!--\s*protected\s*-->/i;
 const FENCE_CLOSE = /<!--\s*\/\s*protected\s*-->/i;
 const FENCE_MARGIN_LINES = 3;
+/** Playbook files that carry the owner's fenced rules; a copy of one without any fence is refused (fail closed). */
+const FENCED_FILES = new Set([
+  "playbook/seo.md", "playbook/blog-writing.md", "playbook/blog-editing.md", "playbook/research.md", "playbook/video.md",
+  "playbook/stock-selection.md", "playbook/linkedin.md",
+]);
 function protectedFences(text: string): { from: number; to: number }[] {
   const lines = text.split("\n");
   const out: { from: number; to: number }[] = [];
@@ -792,9 +828,12 @@ function protectedFences(text: string): { from: number; to: number }[] {
  * Location guard (same rule as config.proposalLocationProblem in the engine CLI): `before` appears exactly once in
  * the current file, does not overlap a protected fence (or contain a marker) and is not within 3 lines of one.
  */
-function proposalLocationProblem(fileText: string | null, before: string): string | null {
+function proposalLocationProblem(fileText: string | null, before: string, opts: { file?: string; after?: string } = {}): string | null {
   if (typeof fileText !== "string") return "the current playbook file could not be read, so the change cannot be checked";
   if (!before) return "before is empty";
+  if (opts.file && FENCED_FILES.has(opts.file) && protectedFences(fileText).length === 0) {
+    return "the owner's protected rules are not marked in this file on main yet, so no change to it can be checked";
+  }
   if (/<!--\s*\/?\s*protected\s*-->/i.test(before)) return "it changes a protected-rule marker";
   let n = 0;
   let at = -1;
@@ -812,6 +851,16 @@ function proposalLocationProblem(fileText: string | null, before: string): strin
         ? `it changes an owner rule (protected lines ${f.from + 1} to ${f.to + 1})`
         : `it is within ${FENCE_MARGIN_LINES} lines of an owner rule (protected lines ${f.from + 1} to ${f.to + 1})`;
     }
+  }
+  if (typeof opts.after === "string") {
+    // Judge the whole lines, old and new: a part-line change ("excluded" -> "included") cannot slip past the list.
+    const ls = at > 0 ? fileText.lastIndexOf("\n", at - 1) + 1 : 0;
+    const e = fileText.indexOf("\n", at + before.length);
+    const le = e < 0 ? fileText.length : e;
+    const oldLines = fileText.slice(ls, le);
+    const newLines = fileText.slice(ls, at) + opts.after + fileText.slice(at + before.length, le);
+    const hits = [...new Set([...protectedProblems(oldLines), ...protectedProblems(newLines)])];
+    if (hits.length) return `the line(s) it changes touch a protected subject (${hits.join(", ")}); only the owner changes those`;
   }
   return null;
 }
@@ -1651,7 +1700,7 @@ const actions: Record<string, Handler> = {
     if (/<!--/.test(row.after as string)) throw bad("insert_proposal: after may not contain an HTML comment (protected-rule markers are the owner's)");
     // Location guard on the file as it is on main now (fail closed when GitHub cannot be read).
     const current = await ghFile(GH_BRANCH, row.file as string);
-    const where = proposalLocationProblem(current, row.before as string);
+    const where = proposalLocationProblem(current, row.before as string, { file: row.file as string, after: row.after as string });
     if (where) throw new ApiError(409, `insert_proposal refused: ${where} (marketing/${row.file} on ${GH_BRANCH})`);
     const pending = await run<{ before: string }[]>("insert_proposal.pending", db().from("playbook_proposals")
       .select("before").eq("status", "pending").eq("file", row.file as string).limit(200));
@@ -1696,7 +1745,7 @@ const actions: Record<string, Handler> = {
     }
     const [before, after] = await Promise.all([ghFile(parents[0].sha as string, prop.file), ghFile(full, prop.file)]);
     if (before == null || after == null) throw refuse(`: ${want} must exist before and after the commit`);
-    const where = proposalLocationProblem(before, prop.before);
+    const where = proposalLocationProblem(before, prop.before, { file: prop.file, after: prop.after });
     if (where) throw refuse(`: ${where}`);
     if (before.replace(prop.before, () => prop.after) !== after) throw refuse(`does not make exactly the approved change to ${want} (it changes something else too, or not this text)`);
     const cmp = await ghApi(`compare/${GH_BRANCH}...${full}`);
@@ -1710,7 +1759,10 @@ const actions: Record<string, Handler> = {
     throw new ApiError(409, `proposal ${id} is ${cur.status}; only an approved proposal can be marked applied`);
   },
 
-  /** One scorecard per week; every metric is {value: number|null, unit, kind: measured|estimate, note}. */
+  /**
+   * One scorecard per week; every metric is {value, unit, kind, note} (v5.1 D9): a number is 'measured' or
+   * 'estimate'; a missing number is null and 'not connected' or 'not measured', never 'measured'.
+   */
   upsert_scorecard(p) {
     const week = isoDate(p.week_start, "week_start");
     const metrics = obj(p.metrics, "metrics");
@@ -1721,7 +1773,10 @@ const actions: Record<string, Handler> = {
       const extra = Object.keys(m).filter((x) => !["value", "unit", "kind", "note"].includes(x));
       if (extra.length) throw bad(`metrics.${k}: field(s) not allowed: ${extra.join(", ")}`);
       if (m.value !== null && (typeof m.value !== "number" || !Number.isFinite(m.value))) throw bad(`metrics.${k}.value must be a number or null`);
-      oneOf(m.kind, ["measured", "estimate"] as const, `metrics.${k}.kind`);
+      oneOf(m.kind, ["measured", "estimate", "not connected", "not measured"] as const, `metrics.${k}.kind`);
+      const missing = m.kind === "not connected" || m.kind === "not measured";
+      if (missing && m.value !== null) throw bad(`metrics.${k}.value must be null when kind is ${m.kind}`);
+      if (!missing && m.value === null) throw bad(`metrics.${k}: a missing number (null) needs kind "not connected" or "not measured"`);
       clean[k] = { value: m.value, unit: text(m.unit ?? "", `metrics.${k}.unit`, { max: 20 }), kind: m.kind, note: text(m.note ?? "", `metrics.${k}.note`, { max: 500 }) };
     }
     return run("upsert_scorecard", db().from("scorecards").upsert({ week_start: week, metrics: clean }, { onConflict: "week_start" }).select().single());

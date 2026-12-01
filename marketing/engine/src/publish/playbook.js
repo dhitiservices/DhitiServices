@@ -43,7 +43,7 @@ export function proposalState(p, text) {
   if (!p.after && countOccurrences(text, p.before) === 0) return { state: 'applied', reason: 'the removed text is no longer in the file' };
   const n = countOccurrences(text, p.before);
   if (n !== 1) return { state: 'conflict', reason: n === 0 ? 'the text it changes is no longer in the file (the playbook changed since)' : `the text it changes appears ${n} times, so the place is not clear` };
-  const where = proposalLocationProblem(text, p.before);
+  const where = proposalLocationProblem(text, p.before, { file, after: p.after });
   if (where) return { state: 'refused', reason: where };
   return { state: 'ready', reason: '' };
 }
@@ -114,7 +114,7 @@ export async function verifyProposalCommit(repoRoot, sha, proposal, { requireRem
   const before = await fileAtCommit(repoRoot, parents[0], file);
   const after = await fileAtCommit(repoRoot, full, file);
   if (before == null || after == null) throw new Error(`${want} must exist before and after commit ${full.slice(0, 12)}`);
-  const where = proposalLocationProblem(before, proposal.before);
+  const where = proposalLocationProblem(before, proposal.before, { file, after: proposal.after });
   if (where) throw new Error(`commit ${full.slice(0, 12)}: ${where}`);
   if (before.replace(proposal.before, () => proposal.after) !== after) {
     throw new Error(`commit ${full.slice(0, 12)} does not make exactly the approved change to ${want} (it changes something else too, or not this text)`);

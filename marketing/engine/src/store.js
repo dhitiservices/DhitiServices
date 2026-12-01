@@ -476,12 +476,21 @@ function newestChild(data, blogId, type) {
   const kids = data.content_items.filter((i) => i.parent_id === blogId && i.type === type).sort(byCreated(false));
   return kids[0]?.id ?? null;
 }
-/** The reel carries the owner's voiceover (v5.1 D7): it left awaiting_voiceover and its body records the recording. */
-function reelHasVoiceover(reel) {
-  return Boolean(reel && reel.type === 'video' && reel.status !== 'awaiting_voiceover' && (reel.body?.voiceover?.library_asset_id || reel.body?.voiceover?.duration));
+/**
+ * The reel carries the owner's voiceover (v5.1 D7, as public.reel_has_voiceover): it left awaiting_voiceover and
+ * body.voiceover.library_asset_id names a library voiceover for this item (or not linked yet). A duration alone never
+ * counts. The mirror keeps library rows only when a test puts them in db.json; without them it needs a uuid.
+ */
+function reelHasVoiceover(reel, data) {
+  if (!reel || reel.type !== 'video' || reel.status === 'awaiting_voiceover') return false;
+  const id = String(reel.body?.voiceover?.library_asset_id ?? '').toLowerCase();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return false;
+  if (!Array.isArray(data?.library_assets)) return true;
+  const lib = data.library_assets.find((l) => l.id === id);
+  return Boolean(lib && lib.kind === 'voiceover' && (!lib.content_item_id || lib.content_item_id === reel.id));
 }
 /** needs_voiceover for a post: a video post whose reel does not have the owner's voiceover yet (LINKEDIN.md 5.1). */
-const needsVoiceover = (data, row) => row.format === 'video' && !reelHasVoiceover(row.source_item_id ? findRow(data, 'content_items', row.source_item_id) : null);
+const needsVoiceover = (data, row) => row.format === 'video' && !reelHasVoiceover(row.source_item_id ? findRow(data, 'content_items', row.source_item_id) : null, data);
 /** Caption / first comment / reason rules of LINKEDIN.md 5.3 (400 on failure). */
 function socialTextChecks(row) {
   if (row.caption !== undefined) {
@@ -660,7 +669,7 @@ function proposalFields(row) {
 async function proposalLocation(row) {
   const file = path.join(cfg.config.repoRoot, 'marketing', row.file);
   const current = await fs.readFile(file, 'utf8').catch(() => null);
-  const why = cfg.proposalLocationProblem(current, row.before);
+  const why = cfg.proposalLocationProblem(current, row.before, { file: row.file, after: row.after });
   if (why) bad(`insert_proposal refused: ${why} (${row.file})`);
 }
 function metricOk(name, m) {
@@ -1072,7 +1081,8 @@ const localActions = {
     if (k === 'publisher') fail(403, 'publisher tokens may not call storage_sweep');
     const live = settingsData(data).storage_sweep_live === true;
     const dryRun = !live || p.dry_run === true;
-    const ITEM_PATH = /items\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^"\s\\]+/gi;
+    // Path characters only, ending on a name character: "(items/<id>/v1/a.png)", "a.png," and "?token=" never stick.
+    const ITEM_PATH = /items\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[A-Za-z0-9._\/-]*[A-Za-z0-9_-]/gi;
     const mentioned = new Set();
     const mention = (v) => { for (const m of JSON.stringify(v ?? null).match(ITEM_PATH) ?? []) mentioned.add(m.replace(/^items\/([^/]+)/, (x, id) => `items/${id.toLowerCase()}`)); };
     for (const i of data.content_items) if (i.type === 'blog') mention(i.body);
@@ -1317,7 +1327,7 @@ const localActions = {
     const row = findRow(data, 'social_posts', id) || fail(404, `social post ${id} not found`);
     if (['approved', 'publishing'].includes(status) && row.format === 'video') {
       const reel = row.source_item_id ? findRow(data, 'content_items', row.source_item_id) : null;
-      if (!reelHasVoiceover(reel)) fail(409, 'Record your voice first: this video post needs the reel with your voiceover');
+      if (!reelHasVoiceover(reel, data)) fail(409, 'Record your voice first: this video post needs the reel with your voiceover');
     }
     return Object.assign(row, { status, ...(status === 'approved' ? { approved_at: nowISO(), approved_by: 'owner@dry-run' } : {}), updated_at: nowISO() });
   },

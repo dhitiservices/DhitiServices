@@ -1349,7 +1349,8 @@ async function cmdSaveSocial({ opts }) {
   if (kids[0] && kids[0].id !== sourceId) problems.push(`--source-item is not the newest ${format} of this blog (${kids[0].id}); the post always uses the newest one`);
   // LINKEDIN.md 5.1 (v5.1 D7): a video post may be drafted while its reel waits for the owner's voice; it is marked
   // needs_voiceover and cannot be approved until the reel carries the recording ("Record your voice first").
-  const hasVoice = src.status !== 'awaiting_voiceover' && Boolean(src.body?.voiceover?.library_asset_id || src.body?.voiceover?.duration);
+  // As public.reel_has_voiceover: only the owner's library recording counts, never a duration alone (v5.1 D7).
+  const hasVoice = src.status !== 'awaiting_voiceover' && Boolean(src.body?.voiceover?.library_asset_id);
   const needsVoiceover = format === 'video' && !hasVoice;
   if (needsVoiceover && src.status !== 'awaiting_voiceover') problems.push('this reel has no voiceover and is not waiting for one (LINKEDIN.md 5.1); recommend the carousel or a graphic, or make the reel again');
   if (needsVoiceover && src.status === 'awaiting_voiceover') warnings.push('needs_voiceover: the reel waits for the owner\'s voice; the owner cannot approve this post until the voiced reel is re-rendered (or switches the format)');
@@ -1592,7 +1593,7 @@ function cleanLesson(l, label) {
   const rule = String(l.rule ?? '').replace(/\s+/g, ' ').trim();
   if (rule.length < 8 || rule.length > 500) throw new UsageError(`${label}: rule must be one clear sentence (8 to 500 characters)`);
   const evidence = String(l.evidence ?? '').trim();
-  if (!evidence) throw new UsageError(`${label}: evidence is required (what the owner said or changed, with item ids)`);
+  if (!evidence) throw new UsageError(`${label}: evidence is required: the feedback or edit itself, short, as "Feedback: ..." or "Edit: ...", with item ids (say what changed, not who changed it: words such as owner, review, approve or publish are refused)`);
   if (evidence.length > 4000) throw new UsageError(`${label}: evidence is longer than 4000 characters`);
   const hits = [...new Set([...protectedWords(rule), ...protectedWords(evidence)])];
   if (hits.length) throw new UsageError(`${label}: protected rule (${hits.join(', ')}): lessons never touch the owner's rules (approval, publishing, security, budgets, generation, ...)`);
@@ -1811,7 +1812,7 @@ async function retroEvidence(ws) {
     },
     playbook_files: files,
     rules: {
-      lessons: 'One general rule per lesson, with evidence (the owner\'s words or edit) and the uuid of every item it comes from. Never invent a pattern the evidence does not show. Every lesson a run saves is a candidate (confidence at most 0.49); only the owner confirms it. Never about the protected subjects below.',
+      lessons: 'One general rule per lesson, with evidence (the feedback or edit itself, short, as "Feedback: ..." or "Edit: ...": say what changed, not who changed it or which step) and the uuid of every item it comes from. Never invent a pattern the evidence does not show. Every lesson a run saves is a candidate (confidence at most 0.49); only the owner confirms it. Never about the protected subjects below.',
       proposals: `At most ${MAX_PROPOSALS_PER_RETRO}. Only these files: ${PROPOSAL_FILES.join(', ')}. "before" is copied exactly from the current file, appears there once, and is at least 3 lines away from any <!-- protected --> block. Never text about approval, publishing, the owner or review, security, tokens, keys, secrets, passwords, credentials, RLS, auth, budgets, credits, costs, paid or premium items, generation, TTS, upscaling, AI media, fabrication, deleting or sweeping media, or LinkedIn posting (protected rules). Plain ASCII letters only.`,
     },
     plan_template: {
@@ -1853,7 +1854,7 @@ async function checkRetroPlan(plan, existing) {
     if (n === -1) problems.push(`${label}: ${file} is not in this checkout (${config.repoRoot})`);
     else if (n !== 1 && before) problems.push(`${label}: before must match the current ${file} exactly once (found ${n} times)`);
     else if (before) {
-      const where = proposalLocationProblem(text, before);
+      const where = proposalLocationProblem(text, before, { file, after });
       if (where) problems.push(`${label}: ${where}`);
       else texts.set(file, text.replace(before, () => after)); // later proposals see this one applied
     }
@@ -2094,15 +2095,8 @@ async function cmdScorecard({ opts }) {
   const dryRun = opts['dry-run'] === true;
   let saved = false;
   if (!dryRun) {
-    try {
-      await store.upsertScorecard(ws, m);
-    } catch (err) {
-      // A server older than v5.1 knows only measured|estimate. Store a missing number as estimate (value null, the
-      // note says why); the summary below still says "not connected" / "not measured".
-      if (!(err.name === 'EngineError' && err.status === 400 && /\.kind/.test(err.message))) throw err;
-      log.warn(`scorecard: the server does not accept the v5.1 labels yet (${err.message}); missing numbers stored as estimate with their note`);
-      await store.upsertScorecard(ws, Object.fromEntries(Object.entries(m).map(([k, v]) => [k, NULL_KINDS.includes(v.kind) ? { ...v, kind: 'estimate', note: `${v.kind}: ${v.note}`.slice(0, 500) } : v])));
-    }
+    // The server (engine API 2.8.1+) stores the v5.1 labels as they are; a missing number is never relabelled.
+    await store.upsertScorecard(ws, m);
     saved = true;
   }
   const lines = Object.entries(m).map(([k, v]) => (v.value === null

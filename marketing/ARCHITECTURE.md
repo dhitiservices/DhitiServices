@@ -503,3 +503,26 @@ Owner rules unchanged: nothing public without the owner's Approve; never fabrica
   now), not only ones over 2 h late, with a 1-hour publisher token and a worktree of `origin/main`. Publishing is
   idempotent (a blog no longer `approved` is skipped; a post already on `main` with the same content is only marked
   published), and `cli.js publish` refuses to run with `GIT_PUSH=0` (a local commit is not live).
+
+### v5.1 final review fixes (engine API 2.8.1, migration `v5_1_final_review`) — binding, extends D2, D6, D7, D9
+
+- **D2.** Protected text refuses every character outside ASCII except `₹ – — ‘ ’ “ ” … • × ° · → ≥ ≤ € £` (after NFKC
+  and removing format characters), also matches with every run of whitespace read as one space, and the pattern adds
+  `ai.?(images?|videos?|photos?|footage|clips?)|exclud|ignore|disregard|overrid|supersed|outdated|fence|protected|stock.?only`.
+  The three copies (SQL, server, CLI) are identical; `engine/test/v51.test.mjs` compares them. A proposal is judged
+  on the full lines it changes, old and new (a part-line edit cannot flip a protected setting). The seven fenced
+  files (seo, blog-writing, blog-editing, research, video, stock-selection, linkedin) are refused when they carry no
+  fence at all (fail closed), so no proposal is accepted until the fenced playbook is on `main`. The stock_search
+  parameter table in `playbook/stock-selection.md` is fenced.
+- **D6.** Trigger `content_items_owner_guard` (role `authenticated` only): status moves follow the dashboard's flows
+  (no move into `generating`; `awaiting_voiceover` / `failed` only as the undo of "Don't use it"; `published` only
+  from `approved` and never for a blog); `approved_at` / `approved_by` are stamped by the database on approval
+  (forged values are ignored); a blog is approved only with `body.claims_check.server.passed = true`; a blog's
+  `published_at` / `published_url` are the publisher's alone; a posted link must be an http(s) address.
+- **D7.** `reel_has_voiceover()` counts only a real library voiceover (`library_assets` kind `voiceover`, uploaded by an
+  allowed user, linked to this reel or not linked yet) named by `body.voiceover.library_asset_id`; a duration alone
+  never counts. The engine refuses a session reel write whose `library_asset_id` is anything else (null is fine).
+- **D9.** `upsert_scorecard` stores `not connected` / `not measured` (value null) as they are; the CLI no longer
+  relabels them.
+- The sweep's path matcher (`ITEM_PATH`, server and DRY_RUN mirror) stops at punctuation, so a path inside markdown
+  `(...)`, before a comma or with `?token=` still protects the file.
