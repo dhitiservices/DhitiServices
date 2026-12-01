@@ -162,6 +162,8 @@
   .hairline-l { border-left: 1px solid var(--hairline); }
   .bg-fill { background-color: var(--fill); }
   .bg-fill-strong { background-color: var(--fill-strong); }
+  /* Neutral count badge that is never see-through (fill-strong layered on the canvas colour). */
+  .badge-neutral { background: linear-gradient(var(--fill-strong), var(--fill-strong)), rgb(var(--canvas)); }
   .hover-fill:hover { background-color: var(--fill); }
   .active-fill:active { background-color: var(--fill-strong); }
 

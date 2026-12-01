@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Download, Mic, UploadCloud, Clock3, FileAudio, AlertTriangle, VolumeX, X, Library, Maximize2, ChevronDown } from "lucide-react";
+import { Download, Mic, Clock3, FileAudio, AlertTriangle, VolumeX, X, Library, Maximize2, ChevronDown } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
 import { assetsFor, captionOf, voiceoverChip, voiceoverState } from "../../lib/model.js";
 import { downloadPath, downloadName } from "../../lib/media.js";
@@ -17,9 +17,28 @@ export function videoAssets(assets, item) {
   return { video: list.find((a) => a.kind === "video"), poster: list.find((a) => a.kind === "video_poster") };
 }
 
-/** Header "Upload voiceover" button and the U key ask the studio to open its picker (or show what is staged). */
+/** Header "Add voice" button and the U key ask the studio to open its picker (or show what is staged). */
 export const VO_UPLOAD_EVENT = "dhiti:voiceover-upload";
 export const requestVoiceoverUpload = () => window.dispatchEvent(new CustomEvent(VO_UPLOAD_EVENT));
+/** The action bar's "Send voice" uploads the staged recording (the one primary button: critique 1 #1). */
+export const VO_SEND_EVENT = "dhiti:voiceover-send";
+export const requestVoiceoverSend = () => window.dispatchEvent(new CustomEvent(VO_SEND_EVENT));
+/** Fired after the recording is in and the reel is queued, so the viewer can move on to the next piece (E.4.4). */
+export const VO_SENT_EVENT = "dhiti:voiceover-sent";
+
+/** What the voice step holds for each reel: { staged: a file is chosen, busy: sending }. Shared with the action bar. */
+const stage = new Map();
+const stageListeners = new Set();
+function setStage(id, v) {
+  const prev = stage.get(id) || {};
+  if (prev.staged === v.staged && prev.busy === v.busy) return;
+  if (!v.staged && !v.busy) stage.delete(id); else stage.set(id, v);
+  stageListeners.forEach((l) => l());
+}
+const IDLE = { staged: false, busy: false };
+export function useVoiceStage(id) {
+  return useSyncExternalStore((cb) => { stageListeners.add(cb); return () => stageListeners.delete(cb); }, () => stage.get(id) || IDLE, () => IDLE);
+}
 
 export { voiceoverChip, voiceoverState };
 
@@ -42,7 +61,7 @@ export function VideoStage({ item }) {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="vo-aurora absolute inset-0 flex flex-col items-center justify-center rounded-3xl text-center text-white">
             <Bars className="h-10" />
             <div className="mt-4 text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
-            <div className="mt-1 px-8 text-footnote text-white/80">{vo.job.status === "running" ? "Timing each scene to your voice" : "Studio adds it in the next daily run"}</div>
+            <div className="mt-1 px-8 text-footnote text-white/80">{vo.job.status === "running" ? "Timing each scene to your voice" : "Studio adds it by tomorrow"}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -82,7 +101,8 @@ const words = (t) => (t ? String(t).trim().split(/\s+/).filter(Boolean).length :
 
 /**
  * Step 2 (E.4.4): read the script aloud (big, copyable, a full-screen reading view), then add the recording with
- * the action bar's Add voice (or drop it here). Creates the library_assets row and queues render_video.
+ * the action bar: "Add voice" picks the file, then the same button reads "Send voice" and uploads it. There is no
+ * second primary button in the card. Creates the library_assets row and queues render_video; then the viewer moves on.
  */
 function VoiceoverStudio({ item, vo }) {
   const { library, actions } = useData();
@@ -128,33 +148,42 @@ function VoiceoverStudio({ item, vo }) {
     }
     setFile(f); setMime(check.mime); setDur(d);
   };
+  const sent = () => window.dispatchEvent(new CustomEvent(VO_SENT_EVENT, { detail: { id: item.id } }));
   const upload = async () => {
     if (!file || busy) return;
     setErr(null);
     setProgress(0);
+    let ok = false;
     try {
       await actions.uploadVoiceover(item, file, { mime, onProgress: setProgress });
       setFile(null); setDur(null);
+      ok = true;
     } catch (e) { setErr(e.message || "Upload failed"); }
     finally { setProgress(null); }
+    if (ok) sent();
   };
   const applyTake = async (row) => {
     setErr(null);
-    try { await actions.renderWithVoiceover(item, row); setPicking(false); }
+    try { await actions.renderWithVoiceover(item, row); setPicking(false); sent(); }
     catch (e) { setErr(e.message); setPicking(false); }
   };
+  // Tell the action bar whether a recording is waiting to be sent (its primary becomes "Send voice").
+  useEffect(() => { setStage(item.id, { staged: !!file, busy }); }, [item.id, file, busy]);
+  useEffect(() => () => setStage(item.id, IDLE), [item.id]);
 
-  // Action bar "Add voice" / the U key: open the file picker (or bring a staged file into view).
+  // Action bar "Add voice" / the U key: open the file picker (or bring a staged file into view). "Send voice" uploads.
   const stateRef = useRef({});
-  stateRef.current = { file, busy };
+  stateRef.current = { file, busy, upload };
   useEffect(() => {
     const on = () => {
       const st = stateRef.current;
       if (st.file || st.busy) { reveal(uploadArea.current, "center"); return; }
       input.current?.click();
     };
+    const send = () => { const st = stateRef.current; if (st.file && !st.busy) st.upload(); };
     window.addEventListener(VO_UPLOAD_EVENT, on);
-    return () => window.removeEventListener(VO_UPLOAD_EVENT, on);
+    window.addEventListener(VO_SEND_EVENT, send);
+    return () => { window.removeEventListener(VO_UPLOAD_EVENT, on); window.removeEventListener(VO_SEND_EVENT, send); };
   }, []);
   useEffect(() => { if (file || rendering) { const t = setTimeout(() => reveal(uploadArea.current), 60); return () => clearTimeout(t); } return undefined; }, [file, rendering]);
 
@@ -204,7 +233,7 @@ function VoiceoverStudio({ item, vo }) {
               <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-ink-mute pulse-dot" aria-hidden />
               <div className="min-w-0 flex-1">
                 <div className="text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
-                <p className="mt-0.5 text-callout text-ink-mute">Got it. Studio adds your voice in the next daily run, then the reel comes back here for your OK.</p>
+                <p className="mt-0.5 text-callout text-ink-mute">Studio adds your voice by tomorrow, then the reel comes back here for your OK.</p>
               </div>
             </motion.div>
           ) : file ? (
@@ -226,9 +255,12 @@ function VoiceoverStudio({ item, vo }) {
                   <span className="tnum text-footnote font-semibold text-ink-soft">{Math.round(progress * 100)}%</span>
                 </div>
               )}
-              <Button variant="primary" size="lg" icon={UploadCloud} className="w-full" onClick={upload} loading={busy} disabled={busy} data-testid="vo-upload">
-                {busy ? "Adding your voice…" : "Add my voice"}
-              </Button>
+              {!busy && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-footnote text-ink-mute" data-testid="vo-send-hint">Listen once, then tap Send voice.</p>
+                  <Button variant="plain" size="sm" onClick={() => input.current?.click()}>Choose another</Button>
+                </div>
+              )}
             </motion.div>
           ) : (
             <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2">
@@ -256,25 +288,6 @@ function VoiceoverStudio({ item, vo }) {
           </div>
         )}
       </div>
-
-      {scenes.length > 0 && (
-        <details className="group mt-6 [&_summary::-webkit-details-marker]:hidden">
-          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-callout font-semibold text-ink-soft hover:text-ink">
-            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" /> Line by scene
-          </summary>
-          <ol className="mt-2 space-y-3">
-            {scenes.map((sc, i) => (
-              <li key={i} className="flex gap-3">
-                <span className="tnum mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-fill text-caption font-bold text-ink-soft">{i + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-callout text-ink">{sc.vo_line || <span className="italic text-ink-mute">No line (music only)</span>}</div>
-                  {sc.on_screen_text && <div className="mt-0.5 text-footnote text-ink-mute">On screen: {sc.on_screen_text}</div>}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
 
       <Sheet open={picking} onClose={() => setPicking(false)} title="Pick a recording" description="The reel is timed to the recording you pick." width={560}>
         <div className="space-y-3">
@@ -320,20 +333,27 @@ export function VideoMeta({ item, baseName }) {
       {!item.media_removed_at && (
         <MetaSection title="Files">
           <div className="grid grid-cols-2 gap-2">
-            <Button size="sm" icon={Download} disabled={!video} onClick={() => downloadPath(video.storage_path, downloadName(baseName, video, "reel"))}>Reel MP4</Button>
-            <Button size="sm" variant="ghost" icon={Download} disabled={!poster} onClick={() => downloadPath(poster.storage_path, downloadName(baseName, poster, "cover"))}>Cover</Button>
+            <Button size="sm" variant="secondary" icon={Download} disabled={!video} onClick={() => downloadPath(video.storage_path, downloadName(baseName, video, "reel"))}>Reel video</Button>
+            <Button size="sm" variant="secondary" icon={Download} disabled={!poster} onClick={() => downloadPath(poster.storage_path, downloadName(baseName, poster, "cover"))}>Cover</Button>
           </div>
         </MetaSection>
       )}
       {auto && <AutoPostNote item={item} post={auto} />}
-      <MetaSection title={auto ? "Caption for other sites" : "Caption"}>
+      <MetaSection title="Caption">
         <CaptionBox text={b.caption} />
         <Hashtags tags={b.hashtags} />
         <CopyButton text={captionOf(item)} label="Copy caption" className="mt-3 w-full" />
       </MetaSection>
       {b.scenes?.length > 0 && (
-        <MetaSection title={`Scenes · ${b.scenes.length}`} aside={<span title={b.voiceover ? "Length of the reel, timed to your voice" : "Length of the reel now"}>Length {seconds(b.voiceover?.duration || total).replace(/s$/, " s")}</span>}>
-          <ol className="space-y-2">
+        // Scenes once, collapsed (the script is in the Step 2 card): critique 1 #16.
+        <MetaSection>
+          <details className="group [&_summary::-webkit-details-marker]:hidden" data-testid="reel-scenes">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-footnote font-semibold text-ink-mute hover:text-ink">
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+            <span className="flex-1">Scenes · {b.scenes.length}</span>
+            <span className="tnum text-caption font-medium" title={b.voiceover ? "Length of the reel, timed to your voice" : "Length of the reel now"}>Length {seconds(b.voiceover?.duration || total).replace(/s$/, " s")}</span>
+          </summary>
+          <ol className="mt-2 space-y-2">
             {b.scenes.map((s, i) => (
               <li key={i} className="flex gap-3 rounded-xl p-2 -mx-2 transition-colors hover:bg-ink/[0.03]">
                 <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.06] text-caption font-bold text-ink-mute">{i + 1}</span>
@@ -346,6 +366,7 @@ export function VideoMeta({ item, baseName }) {
             ))}
           </ol>
           {b.voiceover && <Chip tone="ok" className="mt-3" size="sm">Timed to your voice · {seconds(b.voiceover.duration)}</Chip>}
+          </details>
         </MetaSection>
       )}
       {video?.meta?.stock?.length > 0 && (
@@ -357,9 +378,11 @@ export function VideoMeta({ item, baseName }) {
   );
 }
 
+/** Only while the voice is being added or adding it failed; while it is missing, the Step 2 card says it already. */
 function VoiceoverStatus({ item }) {
   const { jobs } = useData();
   const vo = voiceoverState(item, jobs);
+  if (vo.state === "idle") return null;
   const text = vo.state === "rendering" ? (vo.job.status === "running" ? "Adding your voice now." : "Your voice is next in line.")
     : vo.state === "failed" ? "Adding your voice didn't work. Add it again."
       : "Waiting for your voice. Read the script and add it.";

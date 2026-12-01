@@ -155,7 +155,7 @@ export function ChangesSheet({ open, onClose, item, onSubmit }) {
       open={open}
       onClose={onClose}
       title="What should change?"
-      description="Studio fixes it and sends it back after the next daily run."
+      description="Studio fixes it and sends it back by tomorrow."
       width={540}
       footer={
         <>

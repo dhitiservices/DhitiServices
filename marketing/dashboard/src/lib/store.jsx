@@ -306,7 +306,7 @@ export function DataProvider({ backend, user, children }) {
       await mutateItem(item, { status: "changes_requested", feedback: text });
       try {
         await insertJob("regenerate", { content_item_id: item.id, feedback: text });
-        toast({ tone: "neutral", title: "Sent back.", description: "The fix comes back after the next daily run." });
+        toast({ tone: "neutral", title: "Sent back", description: "The fix comes back by tomorrow." });
       } catch (e) {
         toast({ tone: "danger", title: "Your note is saved, but the fix didn't start", description: e.message });
       }
@@ -526,7 +526,7 @@ export function DataProvider({ backend, user, children }) {
       if (busy) throw new Error("Your voice is already being added to this reel.");
       if (item.status !== "awaiting_voiceover") throw new Error("This reel doesn't need your voice any more.");
       const job = await insertJob("render_video", { content_item_id: item.id, library_asset_id: libraryRow.id });
-      toast({ tone: "ok", title: "Got it.", description: "Studio adds your voice in the next daily run, then the reel comes back here for your OK." });
+      toast({ tone: "ok", title: "Voice added", description: "The reel comes back for your OK by tomorrow." });
       return job;
     },
 
@@ -573,7 +573,7 @@ export function DataProvider({ backend, user, children }) {
         }
       };
       const words = prevStatus === "candidate"
-        ? (status === "active" ? { title: "Lesson confirmed.", description: "Studio follows it from the next run." } : { title: "Lesson dismissed." })
+        ? (status === "active" ? { title: "Lesson confirmed.", description: "Studio follows it from now on." } : { title: "Lesson dismissed." })
         : status === "retired" ? { title: "Studio stops following this lesson." } : { title: "Studio follows this lesson again." };
       apply(status);
       if (prevStatus === "candidate") {
@@ -611,7 +611,7 @@ export function DataProvider({ backend, user, children }) {
         return null;
       }
       const row = await write();
-      toast({ tone: "ok", title: "Change approved", description: "Studio adds it to the guide in the next weekly run." });
+      toast({ tone: "ok", title: "Change approved", description: "Studio adds it to the guide on Monday, with the new blogs." });
       return row;
     },
 

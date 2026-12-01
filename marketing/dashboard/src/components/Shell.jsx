@@ -205,7 +205,9 @@ function Item({ active, icon: Icon, label, count, urgent, onClick, to, badgeLabe
       <span className="relative">
         <Icon className={cx("h-6 w-6", active ? "text-ink" : "text-ink-mute")} strokeWidth={active ? 2 : 1.75} />
         {count > 0 && (
-          <span className={cx("tnum absolute -right-3 -top-1.5 min-w-[20px] rounded-full px-1 text-center text-caption font-bold leading-5 ring-2 ring-canvas", urgent ? "bg-badge text-white" : "bg-fill-strong text-ink-soft")} aria-hidden>
+          // Opaque, above and to the right of the glyph (never over it): the neutral fill is layered on the canvas
+          // colour so the icon can't show through (critique 1 #24).
+          <span className={cx("tnum absolute -top-2.5 left-[calc(100%-7px)] min-w-[20px] rounded-full px-1 text-center text-caption font-bold leading-5 ring-2 ring-[rgb(var(--glass))]", urgent ? "bg-badge text-white" : "badge-neutral text-ink-soft")} aria-hidden>
             {count}
           </span>
         )}

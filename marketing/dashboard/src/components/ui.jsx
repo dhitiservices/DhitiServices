@@ -21,12 +21,13 @@ const VARIANTS = {
 VARIANTS.dark = VARIANTS.primary;
 VARIANTS.ghost = VARIANTS.plain;
 VARIANTS.tinted = VARIANTS.secondary;
+// Phones (< 1024 px): md and sm render 44 px high (UI-SPEC D.1, iOS minimum target); desktop keeps 40 and 32.
 const SIZES = {
-  sm: "h-8 px-3 text-footnote gap-1.5 rounded-[10px]",
-  md: "h-10 px-4 text-callout gap-2 rounded-xl",
+  sm: "h-11 px-4 text-callout gap-1.5 rounded-xl lg:h-8 lg:px-3 lg:text-footnote lg:rounded-[10px]",
+  md: "h-11 px-4 text-callout gap-2 rounded-xl lg:h-10",
   lg: "h-[50px] px-5 text-headline gap-2 rounded-[14px]",
 };
-const ICON = { sm: "h-4 w-4", md: "h-[18px] w-[18px]", lg: "h-5 w-5" };
+const ICON = { sm: "h-[18px] w-[18px] lg:h-4 lg:w-4", md: "h-[18px] w-[18px]", lg: "h-5 w-5" };
 
 export const Button = forwardRef(function Button(
   { variant = "secondary", size = "md", icon: Icon, iconRight: IconRight, className, children, loading, kbd, ...rest },

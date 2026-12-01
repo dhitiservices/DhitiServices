@@ -8,6 +8,8 @@ const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   darkMode: ["class", '[data-theme="dark"]'],
+  // hover: styles only where a real pointer can hover, so a tapped row never stays grey on iPhone (B10, critique 1 #8).
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

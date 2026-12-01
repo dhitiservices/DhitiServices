@@ -43,6 +43,17 @@ export function weekStartIST(v = new Date()) {
   return d.toISOString().slice(0, 10);
 }
 
+/** A Monday-to-Sunday week by its dates: "7–13 Dec", "30 Nov – 6 Dec" (labels say which dates, never a guess). */
+export function weekRange(monday) {
+  if (!monday) return "";
+  const a = dateOnly(monday);
+  const b = dateOnly(addDays(String(monday).slice(0, 10), 6));
+  const sameMonth = formatDate(a, { month: "short" }) === formatDate(b, { month: "short" });
+  return sameMonth
+    ? `${formatDate(a, { day: "numeric" })}–${formatDate(b, { day: "numeric", month: "short" })}`
+    : `${formatDate(a, { day: "numeric", month: "short" })} – ${formatDate(b, { day: "numeric", month: "short" })}`;
+}
+
 export function addDays(ymd, n) {
   const d = new Date(`${ymd}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

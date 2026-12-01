@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowUpRight, ArrowRight, Minus, HardDrive, BarChart3, 
 import { Link } from "../lib/router.jsx";
 import { Card, Skeleton, EmptyState, Button, cx } from "./ui.jsx";
 import { storageState, scorecardRows, mb, WARN_PCT, ALERT_PCT } from "../lib/learning.js";
-import { formatDate, dateOnly } from "../lib/format.js";
+import { weekRange } from "../lib/format.js";
 
 /** Every number says where it came from: Measured, Estimate, Not connected, Not measured (D9). */
 export function KindLabel({ kind = "Measured", className, children }) {
@@ -110,7 +110,7 @@ export function Scorecard({ loading, cards, failed }) {
   if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers">Studio tries again in 30 seconds.</EmptyState></Card>;
   if (loading || cards === null) return <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[132px] rounded-2xl" />)}</div>;
   const rows = scorecardRows(cards);
-  if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive after the next weekly run, every Monday.</EmptyState></Card>;
+  if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive every Monday, with the new blogs.</EmptyState></Card>;
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-3" data-testid="scorecard">
       {rows.map((r) => (
@@ -123,7 +123,7 @@ export function Scorecard({ loading, cards, failed }) {
           data-testid="score-tile"
           data-kind={r.kind}
         >
-          <span className="line-clamp-2 text-footnote font-semibold text-ink-mute">{r.label}</span>
+          <span className="line-clamp-2 min-h-[36px] text-footnote font-semibold text-ink-mute">{r.label}</span>
           <span className={cx("tnum mt-1.5", r.value !== null ? "text-title-1 font-bold text-ink lg:text-number-l" : "text-title-1 font-bold text-ink-mute")}>{r.value ?? "—"}{r.value !== null && r.suffix && <span className="text-footnote font-medium text-ink-mute">{r.suffix}</span>}</span>
           <span className="mt-1"><Change r={r} /></span>
           <span className="mt-auto pt-2"><KindLabel kind={r.kind} /></span>
@@ -134,4 +134,4 @@ export function Scorecard({ loading, cards, failed }) {
   );
 }
 
-export const weekWords = (cards) => (cards?.[0]?.week_start ? `Week of ${formatDate(dateOnly(cards[0].week_start), { day: "numeric", month: "short" })}` : null);
+export const weekWords = (cards) => (cards?.[0]?.week_start ? weekRange(cards[0].week_start) : null);

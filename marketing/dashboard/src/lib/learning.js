@@ -61,7 +61,7 @@ export function storageState(u, live = false) {
 export const METRICS = [
   { key: "first_pass_approval_rate", label: "Approved the first time", better: "up", digits: 0 },
   { key: "revision_rounds_avg", label: "Changes asked per piece", better: "down", digits: 1, suffix: " on average" },
-  { key: "qa_failures", label: "Pieces that went wrong", better: "down", digits: 0 },
+  { key: "qa_failures", label: "Pieces that failed to make", better: "down", digits: 0 },
   { key: "blogs_published", label: "Blogs that went live", better: "up", digits: 0 },
   { key: "gsc_clicks_30d", label: "Google clicks, 30 days", better: "up", digits: 0 },
   { key: "linkedin_engagement_30d", label: "LinkedIn reactions, 30 days", better: "up", digits: 0 },

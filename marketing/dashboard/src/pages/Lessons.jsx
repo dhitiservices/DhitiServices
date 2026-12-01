@@ -97,7 +97,7 @@ function Updates({ proposals, lessons }) {
           {pending.map((p) => <ProposalCard key={p.id} p={p} lessons={lessons} />)}
         </motion.div>
       ) : (
-        <Card><EmptyState icon={BookOpenText} title="No guide changes waiting">Studio suggests them after the weekly run when it sees a pattern.</EmptyState></Card>
+        <Card><EmptyState icon={BookOpenText} title="No guide changes waiting">Studio suggests them on Mondays when it sees a pattern.</EmptyState></Card>
       )}
 
       {done.length > 0 && (
@@ -184,7 +184,7 @@ function ProposalCard({ p, lessons }) {
         open={ask}
         onClose={() => setAsk(false)}
         title="Approve this change?"
-        description={`Studio adds it to the ${guide.toLowerCase()} in the next weekly run. To undo it later, ask for the guide to be edited back.`}
+        description={`Studio adds it to the ${guide.toLowerCase()} on Monday, with the new blogs. To undo it later, ask for the guide to be edited back.`}
         confirmLabel="Approve change"
         onConfirm={() => d.actions.decideProposal(p, "approved").catch(() => {})}
       />
@@ -198,7 +198,7 @@ function LessonList({ lessons }) {
   const following = lessons.filter((l) => l.status === "active").sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
   const retired = lessons.filter((l) => l.status === "retired");
   const [showRetired, setShowRetired] = useState(false);
-  if (!lessons.length) return <Card><EmptyState icon={Lightbulb} title="No lessons yet">Studio suggests lessons after the weekly run.</EmptyState></Card>;
+  if (!lessons.length) return <Card><EmptyState icon={Lightbulb} title="No lessons yet">Studio suggests lessons on Mondays.</EmptyState></Card>;
   return (
     <div className="space-y-8">
       <section data-testid="lessons-suggested">
@@ -210,7 +210,7 @@ function LessonList({ lessons }) {
       </section>
       <section data-testid="lessons-following">
         <h2 className="text-title-3 font-semibold text-ink">Following ({following.length})</h2>
-        <p className="mt-1 text-callout text-ink-mute">Lessons you confirmed. Studio follows them in every run.</p>
+        <p className="mt-1 text-callout text-ink-mute">Lessons you confirmed. Studio follows them from now on.</p>
         {following.length ? (
           <ol className="mt-3 space-y-3">{following.map((l) => <LessonCard key={l.id} l={l} />)}</ol>
         ) : <p className="mt-3 text-callout text-ink-mute">None yet. Confirm a suggested lesson to follow it.</p>}
@@ -231,7 +231,7 @@ function LessonCard({ l }) {
   const d = useData();
   const sources = (l.source_item_ids || []).map((id) => d.itemById.get(id)).filter(Boolean);
   const n = (l.source_item_ids || []).length;
-  const seen = n ? `Seen in ${n} ${n === 1 ? "piece" : "pieces"}` : "Not tied to a piece";
+  const seen = n ? `Seen in ${n} ${n === 1 ? "piece" : "pieces"}` : "From your general feedback";
   const status = l.status;
   const muted = status === "retired";
   return (
