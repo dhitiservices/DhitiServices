@@ -4,7 +4,7 @@ import { useToast } from "../components/Toast.jsx";
 import { formatDateTime } from "./format.js";
 import { setDownloadErrorHandler } from "./media.js";
 import { TYPE_META, JOB_KIND, voiceoverState } from "./model.js";
-import { friendlyError, FORMAT_LABEL, formatOptions, autoPostOf } from "./linkedin.js";
+import { friendlyError, FORMAT_LABEL, formatOptions, autoPostOf, otherPostOf } from "./linkedin.js";
 import { mb } from "./learning.js";
 import { factsClear } from "./claims.js";
 
@@ -222,7 +222,7 @@ export function DataProvider({ backend, user, children }) {
           await p;
           await mutateItem({ ...item, ...patch }, prev, { errorTitle: "Couldn't undo" }).catch(() => {});
           if (onUndo) await onUndo().catch(() => {});
-          toast({ title: "Undone", tone: "neutral", duration: 2200 });
+          toast({ title: "Undone", tone: "neutral", duration: 2200, group: "undone", groupTitle: () => "Undone" });
         },
       },
     });
@@ -257,9 +257,12 @@ export function DataProvider({ backend, user, children }) {
         await writeSocial(socialDone.row, { status: "pending_review" }, { quiet: true });
         if (socialDone.creative) await mutateItem(socialDone.creative, { status: "pending_review", approved_at: null, approved_by: null }, { errorTitle: "Couldn't undo" });
       } : undefined;
+      const plural = (TYPE_META[item.type]?.plural || "Pieces").toLowerCase();
       return undoable(item, patch, {
         tone: "ok",
         title: `${label} approved`,
+        // Two approvals of the same kind in a row merge into one toast with one Undo (critique 1 #10).
+        ...(item.type !== "blog" ? { group: `approved-${item.type}`, groupTitle: (n) => `${n} ${plural} approved` } : {}),
         description: item.type === "blog"
           ? `${when ? `Goes live ${formatDateTime(when)}` : "Goes live at the next slot"}${social?.post ? ". Then it posts on LinkedIn." : "."}`
           : "It's in To post.",
@@ -660,8 +663,9 @@ export function DataProvider({ backend, user, children }) {
     // The LinkedIn post of each blog: the newest row that is not cancelled (one active row per blog).
     const socialByBlog = new Map();
     for (const p of data.socialPosts) if (p.status !== "cancelled" && !socialByBlog.has(p.blog_item_id)) socialByBlog.set(p.blog_item_id, p);
-    // Ready to post (by hand): approved creatives that LinkedIn does not post by itself.
-    const readyCount = data.items.filter((i) => i.type !== "blog" && i.status === "approved" && !autoPostOf(i, socialByBlog, data.items)).length;
+    // To post (by hand): approved creatives that LinkedIn does not post by itself. A creative whose blog already has a
+    // LinkedIn post is optional (a second post) and is not counted in the badge (critique 1 #11).
+    const readyCount = data.items.filter((i) => i.type !== "blog" && i.status === "approved" && !autoPostOf(i, socialByBlog, data.items) && !otherPostOf(i, socialByBlog, data.items)).length;
     // Files of an item whose media the owner removed are gone from storage: never try to show or download them.
     const removed = new Set(data.items.filter((i) => i.media_removed_at).map((i) => i.id));
     const assets = removed.size ? data.assets.filter((a) => !removed.has(a.content_item_id)) : data.assets;

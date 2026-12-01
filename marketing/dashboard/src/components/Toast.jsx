@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle, Info, XCircle, MinusCircle, X } from "lucide-react";
 import { spring } from "../lib/motion.js";
 
+const cx = (...a) => a.filter(Boolean).join(" ");
+
 const ToastContext = createContext(() => {});
 export const useToast = () => useContext(ToastContext);
 
@@ -22,7 +24,7 @@ export function ToastProvider({ children }) {
   const dismiss = useCallback((id) => {
     clearTimeout(timers.current.get(id)?.handle);
     timers.current.delete(id);
-    setToasts((t) => t.filter((x) => x.id !== id));
+    setToasts((t) => { const next = t.filter((x) => x.id !== id); live.current = next; return next; });
   }, []);
 
   const start = useCallback((id, ms) => {
@@ -40,10 +42,34 @@ export function ToastProvider({ children }) {
     if (t?.paused) start(id, t.remaining);
   }, [start]);
 
+  /**
+   * Toasts of the same kind merge into one ("2 graphics approved", one Undo that undoes both: critique 1 #10). Pass
+   * `group` (a key) and `groupTitle(n)`. A phone shows one toast at a time; a desktop at most two (UI-SPEC D.8).
+   */
+  const live = useRef([]);
   const toast = useCallback((opts) => {
-    const id = Math.random().toString(36).slice(2);
-    const t = { id, tone: "neutral", duration: opts?.action ? 6000 : 4000, ...opts };
-    setToasts((list) => [...list.slice(-1), t]);
+    const phone = typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+    const same = opts?.group ? live.current.find((x) => x.group === opts.group) : null;
+    const id = same ? same.id : Math.random().toString(36).slice(2);
+    let t = { id, tone: "neutral", duration: opts?.action ? 6000 : 4000, ...opts, count: 1 };
+    if (same) {
+      const count = (same.count || 1) + 1;
+      const prevAction = same.action;
+      const nextAction = opts.action;
+      t = {
+        ...t,
+        count,
+        title: opts.groupTitle ? opts.groupTitle(count) : opts.title,
+        action: prevAction && nextAction ? { label: nextAction.label, onClick: () => { prevAction.onClick(); nextAction.onClick(); } } : nextAction || prevAction,
+      };
+      clearTimeout(timers.current.get(id)?.handle);
+    }
+    setToasts((list) => {
+      const rest = list.filter((x) => x.id !== id);
+      const next = [...rest.slice(phone ? rest.length : -1), t];
+      live.current = next;
+      return next;
+    });
     // Errors stay until closed.
     if (t.tone !== "danger") start(id, t.duration);
     return id;
@@ -57,7 +83,7 @@ export function ToastProvider({ children }) {
       <div
         aria-live="polite"
         data-testid="toasts"
-        className="pointer-events-none fixed inset-x-0 z-[80] flex flex-col-reverse items-center gap-2 px-4 bottom-[calc(96px+var(--safe-bottom))] lg:inset-x-auto lg:bottom-6 lg:right-6 lg:items-end lg:px-0"
+        className="toast-stack pointer-events-none fixed inset-x-0 z-[80] flex flex-col-reverse items-center gap-2 px-4 lg:inset-x-auto lg:right-6 lg:items-end lg:px-0"
       >
         <AnimatePresence initial={false}>
           {toasts.map((t) => {
@@ -70,7 +96,7 @@ export function ToastProvider({ children }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.16 } }}
                 transition={spring}
-                className="raised pointer-events-auto flex w-full max-w-[420px] items-start gap-3 rounded-xl px-4 py-3 text-ink lg:w-[420px]"
+                className="raised pointer-events-auto flex w-full max-w-[420px] items-start gap-3 rounded-xl px-4 py-3 text-ink max-lg:py-2.5 lg:w-[420px]"
                 role={t.tone === "danger" ? "alert" : "status"}
                 onPointerEnter={() => pause(t.id)}
                 onPointerLeave={() => resume(t.id)}
@@ -79,8 +105,12 @@ export function ToastProvider({ children }) {
               >
                 <Icon className={`mt-px h-5 w-5 shrink-0 ${cls}`} strokeWidth={1.75} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-callout font-semibold">{t.title}</div>
-                  {t.description && <div className="mt-0.5 line-clamp-3 text-footnote text-ink-mute">{t.description}</div>}
+                  {/* Phone: one short block (title · description, two lines at most), so it never covers the piece. */}
+                  <div className="text-callout font-semibold max-lg:line-clamp-2">
+                    {t.title}
+                    {t.description && t.tone !== "danger" && <span className="font-normal text-ink-mute lg:hidden"> · {t.description}</span>}
+                  </div>
+                  {t.description && <div className={cx("mt-0.5 line-clamp-3 text-footnote text-ink-mute", t.tone !== "danger" && "max-lg:hidden")}>{t.description}</div>}
                 </div>
                 {t.action && (
                   <button

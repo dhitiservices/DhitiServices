@@ -171,7 +171,6 @@ function ProblemNotice({ failed }) {
     >
       <AlertCircle className="h-5 w-5 shrink-0 text-danger" strokeWidth={1.75} aria-hidden />
       <span className="min-w-0 flex-1 text-headline font-semibold text-danger">{failed.label}</span>
-      <span className="shrink-0 text-callout font-semibold text-danger">See what</span>
       <ChevronRight className="h-5 w-5 shrink-0 text-danger" aria-hidden />
     </button>
   );

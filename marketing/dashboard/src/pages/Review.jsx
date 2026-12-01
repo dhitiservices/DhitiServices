@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Check, MessageSquareWarning, X, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
   Inbox, AlertTriangle, Send, RotateCcw, Mic, Linkedin, FileText, Info, Trash2, Download, Link2, CalendarClock,
+  UploadCloud, PanelRight,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
@@ -15,10 +16,12 @@ import { Menu } from "../components/Menu.jsx";
 import { Confirm } from "../components/Sheet.jsx";
 import { ItemThumb } from "../components/ItemBits.jsx";
 import { ApproveSheet, ChangesSheet, PostedSheet } from "../components/ReviewSheets.jsx";
-import { BlogArticle, BlogMeta, reviewing } from "../components/viewers/BlogViewer.jsx";
+import { BlogArticle, BlogMeta, reviewing, blogVerdict } from "../components/viewers/BlogViewer.jsx";
 import { CarouselStage, CarouselMeta, slidesOf } from "../components/viewers/CarouselViewer.jsx";
 import { GraphicStage, GraphicMeta, useGraphicVariant } from "../components/viewers/GraphicViewer.jsx";
-import { VideoStage, VideoMeta, voiceoverState, voiceoverChip, requestVoiceoverUpload, videoAssets } from "../components/viewers/VideoViewer.jsx";
+import {
+  VideoStage, VideoMeta, voiceoverState, voiceoverChip, requestVoiceoverUpload, requestVoiceoverSend, useVoiceStage, VO_SENT_EVENT, videoAssets,
+} from "../components/viewers/VideoViewer.jsx";
 import { MetaSection } from "../components/viewers/Meta.jsx";
 import { openSafe } from "../lib/safe.js";
 import { useToast } from "../components/Toast.jsx";
@@ -94,12 +97,19 @@ export default function Review({ id }) {
       map.get(key).push(it);
     }
     return [...map.entries()]
-      .map(([key, items]) => ({ topic: d.topicById.get(key), key, items: items.sort(byType) }))
-      // Topics with something waiting for review come first (matters in "All"), then by planned date.
-      .sort((a, b) => Number(b.items.some((i) => FILTERS.review.test(i, d.jobs))) - Number(a.items.some((i) => FILTERS.review.test(i, d.jobs)))
-        || String(a.topic?.planned_publish_date || "9").localeCompare(String(b.topic?.planned_publish_date || "9")));
+      .map(([key, items]) => {
+        const topic = d.topicById.get(key);
+        return { topic, key, items: items.sort(byType), when: groupDate(d.items, topic) };
+      })
+      // In date order (critique 1 #18): the day the blog went live, else the day it goes live, else the planned day.
+      .sort((a, b) => String(a.when || "9").localeCompare(String(b.when || "9")));
   }, [d.items, d.jobs, d.topicById, filter]);
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  // The viewer counts from where this visit started ("2 of 6"), so the number moves forward as pieces are done
+  // (critique 1 #9). Pieces that leave the list keep their place; new ones are added at the end.
+  const session = useRef({ filter: null, ids: [] });
+  if (session.current.filter !== filter) session.current = { filter, ids: [] };
+  for (const x of flat) if (!session.current.ids.includes(x.id)) session.current.ids.push(x.id);
 
   const sel = id ? d.itemById.get(id) : null;
   const [done, setDone] = useState(false); // the queue emptied after an action: show the done screen
@@ -146,7 +156,12 @@ export default function Review({ id }) {
   };
 
   const toast = useToast();
-  const why = (item, verb) => toast({ tone: "neutral", title: `Can't ${verb} this ${TYPE_META[item.type]?.label.toLowerCase() || "one"}`, description: `It is ${ITEM_STATUS[item.status]?.label?.toLowerCase() || item.status}.`, duration: 2200 });
+  const why = (item, verb) => {
+    const checks = item.type === "blog" && item.status === "pending_review" ? blogVerdict(item.body || {}) : null;
+    if (verb === "approve" && checks && !checks.passed) return toast({ tone: "neutral", title: "Fix the website check first", description: checks.messages[0], duration: 3200 });
+    return toast({ tone: "neutral", title: `Can't ${verb} this ${TYPE_META[item.type]?.label.toLowerCase() || "one"}`, description: `It is ${ITEM_STATUS[item.status]?.label?.toLowerCase() || item.status}.`, duration: 2200 });
+  };
+  const [changesText, setChangesText] = useState("");
   const act = {
     approve: (item = sel) => {
       if (!item) return;
@@ -173,7 +188,7 @@ export default function Review({ id }) {
     },
     approveBlog: (iso, social) => { advanceFrom(sel, "approved", social?.creativeId ? [social.creativeId] : []); d.actions.approve(sel, { scheduledFor: iso, social }); },
     reject: (item = sel) => { if (!item) return; advanceFrom(item, "rejected"); d.actions.reject(item); },
-    changes: () => { if (!sel) return; if (!canChange(sel)) return why(sel, "send back"); setChangesOpen(true); },
+    changes: (text) => { if (!sel) return; if (!canChange(sel)) return why(sel, "send back"); setChangesText(typeof text === "string" ? text : ""); setChangesOpen(true); },
     // Close and move on at once; the write runs in the background (it toasts and reverts on failure).
     submitChanges: (text) => { const item = sel; advanceFrom(item, "changes_requested"); d.actions.requestChanges(item, text).catch(() => {}); },
   };
@@ -202,8 +217,23 @@ export default function Review({ id }) {
     { enabled: !sheetsOpen && d.status === "ready" },
   );
 
+  // E.4.4: once the recording is sent, the viewer moves to the next piece that needs the owner.
+  const advanceRef = useRef(null);
+  advanceRef.current = (id) => {
+    if (!sel || sel.id !== id) return;
+    const n = nextAfter(sel);
+    if (n) navigate(`/review/${n.id}${q(filter)}`, { replace: true });
+    else { setDone(filter === "review"); navigate(`/review${q(filter)}`, { replace: true }); }
+  };
+  useEffect(() => {
+    const on = (e) => advanceRef.current?.(e.detail?.id);
+    window.addEventListener(VO_SENT_EVENT, on);
+    return () => window.removeEventListener(VO_SENT_EVENT, on);
+  }, []);
+
   const loading = d.status === "loading";
-  const index = flat.findIndex((x) => x.id === sel?.id);
+  const index = session.current.ids.indexOf(sel?.id);
+  const sessionTotal = session.current.ids.length;
 
   // Phone: the viewer covers the screen, so the page behind it must not scroll (iOS scroll bleed).
   const mobileOpen = !desktop && !!sel;
@@ -248,11 +278,11 @@ export default function Review({ id }) {
               {/* Opaque on every breakpoint, with a hairline: a sticky header never paints over a row (B1). */}
               <div className="hairline-b sticky top-[calc(44px+env(safe-area-inset-top))] z-[2] flex min-h-[36px] items-center bg-canvas px-4 md:px-6 lg:top-0 lg:px-4" data-testid="group-header">
                 <span className="tnum min-w-0 flex-1 truncate text-footnote font-semibold text-ink-soft" title={g.topic?.title || undefined}>
-                  {[g.topic?.planned_publish_date ? formatDate(dateOnly(g.topic.planned_publish_date), { weekday: "short", day: "numeric", month: "short" }) : null, g.topic?.title].filter(Boolean).join(" · ") || "Other"}
+                  {[g.when ? formatDate(g.when, { weekday: "short", day: "numeric", month: "short" }) : null, g.topic?.title].filter(Boolean).join(" · ") || "Other"}
                 </span>
               </div>
               <div className="px-2 pt-1">
-                {g.items.map((it) => <QueueRow key={it.id} item={it} topic={g.topic} jobs={d.jobs} active={desktop && it.id === sel?.id} onClick={() => open(it)} />)}
+                {g.items.map((it) => <QueueRow key={it.id} item={it} topic={g.topic} jobs={d.jobs} quiet={filter === "review"} active={desktop && it.id === sel?.id} onClick={() => open(it)} />)}
               </div>
             </div>
           ))
@@ -267,7 +297,7 @@ export default function Review({ id }) {
       topic={d.topicById.get(sel.topic_id)}
       desktop={desktop}
       index={index}
-      total={flat.length}
+      total={sessionTotal}
       onStep={step}
       onBack={() => navigate(`/review${q(filter)}`)}
       editing={editing}
@@ -323,7 +353,7 @@ export default function Review({ id }) {
       {sel && (
         <>
           <ApproveSheet open={approveOpen} onClose={() => setApproveOpen(false)} item={sel} topic={d.topicById.get(sel.topic_id)} onApprove={act.approveBlog} />
-          <ChangesSheet open={changesOpen} onClose={() => setChangesOpen(false)} item={sel} onSubmit={act.submitChanges} />
+          <ChangesSheet open={changesOpen} onClose={() => setChangesOpen(false)} item={sel} initialText={changesText} onSubmit={act.submitChanges} />
           <SaveDeleteSheet open={mediaOpen && canRemoveMedia(sel, d.socialPosts)} onClose={() => setMediaOpen(false)} item={sel} />
           <PostedSheet open={postedOpen} onClose={() => setPostedOpen(false)} item={sel} onSubmit={(url) => d.actions.markPosted(sel, url)} />
           <Confirm
@@ -361,8 +391,9 @@ function DoneScreen({ nextLive, onOther }) {
   );
 }
 
-// A sent-back item is being fixed: it is approved only on purpose, from More ("Approve this version instead").
-const canApprove = (i) => i.status === "pending_review";
+// A sent-back item is being fixed: it is approved only on purpose, from More ("Approve this version instead"). A blog
+// that fails a website check can't go live, so Approve waits until it is fixed (the reason shows at the top).
+const canApprove = (i) => i.status === "pending_review" && (i.type !== "blog" || blogVerdict(i.body || {}).passed);
 /** Put live now: an approved blog, or a blog waiting for review whose facts all have a quote (never a sent-back one). */
 const canPublishNow = (i) => i?.type === "blog" && (i.status === "approved" || (i.status === "pending_review" && factsClear(i.body)));
 
@@ -378,6 +409,15 @@ const canChange = (i) => ["pending_review", "awaiting_voiceover", "changes_reque
 function ItemStatus({ item, jobs, size = "sm" }) {
   const vo = voiceoverChip(item, jobs);
   return vo ? <Chip tone={vo.tone} pulse={vo.pulse} size={size}>{vo.label}</Chip> : <StatusChip map={ITEM_STATUS} status={item.status} size={size} />;
+}
+
+/** The date a group of pieces belongs to: when the blog went live, else when it goes live, else the planned day. */
+function groupDate(items, topic) {
+  if (!topic) return null;
+  const blog = items.find((i) => i.topic_id === topic.id && i.type === "blog" && i.status !== "rejected");
+  if (blog?.published_at) return blog.published_at;
+  if (blog?.scheduled_for) return blog.scheduled_for;
+  return topic.planned_publish_date ? dateOnly(topic.planned_publish_date).toISOString() : null;
 }
 
 /** "now", "12m", "2h", "3d", then the date: compact enough for a queue row. */
@@ -403,8 +443,13 @@ function rowTitle(item, topic, assets) {
   return TYPE_META[item.type]?.label || "Piece";
 }
 
-function QueueRow({ item, topic, jobs, active, onClick }) {
+/**
+ * One row. `quiet` (For you): only exception chips ("Needs your voice"), no "Ready for you" on every row and no age
+ * (critique 1 #18). Every thumbnail sits in the same 56x56 slot, so the left edge is straight.
+ */
+function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
   const { assets } = useData();
+  const showMeta = !quiet || item.status !== "pending_review";
   return (
     <button
       onClick={onClick}
@@ -416,15 +461,15 @@ function QueueRow({ item, topic, jobs, active, onClick }) {
       data-testid="queue-row"
     >
       {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
-      <span className="flex w-14 shrink-0 justify-center">
-        <ItemThumb item={item} className={cx(item.type === "graphic" ? "h-11 w-11" : item.type === "blog" ? "h-10 w-14" : "h-[50px] w-10")} />
-      </span>
+      <ItemThumb item={item} className="h-14 w-14" />
       <div className="min-w-0 flex-1">
         <div className="line-clamp-2 text-headline font-medium text-ink lg:text-callout">{rowTitle(item, topic, assets)}</div>
-        <div className="mt-1 flex items-center gap-2">
-          <ItemStatus item={item} jobs={jobs} />
-          <span className="tnum ml-auto whitespace-nowrap text-footnote text-ink-mute" title={item.updated_at ? `Updated ${new Date(item.updated_at).toLocaleString("en-IN")}` : undefined}>{shortAgo(item.updated_at || item.created_at)}</span>
-        </div>
+        {showMeta && (
+          <div className="mt-1 flex items-center gap-2">
+            <ItemStatus item={item} jobs={jobs} />
+            {!quiet && <span className="tnum ml-auto whitespace-nowrap text-footnote text-ink-mute" title={item.updated_at ? `Updated ${new Date(item.updated_at).toLocaleString("en-IN")}` : undefined}>{shortAgo(item.updated_at || item.created_at)}</span>}
+          </div>
+        )}
       </div>
     </button>
   );
@@ -477,7 +522,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
     stage = <MediaRemovedStage item={item} />;
     meta = item.type === "carousel" ? <CarouselMeta item={item} baseName={baseName} /> : item.type === "graphic" ? <GraphicMeta item={item} variant={variant} baseName={baseName} /> : <VideoMeta item={item} baseName={baseName} />;
   } else if (item.type === "blog") {
-    stage = <BlogArticle item={item} editing={editing} setEditing={setEditing} />;
+    stage = <BlogArticle item={item} editing={editing} setEditing={setEditing} onAskFix={(text) => act.changes(text)} />;
     meta = <BlogMeta item={item} topic={topic} />;
   } else if (item.type === "carousel") {
     stage = <CarouselStage item={item} />;
@@ -491,9 +536,38 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
   }
   const detailsPanel = meta ? <>{meta}<History item={item} /></> : null;
 
-  // Each new item opens at the top.
+  // Each new item opens at the top; a link with focus=problem (Today's "went wrong" notice) brings the problem into view.
   const scroller = useRef(null);
+  const { search } = useLocation();
+  const focusProblem = search.get("focus") === "problem";
   useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [item.id]);
+  useEffect(() => {
+    if (!focusProblem) return undefined;
+    const t = setTimeout(() => document.getElementById("problem")?.scrollIntoView({ block: "nearest" }), 120);
+    return () => clearTimeout(t);
+  }, [item.id, focusProblem]);
+
+  // Phone: toasts float 12 px above the action bar, whatever its height (a state chip makes it taller).
+  const barRef = useRef(null);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return undefined;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--toast-bottom", `${Math.round(el.getBoundingClientRect().height) + 12}px`);
+    set();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(set) : null;
+    ro?.observe(el);
+    return () => { ro?.disconnect(); root.style.removeProperty("--toast-bottom"); };
+  }, [desktop]);
+
+  // The blog's LinkedIn post did not go out (or its comment didn't): the first thing on screen, with Try again.
+  const liPost = item.type === "blog" ? d.socialByBlog.get(item.id) : null;
+  const liProblem = liPost && (liPost.status === "failed" || (liPost.status === "published" && liPost.comment_status === "failed")) ? liPost : null;
+  /** Change time: the Goes live picker (desktop: in the Details panel; phone: in the details at the end). */
+  const changeTime = () => {
+    if (desktop && !wide) setDetails(true);
+    setTimeout(() => document.getElementById("goes-live")?.scrollIntoView({ block: "center", behavior: "smooth" }), desktop && !wide ? 320 : 0);
+  };
 
   const banner = item.status === "changes_requested" && item.feedback ? (
     <div id="my-note" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-2xl bg-warn-tint p-4">
@@ -504,9 +578,17 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
       </div>
     </div>
   ) : item.status === "failed" && item.error ? (
-    <div className="mx-auto mb-6 flex max-w-[680px] gap-3 rounded-2xl bg-danger-tint p-4">
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-2xl bg-danger-tint p-4" data-testid="problem">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
       <div className="text-callout text-ink-soft"><span className="font-semibold text-ink">Something went wrong. </span>{item.error} Tap Try again and say what to change.</div>
+    </div>
+  ) : liProblem ? (
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-2xl bg-danger-tint p-4" role="alert" data-testid="problem">
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+      <div className="min-w-0 flex-1 text-callout text-ink-soft">
+        <div className="font-semibold text-ink">{liProblem.status === "failed" ? "The LinkedIn post didn't go out." : "The LinkedIn comment with the blog link didn't go out."}</div>
+        <p className="mt-0.5">{liProblem.last_error ? `${liProblem.last_error} ` : ""}{liProblem.status === "failed" ? "Check the post below, then try again." : "The post itself is live. Tap Try again to send the comment."}</p>
+      </div>
     </div>
   ) : null;
 
@@ -528,12 +610,16 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="truncate text-headline font-semibold" title={topic?.title || itemTitle(parentBlog) || undefined}>{rowTitle(item, topic, d.assets)}</span>
-              <span className="shrink-0"><ItemStatus item={item} jobs={d.jobs} /></span>
+              {/* Only states worth noticing get a chip here; "Ready for you" is implied, and the title gets the room. */}
+              {item.status !== "pending_review" && <span className="shrink-0"><ItemStatus item={item} jobs={d.jobs} /></span>}
             </div>
             <div className="tnum truncate text-footnote text-ink-mute">{[total > 0 && index >= 0 ? `${index + 1} of ${total}` : "", item.type === "blog" ? topic?.category : topic?.title || itemTitle(parentBlog)].filter(Boolean).join(" · ")}</div>
           </div>
-          <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} />
-          {!wide && meta && <Button variant={details ? "primary" : "secondary"} onClick={() => setDetails((v) => !v)} aria-expanded={details} kbd="I" data-testid="details-toggle">Details</Button>}
+          {/* Quiet Details toggle first, then Ask for changes, More, and the primary on the far right (critique 1 #20). */}
+          {!wide && meta && (
+            <IconButton icon={PanelRight} label="Details (I)" active={details} onClick={() => setDetails((v) => !v)} aria-expanded={details} data-testid="details-toggle" />
+          )}
+          <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} onChangeTime={changeTime} liProblem={liProblem} />
         </div>
       ) : (
         <div className="glass glass-strong hairline-b z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
@@ -592,22 +678,23 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
       </div>
 
       {!desktop && (
-        <div className="glass glass-strong fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(12px+var(--safe-bottom))] pt-3 shadow-[0_-1px_0_var(--hairline)]" {...swipe} data-testid="action-bar">
-          <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} compact />
+        <div ref={barRef} className="glass glass-strong fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(12px+var(--safe-bottom))] pt-3 shadow-[0_-1px_0_var(--hairline)]" {...swipe} data-testid="action-bar">
+          <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} onChangeTime={changeTime} liProblem={liProblem} compact />
         </div>
       )}
     </div>
   );
 }
 
-/** "Goes live Mon 7 Dec, 10:00 am" */
-const goesLive = (iso) => `Goes live ${formatDate(iso, { weekday: "short", day: "numeric", month: "short" })}, ${formatTime(iso)}`;
+/** "Goes live Mon 7 Dec, 10:00 am" (one line). */
+const goesLive = (iso) => `Goes live ${formatDate(iso, { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}, ${formatTime(iso)}`;
 
 /**
- * UI-SPEC E.4 action table. Phone: a grid [secondary 1fr] [primary 1.4fr] [More 50], labels of at most two words.
- * Desktop: Ask for changes (R), primary (A), More.
+ * UI-SPEC E.4 action table. Phone: a grid [secondary 1fr] [primary 1.4fr] [More 50], labels of at most two words, and
+ * an optional one-line state chip above it ("Goes live Mon 7 Dec, 10:00 am"). Desktop: Ask for changes (R), More, then
+ * the primary (A) on the far right.
  */
-function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, compact }) {
+function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChangeTime, liProblem, compact }) {
   const d = useData();
   const toast = useToast();
   const s = item.status;
@@ -618,70 +705,81 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, compac
   const blog = item.parent_id ? d.itemById.get(item.parent_id) : null;
   const vo = s === "awaiting_voiceover" ? voiceoverState(item, d.jobs) : null;
   const voBusy = vo?.state === "rendering";
+  const voStage = useVoiceStage(item.id);
   const url = item.type === "blog" ? blogUrl(item) : item.published_url;
   const { video } = item.type === "video" ? videoAssets(d.assets, item) : {};
+  const checks = item.type === "blog" && s === "pending_review" ? blogVerdict(item.body || {}) : null;
+  const checksBad = !!checks && !checks.passed;
   const copyLink = url && { label: "Copy link", icon: Link2, onClick: async () => { if (await copyText(url)) toast({ tone: "ok", title: "Link copied", duration: 2000 }); } };
+  const liTry = liProblem && liProblem.status === "published" && liProblem.comment_status === "failed";
+  const toLiCard = () => document.querySelector('[data-testid="li-card"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
   const more = [
     item.type === "blog" && reviewing(item) && { label: "Edit text", icon: Pencil, onClick: () => setEditing(true), kbd: compact ? undefined : "E" },
     s === "changes_requested" && item.feedback && { label: "Show my note", icon: MessageSquareWarning, onClick: () => document.getElementById("my-note")?.scrollIntoView({ block: "start" }) },
-    canPublishNow(item) && { label: "Put it live now", icon: Rocket, onClick: onPublish },
+    canPublishNow(item) && !checksBad && { label: "Put it live now", icon: Rocket, onClick: onPublish },
     item.type === "video" && video && !item.media_removed_at && { label: s === "awaiting_voiceover" ? "Download silent preview" : "Download", icon: Download, onClick: () => downloadPath(video.storage_path, downloadName(item.body?.slug || "reel", video, "reel")) },
     voBusy && { label: "Replace the recording", icon: Mic, onClick: () => requestVoiceoverUpload() },
     item.type !== "blog" && s === "approved" && !auto && { label: "I posted it", icon: Send, onClick: onPosted },
-    auto && blog && { label: "Open the blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}?filter=all`) },
-    s === "approved" && item.type === "blog" && { label: "Change time", icon: CalendarClock, onClick: () => document.querySelector('[data-testid="details-toggle"]')?.click() },
+    auto && blog && !compact && { label: "Open the blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}?filter=all`) },
+    s === "approved" && item.type === "blog" && !compact && { label: "Change time", icon: CalendarClock, onClick: onChangeTime },
     ((s === "approved" && !autoLocked) || s === "rejected") && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
     canRemoveMedia(item, d.socialPosts) && { label: "Save a copy and delete files", icon: Trash2, onClick: onMedia },
+    s === "published" && url && liProblem && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(url) },
     copyLink,
     "divider",
     s !== "rejected" && s !== "published" && !autoLocked && { label: "Don't use it", icon: X, onClick: () => act.reject(item) },
   ].filter(Boolean);
   const cleanMore = more.filter((m, i, arr) => !(m === "divider" && (i === 0 || i === arr.length - 1 || arr[i - 1] === "divider")));
 
-  const note = (icon, text, testid) => {
-    const I = icon;
-    return (
-      <div className={cx("flex min-h-[44px] min-w-0 items-center gap-2 rounded-xl bg-fill px-3.5 py-2 text-footnote font-medium text-ink-soft", compact && "min-h-[50px]")} data-testid={testid}>
-        <I className="h-4 w-4 shrink-0 text-ink-mute" />
-        <span className="min-w-0">{text}</span>
-      </div>
-    );
-  };
   const changes = (
-    <Button size={size} variant="secondary" icon={compact ? undefined : MessageSquareWarning} onClick={act.changes} kbd={compact ? null : "R"} data-testid="changes-action">
+    <Button size={size} variant="secondary" icon={compact ? undefined : MessageSquareWarning} onClick={() => act.changes()} kbd={compact ? null : "R"} data-testid="changes-action">
       {compact ? "Changes" : "Ask for changes"}
     </Button>
   );
 
   let secondary = null;
   let primary = null;
+  let state = null; // one line above the phone bar (desktop: beside the buttons)
   if (s === "pending_review") {
     secondary = changes;
-    primary = <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} kbd={compact ? null : "A"} title={item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>;
+    primary = (
+      <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad} aria-describedby={checksBad ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>
+    );
+    if (checksBad) state = <span id={`why-${item.id}`} className="text-footnote font-medium text-warn" data-testid="approve-why">Fix the {checks.messages.length === 1 ? "thing" : `${checks.messages.length} things`} at the top first</span>;
   } else if (s === "changes_requested") {
     primary = <Button size={size} variant="primary" icon={Check} onClick={() => act.approveInstead(item)}>Use this version</Button>;
   } else if (s === "awaiting_voiceover") {
     secondary = changes;
-    primary = (
-      <span className="flex min-w-0 flex-col items-stretch">
-        <Button size={size} variant="primary" icon={Mic} onClick={() => requestVoiceoverUpload()} disabled={voBusy} kbd={compact ? null : "U"} title="U: choose your recording" data-testid="vo-upload-action">
-          {voBusy ? "Adding your voice…" : "Add voice"}
-        </Button>
-      </span>
+    // One primary: "Add voice" picks the file, then "Send voice" uploads it (critique 1 #1).
+    primary = voStage.staged || voStage.busy ? (
+      <Button size={size} variant="primary" icon={UploadCloud} onClick={() => requestVoiceoverSend()} loading={voStage.busy} disabled={voStage.busy} data-testid="vo-send-action">
+        {voStage.busy ? "Sending…" : "Send voice"}
+      </Button>
+    ) : (
+      <Button size={size} variant="primary" icon={Mic} onClick={() => requestVoiceoverUpload()} disabled={voBusy} kbd={compact ? null : "U"} title="U: choose your recording" data-testid="vo-upload-action">
+        {voBusy ? "Adding your voice…" : "Add voice"}
+      </Button>
     );
   } else if (s === "approved" && item.type === "blog") {
     secondary = changes;
-    primary = note(CalendarClock, item.scheduled_for ? goesLive(item.scheduled_for) : "Goes live at the next slot", "goes-live-state");
+    state = <Chip tone="ok" data-testid="goes-live-state">{item.scheduled_for ? goesLive(item.scheduled_for) : "Goes live at the next slot"}</Chip>;
+    if (compact) primary = <Button size={size} variant="secondary" icon={CalendarClock} onClick={onChangeTime} data-testid="change-time">Change time</Button>;
   } else if (s === "approved" && auto) {
-    primary = note(Linkedin, autoPostWords(auto), "auto-post-state");
+    state = <Chip tone="ok" data-testid="auto-post-state"><Linkedin className="h-3.5 w-3.5" aria-hidden />{autoPostWords(auto)}</Chip>;
+    if (compact && blog) primary = <Button size={size} variant="secondary" icon={FileText} onClick={() => navigate(`/review/${blog.id}?filter=all`)}>Open the blog</Button>;
   } else if (s === "approved") {
     primary = <Button size={size} variant="primary" icon={Send} onClick={onPosted}>I posted it</Button>;
   } else if (s === "rejected") {
     primary = <Button size={size} variant="secondary" icon={Undo2} onClick={() => d.actions.unapprove(item)}>Bring it back</Button>;
+  } else if (s === "published" && liProblem) {
+    // The problem comes first: Try again (the comment) or open the post to fix it; See it live moves to More.
+    primary = liTry
+      ? <Button size={size} variant="primary" icon={RotateCcw} onClick={() => d.actions.retryComment(liProblem)} data-testid="problem-retry">Try again</Button>
+      : <Button size={size} variant="primary" icon={Linkedin} onClick={toLiCard} data-testid="problem-open">Fix the post</Button>;
   } else if (s === "published" && url) {
     primary = <Button size={size} variant="primary" icon={ExternalLink} onClick={() => openSafe(url)}>See it live</Button>;
   } else if (s === "failed") {
-    primary = <Button size={size} variant="primary" icon={RotateCcw} onClick={act.changes}>Try again</Button>;
+    primary = <Button size={size} variant="primary" icon={RotateCcw} onClick={() => act.changes()}>Try again</Button>;
   }
 
   const menu = cleanMore.length > 0 && (
@@ -698,18 +796,22 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, compac
   if (compact) {
     const cols = [secondary && "minmax(0,1fr)", primary && "minmax(0,1.4fr)", menu && "50px"].filter(Boolean).join(" ");
     return (
-      <div className="grid items-center gap-2 [&_button]:w-full" style={{ gridTemplateColumns: cols }}>
-        {secondary}
-        {primary}
-        {menu}
-      </div>
+      <>
+        {state && <div className="mb-2.5 flex min-h-[26px] justify-center" data-testid="bar-state">{state}</div>}
+        <div className="grid items-center gap-2 [&_button]:w-full" style={{ gridTemplateColumns: cols }}>
+          {secondary}
+          {primary}
+          {menu}
+        </div>
+      </>
     );
   }
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 shrink-0 items-center gap-2">
+      {state}
       {secondary}
-      {primary}
       {menu}
+      {primary}
     </div>
   );
 }

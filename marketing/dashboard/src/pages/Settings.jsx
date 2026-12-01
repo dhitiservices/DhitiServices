@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, Lock, Check, X, Sun, Moon, Monitor, Plus, LogOut, MonitorSmartphone, Mail, Timer } from "lucide-react";
+import {
+  ChevronRight, ChevronLeft, Lock, Check, X, Sun, Moon, Monitor, Plus, LogOut, MonitorSmartphone, Mail, Timer, CalendarDays, Users, Linkedin,
+  HardDrive, ShieldCheck, History as HistoryIcon, Palette,
+} from "lucide-react";
 import { StorageMeter } from "../components/Health.jsx";
 import { useAuth } from "../lib/auth.js";
 import { Confirm } from "../components/Sheet.jsx";
@@ -12,6 +15,7 @@ import { RUN_STATUS, RUN_KIND } from "../lib/model.js";
 import { formatDateTime, duration, relative } from "../lib/format.js";
 import { spring } from "../lib/motion.js";
 import { useHotkeys, MOD } from "../lib/hotkeys.js";
+import { navigate, useLocation } from "../lib/router.jsx";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const FIELDS = ["blogs_per_week", "carousels_per_blog", "graphics_per_blog", "videos_per_blog", "publish_days", "audience", "avoid_topics", "extra_guidance"];
@@ -19,10 +23,14 @@ const DEFAULTS = { blogs_per_week: 3, carousels_per_blog: 1, graphics_per_blog: 
 
 const pick = (s) => Object.fromEntries(FIELDS.map((k) => [k, s?.[k] ?? DEFAULTS[k]]));
 
-function Row({ label, hint, children }) {
+/**
+ * A settings row. The control sits inline on the right (steppers, switches: critique 1 #14); `stack` puts a wide
+ * control (a button with a long label, a form) under the text on a phone.
+ */
+function Row({ label, hint, children, stack }) {
   return (
-    <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 lg:px-6">
-      <div className="min-w-0">
+    <div className={cx("flex min-h-[56px] items-center justify-between gap-x-4 gap-y-3 px-4 py-3 lg:px-6", stack && "max-sm:flex-wrap")}>
+      <div className="min-w-0 flex-1">
         <div className="text-headline font-semibold text-ink">{label}</div>
         {hint && <div className="mt-0.5 text-footnote text-ink-mute">{hint}</div>}
       </div>
@@ -30,6 +38,20 @@ function Row({ label, hint, children }) {
     </div>
   );
 }
+
+function useIsDesktop() {
+  const q = "(min-width: 1024px)";
+  const [m, setM] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return m;
+}
+
+const SECTION_ICON = { week: CalendarDays, readers: Users, linkedin: Linkedin, storage: HardDrive, rules: Lock, security: ShieldCheck, look: Palette, runs: HistoryIcon };
 
 function TokenInput({ value, onChange, placeholder }) {
   const [text, setText] = useState("");
@@ -110,22 +132,16 @@ export default function Settings() {
     ["rules", "Our rules"], ["security", "Account and security"], ["look", "Look"], ["runs", "History"],
   ];
 
-  return (
-    <div className="mx-auto max-w-[1040px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
-      <PageHeader title="Settings" subtitle="What Studio makes each week, who it's for, LinkedIn, storage and your account." />
+  // Phone: a grouped index; each section opens on its own page (?s=week), like iOS Settings (UI-SPEC E.14).
+  const desktop = useIsDesktop();
+  const { search } = useLocation();
+  const ids = sections.map(([id]) => id);
+  const hashId = window.location.hash.slice(1);
+  const pageId = desktop ? null : ids.includes(search.get("s")) ? search.get("s") : ids.includes(hashId) ? hashId : null;
+  useEffect(() => { if (!desktop) window.scrollTo({ top: 0 }); }, [pageId, desktop]);
 
-      {loading ? (
-        <div className="max-w-[720px] space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>
-      ) : (
-        <div className="lg:grid lg:grid-cols-[200px_minmax(0,720px)] lg:gap-10">
-          <nav className="sticky top-10 hidden self-start lg:block" aria-label="Settings sections">
-            <ul className="space-y-0.5">
-              {sections.map(([id, label]) => (
-                <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ block: "start" }); history.replaceState(history.state, "", `#${id}`); }} className="flex h-9 items-center rounded-[10px] px-3 text-callout font-medium text-ink-soft hover:bg-fill hover:text-ink">{label}</a></li>
-              ))}
-            </ul>
-          </nav>
-          <div className="min-w-0 space-y-10">
+  const blocks = {
+    week: (
             <section id="week" className="scroll-mt-20">
               <h2 className="mb-3 text-title-2 font-bold">Each week</h2>
               <Card className="divide-y divide-[color:var(--hairline)]">
@@ -162,7 +178,8 @@ export default function Settings() {
                 </div>
               </Card>
             </section>
-
+    ),
+    readers: (
             <section id="readers" className="scroll-mt-20">
               <h2 className="mb-3 text-title-2 font-bold">Who we write for</h2>
               <Card className="space-y-5 p-4 lg:p-6">
@@ -177,11 +194,10 @@ export default function Settings() {
                 </Field>
               </Card>
             </section>
-
-            <div id="linkedin" className="scroll-mt-20"><LinkedInSettings /></div>
-
-            <StorageSection />
-
+    ),
+    linkedin: <LinkedInSettings />,
+    storage: <StorageSection />,
+    rules: (
             <section id="rules" className="scroll-mt-20">
               <h2 className="mb-3 text-title-2 font-bold">Our rules</h2>
               <Card className="divide-y divide-[color:var(--hairline)]">
@@ -197,19 +213,68 @@ export default function Settings() {
                 ))}
               </Card>
             </section>
-
-            <SecuritySection />
-
+    ),
+    security: <SecuritySection />,
+    look: (
             <section id="look" className="scroll-mt-20">
               <h2 className="mb-3 text-title-2 font-bold">Look</h2>
               <Card>
-                <Row label="Light or dark" hint="Auto follows your phone or computer.">
+                <Row label="Light or dark" hint="Auto follows your phone or computer." stack>
                   <Segmented value={theme} onChange={setTheme} layoutId="theme-settings" label="Theme" options={[{ value: "light", label: "Light", icon: Sun }, { value: "dark", label: "Dark", icon: Moon }, { value: "system", label: "Auto", icon: Monitor }]} />
                 </Row>
               </Card>
             </section>
+    ),
+    runs: <RunsLog />,
+  };
 
-            <RunsLog />
+  return (
+    <div className="mx-auto max-w-[1040px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
+      {pageId ? (
+        <div className="mb-6">
+          <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-headline font-medium text-ink active:bg-fill" data-testid="settings-back">
+            <ChevronLeft className="h-6 w-6" strokeWidth={1.75} aria-hidden /> Settings
+          </button>
+          <h1 className="mt-2 text-title-l font-bold text-ink">{sections.find(([id]) => id === pageId)?.[1]}</h1>
+        </div>
+      ) : (
+        <PageHeader title="Settings" subtitle="What Studio makes each week, who it's for, LinkedIn, storage and your account." />
+      )}
+
+      {loading ? (
+        <div className="max-w-[720px] space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>
+      ) : !desktop ? (
+        pageId ? (
+          <div className="settings-page" data-testid={`settings-page-${pageId}`}>{blocks[pageId]}</div>
+        ) : (
+          <nav aria-label="Settings sections" data-testid="settings-index">
+            <Card className="overflow-hidden">
+              {sections.map(([id, label], i) => {
+                const I = SECTION_ICON[id];
+                return (
+                  <button key={id} type="button" onClick={() => navigate(`/settings?s=${id}`)} className="flex min-h-[56px] w-full items-center gap-3 pl-4 text-left active:bg-fill">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-ink-soft"><I className="h-5 w-5" strokeWidth={1.75} /></span>
+                    <span className={cx("flex min-h-[56px] flex-1 items-center gap-2 pr-4", i > 0 && "hairline-t")}>
+                      <span className="flex-1 text-headline font-medium text-ink">{label}</span>
+                      <ChevronRight className="h-5 w-5 text-ink-icon" aria-hidden />
+                    </span>
+                  </button>
+                );
+              })}
+            </Card>
+          </nav>
+        )
+      ) : (
+        <div className="lg:grid lg:grid-cols-[200px_minmax(0,720px)] lg:gap-10">
+          <nav className="sticky top-10 hidden self-start lg:block" aria-label="Settings sections">
+            <ul className="space-y-0.5">
+              {sections.map(([id, label]) => (
+                <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ block: "start" }); history.replaceState(history.state, "", `#${id}`); }} className="flex h-9 items-center rounded-[10px] px-3 text-callout font-medium text-ink-soft hover:bg-fill hover:text-ink">{label}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <div className="min-w-0 space-y-10">
+            {ids.map((id) => <div key={id}>{blocks[id]}</div>)}
           </div>
         </div>
       )}
@@ -382,7 +447,7 @@ function SecuritySection() {
         ))}
         <ExtraSafety />
         <ChangePassword />
-        <Row label="Sign out everywhere" hint="Signs you out on every phone and computer, this one too.">
+        <Row label="Sign out everywhere" hint="Signs you out on every phone and computer, this one too." stack>
           <Button variant="secondary" icon={MonitorSmartphone} onClick={() => setConfirm(true)} loading={busy === "global"}>Sign out everywhere</Button>
         </Row>
       </Card>
@@ -442,7 +507,7 @@ function ChangePassword() {
     finally { setBusy(false); }
   };
   return (
-    <Row label="Password" hint={msg || "Change the password you use to sign in."}>
+    <Row label="Password" hint={msg || "Change the password you use to sign in."} stack>
       {open ? (
         <form onSubmit={save} className="flex gap-2">
           <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" className="input h-11 rounded-xl px-3 lg:h-10" aria-label="New password" />

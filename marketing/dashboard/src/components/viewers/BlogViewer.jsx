@@ -45,15 +45,17 @@ export function clientChecks({ markdown = "", description = "", title = "" }, { 
   const messages = [];
   const words = Number.isFinite(knownWords) && knownWords > 0 ? knownWords : countWords(markdown);
   const sections = (markdown.match(/^##\s+\S/gm) || []).length;
-  if (words < 1000) messages.push(`${words.toLocaleString("en-IN")} words (minimum 1,000)`);
-  if (sections !== 8) messages.push(`${sections} section titles (lines starting with ##). The website needs exactly 8.`);
-  if (/\u2014/.test(markdown + description + title)) messages.push("Remove the long dashes (\u2014)");
-  if (description.length > 160) messages.push(`Google summary is ${description.length} letters (160 at most)`);
-  if (!/\]\(https:/.test(markdown)) messages.push("Add at least one source link");
-  if (/<\/?[a-z][^>]*>/i.test(markdown)) messages.push("Remove the HTML code");
-  if (/^ {0,3}\[[^\]]+\]:\s*\S+/m.test(markdown)) messages.push("Write links as [text](https://...)");
+  // Plain words for the owner (critique 1 #2): what is wrong and what the website needs, no markup talk.
+  if (words < 1000) messages.push(wordsLine(words));
+  if (sections !== 8) messages.push(`The blog needs 8 main parts, each with its own heading. It has ${sections}.`);
+  if (/\u2014/.test(markdown + description + title)) messages.push("Replace the long dashes (\u2014) with commas or full stops.");
+  if (description.length > 160) messages.push(`The Google summary is ${description.length} letters. Keep it to 160 or fewer.`);
+  if (!/\]\(https:/.test(markdown)) messages.push("The blog needs a link to at least one source.");
+  if (/<\/?[a-z][^>]*>/i.test(markdown)) messages.push("The text has web page code in it. Take it out.");
+  if (/^ {0,3}\[[^\]]+\]:\s*\S+/m.test(markdown)) messages.push("Put each link on the words it belongs to, not in a list at the end.");
   return { passed: messages.length === 0, messages, words, sections };
 }
+const wordsLine = (n) => `The blog needs at least 1,000 words. It has ${Number(n).toLocaleString("en-IN")}.`;
 
 /**
  * One verdict for the Quality panel, so it can never contradict itself. An edited article (checks.stale) is judged
@@ -65,9 +67,9 @@ export function blogVerdict(b = {}) {
   const input = { markdown: b.markdown || "", description: fm.description || "", title: fm.title || "" };
   if (b.checks?.stale) return { ...clientChecks(input), stale: true };
   const words = Number(b.word_count) || countWords(input.markdown);
-  const local = b.markdown ? clientChecks(input, { words }) : { passed: words >= 1000, messages: words >= 1000 ? [] : [`${words} words (minimum 1,000)`] };
+  const local = b.markdown ? clientChecks(input, { words }) : { passed: words >= 1000, messages: words >= 1000 ? [] : [wordsLine(words)] };
   const stored = b.checks || {};
-  const messages = [...new Set([...(stored.passed === false ? stored.messages || [] : []), ...local.messages])];
+  const messages = [...new Set([...(stored.passed === false ? (stored.messages || []).map(websiteLine) : []), ...local.messages])];
   if (stored.passed === false && !messages.length) messages.push("The website checks did not pass");
   return { passed: messages.length === 0, messages, words, stale: false };
 }
@@ -75,7 +77,7 @@ export function blogVerdict(b = {}) {
 /** Statuses where the owner reviews the blog (fact card, checks, Edit). Never on approved, live or posted items (B8). */
 export const reviewing = (item) => ["pending_review", "changes_requested"].includes(item?.status);
 
-export function BlogArticle({ item, editing, setEditing }) {
+export function BlogArticle({ item, editing, setEditing, onAskFix }) {
   const { assets, actions, socialPosts } = useData();
   const review = reviewing(item);
   const fm = item.body?.frontmatter || {};
@@ -83,6 +85,7 @@ export function BlogArticle({ item, editing, setEditing }) {
   const [draft, setDraft] = useState(null);
   const [restored, setRestored] = useState(false);
   const [saving, setSaving] = useState(false);
+  const top = useRef(null);
 
   useEffect(() => {
     if (editing) {
@@ -108,19 +111,22 @@ export function BlogArticle({ item, editing, setEditing }) {
       await actions.saveBlog(item, { ...draft, title: draft.title.trim(), description: draft.description.trim(), wordCount: draftWords });
       writeDraft(item, null);
       setEditing(false);
+      // Back to the top, where the fact card and any check that still fails are.
+      requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
     } catch { /* toast shown */ } finally { setSaving(false); }
   };
 
   useHotkeys({ "mod+s": () => (editing ? save() : false), escape: () => (editing ? setEditing(false) : false) }, { enabled: editing });
 
   return (
-    <article className="mx-auto w-full max-w-[720px] pb-16">
+    <article ref={top} className="mx-auto w-full max-w-[720px] scroll-mt-24 pb-16">
       {review && item.body?.owner_note && (
         <div className="mb-6 flex gap-3 rounded-2xl bg-warn-tint p-4" role="note">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
           <div className="min-w-0 text-callout text-ink-soft"><span className="font-semibold text-ink">Check this. </span>{item.body.owner_note}</div>
         </div>
       )}
+      {review && <ChecksCard item={item} onAskFix={onAskFix} />}
       {review && <FactsBanner body={item.body} />}
       {/* After the owner deleted the files the cover is gone here (the website keeps its own copy). */}
       {item.media_removed_at ? (
@@ -135,7 +141,7 @@ export function BlogArticle({ item, editing, setEditing }) {
             <button
               onClick={() => downloadPath(cover.storage_path, downloadName(item.body?.slug, cover, "cover"))}
               aria-label="Save the cover photo"
-              className="hit absolute right-3 top-3 flex h-9 items-center gap-1.5 rounded-[10px] bg-surface/90 px-3 text-footnote font-semibold text-ink shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:bg-surface"
+              className="hit absolute right-3 top-3 flex h-11 items-center lg:h-9 gap-1.5 rounded-[10px] bg-surface/90 px-3 text-footnote font-semibold text-ink shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:bg-surface"
             >
               <Download className="h-4 w-4" /> Save
             </button>
@@ -179,7 +185,7 @@ export function BlogArticle({ item, editing, setEditing }) {
               <img src="/brand/dhiti-mark.webp" alt="" className="h-9 w-9 rounded-full bg-white object-cover" />
               <div className="flex-1">
                 <div className="text-footnote font-semibold text-ink">Dhiti Services</div>
-                <div className="text-footnote text-ink-mute">{fm.date ? formatLongDay(dateOnly(fm.date)) : "Draft"}</div>
+                <div className="text-footnote text-ink-mute">{bylineDate(item, fm)}</div>
               </div>
               {review && (
                 <button onClick={() => setEditing(true)} className="hit hidden h-9 items-center gap-1.5 rounded-[10px] bg-fill px-3 text-footnote font-semibold text-ink transition-colors hover:bg-fill-strong lg:flex" data-testid="blog-edit">
@@ -204,7 +210,6 @@ export function BlogArticle({ item, editing, setEditing }) {
                 </div>
               </section>
             )}
-            {review && <ChecksCard item={item} />}
             <LinkedInPostCard blog={item} />
           </motion.div>
         )}
@@ -213,26 +218,44 @@ export function BlogArticle({ item, editing, setEditing }) {
   );
 }
 
-/** E.4.1 step 5: website checks only while the owner reviews, and only when one fails (a warn card). */
-function ChecksCard({ item }) {
+/**
+ * A website check fails: the first thing on screen, warn tone, in plain words, with "Ask Studio to fix it". Approve
+ * waits until it is fixed, so the page never says green at the top and "fix" at the bottom (critique 1 #2).
+ */
+function ChecksCard({ item, onAskFix }) {
   const checks = blogVerdict(item.body || {});
   if (checks.passed) return null;
+  const n = checks.messages.length;
+  const ask = `Please fix this before the blog goes live:\n${checks.messages.map((m) => `- ${m}`).join("\n")}`;
   return (
-    <div className="mt-10 flex items-start gap-3 rounded-2xl bg-warn-tint p-4" role="note" data-testid="blog-checks-card">
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
-      <div className="min-w-0 text-callout text-ink-soft">
-        <div className="font-semibold text-ink">Fix before approving</div>
-        {checks.messages.length === 1 ? <p className="mt-0.5">{websiteLine(checks.messages[0])}</p> : (
-          <ul className="mt-1 list-disc space-y-0.5 pl-5">{checks.messages.map((m, i) => <li key={i}>{websiteLine(m)}</li>)}</ul>
-        )}
+    <div className="mb-3 rounded-2xl bg-warn-tint p-4" role="note" data-testid="blog-checks-card">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+        <div className="min-w-0 flex-1 text-callout text-ink-soft">
+          <div className="font-semibold text-warn">{n === 1 ? "1 thing to fix before this goes live" : `${n} things to fix before this goes live`}</div>
+          {n === 1 ? <p className="mt-0.5">{checks.messages[0]}</p> : (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">{checks.messages.map((m, i) => <li key={i}>{m}</li>)}</ul>
+          )}
+        </div>
       </div>
+      {onAskFix && <Button variant="secondary" className="mt-3 w-full sm:ml-8 sm:w-auto" onClick={() => onAskFix(ask)} data-testid="ask-fix">Ask Studio to fix it</Button>}
     </div>
   );
 }
-/** "948 words (minimum 1,000)" -> "The website needs at least 1,000 words (this has 948)." */
+/** Older stored messages in the engine's words -> plain words. */
 function websiteLine(m) {
   const w = String(m).match(/^([\d,]+) words \(minimum 1,000\)$/);
-  return w ? `The website needs at least 1,000 words (this has ${w[1]}).` : m;
+  if (w) return wordsLine(w[1].replace(/,/g, ""));
+  if (/source link/i.test(m)) return "The blog needs a link to at least one source.";
+  if (/html/i.test(m)) return "The text has web page code in it. Take it out.";
+  return m;
+}
+
+/** The byline shows the day it went live, or the day it goes live; the planned day only while nothing is set. */
+function bylineDate(item, fm) {
+  if (item.published_at) return formatLongDay(item.published_at);
+  if (item.scheduled_for) return formatLongDay(item.scheduled_for);
+  return fm.date ? formatLongDay(dateOnly(fm.date)) : "Draft";
 }
 
 export function BlogMeta({ item, topic }) {
@@ -251,7 +274,7 @@ export function BlogMeta({ item, topic }) {
   return (
     <>
       {(item.status === "approved" || item.status === "pending_review") && (
-        <MetaSection title="Goes live">
+        <MetaSection title="Goes live" id="goes-live">
           <PublishTimePicker compact idPrefix="meta" value={when} onChange={setWhen} publishDays={settings?.publish_days || []} plannedDay={topic?.planned_publish_date} />
           <div className="mt-3 flex items-center justify-between gap-2">
             <span className="text-caption text-ink-mute">{item.scheduled_for ? `${formatDateTime(item.scheduled_for)} (India time)` : "No time set yet"}</span>
@@ -303,8 +326,8 @@ export function BlogMeta({ item, topic }) {
           <div className="min-w-0">
             {checks.passed
               ? (checks.stale ? "Your edit passes the website checks" : "Passes the website checks")
-              : checks.messages.length === 1 ? `Fix before approving: ${websiteLine(checks.messages[0])}` : "Fix before approving"}
-            {!checks.passed && checks.messages.length > 1 && <ul className="mt-1 list-disc pl-4 font-normal">{checks.messages.map((m, i) => <li key={i}>{websiteLine(m)}</li>)}</ul>}
+              : checks.messages.length === 1 ? `To fix before it goes live: ${checks.messages[0]}` : "To fix before it goes live"}
+            {!checks.passed && checks.messages.length > 1 && <ul className="mt-1 list-disc pl-4 font-normal">{checks.messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
           </div>
         </div>
       </MetaSection>}
@@ -330,7 +353,7 @@ export function BlogMeta({ item, topic }) {
 
       {b.cover_stock?.title && (
         <MetaSection title="Cover photo">
-          <p className="text-footnote text-ink-soft">Stock photo, licensed: “{b.cover_stock.title}”.</p>
+          <p className="text-footnote text-ink-soft">Stock photo, licensed.</p>
         </MetaSection>
       )}
     </>

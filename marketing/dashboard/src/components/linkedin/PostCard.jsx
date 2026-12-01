@@ -65,10 +65,22 @@ function AutoText({ value, onChange, className, ...rest }) {
   return <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} className={cx("resize-none overflow-hidden", className)} {...rest} />;
 }
 
-function Checks({ list, id }) {
+/** The blog link as people read it: "dhitiservices.com/blog/…/", without the tracking part (critique 1 #15). */
+export const shortLink = (url) => String(url || "").replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[?#].*$/, "");
+
+/** Checks under a field: one green line when everything is fine, else only what needs a look. */
+function Checks({ list, id, okText }) {
+  const open = list.filter((c) => !c.ok);
+  if (!open.length) {
+    return (
+      <p id={id} className="mt-2 flex items-center gap-1.5 text-caption font-medium text-ok" aria-live="polite">
+        <Check className="h-3.5 w-3.5" strokeWidth={2.6} aria-hidden /> {okText}
+      </p>
+    );
+  }
   return (
     <ul id={id} className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-live="polite">
-      {list.map((c) => (
+      {open.map((c) => (
         <li key={c.id} className={cx("flex items-center gap-1.5 text-caption font-medium", c.ok ? "text-ink-mute" : c.tone === "warn" ? "text-warn" : "text-danger")}>
           {c.ok ? <Check className="h-3.5 w-3.5 text-ok" strokeWidth={2.6} /> : c.tone === "warn" ? <AlertTriangle className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" strokeWidth={2.6} />}
           {c.text}
@@ -190,7 +202,7 @@ export function LinkedInPreview({ caption, comment, link, format, item, title, o
           <p className="mt-0.5 whitespace-pre-wrap break-words text-footnote leading-[18px] text-ink-soft">
             {comment?.trim() || <span className="text-ink-faint">No comment text yet</span>}
             {"\n"}
-            <span className="break-all font-semibold text-info">{link || "Blog link added when it goes live"}</span>
+            <span className="break-all font-semibold text-info">{link ? shortLink(link) : "Blog link added when it goes live"}</span>
           </p>
         </div>
       </div>
@@ -370,14 +382,14 @@ function Card({ post, blog }) {
             <label className="block">
               <span className="mb-1.5 block text-footnote font-semibold text-ink-soft">Post text</span>
               <AutoText rows={6} className="input min-h-[140px] text-callout leading-[21px]" value={draft.caption} onChange={(v) => setDraft((x) => ({ ...x, caption: v }))} aria-describedby={`li-cap-checks-${post.id}`} spellCheck />
-              <Checks list={cap} id={`li-cap-checks-${post.id}`} />
+              <Checks list={cap} id={`li-cap-checks-${post.id}`} okText="Post text looks good" />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-footnote font-semibold text-ink-soft">First comment</span>
               {/* One line of text, but it wraps so the whole line can be read on a phone. Enter never adds a line. */}
               <AutoText rows={1} className="input min-h-[44px] py-[11px] text-callout leading-[21px]" value={draft.first_comment} maxLength={320} onChange={(v) => setDraft((x) => ({ ...x, first_comment: v.replace(/\r?\n/g, " ") }))} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} aria-describedby={`li-com-checks-${post.id}`} data-testid="li-first-comment" />
-              <span className="mt-2 flex items-center gap-1.5 text-caption text-ink-mute"><Link2 className="h-3.5 w-3.5 shrink-0" /> <span className="shrink-0 whitespace-nowrap">Then the blog link:</span> <span className="min-w-0 truncate font-medium text-info">{link ? link.replace(/^https:\/\//, "") : "added when it goes live"}</span></span>
-              <Checks list={com} id={`li-com-checks-${post.id}`} />
+              <span className="mt-2 flex items-center gap-1.5 text-caption text-ink-mute"><Link2 className="h-3.5 w-3.5 shrink-0" /> <span className="shrink-0 whitespace-nowrap">Then the blog link:</span> <span className="min-w-0 truncate font-medium text-info">{link ? shortLink(link) : "added when it goes live"}</span></span>
+              <Checks list={com} id={`li-com-checks-${post.id}`} okText="Comment looks good" />
             </label>
           </>
         ) : null}

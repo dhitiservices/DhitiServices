@@ -25,7 +25,7 @@ export function ItemThumb({ item, className }) {
   const Icon = TYPE_META[item.type]?.icon;
   return (
     <div className={cx("relative shrink-0 overflow-hidden rounded-[10px] bg-fill", className)}>
-      {a ? <SignedImage path={a.storage_path} className="absolute inset-0" /> : (
+      {a ? <SignedImage path={a.storage_path} className="h-full w-full" /> : (
         <div className="absolute inset-0 flex items-center justify-center text-ink-faint">{Icon && <Icon className="h-4 w-4" />}</div>
       )}
       <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_var(--separator)]" aria-hidden />

@@ -238,9 +238,11 @@ function LoadError({ error, onRetry, onSignOut }) {
 /** UI-SPEC E.17: demo builds only, a quiet strip at the very top. */
 function DemoStrip() {
   return (
-    <div className="flex min-h-[44px] items-center justify-center gap-2 bg-fill px-4 text-caption font-medium text-ink-soft lg:min-h-[28px]">
+    // 28 px on every screen (UI-SPEC E.17), so Today's main button stays on the first phone screen; the link keeps a
+    // 44 px hit area.
+    <div className="relative z-[31] flex h-7 items-center justify-center gap-2 bg-fill px-4 text-caption font-medium text-ink-soft">
       <span>Sample data. Nothing here is real.</span>
-      <button type="button" onClick={() => { setDemo(false); window.location.assign("/?demo=0"); }} className="flex min-h-[44px] items-center px-1 font-semibold text-ink underline underline-offset-2 lg:min-h-[28px]">Leave demo</button>
+      <button type="button" onClick={() => { setDemo(false); window.location.assign("/?demo=0"); }} className="hit-below flex h-7 items-center px-1 font-semibold text-ink underline underline-offset-2">Leave demo</button>
     </div>
   );
 }

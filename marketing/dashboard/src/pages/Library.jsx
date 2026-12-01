@@ -172,7 +172,7 @@ function AudioCard({ r, onOpen }) {
   const linked = useData().itemById.get(r.content_item_id);
   return (
     <div className="flex h-full flex-col gap-3 p-3.5">
-      <button type="button" onClick={onOpen} className="flex items-center gap-3 text-left" aria-label={`Open ${r.title || "file"}`}>
+      <button type="button" onClick={onOpen} className="flex min-h-[44px] items-center gap-3 text-left" aria-label={`Open ${r.title || "file"}`}>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fill text-ink-soft"><K.icon className="h-[18px] w-[18px]" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-footnote font-semibold text-ink">{r.title || "Untitled"}</span>
@@ -297,10 +297,11 @@ export default function Library() {
       />
       <input ref={input} type="file" multiple accept={ACCEPT_ATTR} className="hidden" data-testid="library-input" onChange={(e) => { addFiles(e.target.files || []); e.target.value = ""; }} />
 
+      {/* A drop zone only where dropping exists (a mouse); on a phone the Upload button does it (critique 1 #22). */}
       <button
         type="button"
         onClick={browse}
-        className="group mb-6 flex w-full items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-ink/[0.14] bg-surface/60 px-5 py-4 text-left transition-colors hover:border-ink/30"
+        className="group mb-6 flex [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden w-full items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-ink/[0.14] bg-surface/60 px-5 py-4 text-left transition-colors hover:border-ink/30"
       >
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fill text-ink-soft"><UploadCloud className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
@@ -311,7 +312,7 @@ export default function Library() {
       </button>
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="no-scrollbar edge-fade -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <Segmented
             value={kind}
             onChange={setKind}
@@ -349,7 +350,7 @@ export default function Library() {
       ) : (
         <div className="space-y-8">
           {[
-            { key: "audio", title: "Voice and music", list: rows.filter(isAudio), grid: "grid gap-3 sm:grid-cols-2", Card: AudioCard },
+            { key: "audio", title: rows.some((r) => r.kind === "music") ? "Voice recordings and music" : KINDS.voiceover.label, list: rows.filter(isAudio), grid: "grid gap-3 sm:grid-cols-2", Card: AudioCard },
             { key: "visual", title: "Photos and videos", list: rows.filter((r) => !isAudio(r)), grid: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4", Card: VisualCard },
           ].filter((g) => g.list.length).map((g, _i, groups) => (
             <section key={g.key} aria-label={g.title}>

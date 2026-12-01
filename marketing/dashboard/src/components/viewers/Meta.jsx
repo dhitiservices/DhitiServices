@@ -5,9 +5,9 @@ import { autoPostOf, autoPostWords } from "../../lib/linkedin.js";
 import { cx } from "../ui.jsx";
 
 /** `aside`: a right-aligned value next to the title, in normal case (durations like "28 s" must not become "28 S"). */
-export function MetaSection({ title, aside, children, className }) {
+export function MetaSection({ title, aside, children, className, id }) {
   return (
-    <section className={cx("px-5 py-5 [&+&]:border-t [&+&]:border-[color:var(--hairline)]", className)}>
+    <section id={id} className={cx("scroll-mt-4 px-5 py-5 [&+&]:border-t [&+&]:border-[color:var(--hairline)]", className)}>
       {title && (
         <div className="mb-2.5 flex items-baseline justify-between gap-3">
           <h3 className="text-footnote font-semibold text-ink-mute">{title}</h3>

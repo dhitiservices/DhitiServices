@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, CalendarDays, MoreHorizontal, SkipForward, FileText, Target, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, MoreHorizontal, SkipForward, FileText, Undo2 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
@@ -8,7 +8,7 @@ import { Button, IconButton, StatusChip, Skeleton, EmptyState, cx } from "../com
 import { Menu } from "../components/Menu.jsx";
 import { Confirm } from "../components/Sheet.jsx";
 import { TOPIC_STATUS, ITEM_STATUS } from "../lib/model.js";
-import { weekStartIST, addDays, dateOnly, formatDate, todayIST, formatTime } from "../lib/format.js";
+import { weekStartIST, addDays, dateOnly, formatDate, todayIST, formatTime, weekRange } from "../lib/format.js";
 import { spring } from "../lib/motion.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -30,6 +30,7 @@ export default function Calendar() {
   const [dir, setDir] = useState(0);
   const [skip, setSkip] = useState(null);
   const today = todayIST();
+  const thisWeek = weekStartIST();
   const publishDays = d.settings.publish_days || [];
 
   const days = DAYS.map((name, i) => ({ name, ymd: addDays(ws, i) }));
@@ -50,10 +51,11 @@ export default function Calendar() {
         subtitle={`${weekTopics.filter((t) => t.status !== "skipped").length} blogs planned · they go live on ${publishDays.map((p) => p.slice(0, 3)).join(", ") || "no days yet"}`}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button variant="secondary" onClick={() => { setDir(0); setWeek(weekStartIST()); }}>This week</Button>
+            {ws !== thisWeek && <Button variant="secondary" onClick={() => { setDir(0); setWeek(thisWeek); }}>Go to this week</Button>}
             <div className="flex items-center rounded-xl bg-fill">
               <IconButton icon={ChevronLeft} label="Previous week" onClick={() => move(-1)} className="h-11 w-11 lg:h-10 lg:w-10" />
-              <span className="tnum min-w-[124px] text-center text-footnote font-semibold">{formatDate(dateOnly(ws), { day: "numeric", month: "short" })} – {formatDate(dateOnly(addDays(ws, 6)), { day: "numeric", month: "short" })}</span>
+              {/* The range says which week it is in words (critique 1 #6): "Next week · 7–13 Dec". */}
+              <span className="tnum min-w-[150px] text-center text-footnote font-semibold" data-testid="cal-range">{weekLabel(ws, thisWeek)}</span>
               <IconButton icon={ChevronRight} label="Next week" onClick={() => move(1)} className="h-11 w-11 lg:h-10 lg:w-10" />
             </div>
           </div>
@@ -109,8 +111,8 @@ export default function Calendar() {
       {!loading && nextTopics.length > 0 && (
         <section className="mt-8" aria-labelledby="cal-next">
           <div className="mb-3 flex items-end justify-between gap-3">
-            <h2 id="cal-next" className="text-title-2 font-bold">Next week</h2>
-            <button type="button" onClick={() => move(1)} className="hit text-callout font-semibold text-ink hover:underline">Open week of {formatDate(dateOnly(nextWs), { day: "numeric", month: "short" })}</button>
+            <h2 id="cal-next" className="text-title-2 font-bold">{ws === thisWeek ? "Next week" : "The week after"}</h2>
+            <button type="button" onClick={() => move(1)} className="hit tnum text-callout font-semibold text-ink hover:underline">Open {weekRange(nextWs)}</button>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {nextTopics.slice(0, 6).map((t) => {
@@ -155,6 +157,15 @@ export default function Calendar() {
   );
 }
 
+/** "This week · 30 Nov – 6 Dec", "Next week · 7–13 Dec", "Last week · …", else just the dates. */
+function weekLabel(ws, thisWeek) {
+  const range = weekRange(ws);
+  if (ws === thisWeek) return `This week · ${range}`;
+  if (ws === addDays(thisWeek, 7)) return `Next week · ${range}`;
+  if (ws === addDays(thisWeek, -7)) return `Last week · ${range}`;
+  return range;
+}
+
 /** "Blog · Carousel · 2 graphics · Reel" */
 function pieceWords(items) {
   const k = (t) => items.filter((i) => i.type === t).length;
@@ -197,9 +208,6 @@ function TopicCard({ topic, onSkip }) {
         )}
         </div>
       </div>
-      {topic.primary_keyword && (
-        <div className="mt-2 flex items-center gap-1 text-caption text-ink-mute"><Target className="h-3 w-3 shrink-0" /><span className="truncate">{topic.primary_keyword}</span></div>
-      )}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={topic.status} size="sm" />}
         {blog?.scheduled_for && blog.status === "approved" && <span className="tnum text-caption font-medium text-ink-mute">{formatTime(blog.scheduled_for)}</span>}

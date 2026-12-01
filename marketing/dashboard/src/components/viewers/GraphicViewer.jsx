@@ -45,7 +45,7 @@ export function GraphicStage({ item, variant, setVariant }) {
   );
 }
 
-export function GraphicMeta({ item, variant, baseName }) {
+export function GraphicMeta({ item, baseName }) {
   const { assets } = useData();
   const auto = useAutoPost(item);
   const v = graphicVariants(assets, item);
@@ -57,13 +57,13 @@ export function GraphicMeta({ item, variant, baseName }) {
       {!item.media_removed_at && (
         <MetaSection title="Files">
           <div className="grid grid-cols-2 gap-2">
-            <Button size="sm" variant={variant === "square" ? "secondary" : "ghost"} icon={Download} disabled={!v.square} onClick={() => downloadPath(v.square.storage_path, downloadName(baseName, v.square, "square"))}>Square</Button>
-            <Button size="sm" variant={variant === "landscape" ? "secondary" : "ghost"} icon={Download} disabled={!v.landscape} onClick={() => downloadPath(v.landscape.storage_path, downloadName(baseName, v.landscape, "landscape"))}>Wide</Button>
+            <Button size="sm" variant="secondary" icon={Download} disabled={!v.square} onClick={() => downloadPath(v.square.storage_path, downloadName(baseName, v.square, "square"))}>Square</Button>
+            <Button size="sm" variant="secondary" icon={Download} disabled={!v.landscape} onClick={() => downloadPath(v.landscape.storage_path, downloadName(baseName, v.landscape, "landscape"))}>Wide</Button>
           </div>
         </MetaSection>
       )}
       {auto && <AutoPostNote item={item} post={auto} />}
-      <MetaSection title={auto ? "Caption for other sites" : "Caption"}>
+      <MetaSection title="Caption">
         <CaptionBox text={b.caption} />
         <Hashtags tags={b.hashtags} />
         <CopyButton text={cap} label="Copy caption" className="mt-3 w-full" />

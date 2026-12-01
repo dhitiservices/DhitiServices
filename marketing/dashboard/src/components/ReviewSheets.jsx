@@ -43,14 +43,18 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   const opt = askLi ? formatOptions(item, items).find((o) => o.format === values.format) : null;
   const voice = askLi && needsVoice(post, opt);
   const liBlocked = askLi && (!opt?.ok || voice || blocking(captionChecks(values.caption)) || blocking(commentChecks(values.first_comment)));
-  // A carousel that is approved together with the post: every page must have been looked at first.
+  // One model (critique 1 #5): the blog page says the post is approved together with the blog, so the switch is on
+  // by default and Approve approves both. A carousel approved with the post must have every page looked at first:
+  // while the switch is on and pages are unseen, Approve waits (the reason and the pages show once, right here).
+  // Turning the switch off approves only the blog; the post then waits on Today.
   const unseen = useUnseenPages(askLi && !liBlocked && opt?.item?.status === "pending_review" ? opt.item : null);
   const also = askLi && !liBlocked ? creativeLine(opt, unseen) : null;
-  const liOn = askLi && postLi && !liBlocked && !(also && !also.ok);
+  const liOn = askLi && postLi && !liBlocked;
+  const pagesLeft = liOn && !!also && !also.ok;
   const facts = claimSummary(item?.body);
   // No fact list at all also needs the owner's own tick: nothing was checked for them.
   const factsBad = !facts || !facts.allChecked;
-  const canSubmit = !!iso && (!factsBad || factsOk);
+  const canSubmit = !!iso && (!factsBad || factsOk) && !pagesLeft;
   const instead = item?.status === "changes_requested";
 
   const submit = () => {
@@ -69,7 +73,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" icon={Check} onClick={submit} disabled={!canSubmit} kbd="↵">{instead ? "Approve this version" : factsBad ? "Approve anyway" : "Approve"}</Button>
+          <Button variant="primary" icon={Check} onClick={submit} disabled={!canSubmit} title={pagesLeft ? "Swipe through every page first, or turn off LinkedIn" : undefined} kbd="↵">{instead ? "Approve this version" : factsBad ? "Approve anyway" : "Approve"}</Button>
         </>
       }
     >
@@ -102,14 +106,14 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
                       : `As a ${FORMAT_LABEL[values.format].toLowerCase()}, with the blog link in the first comment.`}
                 </div>
               </div>
-              <Switch checked={liOn} onChange={(v) => !liBlocked && !(also && !also.ok) && setPostLi(v)} label="Also post on LinkedIn after the blog is live" />
+              <Switch checked={liOn} onChange={(v) => !liBlocked && setPostLi(v)} label="Also post on LinkedIn after the blog is live" />
             </div>
-            {also && (
+            {liOn && also && (
               <div className={cx("mt-3 rounded-xl px-3 py-2 text-footnote", also.ok ? "bg-fill text-ink-soft" : "bg-warn-tint font-medium text-warn")} data-testid="approve-pages">
-                {also.text}
+                {also.text}{also.ok ? "" : " Or turn this off to approve only the blog."}
               </div>
             )}
-            {also && !also.ok && (
+            {pagesLeft && (
               <div className="mx-auto mt-3 w-full max-w-[240px] overflow-hidden rounded-[10px] shadow-[0_0_0_1px_var(--hairline-strong)]">
                 <DocumentPages item={opt.item} title={item?.body?.frontmatter?.title || item?.title || ""} />
               </div>
@@ -137,12 +141,13 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
 
 const SUGGESTIONS = ["Shorter", "Simpler words", "Different photo"];
 
-export function ChangesSheet({ open, onClose, item, onSubmit }) {
+export function ChangesSheet({ open, onClose, item, onSubmit, initialText }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  // Same rule as ApproveSheet: a refetch must never wipe feedback that is being typed.
+  // Same rule as ApproveSheet: a refetch must never wipe feedback that is being typed. `initialText` fills the box
+  // ("Ask Studio to fix it" on a blog that fails a website check).
   const feedbackRef = useRef(item?.feedback);
-  feedbackRef.current = item?.feedback;
+  feedbackRef.current = initialText || item?.feedback;
   useEffect(() => { if (open) setText(feedbackRef.current || ""); }, [open, item?.id]);
   const ok = text.trim().length >= 3;
   const submit = async () => {

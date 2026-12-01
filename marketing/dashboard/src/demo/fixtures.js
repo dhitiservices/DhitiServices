@@ -53,7 +53,7 @@ const ADM_MD = `Illustrative example: it is 6:40 pm on a Friday, and an airline 
 
 ## Why ADMs keep coming back
 
-IATA describes BSP as a system designed to simplify how accredited agents sell, report and remit ticket money. Airlines may raise an ADM after a sale is reported in BSP, under their own ADM policy. Common reasons include the wrong fare basis and a reissue without the change penalty. Each BSP airline must publish its ADM policy. BSP runs in more than 170 countries and territories, so these rules reach almost every agency that issues tickets.
+IATA describes BSP as a system designed to simplify how accredited agents sell, report and remit ticket money. Airlines may raise an ADM after a sale is reported in BSP, under their own ADM policy. Common reasons include the wrong fare basis and a reissue without the change penalty. Each BSP airline must publish its [ADM policy](https://www.iata.org/en/programs/settlement-systems/agency-programs/adm/). BSP runs in more than 170 countries and territories, so these rules reach almost every agency that issues tickets.
 
 None of these are hard to catch. They are hard to catch at 6 pm, when the same agent who built the booking is also answering the next call. The person who made the mistake is the person least likely to see it, because they read what they meant to type.
 

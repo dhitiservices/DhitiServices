@@ -185,7 +185,8 @@ function VoiceoverStudio({ item, vo }) {
     window.addEventListener(VO_SEND_EVENT, send);
     return () => { window.removeEventListener(VO_UPLOAD_EVENT, on); window.removeEventListener(VO_SEND_EVENT, send); };
   }, []);
-  useEffect(() => { if (file || rendering) { const t = setTimeout(() => reveal(uploadArea.current), 60); return () => clearTimeout(t); } return undefined; }, [file, rendering]);
+  // A chosen file scrolls its card to the middle of the screen (after the swap animation), above the action bar.
+  useEffect(() => { if (file || rendering) { const t = setTimeout(() => reveal(uploadArea.current, "center"), 320); return () => clearTimeout(t); } return undefined; }, [file, rendering]);
 
   // A recording dropped anywhere on the page lands here (and never makes the browser open the file instead).
   const pickRef = useRef(pick);
@@ -225,7 +226,7 @@ function VoiceoverStudio({ item, vo }) {
         <p className="mt-3 text-footnote text-ink-mute" data-testid="vo-hint">Record in your usual app. Recordings between {MIN_S} and {MAX_S} seconds work.</p>
       </div>
 
-      <div ref={uploadArea} className="mt-4 scroll-mt-24 space-y-3">
+      <div ref={uploadArea} className="mt-4 scroll-mb-40 scroll-mt-24 space-y-3">
         <input ref={input} type="file" accept={AUDIO_ACCEPT_ATTR} className="hidden" data-testid="vo-input" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <AnimatePresence mode="wait" initial={false}>
           {rendering ? (

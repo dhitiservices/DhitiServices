@@ -110,10 +110,10 @@ const TONES = {
 };
 const DOT = { brand: "bg-brand", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", active: "bg-ink-mute", neutral: "bg-ink-mute" };
 
-export function Chip({ tone = "neutral", pulse, children, className, dot, size = "md" }) {
+export function Chip({ tone = "neutral", pulse, children, className, dot, size = "md", ...rest }) {
   const showDot = dot ?? (tone !== "neutral" || pulse);
   return (
-    <span className={cx(
+    <span {...rest} className={cx(
       "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-semibold",
       size === "sm" ? "h-6 px-2.5 text-caption" : "h-6 px-2.5 text-footnote max-lg:h-[26px]",
       TONES[tone] || TONES.neutral, className,
@@ -134,7 +134,7 @@ export function CountBadge({ count, urgent, className, label }) {
   if (!count) return null;
   return (
     <span
-      className={cx("tnum inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-caption font-bold", urgent ? "bg-badge text-white" : "bg-fill-strong text-ink-soft", className)}
+      className={cx("tnum inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-caption font-bold", urgent ? "bg-badge text-white" : "badge-neutral text-ink-soft", className)}
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >

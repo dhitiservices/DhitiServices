@@ -417,7 +417,9 @@ labels do not fit at 393 px, it scrolls horizontally with 16 px edge fade.
 
 Phone: bottom centre, 12 px above the tab bar or the action bar; desktop: bottom right, 24 px in. `surface-2`
 (elevation 2), `r-md`, max width 420, icon + one line title + optional one line description + optional action
-("Undo"). Duration 4 s; 6 s with Undo; errors stay until closed. At most 2 visible; newest on top. Announced with
+("Undo"). Duration 4 s; 6 s with Undo; errors stay until closed. At most 2 visible on desktop and 1 on a phone,
+where title and description share one short block (two lines at most); newest on top. Toasts of the same kind merge
+(`group`): "2 graphics approved" with one Undo that undoes both. Announced with
 `role="status"` (errors `role="alert"`).
 
 ### D.9 Storage meter
@@ -476,7 +478,9 @@ counts before data arrives (rule already in the code; keep).
   title scrolls under the bar, the bar turns opaque glass (C.5) and shows the title centred in `headline`. No app
   mark (fixes the empty 100 px; the app icon is on the home screen already).
 - **Tab bar:** height 49 + `safe-area-inset-bottom`, 5 tabs, icon 24 + `caption` label, active `accent` (ink), inactive
-  `ink-3`. Count badge on the icon's top right. No pill highlight behind the active icon (it was decoration).
+  `ink-3`. Count badge above and to the right of the icon, never over the glyph, always opaque (the neutral badge is
+  `fill-strong` layered on `canvas`, class `.badge-neutral`), with a 2 px ring in the bar colour. No pill highlight
+  behind the active icon (it was decoration).
 - **Action bar** (viewer): sticky bottom, height 50 + 12 + 12 + safe-area-bottom, `surface` 97% glass with a top
   hairline. Layout grid: `[secondary 1fr] [primary 1.4fr] [more 50]`, gap 8, 16 px side gutters. Labels are short
   enough to fit at 320 px (see E.4): never more than 2 words + icon. Fixes B2.
@@ -581,10 +585,10 @@ This week                     Calendar ->   <- title-2 + plain
 Storage                                     <- title-2
 [ meter card, D.9 ]
                                          (gap 32)
-Last week's numbers           Week of 30 Nov
+This week so far              30 Nov – 6 Dec   <- titled by the scorecard's week, with its dates
 [ 2-column grid of 6 tiles, see below ]
                                          (gap 32)
-This week's research
+Latest research                              <- line: "For blogs going live 7–13 Dec"
 [ 1 card: week, 2-line summary, "Read it ->" ]
                                          (gap 24)
 [ plain: "See what Studio did lately ->" ]  <- opens Settings > History
@@ -601,7 +605,10 @@ Needs-you card rules:
   voice, LinkedIn posts to OK, guide changes, suggested lessons, storage almost full (only at >= 85%), something went
   wrong (failed runs or posts; danger icon). Each row navigates to the exact place (Review filtered to that type,
   first item open; Guides & lessons tab; Live with the Free up space filter).
-- Button label names the first row: "Start with the blog", "Record your voice", "Check the pictures".
+- Button label names the first row: "Start with the blog", "Record your voice", "Check the pictures". It sits
+  directly under the headline and the minutes line (above the rows), so it is on the first phone screen (round 2).
+- "Something went wrong" is not a row: it is a separate `danger-tint` notice above the card ("1 thing went wrong >")
+  that opens the problem with `?focus=problem`. The numbered rows always add up to the headline (round 2).
 - Remove the tilted photo card (decorative). Remove the "Also waiting" pills.
 
 All-clear state (count 0): the card turns `surface` (no gradient), check icon tile `ok-tint`, `title-2` "You're
@@ -675,7 +682,8 @@ Action labels (max 2 words, fits at 320 px with icons):
 | Reel, ready (voiced) | Changes | Approve | Download, Don't use it |
 | LinkedIn post, ready | Edit | Approve (disabled with reason when `needs_voiceover`) | Change format, Don't post it |
 | Sent back | (none) | Use this version | Show my note |
-| Approved, not live | Changes | (none; chip "Goes live Mon 7 Dec, 10:00") | Change time, Put it live now |
+| Approved, not live | Changes | Change time (`secondary`); one-line `ok` chip "Goes live Mon 7 Dec, 10:00 am" above the bar | Put it live now |
+| Live blog whose LinkedIn post or comment failed | (none) | Try again (comment) / Fix the post | See it live, Copy link |
 | Live / posted | (none) | See it live | Save a copy and delete files (only when D5 allows), Copy link |
 
 "Changes" opens the Ask for changes sheet (E.6). The full phrase "Ask for changes" is used on desktop.
@@ -691,6 +699,11 @@ Order (phone and desktop):
 4. Article (C.1 `article`).
 5. Website checks: shown only while ready or sent back and only when a check fails, as a warn card **above the
    Approve button area** on phone ("Fix before approving: The website needs at least 1,000 words (this has 948).").
+   Round 2: the card moved to the **top** of the blog (before the fact card), warn tone, title "1 thing to fix before
+   this goes live", plain messages ("The blog needs a link to at least one source."), a `secondary` "Ask Studio to
+   fix it" that opens Ask for changes with the text filled in. Approve is disabled while a check fails, with the
+   reason next to it ("Fix the thing at the top first"); the words "Fix before approving" never sit next to an
+   enabled Approve.
    Approve stays enabled only when the server rules allow it (unchanged logic).
 6. Details (desktop panel / phone section at the end): "Goes live", "On Google" (web address, summary with counter),
    "Cover photo" ("Stock photo, licensed. Source: <title>" — no vendor name), "History" (plain events with dates).
@@ -729,8 +742,10 @@ After choosing a file:
 - Inline card shows the file name, duration (`tnum`), a Play button, and a thin upload bar. Checks before upload:
   duration 15 to 40 s, else warn notice: "This recording is 52 seconds. Reels need 15 to 40 seconds. Record it a
   little faster." with "Choose another" (`secondary`).
-- Success: chip changes to "Adding your voice" (neutral, pulsing), the card says: "Got it. Studio adds your voice in
-  the next daily run, then the reel comes back here for your OK." and the viewer moves to the next item.
+- Round 2: once a file is chosen its card scrolls to the middle of the screen and the action bar primary becomes
+  **Send voice** (it uploads). The card has no button of its own (one primary on screen), only "Choose another".
+- Success: one toast "Voice added · The reel comes back for your OK by tomorrow." and the viewer moves to the next
+  item. Coming back to the reel shows "Your voice is next" in the card.
 - While rendering, the action bar primary is disabled with the reason "Adding your voice..." and More offers
   "Replace the recording".
 
@@ -789,7 +804,8 @@ Desktop `wide` dialog; phone `large` sheet.
 
 `medium` sheet. Title "What should change?", textarea (min 4 lines, 17 px, counter `footnote` "0 / 4,000" shown after
 3,500), 3 quick chips that insert text ("Shorter", "Simpler words", "Different photo"). Footer: Cancel · Send
-(primary). After send: toast "Sent back. The fix comes back after the next daily run." with Undo (6 s).
+(primary). After send: toast "Sent back · The fix comes back by tomorrow." with Undo (6 s). Description: "Studio
+fixes it and sends it back by tomorrow." (no "run").
 
 ### E.7 Calendar
 
@@ -804,6 +820,9 @@ Desktop `wide` dialog; phone `large` sheet.
 
 Question: "What do I post by hand, and what posts by itself?"
 
+- Round 2: one line at the top, "Approved LinkedIn posts go out by themselves after the blog is live." Section 1
+  "Post these yourself" holds only pieces whose blog has no LinkedIn post; pieces whose blog already posts on
+  LinkedIn go in "Optional: post by hand" and are **not** counted in the To post badge.
 - Section 1 "Post these yourself" (only if any). Desktop grid: cards 320 wide, as many columns as fit (2 at 1440 with
   sidebar). Card: media frame, `headline` "Quote graphic", `footnote` "For: <blog title>", caption text (3 lines,
   "Show all"), buttons `lg` on phone / `md` desktop: "Save" (downloads or shares, see E.9 rules), "Copy text",
@@ -1037,6 +1056,40 @@ Words never shown: item, asset, job, run, revision, slug, playbook, Magnific, me
 pending_review, awaiting_voiceover, status codes, UUIDs, percent decimals.
 
 ---
+
+## G0. Round 2 (independent UI critique 1), what changed
+
+- Hover styles only where hover exists (`future.hoverOnlyWhenSupported` in `tailwind.config.js`), so tapped rows
+  never stay grey on iPhone.
+- Phone buttons: `md` and `sm` render 44 px high below 1024 px (40 and 32 on desktop); chips and rows that act as
+  targets are 44 px on phones.
+- Today: "Coming up" lists today through the Sunday of next week (the whole next go-live week). Score tiles reserve
+  two label lines so values line up. The tile "Pieces that went wrong" is "Pieces that failed to make".
+- Review list: rows in "For you" show only exception chips (e.g. "Needs your voice") and no age; every thumbnail is a
+  56x56 tile with a hairline; groups are in date order and dated by when the blog went live, else goes live, else the
+  planned day. The viewer counts from where the visit started ("2 of 6").
+- Viewer (desktop): Details is a quiet icon toggle; order Details · Ask for changes · More · primary (far right).
+- Approve a blog: the LinkedIn switch is on by default (the blog page says the post is approved with the blog). With
+  unseen carousel pages, one warn line ("Swipe through all 6 pages first. You've seen 1. Or turn this off to approve
+  only the blog.") and the pages; Approve waits until every page was seen or the switch is off.
+- LinkedIn card: passing checks collapse to one green line ("Post text looks good", "Comment looks good"); the blog
+  link shows as "dhitiservices.com/blog/…/" without the tracking part.
+- Reel: the script shows once (Step 2 card); scenes are one collapsed list in the details; the "Your voice" row shows
+  only while the voice is being added or failed. Files buttons are equal `secondary` pairs ("Reel video" · "Cover",
+  "Slides (PDF)" · "6 pictures", "Square" · "Wide").
+- Decisions use one layout: secondary left, primary right, two equal columns on a phone (guide changes, lessons).
+- Guides & lessons: both tabs count what waits for you (pending changes, suggested lessons); the status chip sits on
+  the meta line so the lesson takes the full width. "Not tied to a piece" -> "From your general feedback".
+- Calendar: no search keyword on cards; the week switcher says "This week · 30 Nov – 6 Dec" / "Next week · 7–13 Dec";
+  "Go to this week" shows only on another week.
+- Library: the drop zone is hidden on touch screens; the filter row scrolls with a 16 px edge fade; the audio group is
+  named like its filter ("Voice recordings").
+- Settings on a phone: a grouped index; each section opens on its own page (`/settings?s=week`, Back returns).
+  Steppers and switches sit inline on the right.
+- Search on a phone: a `large` bottom sheet with the keyboard up, "Cancel" instead of "esc", no key hints.
+- Demo strip: 28 px on every screen.
+- Copy: no "run" in the app ("by tomorrow", "on Monday, with the new blogs", "from now on"); "Stock photo, licensed";
+  "Caption" everywhere.
 
 ## G. Where every finding lands
 

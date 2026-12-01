@@ -48,7 +48,8 @@ export default function Lessons() {
         label="Show"
         options={[
           { value: "updates", label: "Guide changes", count: pending.length },
-          { value: "lessons", label: "Lessons", count: lessons.filter((l) => l.status !== "retired").length },
+          // Both tabs count what waits for you (critique 1 #21); each group below shows its own count.
+          { value: "lessons", label: "Lessons", count: lessons.filter((l) => l.status === "candidate").length },
         ]}
       />
       {d.learningFailed && d.lessons === null && d.proposals === null ? (
@@ -174,10 +175,12 @@ function ProposalCard({ p, lessons }) {
         )}
       </div>
       {pendingState && (
-        <div className="hairline-t flex flex-col-reverse gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-end lg:px-6">
-          <span className="text-footnote text-ink-mute sm:mr-auto">Only this text changes. Nothing else in the guide.</span>
-          <Button variant="secondary" icon={X} onClick={() => d.actions.decideProposal(p, "rejected").catch(() => {})} data-testid="proposal-reject">Reject</Button>
-          <Button variant="primary" icon={Check} onClick={() => setAsk(true)} data-testid="proposal-approve">Approve</Button>
+        <div className="hairline-t px-4 py-3 sm:flex sm:items-center sm:gap-2 lg:px-6">
+          <p className="mb-3 text-footnote text-ink-mute sm:mb-0 sm:mr-auto">Only this text changes. Nothing else in the guide.</p>
+          <Decision>
+            <Button variant="secondary" icon={X} onClick={() => d.actions.decideProposal(p, "rejected").catch(() => {})} data-testid="proposal-reject">Reject</Button>
+            <Button variant="primary" icon={Check} onClick={() => setAsk(true)} data-testid="proposal-approve">Approve</Button>
+          </Decision>
         </div>
       )}
       <Confirm
@@ -190,6 +193,11 @@ function ProposalCard({ p, lessons }) {
       />
     </motion.article>
   );
+}
+
+/** One decision layout everywhere (critique 1 #17): secondary left, primary right; two equal columns on a phone. */
+function Decision({ children }) {
+  return <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">{children}</div>;
 }
 
 /* ------------------------------------------------------------------ lessons (D1) */
@@ -236,24 +244,25 @@ function LessonCard({ l }) {
   const muted = status === "retired";
   return (
     <li className={cx("card p-4 lg:p-6", muted && "opacity-90")} data-testid="lesson" data-status={status}>
-      <div className="flex items-start gap-3">
-        <h3 className={cx("min-w-0 flex-1 text-headline font-semibold", muted ? "text-ink-mute" : "text-ink")}>{l.rule}</h3>
-        <StatusChip map={LESSON_STATUS} status={status} size="sm" />
-      </div>
+      {/* The rule gets the full width; the status chip sits on the meta line (critique 1 #21). */}
+      <h3 className={cx("text-headline font-semibold", muted ? "text-ink-mute" : "text-ink")}>{l.rule}</h3>
       {l.evidence && <p className="mt-1.5 text-callout text-ink-soft">Why: {l.evidence}</p>}
-      <p className="mt-2 text-footnote text-ink-mute" data-testid="lesson-confidence">
-        {status === "candidate"
-          ? `${seen} · How sure: ${confidenceWords(l.confidence).label} (estimate)`
-          : status === "active"
-            ? `You confirmed this on ${day(l.updated_at || l.created_at)} · ${seen}`
-            : `${SCOPE_LABEL[l.scope] || "General"} · ${seen}`}
-      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <StatusChip map={LESSON_STATUS} status={status} size="sm" />
+        <p className="text-footnote text-ink-mute" data-testid="lesson-confidence">
+          {status === "candidate"
+            ? `${seen} · How sure: ${confidenceWords(l.confidence).label} (estimate)`
+            : status === "active"
+              ? `You confirmed this on ${day(l.updated_at || l.created_at)} · ${seen}`
+              : `${SCOPE_LABEL[l.scope] || "General"} · ${seen}`}
+        </p>
+      </div>
       {sources.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {sources.map((it) => {
             const Icon = TYPE_META[it.type]?.icon;
             return (
-              <Link key={it.id} to={`/review/${it.id}?filter=all`} data-testid="lesson-source" className="hit inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-fill px-3 text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong hover:text-ink">
+              <Link key={it.id} to={`/review/${it.id}?filter=all`} data-testid="lesson-source" className="hit inline-flex h-11 max-w-full items-center gap-1.5 rounded-full bg-fill px-3.5 lg:h-8 lg:px-3 text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong hover:text-ink">
                 {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-ink-mute" />}
                 <span className="truncate">{it.type === "blog" ? itemTitle(it) : `${TYPE_META[it.type]?.label} · ${itemTitle(d.itemById.get(it.parent_id)) || itemTitle(it)}`}</span>
                 <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
@@ -262,15 +271,15 @@ function LessonCard({ l }) {
           })}
         </div>
       )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <div className="mt-4">
         {status === "candidate" && (
-          <>
+          <Decision>
             <Button variant="secondary" icon={X} onClick={() => d.actions.setLessonStatus(l, "retired")} data-testid="lesson-dismiss">Dismiss</Button>
             <Button variant="primary" icon={Check} onClick={() => d.actions.setLessonStatus(l, "active")} data-testid="lesson-confirm">Confirm</Button>
-          </>
+          </Decision>
         )}
-        {status === "active" && <Button variant="plain" icon={X} onClick={() => d.actions.setLessonStatus(l, "retired")} data-testid="lesson-stop">Stop following</Button>}
-        {status === "retired" && <Button variant="plain" icon={RotateCcw} onClick={() => d.actions.setLessonStatus(l, "active")}>Follow again</Button>}
+        {status === "active" && <div className="flex justify-end"><Button variant="plain" icon={X} onClick={() => d.actions.setLessonStatus(l, "retired")} data-testid="lesson-stop">Stop following</Button></div>}
+        {status === "retired" && <div className="flex justify-end"><Button variant="plain" icon={RotateCcw} onClick={() => d.actions.setLessonStatus(l, "active")}>Follow again</Button></div>}
       </div>
     </li>
   );

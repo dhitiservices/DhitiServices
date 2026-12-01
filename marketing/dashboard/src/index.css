@@ -245,6 +245,18 @@
   .vo-bar { animation: vobar 1.1s ease-in-out infinite; transform-origin: 50% 50%; }
   @keyframes vobar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 
+  /* Toasts sit 12 px above the tab bar, or above the viewer's action bar (it sets --toast-bottom), UI-SPEC D.8. */
+  .toast-stack { bottom: var(--toast-bottom, calc(96px + var(--safe-bottom))); }
+  @media (min-width: 1024px) { .toast-stack { bottom: 24px; } }
+  /* Phone Settings page: the page title already names the section, so its own heading is not repeated. */
+  .settings-page > section > h2:first-child { display: none; }
+  /* A row that scrolls sideways on a phone fades at its edges, so the cut-off segment reads as "more" (UI-SPEC D.6). */
+  @media (max-width: 639px) {
+    .edge-fade {
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+    }
+  }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 
@@ -253,6 +265,10 @@
   @media (pointer: coarse), (max-width: 1023px) {
     .hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
   }
+
+  /* A 44 px hit area that grows downward only, for a control on the very top edge of the screen (demo strip). */
+  .hit-below { position: relative; }
+  .hit-below::after { content: ""; position: absolute; left: 50%; top: 0; width: max(100%, 44px); height: max(100%, 44px); transform: translateX(-50%); }
 
   /* Container queries for cards in the viewer column (UI-SPEC D.2): buttons beside text only from 560 px. */
   .cq { container-type: inline-size; }

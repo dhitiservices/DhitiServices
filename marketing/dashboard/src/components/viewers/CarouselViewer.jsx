@@ -100,15 +100,15 @@ export function CarouselMeta({ item, baseName }) {
       {!item.media_removed_at && (
         <MetaSection title="Files">
           <div className="grid grid-cols-2 gap-2">
-            <Button size="sm" icon={FileDown} disabled={!pdf} onClick={() => downloadPath(pdf.storage_path, downloadName(baseName, pdf, "carousel"))}>PDF</Button>
-            <Button size="sm" icon={Download} disabled={!slides.length} onClick={() => downloadMany(slides.map((s, i) => ({ path: s.storage_path, name: downloadName(baseName, s, `slide-${i + 1}`) })))}>
-              {slides.length} slides
+            <Button size="sm" variant="secondary" icon={FileDown} disabled={!pdf} onClick={() => downloadPath(pdf.storage_path, downloadName(baseName, pdf, "carousel"))}>Slides (PDF)</Button>
+            <Button size="sm" variant="secondary" icon={Download} disabled={!slides.length} onClick={() => downloadMany(slides.map((s, i) => ({ path: s.storage_path, name: downloadName(baseName, s, `slide-${i + 1}`) })))}>
+              {slides.length} pictures
             </Button>
           </div>
         </MetaSection>
       )}
       {auto && <AutoPostNote item={item} post={auto} />}
-      <MetaSection title={auto ? "Caption for Instagram" : "Caption"}>
+      <MetaSection title="Caption">
         {!auto && <Segmented size="sm" value={tab} onChange={setTab} className="mb-2.5 w-full [&>button]:flex-1 [&>button]:justify-center" label="Caption for" options={[{ value: "linkedin", label: "LinkedIn" }, { value: "instagram", label: "Instagram" }]} />}
         <CaptionBox text={caption} />
         <Hashtags tags={b.hashtags} />

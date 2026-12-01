@@ -18,8 +18,22 @@ function score(text, q) {
   return t.startsWith(words[0]) ? 3 : t.includes(` ${words[0]}`) ? 2 : 1;
 }
 
+/** Phones and touch tablets get a large bottom sheet with the keyboard up and no key hints (UI-SPEC E.15). */
+function useTouchLayout() {
+  const q = "(max-width: 1023px), (pointer: coarse)";
+  const [m, setM] = useState(() => typeof window !== "undefined" && window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return m;
+}
+
 export function CommandPalette({ open, onClose }) {
   const data = useData();
+  const touch = useTouchLayout();
   const [q, setQ] = useState("");
   const [index, setIndex] = useState(0);
   const [, setTheme] = useTheme();
@@ -77,23 +91,27 @@ export function CommandPalette({ open, onClose }) {
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[75] flex items-start justify-center px-3 pt-[12vh] sm:px-6">
+        <div className={cx("fixed inset-0 z-[75] flex justify-center", touch ? "items-end" : "items-start px-3 pt-[12vh] sm:px-6")}>
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}
             className="absolute inset-0 bg-[#120d0c]/30 dark:bg-black/55"
             onClick={onClose}
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: -6 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
+            initial={touch ? { y: "100%" } : { opacity: 0, scale: 0.97, y: -6 }}
+            animate={touch ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}
+            exit={touch ? { y: "100%", transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } } : { opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
             transition={spring}
-            className="popover relative w-full max-w-[620px] overflow-hidden !bg-surface-raised/95 backdrop-blur-2xl"
+            className={cx(
+              "popover relative w-full overflow-hidden",
+              touch ? "flex h-[92dvh] flex-col rounded-b-none rounded-t-[14px] pb-[var(--safe-bottom)]" : "max-w-[620px] !bg-surface-raised/95 backdrop-blur-2xl",
+            )}
             role="dialog"
             aria-modal="true"
             aria-label="Command menu"
           >
-            <div className="hairline-b flex items-center gap-3 px-4">
+            {touch && <div className="flex justify-center pb-1 pt-2.5" aria-hidden><div className="h-[5px] w-9 rounded-full bg-ink-icon/60" /></div>}
+            <div className={cx("hairline-b flex items-center gap-3", touch ? "pl-4 pr-1" : "px-4")}>
               <Search className="h-[18px] w-[18px] text-ink-mute" strokeWidth={2} />
               <input
                 autoFocus
@@ -101,7 +119,7 @@ export function CommandPalette({ open, onClose }) {
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={onKey}
                 placeholder="Search blogs, posts and pages"
-                className="h-[54px] flex-1 bg-transparent text-headline tracking-[-0.01em] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none"
+                className="h-[54px] min-w-0 flex-1 bg-transparent text-headline tracking-[-0.01em] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none"
                 aria-label="Search"
                 role="combobox"
                 aria-expanded={results.length > 0}
@@ -109,9 +127,11 @@ export function CommandPalette({ open, onClose }) {
                 aria-autocomplete="list"
                 aria-activedescendant={results[index] ? `cmdk-opt-${index}` : undefined}
               />
-              <Kbd>esc</Kbd>
+              {touch ? (
+                <button type="button" onClick={onClose} className="h-11 shrink-0 rounded-xl px-3 text-callout font-semibold text-ink active:bg-fill">Cancel</button>
+              ) : <Kbd>esc</Kbd>}
             </div>
-            <div ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" className="max-h-[min(420px,60vh)] overflow-y-auto p-2">
+            <div ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" className={cx("overflow-y-auto overscroll-contain p-2", touch ? "min-h-0 flex-1" : "max-h-[min(420px,60vh)]")}>
               {results.length === 0 && <div className="px-3 py-10 text-center text-body text-ink-mute">No matches for “{q}”</div>}
               {results.map((r, i) => {
                 const header = r.group !== lastGroup ? r.group : null;
@@ -127,22 +147,22 @@ export function CommandPalette({ open, onClose }) {
                       aria-selected={active}
                       tabIndex={-1}
                       data-index={i}
-                      onMouseMove={() => setIndex(i)}
+                      onMouseMove={() => !touch && setIndex(i)}
                       onClick={() => run(r)}
-                      className={cx("relative flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left transition-colors duration-100", active ? "bg-ink/[0.06]" : "bg-transparent")}
+                      className={cx("relative flex w-full items-center gap-3 rounded-xl px-3 text-left transition-colors duration-100", touch ? "h-[52px]" : "h-11", active && !touch ? "bg-ink/[0.06]" : "bg-transparent", touch && "active:bg-fill")}
                     >
-                      <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-lg", active ? "bg-accent text-on-accent" : "bg-fill text-ink-soft")}>
+                      <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-lg", active && !touch ? "bg-accent text-on-accent" : "bg-fill text-ink-soft")}>
                         <Icon className="h-[15px] w-[15px]" strokeWidth={2.1} />
                       </span>
                       <span className="relative flex-1 truncate text-body font-medium text-ink">{r.label}</span>
                       {r.hint && <span className="relative hidden text-footnote text-ink-mute sm:block">{r.hint}</span>}
-                      {active && <CornerDownLeft className="relative h-4 w-4 text-ink-mute" />}
+                      {active && !touch && <CornerDownLeft className="relative h-4 w-4 text-ink-mute" />}
                     </button>
                   </div>
                 );
               })}
             </div>
-            <div className="hairline-t hidden items-center gap-4 px-4 py-2.5 text-caption text-ink-mute sm:flex">
+            <div className={cx("hairline-t items-center gap-4 px-4 py-2.5 text-caption text-ink-mute", touch ? "hidden" : "hidden sm:flex")}>
               <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
               <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> open</span>
               <span className="ml-auto flex items-center gap-1.5">Review shortcuts: <Kbd>J</Kbd><Kbd>K</Kbd><Kbd>A</Kbd><Kbd>R</Kbd></span>

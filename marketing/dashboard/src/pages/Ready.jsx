@@ -28,7 +28,11 @@ export default function Ready() {
   const approved = useMemo(() => d.items.filter((i) => i.type !== "blog" && i.status === "approved").sort(byType), [d.items]);
   // LinkedIn posts these by itself after the blog is live: never offer them for posting by hand (no double posts).
   const auto = useMemo(() => approved.filter((i) => autoPostOf(i, d.socialByBlog, d.items)), [approved, d.socialByBlog, d.items]);
-  const items = useMemo(() => approved.filter((i) => !auto.includes(i)), [approved, auto]);
+  const byHand = useMemo(() => approved.filter((i) => !auto.includes(i)), [approved, auto]);
+  // Needed: nothing posts this blog on LinkedIn. Optional: the blog already posts on LinkedIn by itself, so this would
+  // be a second post (kept out of the badge, critique 1 #11).
+  const items = useMemo(() => byHand.filter((i) => !otherPostOf(i, d.socialByBlog, d.items)), [byHand, d.socialByBlog, d.items]);
+  const optional = useMemo(() => byHand.filter((i) => otherPostOf(i, d.socialByBlog, d.items)), [byHand, d.socialByBlog, d.items]);
   // D7: a LinkedIn video post that waits for the owner's voice on its reel (shown with "Record your voice first").
   const autoRows = useMemo(() => {
     const rows = auto.map((item) => ({ item, post: autoPostOf(item, d.socialByBlog, d.items) }));
@@ -48,48 +52,25 @@ export default function Ready() {
   return (
     <div className="mx-auto max-w-[1040px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
       <PageHeader title="To post" subtitle="What you post by hand, and what posts by itself." />
+      {!loading && (byHand.length > 0 || autoRows.length > 0) && (
+        <p className="-mt-4 mb-6 flex items-start gap-2 text-callout text-ink-mute lg:-mt-6"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Approved LinkedIn posts go out by themselves after the blog is live.</p>
+      )}
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-[420px] rounded-2xl" />)}</div>
-      ) : !items.length ? (
+      ) : !byHand.length ? (
         <Card><EmptyState icon={PackageOpen} title="Nothing to post by hand">Approved LinkedIn posts go out by themselves.</EmptyState></Card>
       ) : (
-        <section className="mb-10">
-          <h2 className="mb-3 text-title-2 font-bold">Post these yourself</h2>
-          <motion.div layout className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
-            <AnimatePresence>
-              {items.map((item) => {
-                const topic = d.topicById.get(item.topic_id);
-                const base = item.body?.slug || topic?.primary_keyword || topic?.title || item.type;
-                const files = filesFor(d.assets, item, base);
-                const other = otherPostOf(item, d.socialByBlog, d.items);
-                const name = item.type === "graphic" && item.body?.kind ? `${graphicKind(item.body.kind)} graphic` : TYPE_META[item.type].label;
-                return (
-                  <motion.div key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className="card flex flex-col overflow-hidden" data-testid="topost-card">
-                    <button onClick={() => navigate(`/review/${item.id}?filter=done`)} aria-label={`Open ${name.toLowerCase()} for ${topic?.title || "this blog"}`} className="block bg-surface-sunken p-4">
-                      <ItemThumb item={item} className={cx("mx-auto rounded-2xl", item.type === "graphic" ? "aspect-square w-[64%]" : "aspect-[4/5] w-[56%]")} />
-                    </button>
-                    <div className="flex flex-1 flex-col p-4">
-                      <div className="text-headline font-semibold text-ink">{name}</div>
-                      <div className="truncate text-footnote text-ink-mute">For: {itemTitle(d.itemById.get(item.parent_id), topic) || topic?.title || "—"}</div>
-                      <p className="mt-2 line-clamp-3 flex-1 text-callout text-ink-soft">{item.body?.caption_linkedin || item.body?.caption || "No text yet"}</p>
-                      {other && <p className="mt-2 text-footnote text-ink-mute">This blog also posts on LinkedIn by itself. Post this only if you want a second post.</p>}
-                      <div className="mt-4 grid grid-cols-2 gap-2">
-                        <Button icon={Download} onClick={() => downloadMany(files)} disabled={!files.length} className="max-lg:h-[50px]">Save</Button>
-                        <CopyButton text={captionOf(item)} label="Copy text" size="md" className="max-lg:h-[50px]" />
-                      </div>
-                      <Button variant="primary" icon={Send} className="mt-2 w-full max-lg:h-[50px]" onClick={() => setPosting(item)}>I posted it</Button>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
-          </motion.div>
-        </section>
+        <>
+          {items.length > 0 && <HandSection title="Post these yourself" list={items} onPosted={setPosting} />}
+          {optional.length > 0 && (
+            <HandSection title="Optional: post by hand" note="Their blogs already post on LinkedIn by themselves. Post these only if you want a second post." list={optional} onPosted={setPosting} testid="ready-optional" />
+          )}
+        </>
       )}
       {!loading && autoRows.length > 0 && (
         <section className="mb-10" data-testid="ready-auto">
           <h2 className="text-title-2 font-bold">Posts by itself on LinkedIn</h2>
-          <p className="mt-1 text-callout text-ink-mute">You don't need to do anything. These go out on the Dhiti Services page after their blog is live.</p>
+          <p className="mt-1 text-callout text-ink-mute">You don't need to do anything here.</p>
           <Card className="mt-3 overflow-hidden">
             {autoRows.map(({ item, post }, k) => {
               const T = TYPE_META[item.type];
@@ -112,5 +93,42 @@ export default function Ready() {
       )}
       <PostedSheet open={!!posting} onClose={() => setPosting(null)} item={posting} onSubmit={(url) => d.actions.markPosted(posting, url)} />
     </div>
+  );
+}
+
+function HandSection({ title, note, list, onPosted, testid }) {
+  const d = useData();
+  return (
+    <section className="mb-10" data-testid={testid}>
+      <h2 className="text-title-2 font-bold">{title}</h2>
+      {note && <p className="mt-1 text-callout text-ink-mute">{note}</p>}
+      <motion.div layout className="mt-3 grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+        <AnimatePresence>
+          {list.map((item) => {
+            const topic = d.topicById.get(item.topic_id);
+            const base = item.body?.slug || topic?.primary_keyword || topic?.title || item.type;
+            const files = filesFor(d.assets, item, base);
+            const name = item.type === "graphic" && item.body?.kind ? `${graphicKind(item.body.kind)} graphic` : TYPE_META[item.type].label;
+            return (
+              <motion.div key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className="card flex flex-col overflow-hidden" data-testid="topost-card">
+                <button onClick={() => navigate(`/review/${item.id}?filter=done`)} aria-label={`Open ${name.toLowerCase()} for ${topic?.title || "this blog"}`} className="block bg-surface-sunken p-4">
+                  <ItemThumb item={item} className={cx("mx-auto rounded-2xl", item.type === "graphic" ? "aspect-square w-[64%]" : "aspect-[4/5] w-[56%]")} />
+                </button>
+                <div className="flex flex-1 flex-col p-4">
+                  <div className="text-headline font-semibold text-ink">{name}</div>
+                  <div className="truncate text-footnote text-ink-mute">For: {itemTitle(d.itemById.get(item.parent_id), topic) || topic?.title || "—"}</div>
+                  <p className="mt-2 line-clamp-3 flex-1 text-callout text-ink-soft">{item.body?.caption_linkedin || item.body?.caption || "No text yet"}</p>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <Button icon={Download} onClick={() => downloadMany(files)} disabled={!files.length} className="max-lg:h-[50px]">Save</Button>
+                    <CopyButton text={captionOf(item)} label="Copy text" size="md" className="max-lg:h-[50px]" />
+                  </div>
+                  <Button variant="primary" icon={Send} className="mt-2 w-full max-lg:h-[50px]" onClick={() => onPosted(item)}>I posted it</Button>
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </motion.div>
+    </section>
   );
 }
