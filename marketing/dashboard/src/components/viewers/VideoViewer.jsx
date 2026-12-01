@@ -177,7 +177,7 @@ function VoiceoverStudio({ item, vo }) {
   useEffect(() => {
     const on = () => {
       const st = stateRef.current;
-      if (st.file || st.busy) { reveal(uploadArea.current, "center"); return; }
+      if (st.file || st.busy) { reveal(uploadArea.current, "nearest"); return; }
       input.current?.click();
     };
     const send = () => { const st = stateRef.current; if (st.file && !st.busy) st.upload(); };
@@ -186,7 +186,7 @@ function VoiceoverStudio({ item, vo }) {
     return () => { window.removeEventListener(VO_UPLOAD_EVENT, on); window.removeEventListener(VO_SEND_EVENT, send); };
   }, []);
   // A chosen file scrolls its card to the middle of the screen (after the swap animation), above the action bar.
-  useEffect(() => { if (file || rendering) { const t = setTimeout(() => reveal(uploadArea.current, "center"), 320); return () => clearTimeout(t); } return undefined; }, [file, rendering]);
+  useEffect(() => { if (file || rendering) { const t = setTimeout(() => reveal(uploadArea.current, "nearest"), 320); return () => clearTimeout(t); } return undefined; }, [file, rendering]);
 
   // A recording dropped anywhere on the page lands here (and never makes the browser open the file instead).
   const pickRef = useRef(pick);

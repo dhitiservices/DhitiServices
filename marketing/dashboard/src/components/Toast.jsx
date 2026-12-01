@@ -44,7 +44,7 @@ export function ToastProvider({ children }) {
 
   /**
    * Toasts of the same kind merge into one ("2 graphics approved", one Undo that undoes both: critique 1 #10). Pass
-   * `group` (a key) and `groupTitle(n)`. A phone shows one toast at a time; a desktop at most two (UI-SPEC D.8).
+   * `group` (a key), `groupTitle(n)` and optionally `groupDescription(n)`. A phone shows one toast at a time; a desktop at most two (UI-SPEC D.8).
    */
   const live = useRef([]);
   const toast = useCallback((opts) => {
@@ -60,6 +60,7 @@ export function ToastProvider({ children }) {
         ...t,
         count,
         title: opts.groupTitle ? opts.groupTitle(count) : opts.title,
+        description: opts.groupDescription ? opts.groupDescription(count) : opts.description,
         action: prevAction && nextAction ? { label: nextAction.label, onClick: () => { prevAction.onClick(); nextAction.onClick(); } } : nextAction || prevAction,
       };
       clearTimeout(timers.current.get(id)?.handle);
@@ -108,7 +109,8 @@ export function ToastProvider({ children }) {
                   {/* Phone: one short block (title · description, two lines at most), so it never covers the piece. */}
                   <div className="text-callout font-semibold max-lg:line-clamp-2">
                     {t.title}
-                    {t.description && t.tone !== "danger" && <span className="font-normal text-ink-mute lg:hidden"> · {t.description}</span>}
+                    {/* Two sentences, not "title · description" (critique 2 #11): "2 graphics approved. Find them in To post." */}
+                    {t.description && t.tone !== "danger" && <span className="font-normal text-ink-mute lg:hidden">{/[.!?]$/.test(String(t.title)) ? " " : ". "}{t.description}</span>}
                   </div>
                   {t.description && <div className={cx("mt-0.5 line-clamp-3 text-footnote text-ink-mute", t.tone !== "danger" && "max-lg:hidden")}>{t.description}</div>}
                 </div>

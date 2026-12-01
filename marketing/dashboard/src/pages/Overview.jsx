@@ -1,63 +1,22 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import {
-  ArrowRight, Telescope, Mic, CheckCircle2, CalendarClock, AlertCircle, Images, Linkedin, FileText, ChevronRight, Lightbulb,
-  BookOpenText, HardDrive, Play,
-} from "lucide-react";
+import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play } from "lucide-react";
 import { StorageMeter, Scorecard, weekWords } from "../components/Health.jsx";
-import { storageState } from "../lib/learning.js";
+import { useNeeds, plural } from "../lib/needs.js";
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
-import { Button, Card, Chip, StatusChip, Skeleton, EmptyState, cx } from "../components/ui.jsx";
+import { Button, Card, Skeleton, EmptyState, cx } from "../components/ui.jsx";
 import { Confirm } from "../components/Sheet.jsx";
-import { ITEM_STATUS, TYPE_META, voiceoverState } from "../lib/model.js";
+import { ITEM_STATUS } from "../lib/model.js";
 import { greeting, formatLongDay, formatDate, formatTime, dateOnly, addDays, todayIST, weekStartIST, weekRange } from "../lib/format.js";
 import { spring } from "../lib/motion.js";
 
-const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+const n = plural;
 
 /** "Monday's blog goes live at 10:00 am." */
 function nextWords(item) {
   if (!item) return "New blogs arrive on Monday morning.";
   return `Next: ${formatDate(item.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(item.scheduled_for)}.`;
-}
-
-/**
- * The needs-you rows (UI-SPEC E.2), in a fixed order. Only non-zero groups. The numbered rows add up exactly to the
- * headline (the one needs-you number). Failures are not in the card: they get their own danger notice above it, so
- * the rows and the headline always agree (critique 1 #3). Storage has no number.
- */
-function useNeeds(d) {
-  return useMemo(() => {
-    const review = d.reviewItems || [];
-    const blogs = review.filter((i) => i.type === "blog" && i.status === "pending_review");
-    const pics = review.filter((i) => i.type !== "blog" && i.status === "pending_review");
-    const voice = review.filter((i) => i.status === "awaiting_voiceover" && voiceoverState(i, d.jobs).state !== "rendering");
-    const posts = d.postsToOk || [];
-    const updates = (d.proposals || []).filter((p) => p.status === "pending");
-    const lessons = (d.lessons || []).filter((l) => l.status === "candidate");
-    const store = storageState(d.storage, d.settings?.storage_sweep_live === true);
-    const failedItems = d.items.filter((i) => i.status === "failed");
-    const failedPosts = d.socialPosts.filter((p) => p.status === "failed" || (p.status === "published" && p.comment_status === "failed"));
-    const rows = [];
-    if (blogs.length) rows.push({ key: "blogs", icon: FileText, count: blogs.length, label: n(blogs.length, "blog to read", "blogs to read"), to: `/review/${blogs[0].id}`, cta: blogs.length === 1 ? "Start with the blog" : "Start with the blogs", mins: 5 * blogs.length });
-    if (pics.length) rows.push({ key: "pics", icon: Images, count: pics.length, label: n(pics.length, "picture or reel to check", "pictures and reels to check"), to: `/review/${pics[0].id}`, cta: "Check the pictures", mins: pics.reduce((m, i) => m + (i.type === "video" ? 2 : 1), 0) });
-    if (voice.length) rows.push({ key: "voice", icon: Mic, count: voice.length, label: n(voice.length, "reel needs your voice", "reels need your voice"), to: `/review/${voice[0].id}`, cta: "Record your voice", mins: 5 * voice.length });
-    if (posts.length) rows.push({ key: "posts", icon: Linkedin, count: posts.length, label: n(posts.length, "LinkedIn post to OK", "LinkedIn posts to OK"), to: `/review/${posts[0].blog_item_id}`, cta: "Check the LinkedIn post", mins: posts.length });
-    if (updates.length) rows.push({ key: "guides", icon: BookOpenText, count: updates.length, label: n(updates.length, "guide change", "guide changes"), to: "/lessons?tab=updates", cta: "Look at the guide change", mins: updates.length });
-    if (lessons.length) rows.push({ key: "lessons", icon: Lightbulb, count: lessons.length, label: n(lessons.length, "suggested lesson", "suggested lessons"), to: "/lessons?tab=lessons", cta: "Look at the lessons", mins: lessons.length });
-    if (store?.level === "alert") rows.push({ key: "storage", icon: HardDrive, label: "Storage is almost full", to: "/published?files=1", cta: "Free up space", mins: 0 });
-    // Something went wrong: a separate notice that opens the exact problem (focus=problem scrolls to it).
-    const k = failedItems.length + failedPosts.length;
-    const failed = k ? {
-      count: k,
-      label: n(k, "thing went wrong", "things went wrong"),
-      to: failedItems[0] ? `/review/${failedItems[0].id}?filter=changes&focus=problem` : `/review/${failedPosts[0].blog_item_id}?filter=all&focus=problem`,
-    } : null;
-    const total = rows.reduce((t, r) => t + (r.count || 0), 0);
-    const mins = rows.reduce((t, r) => t + r.mins, 0);
-    return { rows, total, mins, failed };
-  }, [d.reviewItems, d.jobs, d.postsToOk, d.proposals, d.lessons, d.storage, d.settings, d.items, d.socialPosts]);
 }
 
 export default function Overview() {
@@ -96,13 +55,14 @@ export default function Overview() {
   const brief = d.briefs[0];
 
   return (
-    <div className="mx-auto max-w-[1040px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
+    <div className="page">
       <div className="mb-4 lg:mb-6">
         <div className="text-footnote font-medium text-ink-mute">{formatLongDay(now)}</div>
         <h1 className="text-title-1 font-bold text-ink lg:text-display">{greeting(now)}</h1>
       </div>
 
-      {!loading && needs.failed && <ProblemNotice failed={needs.failed} />}
+      {/* With nothing else to do, a failure still gets its own notice; otherwise it is the card's first row. */}
+      {!loading && needs.failed && !needs.rows.length && <ProblemNotice failed={needs.failed} />}
       {loading ? (
         <Skeleton className="h-[280px] rounded-3xl" />
       ) : (
@@ -160,7 +120,7 @@ function SectionHead({ title, action }) {
   );
 }
 
-/** "1 thing went wrong": its own danger notice above the needs-you card; opens the problem itself. */
+/** "1 thing went wrong": a notice of its own only when nothing else needs the owner; opens the problem itself. */
 function ProblemNotice({ failed }) {
   return (
     <button
@@ -170,7 +130,10 @@ function ProblemNotice({ failed }) {
       data-testid="needs-failed"
     >
       <AlertCircle className="h-5 w-5 shrink-0 text-danger" strokeWidth={1.75} aria-hidden />
-      <span className="min-w-0 flex-1 text-headline font-semibold text-danger">{failed.label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-headline font-semibold text-danger">{failed.label}</span>
+        <span className="block text-footnote font-medium text-ink-soft">{failed.action}</span>
+      </span>
       <ChevronRight className="h-5 w-5 shrink-0 text-danger" aria-hidden />
     </button>
   );
@@ -188,7 +151,7 @@ function numbersTitle(cards) {
 
 function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
   const [ask, setAsk] = useState(false);
-  const { rows, total, mins } = needs;
+  const { rows, total, mins, failed } = needs;
   if (!rows.length) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="card p-5 lg:p-7" data-testid="next-step" data-state="caught-up">
@@ -220,7 +183,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
-      className="mesh-ink relative overflow-hidden rounded-3xl p-5 text-white shadow-lift lg:p-7"
+      className={cx("mesh-ink relative overflow-hidden rounded-3xl p-5 text-white shadow-lift lg:p-7", failed && "mesh-plain")}
       data-testid="next-step"
       data-state={first.key}
       aria-labelledby="needs-title"
@@ -231,7 +194,18 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
       <Button variant="inverse" size="lg" iconRight={ArrowRight} onClick={() => navigate(first.to)} className="mt-4 w-full lg:w-auto" data-testid="next-step-cta">
         {first.cta}
       </Button>
-      <ul className={cx("mt-4 grid gap-x-6", rows.length >= 4 && "lg:grid-cols-2")}>
+      {/* A failure is the first row, named for the exact problem, but not part of the headline count (critique 2 #13). */}
+      {failed && (
+        <button type="button" onClick={() => navigate(failed.to)} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white/[0.1] px-3 text-left transition-colors hover:bg-white/[0.14]" data-testid="needs-failed">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-danger-fill"><AlertCircle className="h-5 w-5" strokeWidth={2} aria-hidden /></span>
+          <span className="min-w-0 flex-1 py-2">
+            <span className="block text-headline font-semibold">{failed.label}</span>
+            <span className="block text-footnote font-medium text-white/75">{failed.action}</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-white/60" aria-hidden />
+        </button>
+      )}
+      <ul className={cx("grid gap-x-6", failed ? "mt-2" : "mt-4", rows.length >= 4 && "lg:grid-cols-2")}>
         {rows.map((r) => (
           <li key={r.key}>
             <button type="button" onClick={() => navigate(r.to)} className="flex min-h-[56px] w-full items-center gap-3 border-t border-white/[0.12] text-left transition-colors hover:bg-white/[0.04]" data-testid={`needs-${r.key}`}>
@@ -246,30 +220,36 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
   );
 }
 
-/** "Ready for you · 1 of 5 approved": counts pieces in words, no per-piece chips (they live in Calendar). */
+const TONE_TEXT = { brand: "text-ink", ok: "text-ok", warn: "text-warn", danger: "text-danger", info: "text-info", neutral: "text-ink-mute", active: "text-ink-soft" };
+
+/**
+ * "Ready for you · 1 of 5 approved": counts pieces in words. No chip at the end (UI-SPEC E.2, critique 2 #5): the
+ * subline's first words carry the status in its tone colour, and the title may use two lines.
+ */
 function WeekRow({ row, first }) {
   const { topic, blog, when, kids } = row;
   const approved = kids.filter((i) => ["approved", "published"].includes(i.status)).length;
-  const status = blog ? ITEM_STATUS[blog.status]?.label : "Planned";
-  const sub = blog?.status === "approved" && blog.scheduled_for
-    ? `Approved · goes live ${formatTime(blog.scheduled_for)}`
-    : kids.length ? `${status} · ${approved} of ${kids.length} approved` : "Planned · nothing made yet";
+  const meta = blog ? ITEM_STATUS[blog.status] : { label: "Planned", tone: "neutral" };
+  const rest = blog?.status === "approved" && blog.scheduled_for
+    ? `goes live ${formatTime(blog.scheduled_for)}`
+    : kids.length ? `${approved} of ${kids.length} approved` : "nothing made yet";
   return (
     <li>
       <button
         type="button"
         onClick={() => navigate(blog ? `/review/${blog.id}?filter=all` : "/calendar")}
         className={cx("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-fill active:bg-fill-strong lg:min-h-[60px]", !first && "hairline-t")}
+        data-testid="week-row"
       >
         <span className={cx("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl", blog?.status === "approved" ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>
           <span className="text-caption font-semibold leading-3">{formatDate(when, { weekday: "short" })}</span>
           <span className="tnum text-headline font-bold leading-5">{formatDate(when, { day: "numeric" })}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-headline font-medium text-ink">{blog?.body?.frontmatter?.title || topic.title}</span>
-          <span className="block truncate text-footnote text-ink-mute">{sub}</span>
+          <span className="line-clamp-2 text-headline font-medium text-ink">{blog?.body?.frontmatter?.title || topic.title}</span>
+          <span className="mt-0.5 block truncate text-footnote text-ink-mute"><span className={cx("font-semibold", TONE_TEXT[meta?.tone] || "text-ink-soft")}>{meta?.label || "Planned"}</span> · {rest}</span>
         </span>
-        {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <Chip size="sm">Planned</Chip>}
+        <ChevronRight className="h-5 w-5 shrink-0 text-ink-icon" aria-hidden />
       </button>
     </li>
   );

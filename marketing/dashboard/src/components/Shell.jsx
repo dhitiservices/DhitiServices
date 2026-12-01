@@ -12,15 +12,16 @@ import { MOD } from "../lib/hotkeys.js";
 import { cx, Kbd, Avatar, Logo, Segmented, CountBadge } from "./ui.jsx";
 import { Sheet } from "./Sheet.jsx";
 
-// UI-SPEC E.0: first five, a gap, then four. Badges: Review = needs-you pieces (red); To post and Guides & lessons
-// are neutral counts.
+// UI-SPEC E.0: the four places that can need the owner, a gap, then five. Badges: Review = needs-you pieces (red);
+// Guides & lessons and To post are neutral counts. The phone tab bar is the first group plus More (critique 2 #4:
+// the page that needs the owner gets a tab; To post, which is optional by-hand posting, lives in More).
 export const NAV = [
   { to: "/", label: "Today", icon: Sun, group: 0 },
   { to: "/review", label: "Review", icon: Inbox, group: 0, badge: "reviewCount", urgent: true },
   { to: "/calendar", label: "Calendar", icon: CalendarDays, group: 0 },
-  { to: "/ready", label: "To post", icon: Send, group: 0, badge: "readyCount" },
-  { to: "/published", label: "Live", icon: Globe2, group: 0 },
-  { to: "/lessons", label: "Guides & lessons", icon: Lightbulb, group: 1, badge: "guidesCount" },
+  { to: "/lessons", label: "Guides & lessons", short: "Guides", icon: Lightbulb, group: 0, badge: "guidesCount" },
+  { to: "/ready", label: "To post", icon: Send, group: 1, badge: "readyCount" },
+  { to: "/published", label: "Live", icon: Globe2, group: 1 },
   { to: "/research", label: "Research", icon: Telescope, group: 1 },
   { to: "/library", label: "Library", icon: FolderOpen, group: 1 },
   { to: "/settings", label: "Settings", icon: Settings2, group: 1 },
@@ -170,7 +171,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
 }
 
 /* ------------------------------------------------------------------ phone chrome (UI-SPEC D.14) */
-const TABS = ["/", "/review", "/calendar", "/ready"];
+const TABS = ["/", "/review", "/calendar", "/lessons"];
 
 /** The large title sits in the page; once it scrolls under the bar, the bar turns opaque and shows it. */
 export function MobileHeader({ title, onSearch }) {
@@ -227,16 +228,16 @@ export function TabBar({ onSignOut, demo }) {
   const ready = data.status === "ready";
   const tabs = NAV.filter((n) => TABS.includes(n.to));
   const inMore = !tabs.some((t) => isActive(t.to, pathname));
-  const waiting = ready ? data.guidesCount : 0;
+  const waiting = ready ? data.readyCount : 0;
 
   return (
     <>
       <nav className="glass glass-strong fixed inset-x-0 bottom-0 z-40 flex pb-[var(--safe-bottom)] shadow-[0_-1px_0_var(--hairline)] lg:hidden" aria-label="Studio">
         {tabs.map((t) => {
           const count = ready && t.badge ? data[t.badge] : 0;
-          return <Item key={t.to} to={t.to} icon={t.icon} label={t.label} active={isActive(t.to, pathname)} count={count} urgent={t.urgent} badgeLabel={count ? `, ${count} waiting` : null} />;
+          return <Item key={t.to} to={t.to} icon={t.icon} label={t.short || t.label} active={isActive(t.to, pathname)} count={count} urgent={t.urgent} badgeLabel={count ? `, ${count} waiting` : null} />;
         })}
-        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={waiting} badgeLabel={waiting ? `, Guides & lessons: ${waiting} waiting` : null} />
+        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={waiting} badgeLabel={waiting ? `, To post: ${waiting} waiting` : null} />
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More">
         <div className="overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--hairline)] dark:bg-surface-raised">

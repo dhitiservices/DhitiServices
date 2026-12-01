@@ -94,7 +94,24 @@ export function voiceoverChip(item, jobs) {
   if (item?.status !== "awaiting_voiceover") return null;
   const vo = voiceoverState(item, jobs);
   if (vo.state !== "rendering") return null;
-  return vo.job.status === "running" ? { label: "Adding your voice", tone: "neutral", pulse: true } : { label: "Your voice is next", tone: "neutral", pulse: true };
+  // One chip for the whole step, queued or running (critique 2 #3).
+  return { label: "Adding your voice", tone: "neutral", pulse: true };
+}
+
+/** Carousel pages of an item (its carousel_slide assets, in order). */
+export const slideAssets = (assets, item) => assetsFor(assets, item.id).filter((a) => a.kind === "carousel_slide");
+
+/** What a piece is, in a few words: the blog's title, "Carousel · 6 pages", "Number graphic", "Reel · 28 s". */
+export function pieceTitle(item, topic, assets = []) {
+  if (!item) return "";
+  if (item.type === "blog") return itemTitle(item, topic);
+  if (item.type === "carousel") { const n = slideAssets(assets, item).length; return n ? `Carousel · ${n} pages` : "Carousel"; }
+  if (item.type === "graphic") return item.body?.kind ? `${graphicKind(item.body.kind)} graphic` : "Graphic";
+  if (item.type === "video") {
+    const secs = Number(item.body?.voiceover?.duration) || (item.body?.scenes || []).reduce((a, x) => a + (Number(x.duration) || 0), 0);
+    return secs ? `Reel · ${Math.round(secs)} s` : "Reel";
+  }
+  return TYPE_META[item.type]?.label || "Piece";
 }
 
 /** Where the owner-voiceover step stands for a reel: idle | rendering (queued/running) | failed. */

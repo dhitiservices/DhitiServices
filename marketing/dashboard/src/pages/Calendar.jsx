@@ -45,7 +45,7 @@ export default function Calendar() {
   const move = (n) => { setDir(n); setWeek(addDays(ws, n * 7)); };
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
+    <div className="page">
       <PageHeader
         title="Calendar"
         subtitle={`${weekTopics.filter((t) => t.status !== "skipped").length} blogs planned · they go live on ${publishDays.map((p) => p.slice(0, 3)).join(", ") || "no days yet"}`}

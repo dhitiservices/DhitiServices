@@ -512,20 +512,22 @@ wide >= 1600. All copy below is final unless it shows a placeholder in angle bra
 | Home | **Today** | Today |
 | Review | Review (needs-you badge) | Review (badge) |
 | Calendar | Calendar | Calendar |
-| Ready to post | **To post** (neutral badge) | To post (neutral badge) |
+| Lessons | **Guides & lessons** (neutral badge = suggestions waiting) | **Guides** (neutral badge) |
+| Ready to post | **To post** (neutral badge) | More (neutral badge) |
 | Live | Live | More |
-| Lessons | **Guides & lessons** (neutral badge = guide changes + suggested lessons waiting) | More |
 | Research | Research | More |
 | Library | Library | More |
 | Settings | Settings | More |
 
-Sidebar groups: no group headers ("Work", "Your input" go). A single 16 px gap separates the first five from the
-last four. The phone "More" tab shows a neutral badge only when Guides & lessons has something waiting, and the More
-sheet row says "Guides & lessons · 2 waiting".
+Sidebar groups: no group headers ("Work", "Your input" go). A single 16 px gap separates the first four (the places
+that can need the owner) from the last five. The phone tab bar is Today · Review · Calendar · Guides · More (round 3:
+the page that needs the owner gets a tab; To post, which is optional by-hand posting, moves into More). The More tab
+shows a neutral badge only when To post has something to post by hand, and the More row says "To post · 2 waiting".
 
 The needs-you count (principle 2) =
 `pieces in pending_review + reels in awaiting_voiceover (not rendering) + social posts in pending_review (not
-needs_voiceover) + guide changes pending + lessons candidate`. Review's badge shows only the first two (that is what
+needs_voiceover, not waiting for their carousel) + suggestions (guide changes pending + candidate lessons that no
+pending guide change carries)`. One function (`lib/needs.js`) builds it for Today and the Review done screen. Review's badge shows only the first two (that is what
 Review holds); Today shows the total, split in words.
 
 ### E.1 Sign in
@@ -649,7 +651,9 @@ States: loading = skeleton of the card + 3 rows; error = LoadError (keep copy); 
 
 Question: "What's left to check?"
 
-- Large title "Review". Under it a segmented control: **For you (6) · Sent back (3) · Done (4) · All**. ("Approved"
+- Large title "Review". Under it a segmented control: **For you (6) · In progress (3) · Done (4) · All**. In progress (subline "Studio is working on these.") holds
+sent-back pieces (chip "Sent back"), pieces being made ("Making it"), a reel getting the voice ("Adding your voice")
+and failures ("Something went wrong"). ("Approved"
   becomes "Done" to fit 393 px at 40 high; "Done" includes approved.)
 - Groups by blog: sticky header (opaque, D.3) "Mon 7 Dec · A second-check desk for airline ADMs" (`footnote 500`,
   `ink-2`, truncate). Rows: thumbnail (blog 56x40 `r-sm`; carousel and reel 40x50; graphic 44x44), title `headline`
@@ -681,7 +685,7 @@ Action labels (max 2 words, fits at 320 px with icons):
 | Reel, needs voice | Changes | Add voice | Download silent preview, Don't use it |
 | Reel, ready (voiced) | Changes | Approve | Download, Don't use it |
 | LinkedIn post, ready | Edit | Approve (disabled with reason when `needs_voiceover`) | Change format, Don't post it |
-| Sent back | (none) | Use this version | Show my note |
+| Sent back | (none) | (none); quiet state "Nothing to do until the fix is back" | Show my note, Cancel my change request (confirm; a blog opens the approve sheet) |
 | Approved, not live | Changes | Change time (`secondary`); one-line `ok` chip "Goes live Mon 7 Dec, 10:00 am" above the bar | Put it live now |
 | Live blog whose LinkedIn post or comment failed | (none) | Try again (comment) / Fix the post | See it live, Copy link |
 | Live / posted | (none) | See it live | Save a copy and delete files (only when D5 allows), Copy link |
@@ -782,8 +786,11 @@ After deletion: the media area shows a `surface-2` placeholder with icon and "Fi
 
 #### E.4.7 Done screen (phone and desktop viewer when the queue empties)
 
-Centred: check icon draws (`success`), `title-1` "All done for today", `callout ink-3` "Next: Monday's blog goes live
-at 10:00." Buttons: `primary` "Back to Today", `plain` "Review something else". No confetti.
+Only when the needs-you total is 0: check icon, `title-1` "All done for today", `callout ink-3` "Next: Monday's blog
+goes live at 10:00." Buttons: `primary` "Back to Today", `plain` "Review something else". Otherwise: "Pieces done",
+"3 suggestions from your reviews still need you." (or "4 things still need you: …"), `primary` named after the next
+need ("Check the LinkedIn post", "Look at the suggestions"), `plain` "Back to Today". The desktop queue column shows
+"Nothing left in For you." No confetti.
 
 ### E.5 Approve a blog (sheet)
 
@@ -796,8 +803,11 @@ Desktop `wide` dialog; phone `large` sheet.
 3. "Time (India)": segmented "9:00 · 10:00 · 12:00 · Other" (Other opens a native time input).
 4. Summary well: "Goes live Mon 7 Dec at 10:00 am (India time)."
 5. LinkedIn row (only when connected): switch row "Also post on LinkedIn after it goes live", subline "As a carousel,
-   with the blog link in the first comment." When the carousel has unseen pages and the switch is on: warn notice
-   "Swipe through all 6 pages first. You've seen 1." with `secondary` "Show the pages".
+   with the blog link in the first comment." Approve is never disabled by the carousel (round 3). One `fill` note in the
+   same place whatever the switch says (the sheet never jumps): switch off "Only the blog is approved. The LinkedIn
+   post waits for you on Today."; unseen pages "The post waits for the carousel: you've seen 1 of 6 pages. Approving
+   the carousel next approves the post too." + "Show the pages" (collapsed). Approve then approves the blog and keeps
+   the owner's yes for the post in this browser; the carousel's own Approve approves the post with that exact text.
 6. Footer: Cancel · **Approve** (primary, kbd Enter on desktop).
 
 ### E.6 Ask for changes (sheet)
@@ -879,38 +889,24 @@ card "Storage is filling up. Save a copy and delete files from older posts." wit
 ### E.11 Guides & lessons (was Lessons)
 
 Large title "Guides & lessons", subtitle "How Studio learns from your reviews. Nothing changes until you say yes."
-Segmented: **Guide changes (2) · Lessons (5)**.
+Reading width (680, same left edge as every page). No tabs (round 3).
 
-**How this works** card (collapsed after first visit; remembered per browser): "Studio follows writing guides for
-your blogs, pictures and reels. When your reviews show a pattern, it suggests a change or a lesson. You decide."
-Second line, with a lock icon: "Rules about safety, approval, costs and stock photos can never be changed here."
+**How this works** card: open on the first visit on a desktop, closed on a phone; the owner's choice is remembered per
+browser. Text as before, with the lock line "Rules about safety, approval, costs and stock photos can never be
+changed here."
 
-**Guide changes tab**
-- Card per pending change: `headline` "Blog writing guide · Openings", `footnote ink-3` "Suggested 20 hours ago",
-  "Why" paragraph, diff (D.11), "Based on" lesson quote, footer: `secondary` "Reject" · `primary` "Approve".
-- Approve confirm (sheet, neutral, not red): "Approve this change?" / "Studio adds it to the Blog writing guide in the
-  next weekly run. You can undo it later from Earlier changes." / Cancel · Approve change. (Fixes the confusing undo
-  copy.) If "Change back" is not built in this release, the body says instead: "To undo it later, ask for the guide
-  to be edited back."
-- Reject: no confirm; Undo toast "Change rejected." (6 s).
-- "Earlier changes (2)" disclosure: decided cards muted, chip Approved / In the guide / Rejected.
-- Empty: "No guide changes waiting. Studio suggests them after the weekly run when it sees a pattern."
-
-**Lessons tab** (D1)
-- Three groups, in this order, with counts:
-  1. **"Suggested · not used yet (n)"** = status `candidate`. Group note: "Studio noticed these. They are not used
-     until you confirm them." Card: rule (`headline`), "Why: <evidence>" (`callout ink-2`), meta line `footnote ink-3`:
-     "Seen in 2 blogs · How sure: Low (estimate)" — the word only, never a percent (the stored number is an engine
-     estimate capped below 0.5). "Seen in" links to the items (chips, 44 hit area). Footer: `secondary` "Dismiss" ·
-     `primary` "Confirm". Confirm: no dialog; toast "Lesson confirmed. Studio follows it from the next run." with
-     Undo. Dismiss: toast "Lesson dismissed." with Undo.
-  2. **"Following (n)"** = status `active`. Meta: "You confirmed this on 28 Nov · Seen in 2 blogs". No confidence
-     shown (on confirm the database raises it to at least 0.5; that number is not a measurement). Footer: `plain`
-     "Stop following" -> toast "Studio stops following this lesson." with Undo (status `retired`; not red, not a
-     confirm dialog: it is reversible).
-  3. **"Not used (n)"** = status `retired`, collapsed, muted cards, footer `plain` "Follow again" (status `active`).
-- Empty: "No lessons yet. Studio suggests lessons after the weekly run."
-- Badge rule: the nav badge counts pending guide changes + suggested lessons, and the More row says
+1. **"Suggestions from your reviews (n)"**: pending guide changes and suggested lessons (`candidate`) in one list,
+   oldest first, each with `secondary` "No thanks" · `primary` "Approve". A suggested lesson that a pending guide
+   change carries (`lesson_ids`) is not listed: the owner's answer to the change is applied to that lesson too
+   (Approve: `active`; No thanks: `retired`).
+   - Guide change card: `headline` "Blog writing guide: Openings", meta "Change to a guide · suggested 20 hours
+     ago", "Why", diff (D.11), "From your reviews: “…”". Approve has the neutral confirm; No thanks has an Undo toast.
+   - Lesson card: rule (`headline`), one meta line "Lesson · Google search · Seen in 1 blog · not sure yet" (never a
+     percent; candidates are capped below 0.5), the evidence, source chips. No "How sure" and no repeated "Seen in".
+2. **"Studio follows these (n)"** = `active`; meta "Writing · approved 28 Nov · Seen in 3 blogs"; `plain` "Stop
+   following".
+3. Disclosures: "Earlier guide changes (n)" (muted, chip on the meta line on a phone) and "Lessons not used (n)".
+- Badge rule: the nav badge counts the suggestions list, and the More row says
   "Guides & lessons · 3 waiting".
 
 ### E.12 Research
@@ -1091,6 +1087,34 @@ pending_review, awaiting_voiceover, status codes, UUIDs, percent decimals.
 - Copy: no "run" in the app ("by tomorrow", "on Monday, with the new blogs", "from now on"); "Stock photo, licensed";
   "Caption" everywhere.
 
+## G1. Round 3 (independent UI critique 2), what changed
+
+- One needs-you count everywhere: Today and the Review done screen use `lib/needs.js`. "All done for today" only at 0.
+- Approve a blog is never blocked by unseen carousel pages (E.5). A post waiting for its carousel is not counted as
+  "LinkedIn post to OK"; its card says "Waiting for the carousel".
+- Review filter "Sent back" is "In progress" (E.3); one chip "Adding your voice" for the whole voice step; the sent-back
+  bar has no main button ("Cancel my change request" is in More, with a confirm).
+- Phone tabs: Today · Review · Calendar · Guides · More; To post is in More. Optional by-hand cards use a `secondary`
+  "I posted it". To post lists a video post that needs the voice under "Waiting for your voice", first.
+- Today: Coming up rows have no trailing chip; two title lines; the subline's first word is the status in its tone. A
+  failure is the first row of the needs-you card (white tile, danger icon, "The LinkedIn comment didn't go out" /
+  "Try again"), not counted in the headline, and the card's gradient is plain ink while it shows. Score tiles: the
+  kind label only when not Measured (one line above the tiles says so), "Better than last week (0.9)" / "Worse than
+  last week" in `ok` / `warn` instead of arrows, "Pieces Studio couldn't make", the 30-day tiles under "Last 30 days".
+  Guide changes and lessons are one row, "3 suggestions from your reviews", CTA "Look at the suggestions".
+- Search rows: the title is what the piece is ("Carousel · 6 pages"), the line below is "Blog title · Status".
+- Live: rows open a Live viewer at `/published/:id` (back to Live, no counter, Live stays selected); each row shows the
+  measured size of its stored files (storage list) and a chevron; a "Free up space" chip lists posts that still keep
+  files, biggest first.
+- One page frame (`.page`: max 1040, centred, 40 px gutters on desktop); reading pages use `.page-read` (680) at the
+  same left edge.
+- Toasts read as two sentences on a phone ("2 graphics approved. Find them in To post."); "To post" never breaks.
+- Desktop Review fills `100dvh - strip` so the document never scrolls; the voice card scrolls into view with `nearest`.
+- History is in date order; "Fixed after your note" replaces the vague "Changed".
+- Nothing decorative that looks interactive: no Like / Comment / Repost / Send row in the LinkedIn preview, hashtags as
+  plain text, no Google-summary meter on a live blog, a link icon instead of a letter tile for sources, one page counter
+  on a carousel ("Page 1 of 6") and in the LinkedIn document preview.
+
 ## G. Where every finding lands
 
 ### G.1 Review 2 (UI and media reviewer)
@@ -1182,8 +1206,8 @@ Run on the demo build with the production CSP, desktop 1440x900 and iPhone 14 Pr
 9. **Automatic clean-up:** off by default; turning on shows the confirm; saving any other setting keeps
    `storage_sweep_live` in `settings.data` (demo backend asserts the merge).
 10. **D7:** a video post with `needs_voiceover` shows "Record your voice first" and a disabled Approve with the reason.
-11. **D1:** a candidate lesson shows Confirm / Dismiss and no percent; confirming moves it to Following with an Undo
-    toast.
+11. **D1:** a candidate lesson shows Approve / No thanks and no percent; approving moves it to "Studio follows these"
+    with an Undo toast.
 12. **axe-core** WCAG 2.2 AA: 0 violations on every state above (today's level; must not regress).
 13. **Reduced motion:** with `reducedMotion: "reduce"`, no element has a running CSS animation except spinners and
     progress bars.

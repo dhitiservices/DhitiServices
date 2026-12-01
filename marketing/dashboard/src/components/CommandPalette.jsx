@@ -5,7 +5,7 @@ import { Search, CornerDownLeft, Play, Sun, Moon, ArrowRight } from "lucide-reac
 import { NAV, useTheme } from "./Shell.jsx";
 import { navigate } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
-import { TYPE_META, ITEM_STATUS, itemTitle } from "../lib/model.js";
+import { TYPE_META, ITEM_STATUS, itemTitle, pieceTitle } from "../lib/model.js";
 import { spring } from "../lib/motion.js";
 import { cx, Kbd } from "./ui.jsx";
 
@@ -59,12 +59,17 @@ export function CommandPalette({ open, onClose }) {
       .filter((i) => i.status !== "rejected")
       .map((i) => {
         const topic = data.topicById.get(i.topic_id);
-        const label = itemTitle(i, topic);
+        // Rows say what the piece is ("Carousel · 6 pages", "Quote graphic"); the blog's title and the status go on
+        // the line below, so five pieces of one blog can be told apart (critique 2 #6).
+        const blog = i.type === "blog" ? i : data.itemById.get(i.parent_id);
+        const blogName = itemTitle(blog, topic) || topic?.title || "";
+        const status = ITEM_STATUS[i.status]?.label || i.status;
+        const label = pieceTitle(i, topic, data.assets);
         return {
           id: `item:${i.id}`, group: "Blogs and posts", label, icon: TYPE_META[i.type]?.icon,
-          hint: `${TYPE_META[i.type]?.label} · ${ITEM_STATUS[i.status]?.label || i.status}`,
-          run: () => navigate(`/review/${i.id}`),
-          s: q ? score(`${label} ${i.type} ${topic?.title || ""} ${i.status}`, q) : 0,
+          sub: i.type === "blog" ? `Blog · ${status}` : `${blogName} · ${status}`,
+          run: () => navigate(i.status === "published" ? `/published/${i.id}` : `/review/${i.id}?filter=all`),
+          s: q ? score(`${label} ${blogName} ${i.type} ${topic?.title || ""} ${status}`, q) : 0,
         };
       });
     for (const r of [...pages, ...acts]) if (r.s) out.push(r);
@@ -149,13 +154,15 @@ export function CommandPalette({ open, onClose }) {
                       data-index={i}
                       onMouseMove={() => !touch && setIndex(i)}
                       onClick={() => run(r)}
-                      className={cx("relative flex w-full items-center gap-3 rounded-xl px-3 text-left transition-colors duration-100", touch ? "h-[52px]" : "h-11", active && !touch ? "bg-ink/[0.06]" : "bg-transparent", touch && "active:bg-fill")}
+                      className={cx("relative flex w-full items-center gap-3 rounded-xl px-3 text-left transition-colors duration-100", r.sub ? (touch ? "min-h-[60px] py-2" : "min-h-[52px] py-1.5") : touch ? "h-[52px]" : "h-11", active && !touch ? "bg-ink/[0.06]" : "bg-transparent", touch && "active:bg-fill")}
                     >
                       <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-lg", active && !touch ? "bg-accent text-on-accent" : "bg-fill text-ink-soft")}>
                         <Icon className="h-[15px] w-[15px]" strokeWidth={2.1} />
                       </span>
-                      <span className="relative flex-1 truncate text-body font-medium text-ink">{r.label}</span>
-                      {r.hint && <span className="relative hidden text-footnote text-ink-mute sm:block">{r.hint}</span>}
+                      <span className="relative min-w-0 flex-1">
+                        <span className="block truncate text-body font-medium text-ink">{r.label}</span>
+                        {r.sub && <span className="block truncate text-footnote text-ink-mute">{r.sub}</span>}
+                      </span>
                       {active && !touch && <CornerDownLeft className="relative h-4 w-4 text-ink-mute" />}
                     </button>
                   </div>

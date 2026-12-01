@@ -289,7 +289,7 @@ export default function Library() {
   const browse = () => input.current?.click();
 
   return (
-    <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-8 lg:py-10">
+    <div className="page">
       <PageHeader
         title="Library"
         subtitle="Your own photos, videos and voice recordings. We use these before stock photos when they fit."

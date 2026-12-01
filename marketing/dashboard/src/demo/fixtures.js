@@ -465,7 +465,7 @@ export function buildFixtures() {
     keywords: ["repeat contacts", "first-contact resolution", "support outsourcing"],
     sources: [{ title: "Sample: customer service research summary", url: "https://www.gartner.com/en/customer-service-support" }, { title: "Travel trade forum thread", url: "https://example.com/forum/support" }] }) });
   const pub = (topic, slug, cover, daysAgo, md) => {
-    const it = blog(topic, { status: "published", cover, approved_at: ago(60 * 24 * (daysAgo + 1)), approved_by: "demo-owner@example.com", published_at: ago(60 * 24 * daysAgo), published_url: `https://www.dhitiservices.com/blog/${slug}/`, scheduled_for: ago(60 * 24 * daysAgo), body: blogBody(topic, { slug, description: "Published last week.", md, image: cover }) });
+    const it = blog(topic, { status: "published", cover, created_at: ago(60 * 24 * (daysAgo + 3)), updated_at: ago(60 * 24 * daysAgo), approved_at: ago(60 * 24 * (daysAgo + 1)), approved_by: "demo-owner@example.com", published_at: ago(60 * 24 * daysAgo), published_url: `https://www.dhitiservices.com/blog/${slug}/`, scheduled_for: ago(60 * 24 * daysAgo), body: blogBody(topic, { slug, description: "Published last week.", md, image: cover }) });
     return it;
   };
   const pL1 = pub(tL1, "corporate-hotel-rate-loading", "manager.jpg", 5, "Load corporate hotel rates the day the contract lands, not the day before the first booking.\n\n## Why rates go wrong\n\nA rate loaded in a hurry is a rate loaded wrong. Give one person the job, and check every loaded rate against the contract before the first booking.");
@@ -519,8 +519,8 @@ export function buildFixtures() {
   videoFor(bB, tB, "pending_review", {}, REELS.rooming);
 
   derived(bC, "carousel", { status: "generating", title: `${tC.title} · carousel`, body: {} });
-  const cL1 = carouselFor(pL1, tL1, "published", { published_at: ago(60 * 24 * 4), published_url: "https://www.linkedin.com/feed/" }, CAROUSELS.rates);
-  const gL2 = graphicFor(pL2, tL2, "published", { kind: "tip", headline: "One reporting pack, sent the same day every month", body: "Clients trust numbers that arrive on time." }, { published_at: ago(60 * 24 * 2) });
+  const cL1 = carouselFor(pL1, tL1, "published", { created_at: ago(60 * 24 * 8), approved_at: ago(60 * 24 * 6), published_at: ago(60 * 24 * 4), published_url: "https://www.linkedin.com/feed/" }, CAROUSELS.rates);
+  const gL2 = graphicFor(pL2, tL2, "published", { kind: "tip", headline: "One reporting pack, sent the same day every month", body: "Clients trust numbers that arrive on time." }, { created_at: ago(60 * 24 * 6), approved_at: ago(60 * 24 * 4), published_at: ago(60 * 24 * 2) });
   graphicFor(pL1, tL1, "approved", { kind: "tip", headline: "Load corporate rates the day the contract lands", body: "Not the day before the first booking." }, { approved_at: ago(60 * 30) });
 
   // LinkedIn posts (social_posts rows, LINKEDIN.md 2.4), one per blog.
@@ -572,7 +572,7 @@ export function buildFixtures() {
     { id: id("lesson"), rule: "Use the same number in the graphic as in the blog, with the same unit.", evidence: "A graphic said 72h while the blog said 48 hours. You sent it back.", source_item_ids: [bB.id], confidence: 0.78, scope: "general", status: "active", created_at: ago(60 * 24 * 5), updated_at: ago(60 * 24 * 1), run_id: runW.id },
     { id: id("lesson"), rule: "Pick cover photos of real offices and people at work, not posed stock smiles.", evidence: "You swapped 2 posed covers for library photos of the team.", source_item_ids: [pL1.id], confidence: 0.64, scope: "stock", status: "active", created_at: ago(60 * 24 * 12), updated_at: ago(60 * 24 * 6), run_id: null },
     { id: id("lesson"), rule: "Keep reel scripts under 30 seconds when read at a normal pace.", evidence: "One voice recording ran to 52 seconds and the reel could not use it.", source_item_ids: [], confidence: 0.45, scope: "video", status: "candidate", created_at: ago(60 * 24 * 4), updated_at: ago(60 * 24 * 4), run_id: runW.id },
-    { id: id("lesson"), rule: "Put the main search phrase in the first 100 words.", evidence: "Seen in 1 blog. Not enough to be sure yet.", source_item_ids: [pL2.id], confidence: 0.38, scope: "seo", status: "candidate", created_at: ago(60 * 24 * 3), updated_at: ago(60 * 24 * 3), run_id: runW.id },
+    { id: id("lesson"), rule: "Put the main search phrase in the first 100 words.", evidence: "In one blog you moved the search phrase up into the first paragraph.", source_item_ids: [pL2.id], confidence: 0.38, scope: "seo", status: "candidate", created_at: ago(60 * 24 * 3), updated_at: ago(60 * 24 * 3), run_id: runW.id },
     { id: id("lesson"), rule: "Post LinkedIn carousels on Tuesday mornings.", evidence: "Based on one week only.", source_item_ids: [], confidence: 0.3, scope: "linkedin", status: "retired", created_at: ago(60 * 24 * 20), updated_at: ago(60 * 24 * 10), run_id: null },
   ];
   const proposals = [

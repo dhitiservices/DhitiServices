@@ -225,6 +225,24 @@ export function createSupabaseBackend() {
     async fetchAssets(itemId) {
       return must(await sb.from("assets").select("*").eq("content_item_id", itemId).order("position"));
     },
+    /**
+     * Measured size of an item's stored files: lists items/<id>/ in the marketing bucket (team read, RLS) and adds
+     * up each object's size. Returns {bytes, files}. Read only.
+     */
+    async itemBytes(itemId) {
+      let bytes = 0;
+      let files = 0;
+      const walk = async (prefix, depth) => {
+        const { data, error } = await sb.storage.from("marketing").list(prefix, { limit: 1000 });
+        if (error) throw error;
+        for (const o of data || []) {
+          if (!o.id || !o.metadata) { if (depth < 3) await walk(`${prefix}/${o.name}`, depth + 1); }
+          else { bytes += Number(o.metadata.size) || 0; files += 1; }
+        }
+      };
+      await walk(`items/${itemId}`, 0);
+      return { bytes, files };
+    },
     async fetchRunLog(id) {
       const row = must(await sb.from("runs").select("log").eq("id", id).maybeSingle());
       return row?.log ?? "";

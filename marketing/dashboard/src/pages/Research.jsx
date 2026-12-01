@@ -46,7 +46,7 @@ export default function Research({ id }) {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-8 lg:py-10">
+      <div className="page">
         <Skeleton className="h-4 w-28" /><Skeleton className="mt-3 h-10 w-80" /><Skeleton className="mt-8 h-40 rounded-2xl" />
         <div className="mt-8 grid gap-3 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>
       </div>
@@ -54,7 +54,7 @@ export default function Research({ id }) {
   }
   if (!brief) {
     return (
-      <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-8 lg:py-10">
+      <div className="page">
         <PageHeader title="Research" />
         <Card><EmptyState icon={Telescope} title="No research yet">Every Monday we read the news, forums and other companies, then write a short report here before planning the blogs.</EmptyState></Card>
       </div>
@@ -62,7 +62,7 @@ export default function Research({ id }) {
   }
 
   return (
-    <div className="mx-auto max-w-[1240px] px-4 py-6 sm:px-8 lg:py-10">
+    <div className="page">
       <PageHeader
         eyebrow={`Research · ${relative(brief.created_at)}`}
         title={`Week of ${formatDate(dateOnly(brief.week_start), { day: "numeric", month: "long" })}`}

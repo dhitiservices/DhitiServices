@@ -177,6 +177,13 @@ export function createDemoBackend() {
     },
     async fetchItem(id) { return clone(db.items.find((i) => i.id === id)); },
     async fetchAssets(itemId) { return clone(db.assets.filter((a) => a.content_item_id === itemId)); },
+    async itemBytes(itemId) {
+      await wait(200);
+      const it = db.items.find((x) => x.id === itemId);
+      if (!it || it.media_removed_at) return { bytes: 0, files: 0 };
+      const list = db.assets.filter((a) => a.content_item_id === itemId);
+      return { bytes: list.reduce((t, a) => t + demoBytes(a), 0), files: list.length };
+    },
     async fetchRunLog(id) { await wait(250); return db.logs[id] || "No log captured for this run."; },
 
     async updateItem(id, patch) {

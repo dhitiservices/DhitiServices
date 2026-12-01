@@ -309,12 +309,10 @@ export function BlogMeta({ item, topic }) {
         <div className="mt-3 rounded-xl bg-ink/[0.035] p-3">
           <div className="mb-1 flex items-center justify-between">
             <span className="text-caption font-semibold text-ink-mute">Google summary</span>
-            <Counter value={desc} max={160} />
+            {/* The letter count matters only while it can still be changed (no meter: critique 2 #17). */}
+            {reviewing(item) && <Counter value={desc} max={160} />}
           </div>
           <p className="text-footnote leading-[18px] text-ink-soft">{desc || "No summary yet"}</p>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink/[0.06]">
-            <motion.div className={cx("h-full rounded-full", desc.length > 160 ? "bg-danger" : desc.length > 144 ? "bg-warn" : "bg-ok")} initial={{ scaleX: 0 }} animate={{ scaleX: Math.min(1, desc.length / 160) }} style={{ transformOrigin: "left" }} transition={{ type: "spring", stiffness: 200, damping: 30 }} />
-          </div>
         </div>
       </MetaSection>
 
@@ -338,7 +336,7 @@ export function BlogMeta({ item, topic }) {
             {b.sources.map((s, i) => (
               <li key={i}>
                 <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-2 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-ink/[0.04]">
-                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.05] text-caption font-bold uppercase text-ink-mute">{hostOf(s.url).charAt(0) || "?"}</span>
+                  <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-ink-mute" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-footnote font-medium leading-[17px] text-ink-soft group-hover:text-ink">{s.title || s.url}</span>
                     <span className="text-caption text-ink-faint">{hostOf(s.url)}</span>

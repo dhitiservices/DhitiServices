@@ -61,10 +61,11 @@ export function storageState(u, live = false) {
 export const METRICS = [
   { key: "first_pass_approval_rate", label: "Approved the first time", better: "up", digits: 0 },
   { key: "revision_rounds_avg", label: "Changes asked per piece", better: "down", digits: 1, suffix: " on average" },
-  { key: "qa_failures", label: "Pieces that failed to make", better: "down", digits: 0 },
+  { key: "qa_failures", label: "Pieces Studio couldn't make", better: "down", digits: 0 },
   { key: "blogs_published", label: "Blogs that went live", better: "up", digits: 0 },
-  { key: "gsc_clicks_30d", label: "Google clicks, 30 days", better: "up", digits: 0 },
-  { key: "linkedin_engagement_30d", label: "LinkedIn reactions, 30 days", better: "up", digits: 0 },
+  // The 30-day numbers sit in their own row, "Last 30 days" (critique 2 #12).
+  { key: "gsc_clicks_30d", label: "Google clicks", better: "up", digits: 0, window: 30 },
+  { key: "linkedin_engagement_30d", label: "LinkedIn reactions", better: "up", digits: 0, window: 30 },
 ];
 /** Shown only when it was measured from the account balance (D9); never a list-price figure. */
 export const CREDITS_METRIC = { key: "magnific_credits_per_blog", label: "Stock credits used this week", better: "down", digits: 0, note: "Measured from the account balance before and after." };
@@ -151,8 +152,8 @@ export const fileLabel = (f) => FILE_LABEL[f] || FILE_LABEL[`playbook/${String(f
  */
 export function confidenceWords(c) {
   const v = num(c);
-  if (v === null) return { label: "Not sure yet" };
-  return { label: v >= 0.75 ? "High" : v >= 0.5 ? "Medium" : "Low" };
+  if (v === null || v < 0.5) return { label: "not sure yet" };
+  return { label: v >= 0.75 ? "sure" : "fairly sure" };
 }
 
 export const LESSON_STATUS = {

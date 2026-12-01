@@ -24,13 +24,14 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   const [value, setValue] = useState("");
   const [postLi, setPostLi] = useState(true);
   const [factsOk, setFactsOk] = useState(false);
+  const [showPages, setShowPages] = useState(false);
   // Reset only when the sheet opens or moves to another item. Polls, focus refetches and realtime events create a
   // new `item` object every few seconds; resetting on those would silently undo the time the owner picked.
   const latest = useRef({ item, topic });
   latest.current = { item, topic };
   useEffect(() => {
     if (open && latest.current.item) setValue(toISTInput(defaultSlot(latest.current.item, latest.current.topic)));
-    if (open) { setPostLi(true); setFactsOk(false); }
+    if (open) { setPostLi(true); setFactsOk(false); setShowPages(false); }
   }, [open, item?.id]);
   const { settings, socialByBlog, items, linkedin } = useData();
   const iso = fromISTInput(value);
@@ -43,10 +44,10 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   const opt = askLi ? formatOptions(item, items).find((o) => o.format === values.format) : null;
   const voice = askLi && needsVoice(post, opt);
   const liBlocked = askLi && (!opt?.ok || voice || blocking(captionChecks(values.caption)) || blocking(commentChecks(values.first_comment)));
-  // One model (critique 1 #5): the blog page says the post is approved together with the blog, so the switch is on
-  // by default and Approve approves both. A carousel approved with the post must have every page looked at first:
-  // while the switch is on and pages are unseen, Approve waits (the reason and the pages show once, right here).
-  // Turning the switch off approves only the blog; the post then waits on Today.
+  // One model (critique 1 #5): the switch is on by default and Approve approves the blog and its LinkedIn post. A
+  // carousel posted with it must have every page looked at first. Approve is never blocked by that (critique 2 #2):
+  // with pages unseen it approves the blog now and the post waits for the carousel, whose own Approve (next in the
+  // queue) approves the post with this exact text. Turning the switch off approves only the blog.
   const unseen = useUnseenPages(askLi && !liBlocked && opt?.item?.status === "pending_review" ? opt.item : null);
   const also = askLi && !liBlocked ? creativeLine(opt, unseen) : null;
   const liOn = askLi && postLi && !liBlocked;
@@ -54,12 +55,13 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   const facts = claimSummary(item?.body);
   // No fact list at all also needs the owner's own tick: nothing was checked for them.
   const factsBad = !facts || !facts.allChecked;
-  const canSubmit = !!iso && (!factsBad || factsOk) && !pagesLeft;
+  const canSubmit = !!iso && (!factsBad || factsOk);
   const instead = item?.status === "changes_requested";
 
   const submit = () => {
     if (!canSubmit) return;
-    onApprove(iso, liOn ? { post, ...values, creativeId: opt?.item?.id } : null);
+    const social = liOn ? { post, ...values, creativeId: opt?.item?.id } : null;
+    onApprove(iso, pagesLeft ? null : social, pagesLeft ? social : null);
     onClose();
   };
 
@@ -73,7 +75,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" icon={Check} onClick={submit} disabled={!canSubmit} title={pagesLeft ? "Swipe through every page first, or turn off LinkedIn" : undefined} kbd="↵">{instead ? "Approve this version" : factsBad ? "Approve anyway" : "Approve"}</Button>
+          <Button variant="primary" icon={Check} onClick={submit} disabled={!canSubmit} kbd="↵" data-testid="approve-sheet-submit">{instead ? "Approve this version" : factsBad ? "Approve anyway" : "Approve"}</Button>
         </>
       }
     >
@@ -108,12 +110,20 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
               </div>
               <Switch checked={liOn} onChange={(v) => !liBlocked && setPostLi(v)} label="Also post on LinkedIn after the blog is live" />
             </div>
-            {liOn && also && (
-              <div className={cx("mt-3 rounded-xl px-3 py-2 text-footnote", also.ok ? "bg-fill text-ink-soft" : "bg-warn-tint font-medium text-warn")} data-testid="approve-pages">
-                {also.text}{also.ok ? "" : " Or turn this off to approve only the blog."}
+            {/* One note in the same place whatever the switch says, so the sheet never jumps (critique 2 #2). */}
+            {!liBlocked && also && (
+              <div className="mt-3 min-h-[56px] rounded-xl bg-fill px-3 py-2 text-footnote text-ink-soft" data-testid="approve-pages">
+                {!liOn ? "Only the blog is approved. The LinkedIn post waits for you on Today."
+                  : also.ok ? also.text
+                    : `The post waits for the carousel: you've seen ${Math.max(0, (unseen.total || 0) - unseen.length)} of ${unseen.total} pages. Approving the carousel next approves the post too.`}
+                {liOn && pagesLeft && (
+                  <button type="button" onClick={() => setShowPages((v) => !v)} aria-expanded={showPages} className="hit ml-1 font-semibold text-ink underline underline-offset-2" data-testid="approve-show-pages">
+                    {showPages ? "Hide the pages" : "Show the pages"}
+                  </button>
+                )}
               </div>
             )}
-            {pagesLeft && (
+            {liOn && pagesLeft && showPages && (
               <div className="mx-auto mt-3 w-full max-w-[240px] overflow-hidden rounded-[10px] shadow-[0_0_0_1px_var(--hairline-strong)]">
                 <DocumentPages item={opt.item} title={item?.body?.frontmatter?.title || item?.title || ""} />
               </div>

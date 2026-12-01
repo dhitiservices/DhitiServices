@@ -229,7 +229,7 @@ export default function Settings() {
   };
 
   return (
-    <div className="mx-auto max-w-[1040px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
+    <div className="page">
       {pageId ? (
         <div className="mb-6">
           <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-headline font-medium text-ink active:bg-fill" data-testid="settings-back">
@@ -242,7 +242,7 @@ export default function Settings() {
       )}
 
       {loading ? (
-        <div className="max-w-[720px] space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>
+        <div className="page-read space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>
       ) : !desktop ? (
         pageId ? (
           <div className="settings-page" data-testid={`settings-page-${pageId}`}>{blocks[pageId]}</div>
@@ -265,7 +265,7 @@ export default function Settings() {
           </nav>
         )
       ) : (
-        <div className="lg:grid lg:grid-cols-[200px_minmax(0,720px)] lg:gap-10">
+        <div className="lg:grid lg:grid-cols-[200px_minmax(0,680px)] lg:gap-10">
           <nav className="sticky top-10 hidden self-start lg:block" aria-label="Settings sections">
             <ul className="space-y-0.5">
               {sections.map(([id, label]) => (

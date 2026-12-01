@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDownRight, ArrowUpRight, ArrowRight, Minus, HardDrive, BarChart3, ChevronDown, RotateCw } from "lucide-react";
+import { ArrowRight, HardDrive, BarChart3, ChevronDown, RotateCw } from "lucide-react";
 import { Link } from "../lib/router.jsx";
 import { Card, Skeleton, EmptyState, Button, cx } from "./ui.jsx";
 import { storageState, scorecardRows, mb, WARN_PCT, ALERT_PCT } from "../lib/learning.js";
@@ -93,43 +93,61 @@ export function StorageMeter({ loading, usage, failed, live, onRetry, compact })
   );
 }
 
+/** Last week in words and in the tone of the change: "Better than last week (0.9)" (critique 2 #12). */
 function Change({ r }) {
   const t = r.trend;
-  const Icon = !t ? null : t.dir === "up" ? ArrowUpRight : t.dir === "down" ? ArrowDownRight : Minus;
+  if (!t) return <span className="text-footnote text-ink-mute">{r.change}</span>;
+  const words = t.dir === "same" ? "Same as last week" : t.good ? "Better than last week" : "Worse than last week";
   return (
-    <span className={cx("inline-flex items-center gap-1 text-footnote", t?.good === true ? "text-ok" : t?.good === false ? "text-warn" : "text-ink-mute")}>
-      {Icon && <Icon className="h-3 w-3" strokeWidth={2.4} aria-hidden />}
-      <span className={t ? "text-ink-mute" : ""}>{r.change}</span>
+    <span className={cx("text-footnote", t.good === true ? "font-medium text-ok" : t.good === false ? "font-medium text-warn" : "text-ink-mute")} data-testid="score-change">
+      {words} <span className="tnum font-normal text-ink-mute">({t.prev})</span>
     </span>
   );
 }
 
-/** UI-SPEC E.2: six tiles (2 columns phone, 3 desktop), each with last week's number and its kind. Tap: the note. */
+function Tile({ r, open, onToggle }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="card flex min-h-[120px] flex-col items-start p-4 text-left transition-shadow hover:card-lift"
+      data-testid="score-tile"
+      data-kind={r.kind}
+    >
+      <span className="line-clamp-2 min-h-[36px] text-footnote font-semibold text-ink-mute">{r.label}</span>
+      <span className={cx("tnum mt-1.5", r.value !== null ? "text-title-1 font-bold text-ink lg:text-number-l" : "text-title-1 font-bold text-ink-mute")}>{r.value ?? "—"}{r.value !== null && r.suffix && <span className="text-footnote font-medium text-ink-mute">{r.suffix}</span>}</span>
+      <span className="mt-1"><Change r={r} /></span>
+      {/* Every number is measured unless it says otherwise: the label shows only for the exceptions. */}
+      {r.kind !== "Measured" && <span className="mt-auto pt-2"><KindLabel kind={r.kind} /></span>}
+      {open && r.note && <span className="mt-2 text-footnote text-ink-soft">{r.note}</span>}
+    </button>
+  );
+}
+
+/**
+ * UI-SPEC E.2: the week's tiles (2 columns phone, 3 desktop), then the 30-day numbers in their own row, "Last 30
+ * days". Tiles are measured unless a label says Estimate, Not connected or Not measured. Tap: the note.
+ */
 export function Scorecard({ loading, cards, failed }) {
   const [open, setOpen] = useState(null);
   if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers">Studio tries again in 30 seconds.</EmptyState></Card>;
-  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[132px] rounded-2xl" />)}</div>;
+  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[120px] rounded-2xl" />)}</div>;
   const rows = scorecardRows(cards);
   if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive every Monday, with the new blogs.</EmptyState></Card>;
+  const week = rows.filter((r) => !r.window);
+  const month = rows.filter((r) => r.window);
+  const tile = (r) => <Tile key={r.key} r={r} open={open === r.key} onToggle={() => setOpen(open === r.key ? null : r.key)} />;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3" data-testid="scorecard">
-      {rows.map((r) => (
-        <button
-          key={r.key}
-          type="button"
-          onClick={() => setOpen(open === r.key ? null : r.key)}
-          aria-expanded={open === r.key}
-          className="card flex min-h-[132px] flex-col items-start p-4 text-left transition-shadow hover:card-lift"
-          data-testid="score-tile"
-          data-kind={r.kind}
-        >
-          <span className="line-clamp-2 min-h-[36px] text-footnote font-semibold text-ink-mute">{r.label}</span>
-          <span className={cx("tnum mt-1.5", r.value !== null ? "text-title-1 font-bold text-ink lg:text-number-l" : "text-title-1 font-bold text-ink-mute")}>{r.value ?? "—"}{r.value !== null && r.suffix && <span className="text-footnote font-medium text-ink-mute">{r.suffix}</span>}</span>
-          <span className="mt-1"><Change r={r} /></span>
-          <span className="mt-auto pt-2"><KindLabel kind={r.kind} /></span>
-          {open === r.key && r.note && <span className="mt-2 text-footnote text-ink-soft">{r.note}</span>}
-        </button>
-      ))}
+    <div data-testid="scorecard">
+      <p className="mb-3 text-footnote text-ink-mute">Measured from Studio's own records, unless a number says otherwise.</p>
+      <div className="grid grid-cols-2 gap-3">{week.map(tile)}</div>
+      {month.length > 0 && (
+        <>
+          <h3 className="mb-3 mt-6 text-title-3 font-semibold text-ink">Last 30 days</h3>
+          <div className="grid grid-cols-2 gap-3">{month.map(tile)}</div>
+        </>
+      )}
     </div>
   );
 }

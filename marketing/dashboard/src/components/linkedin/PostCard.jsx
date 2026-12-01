@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Globe2, ThumbsUp, MessageCircle, Repeat2, Send, ChevronLeft, ChevronRight, Check, X, AlertTriangle, ExternalLink,
+  Globe2, ChevronLeft, ChevronRight, Check, X, AlertTriangle, ExternalLink,
   RotateCcw, Sparkles, Link2, Pause, Unplug, Rocket, Undo2, FileText, Mic,
 } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
@@ -120,7 +120,7 @@ export function DocumentPages({ item, title }) {
       <div className="flex items-center gap-2 bg-black/80 px-3 py-2 text-caption font-semibold text-white">
         <FileText className="h-3.5 w-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        <span className="tnum shrink-0 text-white/70">{slides.length} pages</span>
+        <span className="tnum shrink-0 text-white/70" aria-live="polite">Page {n + 1} of {slides.length}</span>
       </div>
       <div className="relative aspect-[4/5] w-full overflow-hidden">
         <AnimatePresence initial={false} mode="popLayout">
@@ -134,9 +134,6 @@ export function DocumentPages({ item, title }) {
         <button type="button" onClick={() => setI(Math.min(slides.length - 1, n + 1))} disabled={n >= slides.length - 1} aria-label="Next page" className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-opacity disabled:opacity-0">
           <ChevronRight className="h-5 w-5" />
         </button>
-      </div>
-      <div className="flex items-center justify-center gap-2 bg-black/80 py-1.5 text-caption font-semibold text-white/85">
-        <span className="tnum">{n + 1} / {slides.length}</span>
       </div>
     </div>
   );
@@ -184,15 +181,9 @@ export function LinkedInPreview({ caption, comment, link, format, item, title, o
         ) : <span className="text-ink-faint">No text yet</span>}
       </div>
       <PostMedia format={format} item={item} title={title} />
-      <div className="mx-4 flex items-center justify-between border-b border-[color:var(--hairline)] py-2 text-caption text-ink-mute" aria-hidden>
-        <span>Preview</span><span>1 comment</span>
-      </div>
-      <div className="flex px-2 py-1 text-footnote font-semibold text-ink-mute" aria-hidden>
-        {[[ThumbsUp, "Like"], [MessageCircle, "Comment"], [Repeat2, "Repost"], [Send, "Send"]].map(([I, l]) => (
-          <span key={l} className="flex flex-1 items-center justify-center gap-1.5 rounded-md py-2.5"><I className="h-[18px] w-[18px]" strokeWidth={1.9} /><span className="hidden xs:inline">{l}</span></span>
-        ))}
-      </div>
-      <div className="flex gap-2 px-4 pb-4 pt-1" data-testid="li-comment-preview">
+      {/* No Like / Comment / Repost / Send row: they would look like buttons and do nothing (critique 2 #17). */}
+      <div className="mx-4 border-b border-[color:var(--hairline)] py-2 text-caption text-ink-mute">First comment</div>
+      <div className="flex gap-2 px-4 pb-4 pt-3" data-testid="li-comment-preview">
         <PageLogo url={logoUrl} size={32} />
         <div className="min-w-0 flex-1 rounded-[10px] rounded-tl-none bg-ink/[0.045] px-3 py-2 dark:bg-white/[0.06]">
           <div className="flex items-center gap-1.5">
@@ -243,7 +234,11 @@ function Card({ post, blog }) {
   const bad = blocking(cap) || blocking(com) || !opt?.ok || (also && !also.ok) || voice;
   const reel = options.find((o) => o.format === "video")?.item || null;
   const carouselOk = options.find((o) => o.format === "carousel")?.ok;
-  const status = socialStatus(post, blog);
+  // The owner said yes when approving the blog; the post waits for the carousel's own Approve (critique 2 #2).
+  const waiting = post.status === "pending_review" && d.waitsForCreative?.(post);
+  const status = waiting
+    ? { label: "Waiting for the carousel", tone: "neutral", text: "You said yes when you approved the blog. When you approve the carousel, this post is approved too." }
+    : socialStatus(post, blog);
   const link = commentLink(blog);
   const orgName = conn?.org_name || "Dhiti Services";
   const blogApproved = ["approved", "published"].includes(blog.status);

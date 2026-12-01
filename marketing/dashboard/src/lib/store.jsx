@@ -45,8 +45,29 @@ function storeSaved(map) {
   try { sessionStorage.setItem(SAVED_KEY, JSON.stringify(Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { paths: [...v.paths], at: v.at }])))); } catch { /* private mode */ }
 }
 
+/* "Post on LinkedIn when I approve the carousel" (critique 2 #2). Approving a blog with the LinkedIn switch on while
+   some carousel pages are not seen yet approves the blog now; the post waits, and the carousel's own Approve then
+   approves the post with exactly the text the owner saw. Kept per post in this browser (localStorage). If it is lost,
+   the post simply waits on Today as "LinkedIn post to OK": nothing is ever approved without the owner's tap. */
+const INTENT_KEY = "dhiti.li.intent";
+function loadIntents() {
+  try { const v = JSON.parse(localStorage.getItem(INTENT_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+}
+function storeIntents(map) {
+  try { localStorage.setItem(INTENT_KEY, JSON.stringify(map)); } catch { /* private mode */ }
+}
+
 export function DataProvider({ backend, user, children }) {
   const [savedCopies, setSavedCopies] = useState(loadSaved);
+  const [liIntents, setLiIntents] = useState(loadIntents);
+  const intentsRef = useRef(liIntents);
+  intentsRef.current = liIntents;
+  const setIntent = useCallback((postId, value) => setLiIntents((m) => {
+    const next = { ...m };
+    if (value) next[postId] = value; else delete next[postId];
+    storeIntents(next);
+    return next;
+  }), []);
   // Owner decisions that wait for the Undo window before they are written (lessons, rejected guide changes).
   const deferred = useRef(new Map());
   const toast = useToast();
@@ -241,31 +262,45 @@ export function DataProvider({ backend, user, children }) {
      * also approve its LinkedIn post (a carousel or graphic it posts is approved too: the owner looked at every page of
      * it in the post preview). Undo puts back the blog, the LinkedIn post and that creative.
      */
-    approve(item, { scheduledFor, social } = {}) {
+    approve(item, { scheduledFor, social, socialLater } = {}) {
       const patch = { status: "approved", approved_at: new Date().toISOString(), approved_by: email };
       if (item.type === "blog" && scheduledFor !== undefined) patch.scheduled_for = scheduledFor;
       const when = item.type === "blog" ? (patch.scheduled_for ?? item.scheduled_for) : null;
       const label = TYPE_META[item.type]?.label || "It";
+      // A carousel the owner said yes to when approving its blog: its Approve also approves the LinkedIn post.
+      const intentEntry = item.type !== "blog" ? Object.entries(intentsRef.current).find(([, v]) => v?.creativeId === item.id) : null;
+      const intentPost = intentEntry ? socialRef.current.find((p) => p.id === intentEntry[0] && p.status === "pending_review") : null;
+      const postToApprove = social?.post ? { post: social.post, values: social } : intentPost ? { post: intentPost, values: intentEntry[1] } : null;
       let socialDone = null;
-      const after = social?.post ? async () => {
+      const after = async () => {
+        if (socialLater?.post) setIntent(socialLater.post.id, { format: socialLater.format, caption: socialLater.caption, first_comment: socialLater.first_comment, creativeId: socialLater.creativeId, blogId: item.id, at: new Date().toISOString() });
+        if (intentEntry) setIntent(intentEntry[0], null);
+        if (!postToApprove) return;
         try {
-          socialDone = await actions.approveSocial(social.post, social, { quiet: false });
+          socialDone = await actions.approveSocial(postToApprove.post, postToApprove.values, { quiet: false });
         } catch { /* toast shown */ }
-      } : undefined;
-      const onUndo = social?.post ? async () => {
+      };
+      const onUndo = async () => {
+        if (socialLater?.post) setIntent(socialLater.post.id, null);
+        if (intentEntry) setIntent(intentEntry[0], intentEntry[1]);
         if (!socialDone) return;
         await writeSocial(socialDone.row, { status: "pending_review" }, { quiet: true });
         if (socialDone.creative) await mutateItem(socialDone.creative, { status: "pending_review", approved_at: null, approved_by: null }, { errorTitle: "Couldn't undo" });
-      } : undefined;
+      };
       const plural = (TYPE_META[item.type]?.plural || "Pieces").toLowerCase();
+      // Where the piece goes next, in words that fit on one phone line (critique 2 #11). "To post" never breaks.
+      const posts = new Map();
+      for (const p of socialRef.current) if (p.status !== "cancelled" && !posts.has(p.blog_item_id)) posts.set(p.blog_item_id, p);
+      const auto = item.type !== "blog" && autoPostOf(item, posts, itemsRef.list || []);
+      const where = (n) => (intentPost ? "The LinkedIn post is approved too." : auto ? "LinkedIn posts it by itself." : `Find ${n === 1 ? "it" : "them"} in To\u00a0post.`);
       return undoable(item, patch, {
         tone: "ok",
         title: `${label} approved`,
         // Two approvals of the same kind in a row merge into one toast with one Undo (critique 1 #10).
-        ...(item.type !== "blog" ? { group: `approved-${item.type}`, groupTitle: (n) => `${n} ${plural} approved` } : {}),
+        ...(item.type !== "blog" ? { group: `approved-${item.type}`, groupTitle: (n) => `${n} ${plural} approved`, groupDescription: (n) => where(n) } : {}),
         description: item.type === "blog"
-          ? `${when ? `Goes live ${formatDateTime(when)}` : "Goes live at the next slot"}${social?.post ? ". Then it posts on LinkedIn." : "."}`
-          : "It's in To post.",
+          ? `${when ? `Goes live ${formatDateTime(when)}` : "Goes live at the next slot"}.${social?.post ? " Then it posts on LinkedIn." : socialLater?.post ? " The LinkedIn post waits until you approve the carousel." : ""}`
+          : where(1),
       }, { after, onUndo });
     },
 
@@ -288,6 +323,7 @@ export function DataProvider({ backend, user, children }) {
       const patch = { status: "approved", format: fmt, caption: caption ?? post.caption, first_comment: first_comment ?? post.first_comment };
       try {
         const row = await writeSocial(post, patch, { errorTitle: "Couldn't approve the LinkedIn post", ...opts });
+        if (intentsRef.current[post.id]) setIntent(post.id, null);
         return { row, creative };
       } catch (e) {
         if (creative) await mutateItem(creative, { status: "pending_review", approved_at: null, approved_by: null }).catch(() => {});
@@ -343,6 +379,7 @@ export function DataProvider({ backend, user, children }) {
     },
     async cancelSocial(post) {
       await writeSocial(post, { status: "cancelled" });
+      setIntent(post.id, null);
       toast({ tone: "neutral", title: "Won't post on LinkedIn", description: "The blog still goes live as planned.", duration: 2800 });
     },
     async retrySocial(post) {
@@ -594,13 +631,28 @@ export function DataProvider({ backend, user, children }) {
     /** Approve (after the confirm) or reject (no confirm, Undo for 6 s, written after that) a guide change. */
     async decideProposal(proposal, status) {
       const apply = (row) => setData((d) => ({ ...d, proposals: (d.proposals || []).map((p) => (p.id === proposal.id ? { ...p, ...row } : p)) }));
+      // The suggested lessons this change is based on were not asked separately (critique 2 #7): the owner's answer
+      // to the change is their answer to those lessons too (yes: follow it; no thanks: not used).
+      const linked = (data.lessons || []).filter((l) => l.status === "candidate" && (proposal.lesson_ids || []).includes(l.id));
+      const lessonStatus = status === "approved" ? "active" : "retired";
+      const applyLessons = (st) => linked.length && setData((d) => ({ ...d, lessons: (d.lessons || []).map((x) => (linked.some((l) => l.id === x.id) ? { ...x, status: st } : x)) }));
+      const writeLessons = async () => {
+        for (const l of linked) {
+          try {
+            const row = await backend.setLessonStatus(l.id, lessonStatus);
+            setData((d) => ({ ...d, lessons: (d.lessons || []).map((x) => (x.id === l.id ? { ...x, ...row } : x)) }));
+          } catch { /* the lesson stays suggested and shows up in the list on its own */ }
+        }
+      };
       const write = async () => {
         try {
           const row = await backend.decideProposal(proposal.id, status);
           apply(row);
+          await writeLessons();
           return row;
         } catch (e) {
           apply({ status: "pending", decided_at: null });
+          applyLessons("candidate");
           toast({ tone: "danger", title: status === "approved" ? "Couldn't approve" : "Couldn't reject", description: e.message });
           if (e?.code === "STALE") load({ silent: true });
           throw e;
@@ -609,14 +661,19 @@ export function DataProvider({ backend, user, children }) {
       if (status === "rejected") {
         const key = `proposal:${proposal.id}`;
         apply({ status: "rejected", decided_at: new Date().toISOString() });
+        applyLessons(lessonStatus);
         deferred.current.set(key, { t: setTimeout(() => { deferred.current.delete(key); write().catch(() => {}); }, UNDO_MS), run: () => write().catch(() => {}) });
-        toast({ tone: "neutral", title: "Change rejected.", description: "The guide stays as it is.", duration: UNDO_MS, action: { label: "Undo", onClick: () => { clearTimeout(deferred.current.get(key)?.t); deferred.current.delete(key); apply({ status: "pending", decided_at: null }); } } });
+        toast({ tone: "neutral", title: "Change rejected.", description: "The guide stays as it is.", duration: UNDO_MS, action: { label: "Undo", onClick: () => { clearTimeout(deferred.current.get(key)?.t); deferred.current.delete(key); apply({ status: "pending", decided_at: null }); applyLessons("candidate"); } } });
         return null;
       }
+      applyLessons(lessonStatus);
       const row = await write();
       toast({ tone: "ok", title: "Change approved", description: "Studio adds it to the guide on Monday, with the new blogs." });
       return row;
     },
+
+    /** Measured size of an item's stored files ({bytes, files}), for the Live list (critique 2 #9). */
+    itemBytes: (item) => (backend.itemBytes ? backend.itemBytes(item.id) : Promise.resolve(null)),
 
     /** The stored files of a posted item, each with a 10-minute download link: [{path, bytes, signed_download_url}]. */
     mediaList: (item) => backend.engine("owner_media_list", { content_item_id: item.id }),
@@ -640,7 +697,7 @@ export function DataProvider({ backend, user, children }) {
       toast({ tone: "ok", title: `Files deleted. ${mb(r?.bytes || 0)} freed.` });
       return r;
     },
-  }), [backend, data.settings, data.jobs, email, insertJob, load, mutateItem, setItemLocal, toast, undoable, writeSocial]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [backend, data.settings, data.jobs, data.lessons, email, insertJob, load, mutateItem, setIntent, setItemLocal, toast, undoable, writeSocial]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A decision still inside its Undo window is written before the page goes away.
   useEffect(() => {
@@ -669,16 +726,26 @@ export function DataProvider({ backend, user, children }) {
     // Files of an item whose media the owner removed are gone from storage: never try to show or download them.
     const removed = new Set(data.items.filter((i) => i.media_removed_at).map((i) => i.id));
     const assets = removed.size ? data.assets.filter((a) => !removed.has(a.content_item_id)) : data.assets;
-    const proposalCount = (data.proposals || []).filter((p) => p.status === "pending").length;
-    const candidateCount = (data.lessons || []).filter((l) => l.status === "candidate").length;
+    // Suggestions from your reviews (critique 2 #7): pending guide changes and suggested lessons in one list. A
+    // suggested lesson that a pending guide change is based on is not asked twice: the guide change carries it.
+    const pendingProposals = (data.proposals || []).filter((p) => p.status === "pending");
+    const carried = new Set(pendingProposals.flatMap((p) => p.lesson_ids || []));
+    const candidates = (data.lessons || []).filter((l) => l.status === "candidate" && !carried.has(l.id));
+    const proposalCount = pendingProposals.length;
+    const candidateCount = candidates.length;
+    // A LinkedIn post the owner already said yes to, waiting for its carousel's own Approve (liIntents).
+    const waitsForCreative = (p) => {
+      const intent = liIntents[p.id];
+      return !!intent && itemById.get(intent.creativeId)?.status === "pending_review";
+    };
     // LinkedIn posts that wait for the owner's OK: the blog is approved or live, and the post is not waiting for a voice.
-    const postsToOk = data.socialPosts.filter((p) => p.status === "pending_review" && !p.needs_voiceover
+    const postsToOk = data.socialPosts.filter((p) => p.status === "pending_review" && !p.needs_voiceover && !waitsForCreative(p)
       && ["approved", "published"].includes(itemById.get(p.blog_item_id)?.status));
     const guidesCount = proposalCount + candidateCount;
     // The one "needs you" number (UI-SPEC principle 2), shown on Today and in the window title.
     const needsYou = reviewCount + postsToOk.length + guidesCount;
-    return { topicById, itemById, reviewItems, reviewCount, readyCount, activeJobs, socialByBlog, assets, proposalCount, candidateCount, guidesCount, postsToOk, needsYou, jobLabel: (k) => JOB_KIND[k] || k };
-  }, [data]);
+    return { topicById, itemById, reviewItems, reviewCount, readyCount, activeJobs, socialByBlog, assets, proposalCount, candidateCount, guidesCount, postsToOk, needsYou, liIntents, waitsForCreative, jobLabel: (k) => JOB_KIND[k] || k };
+  }, [data, liIntents]);
 
   const value = useMemo(() => ({ ...data, ...derived, savedCopies, status, error, syncError, live, lastSync, actions, user, backend }),
     [data, derived, savedCopies, status, error, syncError, live, lastSync, actions, user, backend]);

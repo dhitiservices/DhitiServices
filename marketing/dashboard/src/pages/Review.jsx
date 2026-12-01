@@ -8,7 +8,8 @@ import {
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
 import { useHotkeys } from "../lib/hotkeys.js";
-import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, graphicKind } from "../lib/model.js";
+import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, pieceTitle } from "../lib/model.js";
+import { useNeeds } from "../lib/needs.js";
 import { formatDate, formatTime, dateOnly, fromISTInput, addDays, todayIST } from "../lib/format.js";
 import { softSpring } from "../lib/motion.js";
 import { Button, IconButton, Segmented, StatusChip, Skeleton, EmptyState, Kbd, Chip, cx } from "../components/ui.jsx";
@@ -17,7 +18,7 @@ import { Confirm } from "../components/Sheet.jsx";
 import { ItemThumb } from "../components/ItemBits.jsx";
 import { ApproveSheet, ChangesSheet, PostedSheet } from "../components/ReviewSheets.jsx";
 import { BlogArticle, BlogMeta, reviewing, blogVerdict } from "../components/viewers/BlogViewer.jsx";
-import { CarouselStage, CarouselMeta, slidesOf } from "../components/viewers/CarouselViewer.jsx";
+import { CarouselStage, CarouselMeta } from "../components/viewers/CarouselViewer.jsx";
 import { GraphicStage, GraphicMeta, useGraphicVariant } from "../components/viewers/GraphicViewer.jsx";
 import {
   VideoStage, VideoMeta, voiceoverState, voiceoverChip, requestVoiceoverUpload, requestVoiceoverSend, useVoiceStage, VO_SENT_EVENT, videoAssets,
@@ -31,12 +32,13 @@ import { canRemoveMedia } from "../lib/learning.js";
 import { downloadPath, downloadName, copyText } from "../lib/media.js";
 import { FreeSpaceCard, MediaRemovedStage, SaveDeleteSheet } from "../components/RemoveMedia.jsx";
 
-// For you holds what the owner can act on now: pieces to read and reels that need the voice (a reel whose voice is
-// being added waits under Sent back with the pieces being fixed). Done includes approved and live.
+// For you holds what the owner can act on now: pieces to read and reels that need the voice. In progress is what
+// Studio is working on: pieces sent back, pieces being made, a reel getting the owner's voice, and anything that went
+// wrong (each with its own chip, critique 2 #3). Done includes approved and live.
 const rendering = (i, jobs) => i.status === "awaiting_voiceover" && voiceoverState(i, jobs).state === "rendering";
 const FILTERS = {
   review: { label: "For you", test: (i, jobs) => i.status === "pending_review" || (i.status === "awaiting_voiceover" && !rendering(i, jobs)) },
-  changes: { label: "Sent back", test: (i, jobs) => i.status === "changes_requested" || i.status === "generating" || i.status === "failed" || rendering(i, jobs) },
+  changes: { label: "In progress", sub: "Studio is working on these.", test: (i, jobs) => i.status === "changes_requested" || i.status === "generating" || i.status === "failed" || rendering(i, jobs) },
   done: { label: "Done", test: (i) => i.status === "approved" || i.status === "published" },
   all: { label: "All", test: (i) => i.status !== "rejected" },
 };
@@ -70,7 +72,11 @@ function useSwipe(onStep) {
   };
 }
 
-export default function Review({ id }) {
+/**
+ * Review (the queue and the viewer). `live`: a Live item opened from the Live page, shown in a Live viewer (back to
+ * Live, no queue and no counter, Live stays selected; critique 2 #9).
+ */
+export default function Review({ id, live: liveMode = false }) {
   const d = useData();
   const { search } = useLocation();
   const desktop = useIsDesktop();
@@ -123,7 +129,7 @@ export default function Review({ id }) {
 
   const open = (item) => navigate(`/review/${item.id}${q(filter)}`);
   const step = (dir) => {
-    if (!flat.length) return;
+    if (liveMode || !flat.length) return;
     const i = flat.findIndex((x) => x.id === sel?.id);
     const next = flat[i === -1 ? 0 : Math.max(0, Math.min(flat.length - 1, i + dir))];
     if (next && next.id !== sel?.id) navigate(`/review/${next.id}${q(filter)}`, { replace: true });
@@ -142,14 +148,15 @@ export default function Review({ id }) {
   const [postedOpen, setPostedOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [insteadOpen, setInsteadOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false); // desktop below 1600 px: the Details panel slides in
   useEffect(() => setEditing(false), [id]);
-  const sheetsOpen = approveOpen || changesOpen || postedOpen || publishOpen || mediaOpen;
+  const sheetsOpen = approveOpen || changesOpen || postedOpen || publishOpen || mediaOpen || insteadOpen;
 
   /** After an action: the next item that needs the owner, or the done screen when that was the last one. */
   const advanceFrom = (item, nextStatus, skip = []) => {
-    if (FILTERS[filter].test({ ...item, status: nextStatus }, d.jobs)) return;
+    if (liveMode || FILTERS[filter].test({ ...item, status: nextStatus }, d.jobs)) return;
     const n = nextAfter(item, skip);
     if (n) navigate(`/review/${n.id}${q(filter)}`, { replace: true });
     else { setDone(filter === "review"); navigate(`/review${q(filter)}`, { replace: true }); }
@@ -170,10 +177,14 @@ export default function Review({ id }) {
       advanceFrom(item, "approved");
       d.actions.approve(item);
     },
-    /** A sent-back item: use this version after all (the fix job then leaves it alone: it is approved). */
+    /** A sent-back item: cancel the change request and use this version (the fix job then leaves it alone). */
     approveInstead: (item = sel) => {
       if (!item || item.status !== "changes_requested") return;
       if (item.type === "blog") return setApproveOpen(true);
+      setInsteadOpen(true);
+    },
+    approveInsteadNow: (item = sel) => {
+      if (!item || item.status !== "changes_requested") return;
       advanceFrom(item, "approved");
       d.actions.approve(item);
     },
@@ -186,7 +197,8 @@ export default function Review({ id }) {
       advanceFrom(item, "approved");
       d.actions.approve(item, { scheduledFor: slot });
     },
-    approveBlog: (iso, social) => { advanceFrom(sel, "approved", social?.creativeId ? [social.creativeId] : []); d.actions.approve(sel, { scheduledFor: iso, social }); },
+    // `socialLater`: the LinkedIn post waits for its carousel (pages not seen yet), so the carousel stays next.
+    approveBlog: (iso, social, socialLater) => { advanceFrom(sel, "approved", social?.creativeId ? [social.creativeId] : []); d.actions.approve(sel, { scheduledFor: iso, social, socialLater }); },
     reject: (item = sel) => { if (!item) return; advanceFrom(item, "rejected"); d.actions.reject(item); },
     changes: (text) => { if (!sel) return; if (!canChange(sel)) return why(sel, "send back"); setChangesText(typeof text === "string" ? text : ""); setChangesOpen(true); },
     // Close and move on at once; the write runs in the background (it toasts and reverts on failure).
@@ -212,7 +224,7 @@ export default function Review({ id }) {
         if (sel.type !== "blog" || !reviewing(sel)) return why(sel, "edit");
         setEditing(true);
       },
-      escape: () => { if (editing) return false; if (details) { setDetails(false); return; } if (!desktop && id) navigate(`/review${q(filter)}`); else return false; },
+      escape: () => { if (editing) return false; if (details) { setDetails(false); return; } if (liveMode) navigate("/published"); else if (!desktop && id) navigate(`/review${q(filter)}`); else return false; },
     },
     { enabled: !sheetsOpen && d.status === "ready" },
   );
@@ -220,7 +232,7 @@ export default function Review({ id }) {
   // E.4.4: once the recording is sent, the viewer moves to the next piece that needs the owner.
   const advanceRef = useRef(null);
   advanceRef.current = (id) => {
-    if (!sel || sel.id !== id) return;
+    if (liveMode || !sel || sel.id !== id) return;
     const n = nextAfter(sel);
     if (n) navigate(`/review/${n.id}${q(filter)}`, { replace: true });
     else { setDone(filter === "review"); navigate(`/review${q(filter)}`, { replace: true }); }
@@ -249,6 +261,7 @@ export default function Review({ id }) {
     .filter((i) => i.type === "blog" && i.status === "approved" && i.scheduled_for && new Date(i.scheduled_for) > new Date())
     .sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0] || null, [d.items]);
   const doneScreen = <DoneScreen nextLive={nextLive} onOther={() => { setDone(false); setFilter("all"); }} />;
+  const filterSub = FILTERS[filter].sub;
 
   const queue = (
     <div className="flex h-full flex-col">
@@ -265,12 +278,16 @@ export default function Review({ id }) {
           label="Show"
           options={Object.entries(FILTERS).map(([value, f]) => ({ value, label: f.label, count: value === "all" || value === "done" ? null : counts[value] }))}
         />
+        {filterSub && <p className="mt-2.5 text-footnote text-ink-mute" data-testid="filter-sub">{filterSub}</p>}
       </div>
       {/* Only the desktop column scrolls itself; on phones the window scrolls, so the group headers stick under the bar. */}
       <div className="min-h-0 flex-1 pb-28 lg:overflow-y-auto lg:pb-6" data-testid="review-queue">
         {loading ? (
           <div className="space-y-2 px-4 pt-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="flex gap-3 py-2"><Skeleton className="h-12 w-14 shrink-0" /><div className="flex-1 space-y-2 pt-1"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-3 w-1/3" /></div></div>)}</div>
-        ) : flat.length === 0 && desktop ? null : flat.length === 0 ? (
+        ) : flat.length === 0 && desktop ? (
+          // The queue column is never blank (critique 2 #15).
+          <p className="px-4 pt-3 text-callout text-ink-mute" data-testid="queue-empty">Nothing left in {FILTERS[filter].label}.</p>
+        ) : flat.length === 0 ? (
           filter === "review" ? doneScreen : <EmptyState icon={Inbox} title="Nothing here">Nothing to show here right now.</EmptyState>
         ) : (
           groups.map((g) => (
@@ -296,10 +313,11 @@ export default function Review({ id }) {
       item={sel}
       topic={d.topicById.get(sel.topic_id)}
       desktop={desktop}
-      index={index}
-      total={sessionTotal}
+      index={liveMode ? -1 : index}
+      total={liveMode ? 0 : sessionTotal}
       onStep={step}
-      onBack={() => navigate(`/review${q(filter)}`)}
+      live={liveMode}
+      onBack={() => navigate(liveMode ? "/published" : `/review${q(filter)}`)}
       editing={editing}
       setEditing={setEditing}
       details={details}
@@ -323,16 +341,25 @@ export default function Review({ id }) {
     </div>
   ) : desktop ? <ViewerSkeleton /> : null;
 
+  // Live viewer: no queue. A missing item says so and offers the way back.
+  const liveGone = liveMode && !sel && !loading ? (
+    <div className="flex h-full items-center justify-center px-6 py-16">
+      <EmptyState icon={Inbox} title="This is gone" action={<Button variant="secondary" onClick={() => navigate("/published")}>Back to Live</Button>}>It may have been removed.</EmptyState>
+    </div>
+  ) : null;
+
   return (
     <>
       {desktop ? (
-        <div className="flex h-dvh">
-          <div className="hairline-r w-[320px] shrink-0">{queue}</div>
-          <div className="relative min-w-0 flex-1">{viewer}</div>
+        // The page is exactly the window height minus the demo strip, so the document itself never scrolls and the
+        // viewer bar can't be pushed off the top (critique 2 #14).
+        <div className="flex h-[calc(100dvh-var(--strip-h,0px))]" data-testid="review-layout">
+          {!liveMode && <div className="hairline-r w-[320px] shrink-0">{queue}</div>}
+          <div className="relative min-w-0 flex-1">{liveMode && !sel ? liveGone : viewer}</div>
         </div>
       ) : (
         <>
-          {queue}
+          {liveMode ? liveGone : queue}
           <AnimatePresence>
             {sel && (
               <motion.div
@@ -357,6 +384,14 @@ export default function Review({ id }) {
           <SaveDeleteSheet open={mediaOpen && canRemoveMedia(sel, d.socialPosts)} onClose={() => setMediaOpen(false)} item={sel} />
           <PostedSheet open={postedOpen} onClose={() => setPostedOpen(false)} item={sel} onSubmit={(url) => d.actions.markPosted(sel, url)} />
           <Confirm
+            open={insteadOpen && sel.status === "changes_requested"}
+            onClose={() => setInsteadOpen(false)}
+            title="Cancel your change request?"
+            description={`Studio stops the fix and uses this ${TYPE_META[sel.type]?.label.toLowerCase() || "piece"} as it is. It is approved now.`}
+            confirmLabel="Use it as it is"
+            onConfirm={() => act.approveInsteadNow(sel)}
+          />
+          <Confirm
             open={publishOpen && canPublishNow(sel)}
             onClose={() => setPublishOpen(false)}
             title="Put this blog live now?"
@@ -372,21 +407,42 @@ export default function Review({ id }) {
   );
 }
 
-/** E.4.7: the queue emptied. No confetti. */
+/**
+ * E.4.7: the queue emptied. No confetti. "All done for today" only when nothing at all needs the owner (the same
+ * count as Today); otherwise it says how many things still wait and names the next one (critique 2 #1).
+ */
 function DoneScreen({ nextLive, onOther }) {
+  const d = useData();
+  const needs = useNeeds(d);
+  const counted = needs.rows.filter((r) => r.count);
+  const next = counted[0] || null;
+  const left = needs.total;
   return (
-    <div className="mx-auto flex max-w-[400px] flex-col items-center px-6 py-16 text-center" data-testid="done-screen">
+    <div className="mx-auto flex max-w-[400px] flex-col items-center px-6 py-16 text-center" data-testid="done-screen" data-left={left}>
       <motion.span initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ok-tint text-ok">
         <Check className="h-7 w-7" strokeWidth={2} />
       </motion.span>
-      <h2 className="mt-5 text-title-1 font-bold text-ink">All done for today</h2>
-      <p className="mt-2 text-callout text-ink-mute">
-        {nextLive ? `Next: ${formatDate(nextLive.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(nextLive.scheduled_for)}.` : "New blogs arrive on Monday morning."}
-      </p>
-      <div className="mt-6 flex w-full flex-col gap-2">
-        <Button variant="primary" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
-        <Button variant="plain" size="lg" onClick={onOther}>Review something else</Button>
-      </div>
+      {left > 0 && next ? (
+        <>
+          <h2 className="mt-5 text-title-1 font-bold text-ink">Pieces done</h2>
+          <p className="mt-2 text-callout text-ink-mute">{counted.length === 1 ? `${counted[0].label} still ${left === 1 ? "needs" : "need"} you.` : `${left} things still need you: ${counted.map((r) => r.label).join(", ")}.`}</p>
+          <div className="mt-6 flex w-full flex-col gap-2">
+            <Button variant="primary" size="lg" onClick={() => navigate(next.to)} data-testid="done-next">{next.cta}</Button>
+            <Button variant="plain" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h2 className="mt-5 text-title-1 font-bold text-ink">All done for today</h2>
+          <p className="mt-2 text-callout text-ink-mute">
+            {nextLive ? `Next: ${formatDate(nextLive.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(nextLive.scheduled_for)}.` : "New blogs arrive on Monday morning."}
+          </p>
+          <div className="mt-6 flex w-full flex-col gap-2">
+            <Button variant="primary" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
+            <Button variant="plain" size="lg" onClick={onOther}>Review something else</Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -431,17 +487,7 @@ function shortAgo(v) {
   return formatDate(v, { day: "numeric", month: "short" });
 }
 
-/** "Blog title", "Carousel · 6 pages", "Number graphic", "Reel · 28 s". */
-function rowTitle(item, topic, assets) {
-  if (item.type === "blog") return itemTitle(item, topic);
-  if (item.type === "carousel") { const n = slidesOf(assets, item).length; return n ? `Carousel · ${n} pages` : "Carousel"; }
-  if (item.type === "graphic") return item.body?.kind ? `${graphicKind(item.body.kind)} graphic` : "Graphic";
-  if (item.type === "video") {
-    const secs = Number(item.body?.voiceover?.duration) || (item.body?.scenes || []).reduce((a, x) => a + (Number(x.duration) || 0), 0);
-    return secs ? `Reel · ${Math.round(secs)} s` : "Reel";
-  }
-  return TYPE_META[item.type]?.label || "Piece";
-}
+const rowTitle = pieceTitle;
 
 /**
  * One row. `quiet` (For you): only exception chips ("Needs your voice"), no "Ready for you" on every row and no age
@@ -484,22 +530,34 @@ function ViewerSkeleton() {
   );
 }
 
+/**
+ * The item's story in date order (critique 2 #16). A system touch is not a change: "Fixed after your note" shows
+ * only when Studio made a new version after the owner sent it back.
+ */
 function History({ item }) {
   const day = (v) => formatDate(v, { day: "numeric", month: "short", year: "numeric" });
+  const events = [
+    item.created_at && { at: item.created_at, text: "Made" },
+    item.approved_at && { at: item.approved_at, text: "Approved" },
+    item.published_at && { at: item.published_at, text: item.type === "blog" ? "Went live" : "Posted" },
+    item.media_removed_at && { at: item.media_removed_at, text: "Files deleted" },
+  ].filter(Boolean);
+  // A new version after a change request: dated when the last change is the fix itself (before any approval).
+  if ((Number(item.version) || 1) > 1 && item.feedback) {
+    const fixAt = item.updated_at && (!item.approved_at || item.updated_at <= item.approved_at) ? item.updated_at : null;
+    events.push({ at: fixAt || item.approved_at || item.published_at || item.created_at, text: "Fixed after your note", undated: !fixAt });
+  }
+  events.sort((a, b) => String(a.at).localeCompare(String(b.at)));
   return (
     <MetaSection title="History">
-      <ul className="space-y-1.5 text-footnote text-ink-soft">
-        <li>Made {day(item.created_at)}</li>
-        {item.updated_at && item.updated_at !== item.created_at && <li>Changed {day(item.updated_at)}</li>}
-        {item.approved_at && <li>Approved {day(item.approved_at)}</li>}
-        {item.published_at && <li>Went live {day(item.published_at)}</li>}
-        {item.media_removed_at && <li>Files deleted {day(item.media_removed_at)}</li>}
+      <ul className="space-y-1.5 text-footnote text-ink-soft" data-testid="history">
+        {events.map((e, i) => <li key={i}>{e.text}{e.undated ? "" : ` ${day(e.at)}`}</li>)}
       </ul>
     </MetaSection>
   );
 }
 
-function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, setEditing, details, setDetails, act, onPublish, onPosted, onMedia }) {
+function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: liveView, editing, setEditing, details, setDetails, act, onPublish, onPosted, onMedia }) {
   const d = useData();
   const T = TYPE_META[item.type];
   const [variant, setVariant] = useGraphicVariant(item);
@@ -539,13 +597,14 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
   // Each new item opens at the top; a link with focus=problem (Today's "went wrong" notice) brings the problem into view.
   const scroller = useRef(null);
   const { search } = useLocation();
-  const focusProblem = search.get("focus") === "problem";
+  const focus = search.get("focus");
   useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [item.id]);
   useEffect(() => {
-    if (!focusProblem) return undefined;
-    const t = setTimeout(() => document.getElementById("problem")?.scrollIntoView({ block: "nearest" }), 120);
+    // focus=problem: Today's "went wrong" row; focus=linkedin: "LinkedIn post to OK" opens at the post.
+    if (focus !== "problem" && focus !== "linkedin") return undefined;
+    const t = setTimeout(() => (focus === "problem" ? document.getElementById("problem") : document.querySelector('[data-testid="li-card"]'))?.scrollIntoView({ block: focus === "problem" ? "nearest" : "start" }), 160);
     return () => clearTimeout(t);
-  }, [item.id, focusProblem]);
+  }, [item.id, focus]);
 
   // Phone: toasts float 12 px above the action bar, whatever its height (a state chip makes it taller).
   const barRef = useRef(null);
@@ -607,6 +666,11 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
       {/* top bar */}
       {desktop ? (
         <div className="hairline-b z-20 flex h-[60px] shrink-0 items-center gap-2 bg-canvas px-4 xl:px-6">
+          {liveView && (
+            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-xl pl-1 pr-3 text-callout font-semibold text-ink transition-colors hover:bg-fill" data-testid="back-to-live">
+              <ChevronLeft className="h-5 w-5" strokeWidth={2} /> Live
+            </button>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="truncate text-headline font-semibold" title={topic?.title || itemTitle(parentBlog) || undefined}>{rowTitle(item, topic, d.assets)}</span>
@@ -623,7 +687,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, editing, s
         </div>
       ) : (
         <div className="glass glass-strong hairline-b z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
-          <button onClick={onBack} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-fill"><ChevronLeft className="h-7 w-7" strokeWidth={1.75} /></button>
+          <button onClick={onBack} aria-label={liveView ? "Back to Live" : "Back"} className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-fill"><ChevronLeft className="h-7 w-7" strokeWidth={1.75} /></button>
           <div className="tnum min-w-0 flex-1 truncate text-center text-headline font-semibold" data-testid="viewer-title">{label}</div>
           <span className="w-11 shrink-0" aria-hidden />
         </div>
@@ -716,6 +780,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   const more = [
     item.type === "blog" && reviewing(item) && { label: "Edit text", icon: Pencil, onClick: () => setEditing(true), kbd: compact ? undefined : "E" },
     s === "changes_requested" && item.feedback && { label: "Show my note", icon: MessageSquareWarning, onClick: () => document.getElementById("my-note")?.scrollIntoView({ block: "start" }) },
+    // Sent back: Studio is fixing it, so the bar has no main button; using this version after all is in More.
+    s === "changes_requested" && { label: "Cancel my change request", icon: Undo2, onClick: () => act.approveInstead(item) },
     canPublishNow(item) && !checksBad && { label: "Put it live now", icon: Rocket, onClick: onPublish },
     item.type === "video" && video && !item.media_removed_at && { label: s === "awaiting_voiceover" ? "Download silent preview" : "Download", icon: Download, onClick: () => downloadPath(video.storage_path, downloadName(item.body?.slug || "reel", video, "reel")) },
     voBusy && { label: "Replace the recording", icon: Mic, onClick: () => requestVoiceoverUpload() },
@@ -747,7 +813,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
     );
     if (checksBad) state = <span id={`why-${item.id}`} className="text-footnote font-medium text-warn" data-testid="approve-why">Fix the {checks.messages.length === 1 ? "thing" : `${checks.messages.length} things`} at the top first</span>;
   } else if (s === "changes_requested") {
-    primary = <Button size={size} variant="primary" icon={Check} onClick={() => act.approveInstead(item)}>Use this version</Button>;
+    // The banner above already says "Sent back. Studio is fixing it."; the bar only says there is nothing to do.
+    state = <span className="text-footnote font-medium text-ink-mute" data-testid="sent-back-state">Nothing to do until the fix is back</span>;
   } else if (s === "awaiting_voiceover") {
     secondary = changes;
     // One primary: "Add voice" picks the file, then "Send voice" uploads it (critique 1 #1).
@@ -793,6 +860,15 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
     />
   );
 
+  if (compact && !secondary && !primary) {
+    // Nothing to do here (sent back, posts by itself): the state on the left, More on the right.
+    return (
+      <div className="flex min-h-[50px] items-center justify-between gap-3">
+        <div className="min-w-0" data-testid="bar-state">{state}</div>
+        {menu}
+      </div>
+    );
+  }
   if (compact) {
     const cols = [secondary && "minmax(0,1fr)", primary && "minmax(0,1.4fr)", menu && "50px"].filter(Boolean).join(" ");
     return (

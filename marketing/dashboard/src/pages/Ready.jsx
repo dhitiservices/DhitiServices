@@ -43,6 +43,8 @@ export default function Ready() {
     }
     return rows;
   }, [auto, d.socialPosts, d.socialByBlog, d.items]);
+  const voiceRows = autoRows.filter((r) => r.post.needs_voiceover);
+  const autoOnly = autoRows.filter((r) => !r.post.needs_voiceover);
   const groups = useMemo(() => {
     const m = new Map();
     for (const i of items) { if (!m.has(i.topic_id)) m.set(i.topic_id, []); m.get(i.topic_id).push(i); }
@@ -50,7 +52,7 @@ export default function Ready() {
   }, [items, d.topicById]);
 
   return (
-    <div className="mx-auto max-w-[1040px] px-4 pb-8 pt-2 md:px-6 md:pt-4 lg:px-10 lg:pt-10">
+    <div className="page">
       <PageHeader title="To post" subtitle="What you post by hand, and what posts by itself." />
       {!loading && (byHand.length > 0 || autoRows.length > 0) && (
         <p className="-mt-4 mb-6 flex items-start gap-2 text-callout text-ink-mute lg:-mt-6"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Approved LinkedIn posts go out by themselves after the blog is live.</p>
@@ -63,40 +65,48 @@ export default function Ready() {
         <>
           {items.length > 0 && <HandSection title="Post these yourself" list={items} onPosted={setPosting} />}
           {optional.length > 0 && (
-            <HandSection title="Optional: post by hand" note="Their blogs already post on LinkedIn by themselves. Post these only if you want a second post." list={optional} onPosted={setPosting} testid="ready-optional" />
+            <HandSection title="Optional: post by hand" note="Their blogs already post on LinkedIn by themselves. Post these only if you want a second post." list={optional} onPosted={setPosting} testid="ready-optional" optional />
           )}
         </>
       )}
-      {!loading && autoRows.length > 0 && (
-        <section className="mb-10" data-testid="ready-auto">
-          <h2 className="text-title-2 font-bold">Posts by itself on LinkedIn</h2>
-          <p className="mt-1 text-callout text-ink-mute">You don't need to do anything here.</p>
-          <Card className="mt-3 overflow-hidden">
-            {autoRows.map(({ item, post }, k) => {
-              const T = TYPE_META[item.type];
-              return (
-                <button key={item.id} type="button" onClick={() => navigate(`/review/${item.id}?filter=all`)} className={cx("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-fill", k > 0 && "hairline-t")}>
-                  <ItemThumb item={item} className={item.type === "graphic" ? "h-11 w-11" : "h-[50px] w-10"} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-headline font-medium text-ink"><Linkedin className="h-4 w-4 text-info" />{T.label}{item.type === "graphic" && item.body?.kind ? ` · ${graphicKind(item.body.kind)}` : ""}</span>
-                    <span className="block truncate text-footnote text-ink-mute">{d.topicById.get(item.topic_id)?.title || ""}</span>
-                  </span>
-                  {post.needs_voiceover ? <Chip tone="warn" size="sm">Record your voice first</Chip>
-                    : post.status === "pending_review" ? <Chip tone="brand" size="sm">Needs your OK</Chip>
-                      : post.status === "published" ? <Chip tone="info" size="sm">Posted</Chip>
-                        : <Chip tone="ok" size="sm">After the blog is live</Chip>}
-                </button>
-              );
-            })}
-          </Card>
-        </section>
-      )}
+      {/* D7: a LinkedIn video post that needs the owner's voice first is the one thing here that needs the owner, so
+          it gets its own heading first (critique 2 #4). */}
+      {!loading && voiceRows.length > 0 && <AutoSection title="Waiting for your voice" note="Record your voice on the reel. Then approve its LinkedIn post." rows={voiceRows} testid="ready-voice" />}
+      {!loading && autoOnly.length > 0 && <AutoSection title="Posts by itself on LinkedIn" note="You don't need to do anything here." rows={autoOnly} testid="ready-auto" />}
       <PostedSheet open={!!posting} onClose={() => setPosting(null)} item={posting} onSubmit={(url) => d.actions.markPosted(posting, url)} />
     </div>
   );
 }
 
-function HandSection({ title, note, list, onPosted, testid }) {
+function AutoSection({ title, note, rows, testid }) {
+  const d = useData();
+  return (
+    <section className="mb-10" data-testid={testid}>
+      <h2 className="text-title-2 font-bold">{title}</h2>
+      <p className="mt-1 text-callout text-ink-mute">{note}</p>
+      <Card className="mt-3 overflow-hidden">
+        {rows.map(({ item, post }, k) => {
+          const T = TYPE_META[item.type];
+          return (
+            <button key={item.id} type="button" onClick={() => navigate(post.needs_voiceover ? `/review/${item.id}` : `/review/${item.id}?filter=all`)} className={cx("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-fill", k > 0 && "hairline-t")}>
+              <ItemThumb item={item} className={item.type === "graphic" ? "h-11 w-11" : "h-[50px] w-10"} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-headline font-medium text-ink"><Linkedin className="h-4 w-4 text-info" />{T.label}{item.type === "graphic" && item.body?.kind ? ` · ${graphicKind(item.body.kind)}` : ""}</span>
+                <span className="block truncate text-footnote text-ink-mute">{d.topicById.get(item.topic_id)?.title || ""}</span>
+              </span>
+              {post.needs_voiceover ? <Chip tone="warn" size="sm">Record your voice</Chip>
+                : post.status === "pending_review" ? <Chip tone="brand" size="sm">Needs your OK</Chip>
+                  : post.status === "published" ? <Chip tone="info" size="sm">Posted</Chip>
+                    : <Chip tone="ok" size="sm">After the blog is live</Chip>}
+            </button>
+          );
+        })}
+      </Card>
+    </section>
+  );
+}
+
+function HandSection({ title, note, list, onPosted, testid, optional }) {
   const d = useData();
   return (
     <section className="mb-10" data-testid={testid}>
@@ -122,7 +132,8 @@ function HandSection({ title, note, list, onPosted, testid }) {
                     <Button icon={Download} onClick={() => downloadMany(files)} disabled={!files.length} className="max-lg:h-[50px]">Save</Button>
                     <CopyButton text={captionOf(item)} label="Copy text" size="md" className="max-lg:h-[50px]" />
                   </div>
-                  <Button variant="primary" icon={Send} className="mt-2 w-full max-lg:h-[50px]" onClick={() => onPosted(item)}>I posted it</Button>
+                  {/* Optional posts get a quiet button: nothing here is required (critique 2 #4). */}
+                  <Button variant={optional ? "secondary" : "primary"} icon={Send} className="mt-2 w-full max-lg:h-[50px]" onClick={() => onPosted(item)}>I posted it</Button>
                 </div>
               </motion.div>
             );

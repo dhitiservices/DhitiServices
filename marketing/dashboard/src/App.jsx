@@ -6,7 +6,7 @@ import { Sidebar, TabBar, MobileHeader, OfflineBanner, NAV, isActive } from "./c
 import { CommandPalette } from "./components/CommandPalette.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { CloudOff, RotateCw, LogOut } from "lucide-react";
-import { AppMark, Button } from "./components/ui.jsx";
+import { AppMark, Button, cx } from "./components/ui.jsx";
 import { DataProvider, useData } from "./lib/store.jsx";
 import { createSupabaseBackend } from "./lib/backend.js";
 import { setMediaBackend } from "./lib/media.js";
@@ -188,6 +188,7 @@ const ROUTES = [
   { path: "/research/:id", el: (p) => <Research id={p.id} /> },
   { path: "/ready", el: () => <Ready /> },
   { path: "/published", el: () => <Published /> },
+  { path: "/published/:id", el: (p) => <Review id={p.id} live /> },
   { path: "/library", el: () => <Library /> },
   { path: "/lessons", el: () => <Lessons /> },
   { path: "/settings", el: () => <Settings /> },
@@ -195,7 +196,7 @@ const ROUTES = [
 
 function PageFallback() {
   return (
-    <div className="mx-auto max-w-[1040px] px-4 py-8 md:px-6 lg:px-10 lg:py-10">
+    <div className="page">
       <div className="skeleton mb-3 h-4 w-24" />
       <div className="skeleton mb-8 h-9 w-64" />
       <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-40 rounded-2xl" />)}</div>
@@ -237,6 +238,11 @@ function LoadError({ error, onRetry, onSignOut }) {
 
 /** UI-SPEC E.17: demo builds only, a quiet strip at the very top. */
 function DemoStrip() {
+  // Full-height screens (the desktop Review) subtract the strip, so the document never scrolls under it.
+  useEffect(() => {
+    document.documentElement.style.setProperty("--strip-h", "28px");
+    return () => document.documentElement.style.removeProperty("--strip-h");
+  }, []);
   return (
     // 28 px on every screen (UI-SPEC E.17), so Today's main button stays on the first phone screen; the link keeps a
     // 44 px hit area.
@@ -275,6 +281,8 @@ function Shell({ onSignOut, demo }) {
   useEffect(() => { if (!window.location.hash) window.scrollTo({ top: 0 }); }, [section]);
 
   const title = NAV.find((n) => isActive(n.to, pathname))?.label || "Studio";
+  // Desktop Review and the Live viewer fill the window exactly (no page padding below them).
+  const fullHeight = section === "/review" || /^\/published\/[^/]+/.test(pathname);
   // The one needs-you number (UI-SPEC principle 2) in the window title.
   const needs = data.status === "ready" ? data.needsYou : 0;
   useEffect(() => {
@@ -288,7 +296,7 @@ function Shell({ onSignOut, demo }) {
         {demo && <DemoStrip />}
         <MobileHeader title={title} onSearch={() => setPalette(true)} />
         <OfflineBanner />
-        <main className="pb-[calc(84px+var(--safe-bottom))] lg:pb-12">
+        <main className={cx("pb-[calc(84px+var(--safe-bottom))]", fullHeight ? "lg:pb-0" : "lg:pb-12")}>
           {/* Enter-only page transition: a keyed remount fades/slides the new page in. No exit wait, so a
               slow or interrupted exit can never leave the screen blank. */}
           <motion.div key={section} variants={page} initial="initial" animate="animate">

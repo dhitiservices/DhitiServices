@@ -67,10 +67,8 @@ export function CarouselStage({ item }) {
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
-      <div className="mt-3 flex items-center gap-3" aria-hidden>
-        <span className="flex gap-1.5">{slides.map((s, i) => <span key={s.id} className={cx("h-2 w-2 rounded-full", i === index ? "bg-ink" : "bg-ink-icon/50")} />)}</span>
-      </div>
-      <div className="tnum mt-1.5 text-footnote text-ink-mute" aria-live="polite" data-testid="page-count">Page {index + 1} of {slides.length}</div>
+      {/* One page counter (no dots as well: critique 2 #17). */}
+      <div className="tnum mt-3 text-footnote text-ink-mute" aria-live="polite" data-testid="page-count">Page {index + 1} of {slides.length}</div>
       <div className="no-scrollbar mt-4 hidden max-w-full gap-2 overflow-x-auto px-1 py-1 lg:flex">
         {slides.map((s, i) => (
           <button key={s.id} onClick={() => setIndex([i, i > index ? 1 : -1])} className="relative shrink-0" aria-label={`Slide ${i + 1}`}>

@@ -36,15 +36,10 @@ export function CaptionBox({ text, className }) {
   );
 }
 
+/** Hashtags as plain text (not blue chips: they are not links or buttons, critique 2 #17). */
 export function Hashtags({ tags = [] }) {
   if (!tags.length) return null;
-  return (
-    <div className="mt-2 flex flex-wrap gap-1">
-      {tags.map((t) => (
-        <span key={t} className="rounded-md bg-info-tint px-1.5 py-0.5 text-caption font-medium text-info">#{t.replace(/^#/, "")}</span>
-      ))}
-    </div>
-  );
+  return <p className="mt-2 break-words text-footnote text-ink-soft" data-testid="hashtags">{tags.map((t) => `#${t.replace(/^#/, "")}`).join(" ")}</p>;
 }
 
 /** The blog's LinkedIn post when it posts this creative by itself (see lib/linkedin.js autoPostOf), else null. */
