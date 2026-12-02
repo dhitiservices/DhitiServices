@@ -60,7 +60,7 @@ Cross-training helps as well. If two people can handle refunds and two can handl
 
 As an illustration, a travel company that usually handles three hundred amendments a week might see that number triple during the holidays. If one trained person clears around sixty amendments a day, the extra volume needs roughly three additional people for those weeks. Knowing that number in September, rather than discovering it in December, changes everything about how the peak feels.
 
-The same thinking applies to hotels. Group arrivals, rooming lists, guest queries and night audit volumes all rise together, and a bench that already knows your property systems can absorb the extra load without slowing the front desk down.
+The same thinking applies to hotels. Group arrivals, rooming lists, guest queries and [night audit](../hotel-night-audit-checklist/) volumes all rise together, and a bench that already knows your property systems can absorb the extra load without slowing the front desk down.
 
 ## Protect quality when speed matters most
 
