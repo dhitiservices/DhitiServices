@@ -56,6 +56,10 @@ export const config = Object.freeze({
   gitAuthorEmail: 'marketing-bot@dhitiservices.com',
   chromiumPath: str('CHROMIUM_PATH') || undefined,
 
+  // Reel style by planned publish month (YYYY-MM). The owner approves each month's style (playbook/video.md);
+  // a month without an entry uses the default reel style ('classic'). Styles live in src/render/reel-styles.js.
+  reelStyleByMonth: Object.freeze({ '2026-12': 'film' }),
+
   siteUrl: 'https://www.dhitiservices.com',
   timezone: 'Asia/Kolkata',
   /** Blogs go live at 10:00 IST (04:30 UTC) on their planned publish date. */

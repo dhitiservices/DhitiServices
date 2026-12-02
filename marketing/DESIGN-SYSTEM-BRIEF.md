@@ -108,3 +108,24 @@ Every blog gets one hero reel (always), plus cut-downs from the same render. Vid
   block, no decorative inset border.
 - **End card**: CTA 66 px (never under 52 px), the article URL (from the caption's blog link) at 38 px in the red
   pill, never the blog index.
+
+## Monthly reel styles; December 2026 = film (owner, 2026-12-02)
+The reel style changes every month: the engine picks it from the planned publish month (`reelStyleByMonth` in
+`engine/src/config.js`, style library `engine/src/render/reel-styles.js`); a month without an entry uses the default
+(`classic`). Each month's style is proposed to the owner before the 1st and added only once approved
+(`playbook/video.md` section 8).
+
+### Film style (owner reference film): the December 2026 style
+The owner's own launch film set this look: calm, premium, Apple x Stripe. Built once in the engine
+(`src/render/film*.js`, `templates/film/`), spec fields in `playbook/video.md` section 9.
+- Type: SF Pro Display only (Regular/Medium/Bold), headlines 92-104 px Medium with -0.028em tracking, word-by-word rise
+  with de-blur (about 0.1 s per word), one red key word per scene; text leaves with a quick zoom-up blur.
+- World: cream to peach to coral gradient with slow-drifting soft light and fine grain; white product cards (radius 44,
+  soft red-tinted shadow) with numbered section titles; frosted-glass cards over short footage moments.
+- Motion: expo-out entrances (0.5-0.65 s), cards swipe left with blur and a slight 3D turn, glass card grows into a
+  white sheet that becomes the gradient, footage revealed through a growing rounded window, cards fly into a stack and
+  collapse into the red dot that becomes the logo's leaf, digit roll with heavy motion blur, ticks drawn on pills,
+  dark end card rising from the bottom with a red glow. Something changes every 1-2 s.
+- Thumbnail: the hook's fully built frame for 0-0.30 s, then a blur dissolve and the live build.
+- Sound: original music composed in code per film (no samples, no generation) plus procedural UI SFX, mastered to
+  about -16 LUFS; the owner's voice on top with the music ducked.

@@ -174,3 +174,53 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js make-video --paren
 
 Confirm from the JSON output that the item exists and its status is `awaiting_voiceover` (or `pending_review` if
 the engine has no voiceover support yet; note which in the run log).
+
+## 8. The reel style changes every month
+
+- **The reel style changes monthly.** The engine picks it from the reel's planned publish month
+  (`reelStyleByMonth` in `engine/src/config.js`; the styles live in `engine/src/render/reel-styles.js`). A month
+  with no entry uses the default style (`classic`, sections 2 to 7). **December 2026 = `film`** (below).
+- **Before the 1st of each month, propose the next month's style to the owner** (a short description and a few
+  sample frames). Add it to the map only after the owner approves; without approval the default style applies.
+- Write the spec in the shape of the month's style. A saved reel keeps its style (`body.style`), so a December reel
+  re-rendered with the owner's voice in January still renders as `film`.
+
+## 9. Film style (December 2026): the launch-film look
+
+The owner's reference film (2026-12-02) set this look: kinetic type and clean product-UI cards on the warm Dhiti
+gradient, glass cards over one to three short footage moments, cards flying into a stack, a logo reveal, a digit roll,
+ticking service pills and a dark end card. Same command, same checks, same save path as above. For a reel planned in
+a `film` month, give `scenes` these types (`"style": "film"` in the spec is optional then; it is recorded on save).
+Every visible string is still checked against the blog's claims; keep numbers inside strings, never as JSON
+numbers, so the check sees them:
+
+| type | fields | what it does |
+|---|---|---|
+| `glass` | `clip`, `clip_start`, `focus`, `zoom`, `subject`, `stock`, `headline`, `card` | footage moment (max 4 s) with a frosted card and a white headline; the first one is the hook and its fully built state is the 0-0.30 s thumbnail |
+| `kinetic` | `eyebrow`, `text`, `sub` (document chip), `card` (optional one-row card) | big word-by-word type on the gradient; an eyebrow containing "trap" also darkens the music for that scene |
+| `cards` | `cards: [{heading, card}]` | numbered product cards that swipe left with blur, about 1.45 s each |
+| `card` | `headline`, `card` | one headline and one card |
+| `stack` | `text` | the earlier cards fly together, then collapse into the red dot (speed lines on the red word) |
+| `brand` | `intro`, `stat` ("200+ trained specialists"), `pills` (max 4), `payoff` | dot becomes the logo's leaf, digit roll (the "+" is on screen throughout), pills tick, payoff word |
+
+Card kinds: `chat` {title, label, messages: [{from: traveller/agent/agent2, text}]}, `rows` {caption, rows:
+[{label, value, status: ok/warn/grey/dark}], foot}, `stat` {stat: "14 working days", caption} (shown final, never
+counted), `toggle` {switch, result}, `checklist` {title, label, rows}, `timeline` {title, label, steps: [{label,
+status}]}. Put `"label": "Example"` on any card with made-up values. `**word**` makes the scene's one red key word;
+`\n` breaks a line. The end card (logo, `outro_text`, the article address from the caption) is added automatically.
+
+- Story: hook (glass) -> what changed -> the facts as cards -> the trap -> the fix (glass or card) -> stack ->
+  brand -> end card. About 30 s; `duration` per scene is optional (defaults by type).
+- Footage: 1 to 3 `glass` moments, each 4 s at most; reuse the blog's clips already on disk before buying any.
+- Sound: the engine composes an original music bed for the film's own timeline (pad, mallet arpeggio, soft pulse,
+  riser into the logo, a hit on the payoff word) and UI SFX in code, and masters the mix to about -16 LUFS. With the
+  owner's voice the voice is normalised and the music ducked under it. `"music": {"bpm": 104, "key": "D"}` (keys C,
+  Db, D, Eb, E, F) or `"music": false`; `"sfx": false` mutes the SFX.
+- Voiceover: as for every reel, `make-video --item <id> --voiceover <file> --voiceover-asset <id>` re-times each
+  scene to the recording by its `vo_line` words (the choreography inside a scene stretches with it).
+- Font: SF Pro Display, licensed and never committed. The engine reads it from `FILM_FONT_DIR`,
+  `marketing/engine/templates/fonts/private/` or `marketing/dashboard/public/fonts/` (both gitignored); without it the
+  film falls back to Inter and the render log says so.
+- Review: `node src/cli.js preview video --spec video.json --out <dir> --at 0.1,3.2,9,24` renders just those
+  moments as PNGs in seconds; then run the full preview, read 0.5 s frame sheets (and 10 fps sheets around
+  transitions) and fix before saving.
