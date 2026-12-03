@@ -6,14 +6,15 @@ import { cx } from "./ui.jsx";
 import { shortDay } from "../lib/site.js";
 
 const W = 320;
-const H = 112;
 const PAD = { t: 8, b: 8 };
 
 /**
- * points: [{day:'YYYY-MM-DD', value:number|null}] oldest first. fmt(value) -> text. min/max fix the y range (scores
- * 0..100); otherwise it runs from 0 to a rounded maximum.
+ * points: [{day:'YYYY-MM-DD', value:number|null}] oldest first. fmt(value) -> text. Counts run from 0 to a rounded
+ * maximum. With `max` (scores out of 100) and no `min`, the bottom is the lowest value rounded down to 10, so a small
+ * change still shows; both ends are labelled. compact: a shorter plot for a row of three.
  */
-export function TrendChart({ title, points, fmt = (v) => String(v), min, max, empty, testid, footnote }) {
+export function TrendChart({ title, points, fmt = (v) => String(v), min, max, empty, testid, footnote, compact }) {
+  const H = compact ? 64 : 112;
   const id = useId();
   const box = useRef(null);
   const [hover, setHover] = useState(null);
@@ -21,7 +22,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
   const has = values.length > 0;
 
   const scale = useMemo(() => {
-    const lo = min ?? 0;
+    const lo = min ?? (max != null && values.length ? Math.max(0, Math.floor((Math.min(...values) - 5) / 10) * 10) : 0);
     let hi = max ?? Math.max(1, ...values);
     if (max == null) {
       const step = 10 ** Math.floor(Math.log10(hi));
@@ -43,7 +44,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
       pen = true;
     });
     return s;
-  }, [points, scale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [points, scale, H]); // eslint-disable-line react-hooks/exhaustive-deps
   // A single day between gaps has no line: give it a dot so it is not lost.
   const lone = points.map((p, i) => ({ p, i })).filter(({ p, i }) => p.value != null && points[i - 1]?.value == null && points[i + 1]?.value == null);
   const last = [...points].reverse().find((p) => p.value != null);
@@ -71,7 +72,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
         {has && last && <span className="tnum shrink-0 text-footnote text-ink-mute">Latest {fmt(last.value)}</span>}
       </figcaption>
       {!has ? (
-        <p className="mt-3 flex min-h-[112px] items-center justify-center rounded-xl bg-fill px-4 text-center text-footnote text-ink-mute">{empty || "No data yet."}</p>
+        <p className={cx("mt-3 flex items-center justify-center rounded-xl bg-fill px-4 text-center text-footnote text-ink-mute", compact ? "min-h-[64px]" : "min-h-[112px]")}>{empty || "No data yet."}</p>
       ) : (
         <>
           <div
@@ -82,7 +83,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
             onPointerLeave={() => setHover(null)}
             aria-hidden
           >
-            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[112px] w-full overflow-visible">
+            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full overflow-visible" style={{ height: H }}>
               {[0, 0.5, 1].map((f) => (
                 <line key={f} x1="0" x2={W} y1={PAD.t + f * (H - PAD.t - PAD.b)} y2={PAD.t + f * (H - PAD.t - PAD.b)} stroke="var(--hairline)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               ))}
@@ -95,16 +96,17 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
               <>
                 <span className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-info ring-2 ring-[rgb(var(--surface))]" style={{ left: `${(x(hover) / W) * 100}%`, top: y(hp.value) }} />
                 <span
-                  className="tnum pointer-events-none absolute -top-1 z-10 -translate-y-full whitespace-nowrap rounded-lg bg-surface-3 px-2 py-1 text-footnote text-ink shadow-pop"
+                  className="tnum pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-lg bg-surface-3 px-2 py-1 text-footnote text-ink shadow-pop"
                   style={{ left: `${(x(hover) / W) * 100}%`, transform: `translate(${hover / Math.max(1, points.length - 1) > 0.6 ? "-100%" : hover / Math.max(1, points.length - 1) < 0.4 ? "0" : "-50%"}, -100%)` }}
                 >
                   <span className="font-semibold">{fmt(hp.value)}</span> <span className="text-ink-mute">{shortDay(hp.day)}</span>
                 </span>
               </>
             )}
-            <span className="tnum pointer-events-none absolute left-0 top-0 -translate-y-1/2 bg-surface pr-1 text-caption text-ink-mute">{fmt(scale.hi)}</span>
+            <span className="tnum pointer-events-none absolute left-0 -translate-y-1/2 bg-surface pr-1 text-caption text-ink-mute" style={{ top: PAD.t }}>{fmt(scale.hi)}</span>
+            <span className="tnum pointer-events-none absolute left-0 -translate-y-1/2 bg-surface pr-1 text-caption text-ink-mute" style={{ top: H - PAD.b }}>{fmt(scale.lo)}</span>
           </div>
-          <div className="tnum mt-1.5 flex justify-between text-caption text-ink-mute" aria-hidden>
+          <div className="tnum mt-2.5 flex justify-between text-caption text-ink-mute" aria-hidden>
             <span>{shortDay(points[0]?.day)}</span>
             <span>{shortDay(points[points.length - 1]?.day)}</span>
           </div>

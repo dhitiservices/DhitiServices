@@ -56,7 +56,7 @@ function TeamList({ ctx, failed, onRetry }) {
         {!loading && (
           <div className="card mb-8 grid grid-cols-3 px-2 py-3" data-testid="team-summary">
             {[
-              [views.filter((x) => !["planned", "paused"].includes(x.v.state)).length, "Working for you"],
+              [views.filter((x) => !["planned", "paused"].includes(x.v.state)).length, "Active"],
               [waiting, "Waiting for you"],
               [attention.length, "Need attention"],
             ].map(([n, label]) => (
@@ -81,7 +81,7 @@ function TeamList({ ctx, failed, onRetry }) {
           <List footer="Helpers are listed in the order they were added. Open one to see what it did lately." data-testid="team-list">
             {views.map(({ a, v }) => (
               // A stretched link: the whole row opens the helper; the "Waiting for you" link sits above it.
-              <div key={a.key} className="relative flex items-stretch transition-colors duration-100 hover:bg-fill" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
+              <div key={a.key} className="relative flex items-stretch transition-colors duration-100 hover:bg-fill active:bg-fill-strong" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
                 <span className="flex shrink-0 py-3 pl-4"><IconTile icon={a.icon} tile={a.tile} size={32} /></span>
                 <span className="relative flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-3 pl-3 pr-4">
                   <span className="row-sep pointer-events-none absolute inset-x-0 top-0 hidden h-px bg-[var(--hairline)] [transform:scaleY(0.5)] [transform-origin:top]" aria-hidden />
@@ -91,12 +91,21 @@ function TeamList({ ctx, failed, onRetry }) {
                     </Link>
                     <span className="mt-0.5 block text-footnote text-ink-mute">{a.does}</span>
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <StateChip state={v.state} />
+                      {v.state === "waiting" && v.waiting?.count > 0 ? (
+                        <>
+                          <Chip size="sm" tone="brand" className="sm:hidden">Waiting for you: {v.waiting.count}</Chip>
+                          <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
+                        </>
+                      ) : <StateChip state={v.state} />}
                       <span className="text-footnote text-ink-mute" data-testid="agent-last">
-                        {v.loading ? "Loading…" : v.last ? `${v.last.label} ${relative(v.last.at)}` : v.note || a.schedule}
+                        {v.loading ? "Loading…" : ["paused", "setup", "attention", "planned"].includes(v.state) && v.note ? v.note : v.last ? `${v.last.label} ${relative(v.last.at)}` : v.note || a.schedule}
                       </span>
-                      {v.waiting?.count > 0 && <span className="text-footnote font-semibold text-ink sm:hidden">· {v.waiting.count} waiting for you</span>}
-                      <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
+                      {v.state !== "waiting" && v.waiting?.count > 0 && (
+                        <>
+                          <span className="text-footnote font-semibold text-ink sm:hidden">· {v.waiting.count} waiting for you</span>
+                          <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
+                        </>
+                      )}
                     </span>
                   </span>
                   <ChevronRight className="-mr-1 h-[18px] w-[18px] shrink-0 text-ink-icon" strokeWidth={2.25} aria-hidden />

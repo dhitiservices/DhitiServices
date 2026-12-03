@@ -586,7 +586,7 @@ function buildSite() {
     put(day, "crawl", "pages_error", d > 8 ? 2 : 1);
   }
   const sources = (o = {}) => ({
-    gsc: { status: "ok", detail: "Read 3 days ago's numbers (Search Console is about 3 days behind)." },
+    gsc: { status: "ok", detail: "Its numbers arrive about 3 days late." },
     ga4: { status: "not_connected", detail: "No read-only access yet." },
     psi: { status: "ok", detail: "3 pages checked on phone and computer." },
     crawl: { status: "ok", detail: "28 pages checked." },

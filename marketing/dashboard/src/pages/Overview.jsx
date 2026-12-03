@@ -284,7 +284,7 @@ function TeamCard({ d }) {
   const sum = useMemo(() => teamSummary({ ...d, team, teamFailed: failed }), [d, team, failed]);
   const words = sum.loading
     ? "Checking your helpers…"
-    : [sum.waiting ? `${n(sum.waiting, "thing", "things")} waiting for you` : "Nothing waiting for you",
+    : [sum.waiting ? `${n(sum.waiting, "thing", "things")} waiting for you across the team` : "Nothing waiting for you",
       sum.attention.length ? `${sum.attention.join(", ")} ${sum.attention.length === 1 ? "needs" : "need"} attention` : "No problems"].join(" · ");
   return (
     <List className="!mb-0" data-testid="today-team">

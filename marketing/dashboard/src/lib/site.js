@@ -63,51 +63,51 @@ export const ISSUE_NOTE_MAX = 500;
 export const FIX_WORDS = "Studio will prepare the change on a separate branch and open a pull request for you to approve. Nothing changes on the live site until you approve it.";
 
 /**
- * Plain-English title and what to do for each check. Unknown keys fall back to the key in words. The keys are the
- * collector's (marketing/engine/src/site); several spellings are listed so a renamed check still reads well.
+ * Plain-English title and what to do for each check. The keys and the "what to do" text follow the collector
+ * (marketing/engine/src/site/crawl.js CHECKS); a key this list does not know falls back to the key in words.
+ * PageSpeed never raises issues: its scores are only in the report (psi) and the headline.
  */
 const CHECKS = [
-  [["broken_link", "broken_links", "link_broken", "link_404", "internal_link_broken", "external_link_broken"], "A link is broken", "Point the link to a page that exists, or remove it."],
-  [["page_404", "not_found", "http_404", "status_404", "page_not_found"], "The page is not found (404)", "Bring the page back, or redirect its address to the closest page."],
-  [["page_error", "http_error", "http_5xx", "status_5xx", "server_error", "page_5xx"], "The page shows a server error", "Check the page on the live site. If it keeps failing, it needs a code fix."],
-  [["http_4xx", "status_4xx", "client_error"], "The page can't be opened", "Check the address. Bring the page back or redirect it."],
-  [["redirect_chain", "redirect_loop", "too_many_redirects"], "The page goes through several redirects", "Point links straight at the final address."],
-  [["missing_title", "title_missing", "no_title"], "The page has no title", "Add a short title that says what the page is about."],
-  [["title_too_long", "long_title"], "The page title is too long", "Keep the title under about 60 characters so Google shows all of it."],
-  [["title_too_short", "short_title"], "The page title is too short", "Make the title say clearly what the page is about."],
-  [["duplicate_title", "title_duplicate"], "Two pages have the same title", "Give each page its own title."],
-  [["missing_meta_description", "meta_description_missing", "missing_description", "description_missing", "no_meta_description"], "The page has no description for Google", "Add one or two sentences that sum up the page."],
-  [["description_too_long", "meta_description_too_long", "long_description"], "The Google description is too long", "Keep it under about 160 characters."],
-  [["description_too_short", "meta_description_too_short", "short_description"], "The Google description is too short", "Write one or two full sentences about the page."],
-  [["duplicate_description", "meta_description_duplicate", "duplicate_meta_description"], "Two pages have the same description", "Give each page its own description."],
-  [["missing_h1", "h1_missing", "no_h1"], "The page has no main heading", "Add one main heading at the top of the page."],
-  [["multiple_h1", "h1_multiple", "duplicate_h1"], "The page has more than one main heading", "Keep one main heading and make the others smaller headings."],
-  [["missing_canonical", "canonical_missing", "no_canonical"], "The page doesn't say which address is the main one", "Add a canonical link to the page's own address."],
-  [["canonical_mismatch", "canonical_wrong", "canonical_other", "bad_canonical", "canonical_points_elsewhere"], "The page points Google to a different address", "Check the canonical link. It should usually be the page's own address."],
-  [["noindex", "page_noindex", "blocked_noindex"], "Google is told not to list this page", "Remove the noindex tag if the page should appear in search."],
-  [["robots_blocked", "blocked_by_robots", "robots_disallow"], "robots.txt blocks this page", "Allow the page in robots.txt if it should appear in search."],
-  [["robots_missing", "robots_txt_missing", "no_robots"], "robots.txt is missing", "Add a robots.txt file that points to the sitemap."],
-  [["sitemap_missing", "no_sitemap", "sitemap_not_found"], "The sitemap is missing", "Add a sitemap so Google can find every page."],
-  [["sitemap_error", "sitemap_invalid", "sitemap_broken"], "The sitemap has an error", "Fix the sitemap file so Google can read it."],
-  [["sitemap_url_error", "sitemap_bad_url", "sitemap_404"], "The sitemap lists a page that doesn't work", "Remove the address from the sitemap, or bring the page back."],
-  [["not_in_sitemap", "missing_from_sitemap", "orphan_page"], "The page is not in the sitemap", "Add the page to the sitemap."],
-  [["missing_alt", "img_alt_missing", "image_alt_missing", "alt_missing", "images_without_alt"], "A picture has no description", "Add a short alt text that says what the picture shows."],
-  [["missing_og", "og_missing", "og_image_missing", "missing_og_image", "social_preview_missing"], "No preview picture for social media", "Add an og:image so links show a picture when shared."],
-  [["structured_data_error", "schema_error", "jsonld_error"], "The page's search data has an error", "Fix the structured data on the page."],
-  [["mixed_content", "insecure_content"], "The page loads something over http", "Load every file over https."],
-  [["lang_missing", "missing_lang", "html_lang_missing"], "The page doesn't say its language", "Add the language to the page."],
-  [["slow_page", "psi_low_performance", "low_performance", "psi_performance", "poor_performance", "performance_low"], "The page is slow on phones", "Make pictures smaller and load fewer scripts."],
-  [["lcp_slow", "slow_lcp", "lcp_poor", "psi_lcp"], "The main content shows up slowly", "Make the first big picture or heading load sooner."],
-  [["cls_high", "layout_shift", "psi_cls", "cls_poor"], "The page jumps while it loads", "Give pictures and boxes a fixed size."],
-  [["accessibility_low", "psi_accessibility", "low_accessibility"], "The page is hard to use for some people", "Fix the accessibility items PageSpeed lists for this page."],
-  [["seo_low", "psi_seo", "low_seo"], "PageSpeed found search problems", "Fix the SEO items PageSpeed lists for this page."],
-  [["site_down", "uptime_down", "down", "uptime_fail", "site_unreachable"], "The site did not answer", "Check the hosting status. The next check runs tomorrow."],
-  [["slow_response", "uptime_slow", "response_slow"], "The site answers slowly", "Check the hosting and any slow pages."],
-  [["ssl_expiring", "cert_expiring", "tls_expiring", "certificate_expiring"], "The security certificate runs out soon", "Renew the certificate (usually automatic with the host)."],
-  [["ssl_error", "cert_invalid", "tls_error", "certificate_error"], "The security certificate has a problem", "Check the certificate with the host."],
+  ["robots_error", "robots.txt gives a server error", "Fix the server error on robots.txt. Google pauses crawling a site whose robots.txt fails."],
+  ["robots_missing", "robots.txt is missing", "Publish a robots.txt that allows crawling and lists the sitemap."],
+  ["robots_disallow_all", "robots.txt blocks the whole site from Google", "Remove the robots.txt rule that blocks the whole site from search engines."],
+  ["robots_no_sitemap", "robots.txt doesn't point to the sitemap", "Add a Sitemap line with the sitemap's address to robots.txt."],
+  ["sitemap_missing", "The sitemap is missing", "Publish a valid sitemap.xml that lists every public page."],
+  ["sitemap_wrong_host", "The sitemap lists addresses on another domain", "List only https://www.dhitiservices.com addresses in the sitemap."],
+  ["sitemap_url_not_200", "A page in the sitemap doesn't open", "Fix the page, or remove its address from the sitemap if the page is gone."],
+  ["sitemap_url_redirect", "The sitemap lists an address that redirects", "List the final address in the sitemap, not one that redirects."],
+  ["robots_blocked", "robots.txt blocks a page that is in the sitemap", "Allow this page in robots.txt, or remove it from the sitemap."],
+  ["js_shell", "Google sees an empty page without JavaScript", "Serve the page text in the HTML (prerender it) so search engines see the content without running JavaScript."],
+  ["title_missing", "The page has no title", "Add a unique, descriptive title of 30 to 65 characters."],
+  ["title_length", "The page title is too long or too short", "Rewrite the title to 30 to 65 characters so Google does not cut it off."],
+  ["meta_description_missing", "The page has no description for Google", "Add a meta description of 70 to 160 characters that sums up the page."],
+  ["meta_description_length", "The Google description is too long or too short", "Rewrite the meta description to 70 to 160 characters."],
+  ["h1_missing", "The page has no main heading", "Give the page one visible main heading (h1)."],
+  ["h1_multiple", "The page has more than one main heading", "Keep one main heading (h1) and make the others smaller headings (h2)."],
+  ["canonical_missing", "The page doesn't say which address is the main one", "Add a canonical link with the page's full https address."],
+  ["canonical_not_absolute", "The main-address link is not a full address", "Use the full https://www.dhitiservices.com/... address in the canonical link."],
+  ["canonical_multiple", "The page names more than one main address", "Leave exactly one canonical link on the page."],
+  ["canonical_mismatch", "The page points Google to a different address", "Point the canonical link at the page's own address, or take the page out of the sitemap if it is a duplicate."],
+  ["noindex_in_sitemap", "A page in the sitemap tells Google not to list it", "Remove noindex if the page should be in Google; otherwise take it out of the sitemap."],
+  ["og_title_missing", "No title for links shared on social media", "Add og:title so links shared on LinkedIn and WhatsApp show a proper title."],
+  ["og_image_missing", "No picture for links shared on social media", "Add og:image so shared links show a picture."],
+  ["img_missing_alt", "A picture has no description (alt text)", "Add alt text to every image (empty alt for purely decorative ones)."],
+  ["lang_missing", "The page doesn't say its language", "Add lang=\"en\" to the page's html tag."],
+  ["mixed_content", "The page loads files over insecure http", "Load every image, script and stylesheet over https."],
+  ["insecure_link", "A link uses insecure http", "Change http:// links to https:// where the target site supports it."],
+  ["broken_internal_link", "A link goes to a missing page", "Fix or remove links that lead to missing pages."],
+  ["broken_resource", "A picture, script or style file is missing", "Fix the address of the missing file, or restore the file."],
+  ["internal_link_redirect", "A link goes through a redirect", "Link straight to the final address instead of one that redirects."],
+  ["redirect_chain", "An old address redirects more than once", "Make the old address redirect to the final page in one step."],
+  ["duplicate_title", "Two pages have the same title", "Give each page its own title."],
+  ["duplicate_description", "Two pages have the same description", "Give each page its own meta description."],
+  ["soft_404", "Missing pages don't return a real \"not found\"", "Make unknown addresses return a real 404 status (remove any rule that serves the homepage for every path)."],
+  ["internal_links_noncanonical", "Links use more than one address for the same page", "Link to clean addresses (/services/) instead of /services/index.html, so every page has one address."],
+  ["host_redirect_wrong", "Other versions of the domain don't lead to the site", "Redirect every variant of the domain (http, without www) to https://www.dhitiservices.com/."],
+  ["host_redirect_chain", "Other versions of the domain redirect more than once", "Redirect old domain variants to https://www.dhitiservices.com/ in a single step."],
 ];
 const CHECK_MAP = new Map();
-for (const [keys, title, todo] of CHECKS) for (const k of keys) CHECK_MAP.set(k, { title, todo });
+for (const [k, title, todo] of CHECKS) CHECK_MAP.set(k, { title, todo });
 
 /** "missing_canonical" -> "Missing canonical". */
 export const humanize = (key = "") => {
@@ -252,6 +252,7 @@ export function changeOf(tile) {
   const d = it.value - it.prev;
   const dir = Math.abs(d) < 1e-9 ? "same" : d > 0 ? "up" : "down";
   if (tile.fmt === "pos" || tile.fmt === "score" || tile.fmt === "pct") {
+    if (dir === "same") return { dir, text: "Same" };
     const text = Math.abs(d).toLocaleString("en-IN", { maximumFractionDigits: 1 });
     return { dir, text: `${text} ${tile.fmt === "pos" ? "" : "points"}`.trim() };
   }

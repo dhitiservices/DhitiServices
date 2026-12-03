@@ -159,7 +159,7 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
   return (
     <section className="mb-8" data-testid="website-report" data-week={report.week_start} aria-labelledby="rep-h">
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 px-4">
-        <h2 id="rep-h" className="text-footnote font-semibold text-ink-mute">{weekLabel(report.week_start)}</h2>
+        <h2 id="rep-h" className="text-footnote font-semibold text-ink-mute">Weekly report · {weekLabel(report.week_start).replace(/^Week of /, "")}</h2>
         {report.created_at && <span className="text-footnote text-ink-mute">Built {relative(report.created_at)}</span>}
       </div>
       <div className="card mb-3 p-4" data-testid="website-summary">
@@ -445,7 +445,7 @@ function IssueRow({ x, busy, disabled, onFix, onIgnore, onReopen }) {
       {x.status === "fix_requested" && !pr && <p className="mt-1 text-footnote text-ink-mute">Waiting for Studio to open the pull request.</p>}
       {x.status !== "fixed" && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {canSetIssue(x.status, "fix_requested") && <Button size="sm" variant="primary" icon={Wrench} onClick={onFix} disabled={disabled} data-testid="issue-fix">Ask for a fix</Button>}
+          {canSetIssue(x.status, "fix_requested") && <Button size="sm" variant="secondary" icon={Wrench} className="!text-tint" onClick={onFix} disabled={disabled} data-testid="issue-fix">Ask for a fix</Button>}
           {canSetIssue(x.status, "ignored") && <Button size="sm" variant="secondary" icon={EyeOff} onClick={onIgnore} disabled={disabled} data-testid="issue-ignore">Ignore</Button>}
           {canSetIssue(x.status, "open") && <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onReopen} disabled={disabled} loading={busy} data-testid="issue-reopen">Reopen</Button>}
         </div>
@@ -560,12 +560,14 @@ function Trends({ metrics, run, failed }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <TrendChart title="Search clicks" points={series.clicks} fmt={int} empty={empty("gsc")} testid="trend-clicks" footnote="Search Console is about 3 days behind." />
             <TrendChart title="Visits (sessions)" points={series.sessions} fmt={int} empty={empty("ga4")} testid="trend-sessions" />
-            <TrendChart title="Phone speed score" points={series.perf} fmt={int} min={0} max={100} empty={empty("psi")} testid="trend-psi" />
-            <TrendChart title="Phone accessibility score" points={series.a11y} fmt={int} min={0} max={100} empty={empty("psi")} />
-            <TrendChart title="Phone best practices score" points={series.bp} fmt={int} min={0} max={100} empty={empty("psi")} />
-            <TrendChart title="Phone SEO score" points={series.seo} fmt={int} min={0} max={100} empty={empty("psi")} />
+            <TrendChart title="Phone speed score" points={series.perf} fmt={int} max={100} empty={empty("psi")} testid="trend-psi" />
           </div>
-          <p className="mt-1.5 px-4 text-footnote text-ink-mute">PageSpeed scores are the average of the phone pages checked that day. A gap means no number that day.</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <TrendChart compact title="Accessibility" points={series.a11y} fmt={int} max={100} empty={empty("psi")} />
+            <TrendChart compact title="Best practices" points={series.bp} fmt={int} max={100} empty={empty("psi")} />
+            <TrendChart compact title="SEO" points={series.seo} fmt={int} max={100} empty={empty("psi")} />
+          </div>
+          <p className="mt-1.5 px-4 text-footnote text-ink-mute">Phone scores from PageSpeed, out of 100: the average of the phone pages checked that day. A gap means no number that day.</p>
         </>
       )}
     </section>
@@ -578,9 +580,11 @@ function CannotMeasure({ report, run }) {
   const seen = new Set();
   const add = (what, why) => { const k = what.toLowerCase(); if (!seen.has(k)) { seen.add(k); items.push({ what, why }); } };
   for (const x of cannotMeasure(report?.data)) add(x.what, x.why);
+  // A source the report already explains (its name is in a reason) is not listed twice.
+  const explained = (s) => items.some((x) => `${x.what} ${x.why}`.toLowerCase().includes(s.short.toLowerCase()));
   for (const s of SOURCES) {
     const st = sourceState(run, s.key);
-    if (st.status === "not_connected") add(s.what, `${s.short} is not connected yet.`);
+    if (st.status === "not_connected" && !explained(s)) add(s.what, `${s.short} is not connected yet.`);
     else if (st.status === "error") add(s.what, `${s.short} gave an error on the last check.${st.detail ? ` ${st.detail}` : ""}`);
   }
   return (
