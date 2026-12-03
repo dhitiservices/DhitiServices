@@ -1169,6 +1169,6 @@ Fixed in the foundation (part 1), so part 2 builds on them:
   light element and measures once per hover.
 
 Measured after these fixes: see `scratchpad/v7/budget.log` ("review-fix" lines). CSS gzip is still above the 15,441
-gate (17,343, down from 17,968): the rest is the v7 visual layer itself (tokens for two themes, ambient, heroes,
+gate (17,360, down from 17,968): the rest is the v7 visual layer itself (tokens for two themes, ambient, heroes,
 buttons, glass, motion utilities). Part 2 must keep replacing arbitrary values with tokens page by page and should
 not add any; see 5.1.
