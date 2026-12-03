@@ -93,6 +93,11 @@ export async function collect(opts, { env = process.env, fetchImpl = globalThis.
   if (opts.state && fs.existsSync(opts.state)) {
     try { state = JSON.parse(fs.readFileSync(opts.state, 'utf8')); } catch { state = null; }
   }
+  // Keep the daily key-page uptime checks (3 weeks) so the weekly report can show the week's uptime.
+  if (uptimeRes.source?.status === 'ok' && uptimeRes.results?.length) {
+    const entry = { day, up: uptimeRes.results.filter((r) => r.status === 200).length, total: uptimeRes.results.length };
+    state = { ...(state || {}), uptime_log: [...(state?.uptime_log || []).filter((e) => e.day !== day), entry].sort((a, b) => a.day.localeCompare(b.day)).slice(-21) };
+  }
   let report = null;
   let nextState = state;
   if (reportDue) {

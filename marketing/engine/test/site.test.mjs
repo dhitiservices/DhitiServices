@@ -408,6 +408,7 @@ test('report: week start is the last complete Monday; Monday detection is IST', 
 test('report: exactly "nothing material" when nothing moved past the thresholds', () => {
   const r = reportWith({ gscCur: { clicks: 55 }, gaCur: { sessions: 215, key_events: 5 } }); // +10%, +7.5%, +1
   assert.equal(r.data.summary, 'nothing material');
+  assert.equal(r.data.nothing_material, true);
   assert.deepEqual(r.data.material, []);
   const clicks = r.data.headline.find((h) => h.key === 'gsc_clicks');
   assert.equal(clicks.status, 'MEASURED'); assert.equal(clicks.value, 55); assert.equal(clicks.previous, 50); assert.equal(clicks.change_pct, 10);
@@ -427,7 +428,7 @@ test('report: changes past the thresholds are material; small absolute moves are
 test('report: UNAVAILABLE sources, no invented numbers, cannot-measure list', () => {
   const sources = { ...baseSources(), gsc: NC('GOOGLE_SA_JSON secret is not set'), ga4: NC('GOOGLE_SA_JSON secret is not set') };
   const r = buildReport({ today: '2026-11-30', sources, metrics: [], issues: [], uptime: { results: [] }, gsc: {}, ga4: {} });
-  for (const k of ['gsc_clicks', 'gsc_impressions', 'ga4_sessions', 'ga4_key_events', 'psi_home_mobile_performance']) {
+  for (const k of ['gsc_clicks', 'gsc_impressions', 'ga4_sessions', 'ga4_key_events', 'psi_mobile_performance', 'uptime_pct']) {
     const h = r.data.headline.find((x) => x.key === k);
     assert.equal(h.status, 'UNAVAILABLE', k); assert.equal(h.value, null); assert.match(h.reason, /^UNAVAILABLE/);
   }
@@ -452,19 +453,29 @@ test('report: new/fixed issues from the kept state; fixed only when re-checked; 
   assert.equal(r.data.issues.new, 2);
   assert.equal(r.data.issues.fixed, 1, '/gone/ was not re-checked, so only /a/ title_missing counts as fixed');
   assert.deepEqual(r.data.issues.by_severity, { high: 1, medium: 1, low: 1 });
-  assert.equal(r.data.issues.top[0].check_key, 'canonical_mismatch');
-  assert.equal(r.data.issues.top[0].new, true);
-  assert.match(r.data.issues.top[0].what_to_do, /canonical/);
+  assert.equal(r.data.top_issues[0].check_key, 'canonical_mismatch');
+  assert.equal(r.data.top_issues[0].new, true);
+  assert.match(r.data.top_issues[0].what_to_do, /canonical/);
+  assert.equal(r.data.issues.high, 1);
+  assert.equal(r.data.nothing_material, false);
+  assert.equal(r.data.psi.mobile.performance, 78);
+  assert.equal(r.data.psi.mobile.pages, 1);
   assert.ok(r.data.material.includes('1 new high-severity website issue'));
   assert.ok(r.data.material.includes('1 website issue fixed'));
   assert.ok(r.data.material.includes('Mobile performance score on / fell 12 points (90 to 78)'));
   assert.ok(r.data.material.includes('Search Console is now working'));
-  const psiHead = r.data.headline.find((h) => h.key === 'psi_home_mobile_performance');
+  const psiHead = r.data.headline.find((h) => h.key === 'psi_mobile_performance');
   assert.equal(psiHead.value, 78); assert.equal(psiHead.previous, 90);
   // a second report in the same week compares with the earlier week, not with itself
   const again = reportWith({ state: r.state, issues: [issue('broken_internal_link', '/b/', 'medium'), issue('canonical_mismatch', '/c/', 'high'), issue('title_length', '/a/', 'low')] });
   assert.equal(again.data.issues.new, 2);
   assert.equal(again.data.issues.compared_with, '2026-11-16');
+});
+
+test('report: weekly uptime comes only from the kept daily checks of that week', () => {
+  const state = { uptime_log: [{ day: '2026-11-22', up: 0, total: 4 }, { day: '2026-11-23', up: 4, total: 4 }, { day: '2026-11-24', up: 3, total: 4 }, { day: '2026-11-30', up: 0, total: 4 }] };
+  const u = reportWith({ state }).data.headline.find((h) => h.key === 'uptime_pct');
+  assert.equal(u.status, 'MEASURED'); assert.equal(u.value, 87.5); assert.equal(u.checks, 8); assert.equal(u.days, 2);
 });
 
 test('report: a page down at check time is material', () => {
@@ -548,6 +559,7 @@ test('main: ingest POST carries the token headers, summary has no secrets, state
   assert.ok(!fs.readFileSync(path.join(dir, 'body.json'), 'utf8').includes(env.ENGINE_TOKEN));
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8'));
   assert.equal(state.last_report.week_start, '2026-11-23');
+  assert.deepEqual(state.uptime_log, [{ day: '2026-12-03', up: 4, total: 4 }]);
   assert.deepEqual(state.last_report.issue_keys, [`title_missing ${CANON}/blog/`]);
   // failed ingest -> throws (exit 1), no retry on a 4xx
   let n = 0;

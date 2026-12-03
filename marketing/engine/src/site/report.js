@@ -119,6 +119,15 @@ export function buildReport({ today, sources, gsc = {}, ga4 = {}, metrics = [], 
   } else {
     headline.push({ key: 'uptime_home', label: 'Home page up at check time', source: 'uptime', unit: 'boolean', status: 'UNAVAILABLE', value: null, reason: `UNAVAILABLE: ${sources.uptime?.detail || 'uptime not checked'}` });
   }
+  // Weekly uptime: the share of the daily key-page checks (kept in the state) that answered 200 during the week.
+  const log = (state?.uptime_log || []).filter((e) => e.day >= weekStart && e.day <= weekEnd && e.total > 0);
+  const upChecks = log.reduce((a, e) => a + e.up, 0);
+  const allChecks = log.reduce((a, e) => a + e.total, 0);
+  headline.push(allChecks
+    ? { key: 'uptime_pct', label: 'Uptime (daily checks of key pages)', source: 'uptime', unit: 'percent', status: 'MEASURED', value: Math.round((upChecks / allChecks) * 1000) / 10,
+      checks: allChecks, days: log.length, period: { start: weekStart, end: weekEnd } }
+    : { key: 'uptime_pct', label: 'Uptime (daily checks of key pages)', source: 'uptime', unit: 'percent', status: 'UNAVAILABLE', value: null,
+      reason: 'UNAVAILABLE: no daily uptime checks kept for that week yet' });
   const crawlMetric = (name) => metrics.find((m) => m.source === 'crawl' && m.metric === name && m.dimension === '')?.value ?? null;
   if (sources.crawl?.status === 'ok') {
     headline.push({ key: 'pages_ok', label: 'Pages that loaded correctly', source: 'crawl', unit: 'count', status: 'MEASURED', value: crawlMetric('pages_ok'), of: crawlMetric('pages_checked'), period: { start: today, end: today } });
@@ -130,7 +139,7 @@ export function buildReport({ today, sources, gsc = {}, ga4 = {}, metrics = [], 
   const bySev = { high: 0, medium: 0, low: 0 };
   for (const i of issues) bySev[i.severity]++;
   const curKeys = new Set(issues.map(issueKey));
-  const issuesOut = { status: sources.crawl?.status === 'ok' ? 'MEASURED' : 'UNAVAILABLE', open: issues.length, by_severity: bySev, new: null, fixed: null };
+  const issuesOut = { status: sources.crawl?.status === 'ok' ? 'MEASURED' : 'UNAVAILABLE', open: issues.length, ...bySev, by_severity: bySev, new: null, fixed: null };
   let newKeys = new Set();
   if (sources.crawl?.status !== 'ok') {
     issuesOut.reason = `UNAVAILABLE: ${sources.crawl?.detail || 'crawl did not run'}`;
@@ -154,7 +163,7 @@ export function buildReport({ today, sources, gsc = {}, ga4 = {}, metrics = [], 
   } else {
     issuesOut.new_fixed_note = 'UNAVAILABLE: first report, no earlier week to compare (the dashboard issue list shows first-seen dates)';
   }
-  issuesOut.top = [...issues]
+  const topIssues = [...issues]
     .sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity] || (newKeys.has(issueKey(b)) - newKeys.has(issueKey(a))) || a.check_key.localeCompare(b.check_key) || a.url.localeCompare(b.url))
     .slice(0, 5)
     .map((i) => ({ check_key: i.check_key, url: i.url, severity: i.severity, detail: i.detail, what_to_do: CHECKS[i.check_key]?.todo || '', new: newKeys.has(issueKey(i)) }));
@@ -165,7 +174,7 @@ export function buildReport({ today, sources, gsc = {}, ga4 = {}, metrics = [], 
   const psiNow = {};
   for (const m of metrics.filter((x) => x.source === 'psi')) (psiNow[m.dimension] ??= {})[m.metric] = m.value;
   const prevPsi = prevReport?.psi || null;
-  const psiOut = { status: Object.keys(psiNow).length ? 'MEASURED' : 'UNAVAILABLE', pages: [] };
+  const psiOut = { status: Object.keys(psiNow).length ? 'MEASURED' : 'UNAVAILABLE', by_page: [] };
   if (!Object.keys(psiNow).length) psiOut.reason = `UNAVAILABLE: ${sources.psi?.detail || 'PageSpeed Insights did not run'}`;
   for (const [dim, vals] of Object.entries(psiNow).sort()) {
     const [strategy, ...rest] = dim.split(':');
@@ -180,13 +189,21 @@ export function buildReport({ today, sources, gsc = {}, ga4 = {}, metrics = [], 
         if (Math.abs(d) >= THRESHOLDS.psi_points) material.push(`${strategy === 'mobile' ? 'Mobile' : 'Desktop'} ${s.replace('_', ' ')} score on ${page.page} ${d > 0 ? 'rose' : 'fell'} ${Math.abs(d)} points (${before[s]} to ${vals[s]})`);
       }
     } else page.change_note = 'UNAVAILABLE: no measured previous week';
-    psiOut.pages.push(page);
+    psiOut.by_page.push(page);
+  }
+  // Per strategy: the mean of the pages tested this run (each value MEASURED by PageSpeed), with the page count.
+  for (const strategy of ['mobile', 'desktop']) {
+    const rows = psiOut.by_page.filter((p) => p.strategy === strategy);
+    if (!rows.length) continue;
+    const avg = (k, d = 0) => { const xs = rows.map((r) => r[k]).filter(Number.isFinite); return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10 ** d) / 10 ** d : null; };
+    psiOut[strategy] = { pages: rows.length, basis: `average of ${rows.length} page(s) tested`, performance: avg('performance'), accessibility: avg('accessibility'),
+      best_practices: avg('best_practices'), seo: avg('seo'), lcp_ms: avg('lcp_ms'), cls: avg('cls', 3), tbt_ms: avg('tbt_ms') };
   }
   const homeMobile = psiNow['mobile:/'];
   headline.push(homeMobile?.performance != null
-    ? headlineItem({ key: 'psi_home_mobile_performance', label: 'Home page mobile performance score', source: 'psi', unit: 'score', cur: homeMobile.performance,
+    ? headlineItem({ key: 'psi_mobile_performance', label: 'Home page mobile performance score', source: 'psi', unit: 'score', cur: homeMobile.performance,
       prev: prevPsi?.['mobile:/']?.performance ?? null, period: { start: today, end: today }, prevPeriod: prevReport ? { start: prevReport.psi_day, end: prevReport.psi_day } : null })
-    : { key: 'psi_home_mobile_performance', label: 'Home page mobile performance score', source: 'psi', unit: 'score', status: 'UNAVAILABLE', value: null, reason: psiOut.reason || 'UNAVAILABLE: home page not tested' });
+    : { key: 'psi_mobile_performance', label: 'Home page mobile performance score', source: 'psi', unit: 'score', status: 'UNAVAILABLE', value: null, reason: psiOut.reason || 'UNAVAILABLE: home page not tested' });
 
   // Source connections that changed since the last report
   for (const [k, s] of Object.entries(sources)) {
@@ -223,10 +240,12 @@ export function buildReport({ today, sources, gsc = {}, ga4 = {}, metrics = [], 
     week_start: weekStart,
     week_end: weekEnd,
     summary,
+    nothing_material: material.length === 0,
     material,
     thresholds: THRESHOLDS,
     headline,
     issues: issuesOut,
+    top_issues: topIssues,
     psi: psiOut,
     search,
     sources,

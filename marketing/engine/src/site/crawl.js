@@ -7,7 +7,7 @@
 // (clean https://www.dhitiservices.com/<route>/ address), Open Graph tags and one h1. Internal navigation links use
 // explicit .../index.html filenames. The sitemap lists the clean addresses. Unknown paths should get 404.html with a
 // 404 status. The checks below are written against that, so a finding means the served HTML really has the problem.
-import { UA, CANONICAL_ORIGIN, source, request, follow, pool, mean } from './common.js';
+import { UA, CANONICAL_ORIGIN, source, follow, pool, mean } from './common.js';
 
 /**
  * Every check: stable key, severity, scope (what kind of URL an issue is filed against) and the plain-English

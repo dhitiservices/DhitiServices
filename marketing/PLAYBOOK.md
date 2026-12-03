@@ -20,6 +20,7 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 | `playbook/research.md` | Before step 2 |
 | `playbook/planning.md` | Before step 3 |
 | `playbook/leads.md` | Lead research, checks, score and load (Module 1); planning also reads `lead_feedback_signals` (counts only) |
+| `playbook/site-report.md` | Website & SEO report (Module 2): what the read-only Action collects, and website fix requests (branch + PR only, never `main`) |
 | `playbook/blog-writing.md`, `playbook/blog-editing.md` | Before step 4 |
 | `playbook/stock-selection.md` | Before buying any photo or clip |
 | `playbook/carousel.md`, `playbook/graphics.md`, `playbook/video.md` | Before step 5 |
@@ -44,9 +45,10 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
    start of their paragraph ("For example", "Take an illustrative case"). No relative dates.
 4. **No em dashes (—)** anywhere. No banned phrases (`quality-bar.md` section 5).
 5. **Never commit, push or edit files in the repository.** All work files live in `~/dhiti-work/`. Publishing is
-   done by GitHub Actions after the owner approves (and by section 6 step 0 when the Action is late). The one
-   exception: playbook updates the owner approved in the dashboard (section 1.7), one update per commit, only that
-   one `marketing/playbook/*.md` file, with the exact commands given there.
+   done by GitHub Actions after the owner approves (and by section 6 step 0 when the Action is late). Two
+   exceptions: playbook updates the owner approved in the dashboard (section 1.7), one update per commit, only that
+   one `marketing/playbook/*.md` file, with the exact commands given there. Website fixes the owner asked for
+   (`playbook/site-report.md` section 2) go only to a new `site-fix/...` branch and a pull request, never to `main`.
 6. **Never leave anything half-done in the database:** no item in `generating`, no job in `running`, no run in
    `running`. Always finish the run (section F).
 7. **Every Bash command after setup step 1.3 starts with `source ~/dhiti-work/env.sh &&`** (shell variables do not
