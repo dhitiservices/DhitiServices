@@ -231,7 +231,7 @@ function BriefItem({ it, comp, n }) {
   return (
     <li id={`item-${it.id}`} className="card scroll-mt-24 p-4 lg:flex lg:gap-6 lg:p-6" data-testid="brief-item" data-kind={it.kind}>
       {/* Desktop: the item's place in the brief as a quiet numeral, so five items read as one list. */}
-      {n != null && <span className="num hidden w-8 shrink-0 pt-0.5 text-num-m text-ink-mute/70 lg:block" aria-hidden>{String(n).padStart(2, "0")}</span>}
+      {n != null && <span className="num hidden w-8 shrink-0 pt-0.5 text-num-m text-ink-mute lg:block" aria-hidden>{String(n).padStart(2, "0")}</span>}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <Chip size="sm" tone={k.tone}>{k.label}</Chip>
@@ -494,7 +494,8 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
   return (
     <li className="card px-4 py-4 lg:px-5" data-testid="competitor" data-id={c.id} data-status={c.status}>
       <CompHead c={c} />
-      {c.why && <p className="mt-1 text-footnote text-ink-mute">{c.why}</p>}
+      {/* Two lines kept for the reason on desktop, so the cards in a row line up when every one is closed. */}
+      {c.why && <p className="mt-1 text-footnote text-ink-mute lg:min-h-[36px]">{c.why}</p>}
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-control border border-[color:var(--hairline-strong)] px-3 py-2 text-left transition-colors hover:bg-fill" data-testid="comp-pages-toggle">
         <span className="min-w-0 flex-1 text-callout text-ink">
           {pages.length} watched {pages.length === 1 ? "page" : "pages"}

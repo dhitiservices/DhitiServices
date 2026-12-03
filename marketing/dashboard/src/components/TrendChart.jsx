@@ -84,7 +84,9 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
   const hp = hover != null ? points[hover] : null;
   return (
     <figure className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid={testid} aria-labelledby={`${id}-t`}>
-      <figcaption className="flex items-baseline justify-between gap-3">
+      {/* compact (a row of four on desktop, two on a phone): the latest value goes under the title, so a long title
+          never pushes it onto a second line in one card and not the next. */}
+      <figcaption className={cx("flex gap-x-3", compact ? "flex-col gap-y-0.5" : "items-baseline justify-between")}>
         <span id={`${id}-t`} className="min-w-0 text-callout font-semibold text-ink">{title}</span>
         {has && last && <span className="tnum shrink-0 text-footnote text-ink-mute">Latest <span className="font-semibold text-ink">{fmt(last.value)}</span></span>}
       </figcaption>

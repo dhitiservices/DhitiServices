@@ -56,7 +56,7 @@ export default function Team({ id }) {
 function Figure({ value, label, tone }) {
   return (
     <div className="min-w-0">
-      <AnimatedNumber value={value} className={cx("inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l lg:text-num-xl", tone || "text-ink")} />
+      <AnimatedNumber value={value} className={cx("num text-num-l lg:text-num-xl", tone || "text-ink")} />
       <div className="mt-0.5 text-footnote font-medium text-ink-mute lg:mt-1">{label}</div>
     </div>
   );
@@ -183,10 +183,10 @@ function FactTile({ f }) {
       {text == null ? <div className="num mt-1.5 text-num-l text-ink-mute">–</div>
         : of ? (
           <div className="mt-1.5 text-ink">
-            <AnimatedNumber value={of[1]} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />{" "}
+            <AnimatedNumber value={of[1]} format={asText} className="num text-num-l" />{" "}
             <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
           </div>
-        ) : NUMERIC.test(text) ? <AnimatedNumber value={text} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num mt-1.5 text-num-l text-ink" />
+        ) : NUMERIC.test(text) ? <AnimatedNumber value={text} format={asText} className="num mt-1.5 text-num-l text-ink" />
           : <div className="mt-2 text-title-3 font-semibold text-ink">{text}</div>}
       {f.sub && <div className="mt-1 text-footnote text-ink-mute">{f.sub}</div>}
       {f.kind && <div className="mt-auto pt-3"><KindChip kind={f.kind} /></div>}

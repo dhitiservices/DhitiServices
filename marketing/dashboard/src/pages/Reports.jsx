@@ -141,7 +141,7 @@ export default function Reports() {
 /** The six counts of this week as stat tiles: label, the figure (Space Grotesk), and MEASURED or UNAVAILABLE. */
 function LiveTiles({ numbers, loading }) {
   const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4";
-  if (loading) return <div className={grid} aria-busy>{TODAY_KEYS.map(([k]) => <Skeleton key={k} className="h-[124px] rounded-card" />)}</div>;
+  if (loading) return <div className={grid} aria-busy>{TODAY_KEYS.map(([k]) => <Skeleton key={k} className="h-[101px] rounded-card lg:h-[123px]" />)}</div>;
   const m = numbers?.measured && typeof numbers.measured === "object" ? numbers.measured : {};
   return (
     <div className={grid} data-testid="live-tiles">
@@ -149,12 +149,16 @@ function LiveTiles({ numbers, loading }) {
         const v = m[k];
         const kind = typeof v === "number" ? "measured" : "unavailable";
         return (
+          // The figure and its label chip share the bottom line (chip on the right, on the figure's baseline), so a
+          // one-digit count does not sit in a tall empty box.
           <div key={k} className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="number-tile" data-key={k} data-kind={kind}>
             <div className="text-footnote font-medium text-ink-mute">{label}</div>
-            {kind === "measured"
-              ? <AnimatedNumber value={formatNumber(v, NUMBER_LABEL[k]?.unit || "count")} format={String} className="num mt-2 flex text-num-l text-ink lg:text-num-xl" />
-              : <div className="mt-2 text-callout text-ink-mute">Not counted yet</div>}
-            <div className="mt-auto pt-3"><KindChip kind={kind} /></div>
+            <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-2">
+              {kind === "measured"
+                ? <AnimatedNumber value={formatNumber(v, NUMBER_LABEL[k]?.unit || "count")} format={String} className="num text-num-l text-ink lg:text-num-xl" />
+                : <div className="text-callout text-ink-mute">Not counted yet</div>}
+              <KindChip kind={kind} className="mb-1 lg:mb-1.5" />
+            </div>
           </div>
         );
       })}

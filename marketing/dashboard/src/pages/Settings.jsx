@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m as motion } from "framer-motion";
 import {
   ChevronRight, ChevronLeft, Lock, Check, X, Sun, Moon, Monitor, Plus, LogOut, MonitorSmartphone, Mail, Timer, CalendarDays, Users, Linkedin,
-  HardDrive, ShieldCheck, History as HistoryIcon, Palette,
+  HardDrive, ShieldCheck, History as HistoryIcon, Palette, Camera, Ban, UserCheck,
 } from "lucide-react";
 import { StorageMeter } from "../components/Health.jsx";
 import { AnimatedNumber } from "../components/Figures.jsx";
@@ -16,7 +16,7 @@ import { useData } from "../lib/store.jsx";
 import { PageHeader, useTheme } from "../components/Shell.jsx";
 import { List, ListRow, IconTile } from "../components/List.jsx";
 import { LinkedInSettings } from "../components/linkedin/Settings.jsx";
-import { Button, Card, Field, Stepper, StatusChip, Skeleton, EmptyState, Avatar, Switch, cx } from "../components/ui.jsx";
+import { Button, Card, StatusChip, Field, Stepper, Skeleton, EmptyState, Avatar, Switch, cx } from "../components/ui.jsx";
 import { RUN_STATUS, RUN_KIND, TYPE_META, pausedText } from "../lib/model.js";
 import { formatDateTime, duration, relative } from "../lib/format.js";
 import { spring, snappy } from "../lib/motion.js";
@@ -78,7 +78,7 @@ function TokenInput({ value, onChange, placeholder }) {
     <div className="input flex min-h-[44px] flex-wrap items-center gap-1.5 !py-1.5 focus-within:shadow-[0_0_0_1px_var(--input-focus),0_0_0_4px_var(--input-ring)]">
       <AnimatePresence initial={false}>
         {value.map((v) => (
-          <motion.span key={v} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="inline-flex h-7 items-center gap-1 rounded-full bg-fill pl-3 pr-1 text-footnote font-medium text-ink">
+          <motion.span key={v} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-card bg-fill py-1 pl-3 pr-1 text-footnote font-medium text-ink">
             {v}
             <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="hit rounded-full p-0.5 text-ink-mute hover:bg-fill-strong hover:text-ink" aria-label={`Remove ${v}`}><X className="h-3.5 w-3.5" /></button>
           </motion.span>
@@ -421,12 +421,12 @@ export default function Settings() {
         <H2>Our rules</H2>
         <Card className="divide-y divide-[color:var(--hairline)]">
           {[
-            ["Only real stock photos and videos, and your own", "We keep the licence for every file."],
-            ["No AI pictures, videos or voices", "Studio never makes pictures, videos or voices with AI. You record the voice."],
-            ["Nothing goes out without you", "Nothing goes live or gets posted until you approve it."],
-          ].map(([t, h]) => (
+            [Camera, "Only real stock photos and videos, and your own", "We keep the licence for every file."],
+            [Ban, "No AI pictures, videos or voices", "Studio never makes pictures, videos or voices with AI. You record the voice."],
+            [UserCheck, "Nothing goes out without you", "Nothing goes live or gets posted until you approve it."],
+          ].map(([I, t, h]) => (
             <div key={t} className="flex items-start gap-3.5 px-4 py-4 lg:px-6">
-              <IconTile icon={Lock} size={32} />
+              <IconTile icon={I} size={32} />
               <div className="min-w-0 flex-1 pt-0.5"><div className="text-headline font-semibold text-ink">{t}</div><div className="mt-0.5 text-footnote text-ink-mute">{h}</div></div>
             </div>
           ))}
@@ -563,6 +563,8 @@ function StorageSection() {
   );
 }
 
+/** A run's status (3.3): a quiet neutral chip with a tone dot, so five "Done" rows are not five green blocks and a
+ *  past failure is marked by its dot, not a red fill (8.1: Settings keeps its reds for Save and the danger button). */
 // Which helper did the work (AI Team identities, 3.14): the writer makes and fixes, the publisher puts blogs live.
 const RUN_AGENT = { weekly: "blog-writer", jobs: "blog-writer", publish: "publisher", manual: "blog-writer" };
 
@@ -593,14 +595,13 @@ function RunsLog() {
           const usage = r.usage ? Object.entries(r.usage).filter(([k, v]) => USAGE[k] && typeof v === "number").map(([k, v]) => `${v} ${USAGE[k]}`).join(", ") : "";
           return (
             <div key={r.id}>
-              <button type="button" onClick={() => toggle(r)} className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:min-h-[60px] lg:px-6" aria-expanded={isOpen}>
-                <AgentAvatar agent={AGENT_BY_KEY[RUN_AGENT[r.kind] || "blog-writer"]} size={28} className="self-start sm:self-center" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-callout font-semibold text-ink">{RUN_KIND[r.kind] || r.kind}</div>
-                  <div className="tnum text-footnote text-ink-mute sm:truncate">{formatDateTime(r.started_at)}{r.finished_at ? ` · took ${duration(r.started_at, r.finished_at)}` : ` · started ${relative(r.started_at)}`}{usage ? ` · ${usage}` : ""}</div>
-                </div>
-                <StatusChip map={RUN_STATUS} status={r.status} size="sm" />
-                <ChevronRight className={cx("h-4 w-4 shrink-0 text-ink-icon transition-transform duration-quick ease-standard max-sm:hidden", isOpen && "rotate-90")} strokeWidth={2.25} aria-hidden />
+              {/* Phone: the status sits beside the title and the details line gets the full width (no 3-line wrap). */}
+              <button type="button" onClick={() => toggle(r)} className="grid min-h-[64px] w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] lg:min-h-[60px] lg:px-6" aria-expanded={isOpen}>
+                <AgentAvatar agent={AGENT_BY_KEY[RUN_AGENT[r.kind] || "blog-writer"]} size={28} className="row-span-2 self-start max-sm:mt-0.5 sm:self-center" />
+                <div className="min-w-0 text-callout font-semibold text-ink">{RUN_KIND[r.kind] || r.kind}</div>
+                <StatusChip map={RUN_STATUS} status={r.status} size="sm" quiet className="justify-self-end sm:row-span-2" />
+                <ChevronRight className={cx("row-span-2 h-4 w-4 shrink-0 text-ink-icon transition-transform duration-quick ease-standard max-sm:hidden", isOpen && "rotate-90")} strokeWidth={2.25} aria-hidden />
+                <div className="tnum col-start-2 min-w-0 text-footnote text-ink-mute max-sm:col-span-2 sm:row-start-2 sm:truncate">{formatDateTime(r.started_at)}{r.finished_at ? ` · took ${duration(r.started_at, r.finished_at)}` : ` · started ${relative(r.started_at)}`}{usage ? ` · ${usage}` : ""}</div>
               </button>
               <AnimatePresence initial={false}>
                 {isOpen && (
@@ -644,13 +645,13 @@ function SecuritySection() {
     <section id="security" className="scroll-mt-20">
       <H2>Account and security</H2>
       <Card className="divide-y divide-[color:var(--hairline)]">
-        <div className="flex items-center gap-3.5 px-4 py-4 lg:px-6">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3 px-4 py-4 lg:px-6">
           <Avatar email={user?.email || ""} size={40} />
           <div className="min-w-0 flex-1">
-            <div className="break-all text-body font-semibold text-ink">{user?.email || "Signed in"}</div>
+            <div className="break-words text-body font-semibold text-ink">{user?.email || "Signed in"}</div>
             <div className="text-footnote text-ink-mute">{demo ? "Demo with sample data" : "Private: only this email can sign in"}</div>
           </div>
-          <Button variant="secondary" icon={LogOut} onClick={() => run("local")} loading={busy === "local"}>Sign out</Button>
+          <Button variant="secondary" icon={LogOut} className="max-sm:w-full" onClick={() => run("local")} loading={busy === "local"}>Sign out</Button>
         </div>
         {[
           [Mail, "Sign in with your password or an email code", "Leave the password empty on the sign-in screen to get a code by email instead."],

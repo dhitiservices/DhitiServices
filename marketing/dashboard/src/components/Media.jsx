@@ -98,7 +98,7 @@ export function SignedVideo({ path, posterPath, className, ...rest }) {
           onClick={() => { setStarted(true); ref.current?.play?.().catch(() => {}); }}
           className="group absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/35 via-transparent to-transparent"
         >
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.35),0_8px_24px_-6px_rgb(0_0_0/0.5)] backdrop-blur-xl transition-transform duration-200 ease-apple group-hover:scale-105 group-active:scale-95">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.35),0_8px_24px_-6px_rgb(0_0_0/0.5)] transition-transform duration-200 ease-apple group-hover:scale-105 group-active:scale-95">
             <Play className="ml-1 h-7 w-7 fill-current" strokeWidth={0} />
           </span>
         </button>

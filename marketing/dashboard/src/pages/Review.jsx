@@ -567,7 +567,7 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
     >
       <span className="qsep hairline-t pointer-events-none absolute left-[84px] right-0 top-0 lg:hidden" aria-hidden />
       {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-ink" aria-hidden />}
-      <ItemThumb item={item} className="h-14 w-14 lg:h-12 lg:w-12 lg:!rounded-tag" />
+      <ItemThumb item={item} radius="rounded-control lg:rounded-tag" className="h-14 w-14 lg:h-12 lg:w-12" />
       <div className="min-w-0 flex-1">
         <div className="line-clamp-2 text-body font-medium text-ink lg:text-headline lg:font-semibold">{rowTitle(item, topic, assets)}</div>
         {showMeta && (

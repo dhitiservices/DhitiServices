@@ -128,10 +128,10 @@ export function DocumentPages({ item, title }) {
             <SignedImage path={slides[n].storage_path} alt={`Page ${n + 1} of ${slides.length}`} className="h-full w-full" />
           </motion.div>
         </AnimatePresence>
-        <button type="button" onClick={() => setI(Math.max(0, n - 1))} disabled={n === 0} aria-label="Previous page" className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-opacity disabled:opacity-0">
+        <button type="button" onClick={() => setI(Math.max(0, n - 1))} disabled={n === 0} aria-label="Previous page" className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white transition-opacity disabled:opacity-0">
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setI(Math.min(slides.length - 1, n + 1))} disabled={n >= slides.length - 1} aria-label="Next page" className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-opacity disabled:opacity-0">
+        <button type="button" onClick={() => setI(Math.min(slides.length - 1, n + 1))} disabled={n >= slides.length - 1} aria-label="Next page" className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white transition-opacity disabled:opacity-0">
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>

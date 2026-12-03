@@ -106,7 +106,7 @@ export default function Website() {
           <div aria-busy>
             <Skeleton className="mb-3 h-7 w-48" />
             <Skeleton className="h-24 rounded-card" />
-            <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-[132px] rounded-card" />)}</div>
+            <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-[160px] rounded-card lg:h-[168px]" />)}</div>
           </div>
         ) : nothingYet ? (
           <NothingYet onHelp={() => setHelp("gsc")} />
@@ -348,28 +348,32 @@ function Tile({ t, run, spark }) {
   }
   const Arrow = ch?.dir === "up" ? ArrowUp : ch?.dir === "down" ? ArrowDown : Minus;
   const when = !why && (t.scope || it?.when) ? [t.scope, it?.when].filter(Boolean).join(" · ") : "";
+  // Stripe-style: the figure with its trend shape beside it, then the change and the days it covers on one quiet line,
+  // and the MEASURED label at the foot, so every tile in a row lines up whatever it carries.
   return (
     <div className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="website-tile" data-key={t.key} data-kind={kind}>
       <div className="text-footnote font-medium text-ink-mute">{t.label}</div>
       {kind === "unavailable" ? (
         <div className="mt-2 text-[15px] leading-[22px] text-ink-mute">{why}</div>
       ) : (
-        <AnimatedNumber value={formatValue(it.value, t.fmt, it.unit)} format={(v) => v} className="num mt-1.5 text-num-l text-ink" />
+        <div className="mt-1.5 flex items-end justify-between gap-2">
+          <AnimatedNumber value={formatValue(it.value, t.fmt, it.unit)} format={(v) => v} className="num text-num-l text-ink" />
+          {spark && <Sparkline values={spark} width={64} height={24} className="mb-1.5 shrink-0 max-[380px]:w-12" />}
+        </div>
       )}
-      {when && <div className="mt-0.5 text-caption text-ink-mute" data-testid="tile-when">{when}</div>}
-      <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <KindChip kind={kind} />
+      {(ch || when) && (
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           {ch && (
-            <span className="tnum inline-flex items-center gap-0.5 text-footnote text-ink-soft" data-testid="tile-change">
+            <span className={cx("tnum inline-flex items-center gap-0.5 text-footnote font-medium", ch.dir === "same" ? "text-ink-mute" : "text-ink-soft")} data-testid="tile-change">
               <Arrow className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden />
               <span aria-hidden>{ch.text}</span>
               <span className="sr-only">{ch.dir === "same" ? "Same as the week before" : `${ch.dir === "up" ? "Up" : "Down"} ${ch.text} on the week before`}</span>
             </span>
           )}
-        </span>
-        {kind !== "unavailable" && spark && <Sparkline values={spark} width={64} height={24} className="mb-0.5 shrink-0 max-[380px]:hidden" />}
-      </div>
+          {when && <span className="tnum min-w-0 text-caption text-ink-mute" data-testid="tile-when">{when}</span>}
+        </div>
+      )}
+      <div className="mt-auto pt-3.5"><KindChip kind={kind} /></div>
     </div>
   );
 }
@@ -744,12 +748,13 @@ function Trends({ metrics, run, failed }) {
         <Card data-testid="trends-empty"><EmptyState icon={BarChart3} title="No data yet">The first run happens after the GitHub Action is turned on.</EmptyState></Card>
       ) : (
         <>
+          {/* Two counts side by side, then the four PageSpeed scores (all out of 100) as one row of small charts. */}
           <div className="grid gap-3 sm:grid-cols-2 lg:gap-4">
             <TrendChart title="Search clicks" points={series.clicks} fmt={int} empty={empty("gsc")} testid="trend-clicks" footnote="Search Console is about 3 days behind." />
             <TrendChart title="Visits (sessions)" points={series.sessions} fmt={int} empty={empty("ga4")} testid="trend-sessions" />
-            <TrendChart title="Phone speed score" points={series.perf} fmt={int} max={100} empty={empty("psi")} testid="trend-psi" />
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:mt-4 lg:gap-4">
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:mt-4 lg:grid-cols-4 lg:gap-4">
+            <TrendChart compact title="Phone speed score" points={series.perf} fmt={int} max={100} empty={empty("psi")} testid="trend-psi" />
             <TrendChart compact title="Accessibility" points={series.a11y} fmt={int} max={100} empty={empty("psi")} />
             <TrendChart compact title="Best practices" points={series.bp} fmt={int} max={100} empty={empty("psi")} />
             <TrendChart compact title="SEO" points={series.seo} fmt={int} max={100} empty={empty("psi")} />

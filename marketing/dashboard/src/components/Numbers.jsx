@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { List, ListRow } from "./List.jsx";
 import { KindChip, Skeleton, cx } from "./ui.jsx";
+import { AnimatedNumber } from "./Figures.jsx";
 import { readNumbers, formatNumber, TODAY_KEYS, NUMBER_LABEL } from "../lib/market.js";
 
 /** Calls backend.fetchDigestNumbers(start, end) when the dates change. {status: loading|ready|error, data, error, load}. */
@@ -88,7 +89,10 @@ export function NumberTiles({ numbers, loading, failed, keys = TODAY_KEYS, class
         return (
           <div key={k} className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="number-tile" data-key={k} data-kind={kind}>
             <div className="text-footnote font-medium text-ink-mute">{label}</div>
-            <div className={cx("num mt-1.5 text-num-l", kind === "measured" ? "text-ink" : "text-ink-mute")}>{kind === "measured" ? formatNumber(v, unit) : "–"}</div>
+            {/* Measured figures settle in (3.11: the DOM text is the final value from the first frame). */}
+            {kind === "measured"
+              ? <div className="mt-1.5"><AnimatedNumber value={formatNumber(v, unit)} format={String} className="num text-num-l text-ink" /></div>
+              : <div className="num mt-1.5 text-num-l text-ink-mute">–</div>}
             <div className="mt-auto pt-2.5"><KindChip kind={kind} /></div>
           </div>
         );

@@ -151,9 +151,10 @@ export function LiveCard({ backend, onHelp }) {
           </div>
 
           <div className="mt-4 grid items-end gap-x-12 gap-y-6 lg:mt-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
-            <div data-testid="live-active">
-              <AnimatedNumber value={rt.active} className="num flex text-num-hero text-ink" />
-              <p className="mt-2 max-w-[16rem] text-callout text-ink-soft lg:mt-3 lg:text-body">
+            {/* Phone: the figure and its sentence share one line (baseline), so the bars stay in the first screen. */}
+            <div data-testid="live-active" className="flex items-baseline gap-3 lg:block">
+              <AnimatedNumber value={rt.active} className="num shrink-0 text-num-hero text-ink" />
+              <p className="max-w-[16rem] text-callout text-ink-soft lg:mt-3 lg:text-body">
                 <span className="sr-only">{int(rt.active)} </span>
                 {rt.active === 1 ? "person" : "people"} on the site in the last 30 minutes
               </p>
@@ -356,24 +357,38 @@ function TodayRow({ today }) {
         <h3 className="text-title-2 font-semibold text-ink">Today so far</h3>
         {day && <span className="text-footnote text-ink-mute">{day}, from midnight</span>}
       </div>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        {stats.map(([label, v]) => (
-          <div key={label} className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="today-stat" data-kind={v == null ? "unavailable" : "measured"}>
-            <dt className="text-footnote font-medium text-ink-mute">{label}</dt>
-            <dd className="mt-1.5">
-              {v == null
-                ? <span className="num text-num-l text-ink-mute">–</span>
-                : <AnimatedNumber value={v} className="num text-num-l text-ink" />}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {/* One card: the four counts as a strip split by hairlines (2 x 2 on a phone), then how people found the site,
+          so today reads as one block under the hero instead of four near-empty tiles. */}
+      <div className="card overflow-hidden">
+        <dl className="grid grid-cols-2 lg:grid-cols-4">
+          {stats.map(([label, v], i) => (
+            <div
+              key={label}
+              className={cx(
+                "flex min-w-0 flex-col px-4 py-4 lg:px-6 lg:py-5",
+                i % 2 === 1 && "border-l border-[color:var(--hairline)]",
+                i >= 2 && "border-t border-[color:var(--hairline)] lg:border-t-0",
+                i === 2 && "lg:border-l",
+              )}
+              data-testid="today-stat"
+              data-kind={v == null ? "unavailable" : "measured"}
+            >
+              <dt className="text-footnote font-medium text-ink-mute">{label}</dt>
+              <dd className="mt-1">
+                {v == null
+                  ? <span className="num text-num-l text-ink-mute">–</span>
+                  : <AnimatedNumber value={v} className="num text-num-l text-ink" />}
+              </dd>
+            </div>
+          ))}
+        </dl>
       {today.channels.length > 0 && (
-        <div className="card mt-3 p-3 lg:mt-4 lg:p-4" data-testid="live-channels">
+        <div className="border-t border-[color:var(--hairline)] p-3 lg:p-4" data-testid="live-channels">
           <h4 className="mb-2 px-2.5 pt-1 text-footnote font-semibold text-ink-mute">How they found the site today</h4>
           <BarList dense share total={total} rows={today.channels.map((c) => ({ key: c.channel, label: c.channel, sub: channelWords(c.channel) || null, value: c.sessions }))} unit="visits" label="Channels, visits today" columns />
         </div>
       )}
+      </div>
     </div>
   );
 }

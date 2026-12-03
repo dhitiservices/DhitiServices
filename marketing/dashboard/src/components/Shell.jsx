@@ -319,11 +319,14 @@ export function TabBar({ onSignOut, demo }) {
   const waiting = ready ? data.readyCount : 0;
   const rest = NAV.filter((n) => !TABS.includes(n.to));
   const working = useWorkingNow();
+  // The phone Review / Live viewer (/review/:id, /published/:id) covers the bar completely: drop its blur there so the
+  // viewer's own toolbar stays one of at most 2 blur layers on a phone screen (8). Same look, no backdrop-filter.
+  const covered = /^\/(review|published)\/[^/]+/.test(pathname);
 
   return (
     <>
       <nav
-        className="glass glass-strong fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-40 flex h-16 rounded-[32px] px-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-hair-lg lg:hidden"
+        className={cx(covered ? "glass-solid" : "glass glass-strong", "fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-40 flex h-16 rounded-[32px] px-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-hair-lg lg:hidden")}
         aria-label="Studio"
         data-glide
       >
@@ -369,15 +372,16 @@ export function TabBar({ onSignOut, demo }) {
 /**
  * The page's one Fraunces moment: a large serif title (34 phone / 44 desktop) that scrolls away under the TopBar,
  * which then shows the same title small. eyebrow: only when it carries information (a date, a module, a range).
- * hero (optional): a hero or glass card rendered under the header.
+ * hero (optional): a hero or glass card rendered under the header. size="detail": the 34 px title on every width
+ * (detail and reading pages, section 10).
  */
-export function PageHeader({ title, subtitle, eyebrow, actions, className, hero }) {
+export function PageHeader({ title, subtitle, eyebrow, actions, className, hero, size }) {
   return (
     <>
       <div className={cx("mb-6 flex flex-col gap-4 md:mb-8 lg:mb-10 lg:flex-row lg:items-end lg:justify-between", hero && "!mb-6 lg:!mb-8", className)}>
         <div className="min-w-0">
           {eyebrow && <div className="eyebrow-caps mb-2">{eyebrow}</div>}
-          <h1 className="font-display text-display-m text-ink lg:text-display-l">{title}</h1>
+          <h1 className={cx("font-display text-display-m text-ink", size !== "detail" && "lg:text-display-l")}>{title}</h1>
           {subtitle && <p className="mt-2 max-w-[60ch] text-body text-ink-mute">{subtitle}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}

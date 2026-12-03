@@ -54,7 +54,7 @@ function Step({ n, done, active, title, children }) {
 
 function Banner({ tone = "amber", title, children, action }) {
   return (
-    <div className={cx("flex flex-col gap-3 rounded-control px-4 py-3.5 sm:flex-row sm:items-center", tone === "red" ? "bg-danger-tint" : tone === "ok" ? "bg-ok/[0.08] shadow-[inset_0_0_0_1px_rgb(var(--ok)/0.16)]" : tone === "info" ? "bg-fill" : "bg-warn/[0.09] shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]")} role={tone === "red" ? "alert" : "status"}>
+    <div className={cx("flex flex-col gap-3 rounded-control px-4 py-3.5 sm:flex-row sm:items-center", tone === "red" ? "bg-surface-sunken/70 shadow-hair" : tone === "ok" ? "bg-ok/[0.08] shadow-[inset_0_0_0_1px_rgb(var(--ok)/0.16)]" : tone === "info" ? "bg-fill" : "bg-warn/[0.09] shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]")} role={tone === "red" ? "alert" : "status"}>
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         {tone === "ok" ? <PartyPopper className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> : tone === "info" ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-mute" /> : <AlertTriangle className={cx("mt-0.5 h-4 w-4 shrink-0", tone === "red" ? "text-danger" : "text-warn")} />}
         <div className="min-w-0">
@@ -354,7 +354,7 @@ function Steps({ s, st, keysSaved, unavailable, connecting, connect, selectOrg, 
           <code className="min-w-0 flex-1 break-all font-sans text-caption font-medium text-ink">{redirect}</code>
           <CopyButton text={redirect} label="Copy" />
         </div>
-        <a href={DEV_PORTAL} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-footnote font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">Open LinkedIn Developers <ExternalLink className="h-3.5 w-3.5" /></a>
+        <a href={DEV_PORTAL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1 text-footnote font-semibold text-ink underline lg:mt-2 lg:min-h-0 decoration-ink/30 underline-offset-2 hover:decoration-ink">Open LinkedIn Developers <ExternalLink className="h-3.5 w-3.5" /></a>
       </Step>
       <Step n={2} done={keysSaved} active={step === 1} title="Verify the app with the Dhiti page">
         In the app's {b("Settings")} tab, find {b("LinkedIn Page")} and tap {b("Verify")}. Open the link it gives you while signed in as a super admin of the Dhiti page, and approve it. The page then shows {b("Verified")}. LinkedIn checks this before it gives access.

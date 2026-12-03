@@ -154,7 +154,7 @@ function HandSection({ title, note, list, onPosted, testid, optional }) {
                 </div>
                 <p className={cx("mt-3 line-clamp-4 whitespace-pre-line break-words px-4 text-callout", text ? "text-ink" : "text-ink-mute")}>{text ? <Rich text={text} /> : "No text yet"}</p>
                 <button onClick={() => navigate(`/review/${item.id}?filter=done`)} aria-label={`Open ${name.toLowerCase()} for ${topic?.title || "this blog"}`} className="group mt-3 block overflow-hidden bg-surface-sunken">
-                  <ItemThumb item={item} className={cx("w-full !rounded-none transition-transform duration-emphasis ease-standard group-hover:scale-[1.02]", item.type === "graphic" ? "aspect-square" : "aspect-[4/5]")} />
+                  <ItemThumb item={item} radius="rounded-none" className={cx("w-full transition-transform duration-emphasis ease-standard group-hover:scale-[1.02]", item.type === "graphic" ? "aspect-square" : "aspect-[4/5]")} />
                 </button>
                 <div className="mt-auto p-3">
                   <div className="grid grid-cols-2 gap-2">

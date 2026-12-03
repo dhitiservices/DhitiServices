@@ -511,7 +511,8 @@ A 72 px "token": `rounded-sheet` (24) squircle with `hero-cream` fill, hairline,
 glyph 28 `tint` stroke 1.5 (the token is the one red detail on an empty screen). Optional `AmbientShapes
 variant="still"` (2 orbs, no motion) behind the token on full-page empty and done states only. Title `title-2` Jakarta 600; body 15/22
 `ink-mute`, max 360; optional action (`secondary` unless it is the screen's main action). Enter: opacity + y 6,
-`spring`. Copy unchanged.
+`spring`. Copy unchanged. The token is also exported on its own (`Token`, `tone="ink"` where the screen allows no red: the
+Library drop zone at rest).
 
 ### 3.11 AnimatedNumber (the "counter")
 
@@ -523,7 +524,9 @@ visual: on first view (IntersectionObserver, once) each character rises in (`tra
 moves `translateY` 0 to -100% while the real new digit comes in from 100%; `data-prev` is removed after 240 ms. The
 old digit is therefore never a DOM text node, so `innerText` / `textContent` read "10", never "1110", at every frame
 (`flows4.cjs` reads tiles with `innerText()`). No count-up from zero (a count-up shows false numbers). Space Grotesk
-for standalone figures, `tnum`, `overflow: hidden` per digit cell. Reduced motion: no animation. About 40 lines of JS
+for standalone figures, `tnum`. The wrapper is `inline-block` + `nowrap`, never `inline-flex` (flex items are
+blockified, so Chromium's `innerText` would read "1\n1" for 11); each digit cell is `overflow: clip` (`hidden` as the
+fallback), which clips the roll without moving the cell's baseline to its bottom edge. Reduced motion: no animation. About 40 lines of JS
 plus 15 of CSS, no dependency. Do not name it `Counter` (that name is the character counter in `ui.jsx`).
 
 ### 3.12 Stat tile
@@ -656,6 +659,7 @@ tiles (AI Team row uses the presence stack as its leading element), then account
 - `actions`: right-aligned on desktop (bottom-aligned with the title), below on phones; `secondary` buttons, at most
   one `primary`.
 - `hero` (optional): rendered under the header with 24 / 32 gap; a `hero` or `glass` card (3.2).
+- `size="detail"` (optional): the title stays `display-m` (34) on every width, for detail and reading pages (10).
 - Spacing to first content: 24 / 32 / 40. Enter animation: title then subtitle then hero, 40 ms stagger.
 
 ### 4.5 Demo strip, splash, offline banner, palette
@@ -869,8 +873,9 @@ Viewer toolbar: sticky `glass-bar` + `blur-bar` (content scrolls under it), titl
 operations" all in Jakarta (`tnum` on the counter); `secondary` "Ask for changes" + `primary` "Approve" with `kbd`.
 Article: the blog preview uses the website's faces (Fraunces 500 title `display-l`, Fraunces h2, Jakarta body
 18/30) so the owner sees what readers will see (a reading view, so several Fraunces elements are fine); facts banner
-`ok-tint` card `rounded-card`. Phone: bottom action bar as a floating capsule like the tab bar but **solid**
-(`glass-bar` at .97, no blur; the toolbar already blurs, and a phone screen gets at most 2). Done screen:
+`ok-tint` card `rounded-card`. Phone: bottom action bar as a floating capsule like the tab bar but **opaque**
+(`surface`, `surface-raised` in dark; no blur, no alpha: at .97 the article text showed faintly through it behind
+Approve; the toolbar already blurs, and a phone screen gets at most 2). Done screen:
 `hero-cream` card, Fraunces `display-s` "All done for today." (existing copy; no red full stop: that detail is only
 on Today and sign-in), a check that scales in, `AmbientShapes variant="still"`.
 Allowed reds: logo, needs-you badge, the Approve button.
@@ -1080,15 +1085,15 @@ script per route, light and dark, demo data. Not counted: the focus ring, the em
 | Shell, every signed-in screen | the logo mark; the urgent needs-you `CountBadge` (sidebar or tab bar) |
 | Sign-in | AppMark, "DHITI STUDIO" eyebrow, red full stop, the primary button |
 | Today | shell + red full stop + the failure icon (only when a failure exists) |
-| AI Team | shell + the "Waiting for you" summary number + 6 px waiting dots |
-| AI Team detail | shell + at most one waiting dot |
+| AI Team | shell + the "Waiting for you" summary number + 6 px waiting dots + the "Needs attention" status dot (only on a helper that really failed; principle 1) |
+| AI Team detail | shell + at most one waiting dot (or the "Needs attention" dot, only when that helper failed) |
 | Review / Live viewer | shell + Approve |
 | Review done | shell only |
 | Calendar | shell + today marker (top bar and date) |
 | Website | shell + the "now" bar |
 | Leads, Market, Research, Reports, To post, Live list, Guides & lessons | shell + at most one primary button (Guides: the first pending Approve only) |
 | Library | shell (+ the drop zone border while dragging) |
-| Settings | shell + Save when dirty + the danger-zone button text |
+| Settings | shell + Save when dirty + the danger-zone button text + a failure marker (the warning icon on a failed LinkedIn post, the 6 px dot on a failed History run), only when a failure exists |
 | Empty states | shell + the EmptyState token glyph |
 | Any sheet | its one primary or its destructive final step, plus whatever is under the scrim |
 

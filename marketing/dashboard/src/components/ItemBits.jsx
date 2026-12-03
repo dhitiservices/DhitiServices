@@ -19,12 +19,13 @@ export function TypeIcon({ type, className = "h-7 w-7", iconClass = "h-3.5 w-3.5
  * Thumbnail for any item type. A hairline sits on top, so a white tip graphic still has an edge on the cream canvas
  * (critique 1 #18).
  */
-export function ItemThumb({ item, className }) {
+/** radius: a rounded-* class (default rounded-control); "rounded-none" for full-bleed media. */
+export function ItemThumb({ item, className, radius = "rounded-control" }) {
   const { assets } = useData();
   const a = thumbOf(assets, item);
   const Icon = TYPE_META[item.type]?.icon;
   return (
-    <div className={cx("relative shrink-0 overflow-hidden rounded-control bg-fill", className)}>
+    <div className={cx("relative shrink-0 overflow-hidden bg-fill", radius, className)}>
       {a ? <SignedImage path={a.storage_path} className="h-full w-full" /> : (
         <div className="absolute inset-0 flex items-center justify-center text-ink-faint">{Icon && <Icon className="h-4 w-4" />}</div>
       )}

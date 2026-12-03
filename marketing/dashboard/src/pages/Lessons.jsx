@@ -50,7 +50,7 @@ export default function Lessons() {
         ) : (
           <div className="space-y-10">
             <section data-testid="suggestions">
-              <h2 className="text-title-2 font-semibold text-ink">Suggestions from your reviews{suggestions.length ? <>{" "}<AnimatedNumber value={suggestions.length} className="tnum ml-1 font-medium text-ink-mute [&_.anum-d]:overflow-clip" /></> : null}</h2>
+              <h2 className="text-title-2 font-semibold text-ink">Suggestions from your reviews{suggestions.length ? <>{" "}<AnimatedNumber value={suggestions.length} className="tnum ml-1 font-medium text-ink-mute" /></> : null}</h2>
               <p className="mt-1 text-callout text-ink-mute">Studio noticed these in your reviews. Nothing is used until you approve it.</p>
               {suggestions.length ? (
                 <motion.ol variants={list} initial="initial" animate="animate" className="mt-4 space-y-4">
@@ -65,7 +65,7 @@ export default function Lessons() {
             </section>
 
             <section data-testid="lessons-following">
-              <h2 className="text-title-2 font-semibold text-ink">Studio follows these{" "}<AnimatedNumber value={following.length} className="tnum ml-1 font-medium text-ink-mute [&_.anum-d]:overflow-clip" /></h2>
+              <h2 className="text-title-2 font-semibold text-ink">Studio follows these{" "}<AnimatedNumber value={following.length} className="tnum ml-1 font-medium text-ink-mute" /></h2>
               <p className="mt-1 text-callout text-ink-mute">Lessons you approved.</p>
               {following.length ? (
                 <ol className="card mt-4 overflow-hidden">{following.map((l, k) => <LessonCard key={l.id} l={l} row={k > 0 ? "rest" : "first"} />)}</ol>

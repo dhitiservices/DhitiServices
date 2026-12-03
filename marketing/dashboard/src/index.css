@@ -255,6 +255,9 @@
     .glass { --glass-alpha: 0.97; }
   }
 
+  /* Date tile (Today's Coming up, Calendar, Research): a 44 x 48 tile, caption weekday over a num-m day. */
+  .date-tile { @apply flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-control; }
+
   /* ---------- Cards (3.2). Plain: surface + hairline + xs shadow (dark: hairline + top highlight). */
   .card {
     @apply rounded-card bg-surface;
@@ -423,8 +426,10 @@
   .shapes-paused .drift-a, .shapes-paused .drift-b, .shapes-paused .drift-c { animation-play-state: paused; }
 
   /* AnimatedNumber (3.11): characters rise in once; changed digits roll (the old digit is ::before, never text). */
-  .anum { display: inline-flex; font-variant-numeric: tabular-nums; }
-  .anum-d { position: relative; display: inline-block; overflow: hidden; }
+  /* inline-block, not inline-flex: flex items are blockified, so innerText would read "1\n1" for 11 (3.11). overflow:
+     clip (hidden as the fallback) clips the roll without moving the cell's baseline to its bottom edge. */
+  .anum { display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .anum-d { position: relative; display: inline-block; overflow: hidden; overflow: clip; }
   .anum-d > span { display: inline-block; }
   @media (prefers-reduced-motion: no-preference) {
     .anum:not(.anum-in) .anum-d > span { opacity: 0; }

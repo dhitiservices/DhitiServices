@@ -6,7 +6,7 @@ import {
 import { useData } from "../lib/store.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { PageHeader } from "../components/Shell.jsx";
-import { Button, IconButton, Segmented, Skeleton, EmptyState, Card, Chip, Field, cx } from "../components/ui.jsx";
+import { Button, IconButton, Segmented, Skeleton, EmptyState, Card, Chip, Field, Token, cx } from "../components/ui.jsx";
 import { Sheet, Confirm } from "../components/Sheet.jsx";
 import { SignedImage } from "../components/Media.jsx";
 import { WavePlayer } from "../components/Wave.jsx";
@@ -313,9 +313,7 @@ export default function Library() {
           drag ? "border-tint bg-brand-tint" : "border-[color:var(--input-border)] bg-surface/60 hover:border-[color:var(--input-border-hover)] hover:bg-surface dark:bg-white/[0.02]",
         )}
       >
-        <span className="hero-cream relative flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-sheet !shadow-sm transition-transform duration-standard ease-spring group-hover:-translate-y-0.5" aria-hidden>
-          <UploadCloud className={cx("h-7 w-7", drag ? "text-tint" : "text-ink-soft")} strokeWidth={1.5} />
-        </span>
+        <Token icon={UploadCloud} tone={drag ? "tint" : "ink"} className="transition-transform duration-standard ease-spring group-hover:-translate-y-0.5" />
         <span className="min-w-0 flex-1">
           <span className="block text-title-3 font-semibold text-ink">{photosOnly ? "Drop photos here, or click to choose" : "Drop photos or voice recordings here, or tap to choose"}</span>
           <span className="mt-1 block text-footnote text-ink-mute">{photosOnly ? `${ACCEPT.photo.label}, up to 40 MB. Reels are paused, so voice and video uploads are off.` : `Photos: ${ACCEPT.photo.label}, up to 40 MB · Voice: ${ACCEPT.audio.label}, up to 50 MB · Videos: ${ACCEPT.video.label}`}</span>
@@ -343,7 +341,7 @@ export default function Library() {
         {drag && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-canvas/85">
             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={spring} className="popover flex flex-col items-center rounded-sheet border-[1.5px] border-dashed border-tint px-12 py-10">
-              <span className="hero-cream flex h-[72px] w-[72px] items-center justify-center rounded-sheet !shadow-sm"><UploadCloud className="h-7 w-7 text-tint" strokeWidth={1.5} /></span>
+              <Token icon={UploadCloud} />
               <div className="mt-4 text-title-3 font-semibold text-ink">Drop to add to the library</div>
               <div className="mt-1 text-footnote text-ink-mute">{photosOnly ? "Photos only" : "Photos, voice recordings and videos"}</div>
             </motion.div>

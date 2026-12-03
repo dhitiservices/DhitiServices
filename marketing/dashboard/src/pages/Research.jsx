@@ -61,7 +61,7 @@ function Row({ first, children, className, inset = 16 }) {
 function Count({ n, one, many }) {
   return (
     <div className="min-w-0">
-      <AnimatedNumber value={n} className="num inline-block whitespace-nowrap text-num-m text-ink [&_.anum-d]:overflow-clip" />{" "}
+      <AnimatedNumber value={n} className="num text-num-m text-ink" />{" "}
       <span className="block text-footnote text-ink-soft">{n === 1 ? one : many}</span>
     </div>
   );
@@ -100,13 +100,13 @@ export default function Research({ id }) {
 
   return (
     <div className="page page-read">
-      {/* Header: the reading title (display-m), the week it is for as the eyebrow, the brief switcher on the right. */}
-      <div className="mb-6 flex flex-col gap-4 md:mb-8 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <div className="eyebrow-caps mb-2 tnum">For blogs going live {weekRange(brief.week_start)}</div>
-          <h1 className="font-display text-display-m text-ink">{`Week of ${formatDate(dateOnly(brief.week_start), { day: "numeric", month: "long" })}`}</h1>
-        </div>
-        {d.briefs.length > 1 && (
+      {/* Header: the reading title (34 px on every width), the week it is for as the eyebrow, the brief switcher. */}
+      <PageHeader
+        size="detail"
+        className="lg:!mb-8"
+        eyebrow={<span className="tnum">For blogs going live {weekRange(brief.week_start)}</span>}
+        title={`Week of ${formatDate(dateOnly(brief.week_start), { day: "numeric", month: "long" })}`}
+        actions={d.briefs.length > 1 ? (
           <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             <div className="inline-flex gap-0.5 rounded-control bg-surface-sunken p-[3px]">
               {d.briefs.map((b) => {
@@ -126,8 +126,8 @@ export default function Research({ id }) {
               })}
             </div>
           </div>
-        )}
-      </div>
+        ) : null}
+      />
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={brief.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
@@ -159,7 +159,7 @@ export default function Research({ id }) {
                   return (
                     <Row key={t.id} first={k === 0} inset={76}>
                       <button type="button" onClick={() => navigate(blog ? `/review/${blog.id}?filter=all` : "/calendar")} className="group flex min-h-[76px] w-full items-center gap-4 px-4 py-3.5 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill">
-                        <span className="flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-control bg-fill text-ink" aria-hidden={!when}>
+                        <span className="date-tile bg-fill text-ink" aria-hidden={!when}>
                           <span className="text-caption font-semibold text-ink-mute">{when ? formatDate(when, { weekday: "short" }) : "TBD"}</span>
                           <span className="num -mt-0.5 text-num-m">{when ? formatDate(when, { day: "numeric" }) : "–"}</span>
                         </span>

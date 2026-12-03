@@ -113,23 +113,26 @@ const TONES = {
 };
 const DOT = { brand: "bg-brand", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", active: "bg-ink-mute", neutral: "bg-ink-mute" };
 
-export function Chip({ tone = "neutral", pulse, children, className, dot, size = "md", ...rest }) {
+// quiet: a neutral chip that keeps only the tone's 6 px dot (calm status lists); "active" there is the live green dot.
+const QUIET_DOT = { ...DOT, active: "bg-ok" };
+
+export function Chip({ tone = "neutral", pulse, children, className, dot, size = "md", quiet, ...rest }) {
   const showDot = dot ?? (tone !== "neutral" || pulse);
   return (
     <span {...rest} className={cx(
       "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-semibold",
       size === "sm" ? "h-6 px-2.5 text-caption" : "h-6 px-2.5 text-footnote max-lg:h-[26px]",
-      TONES[tone] || TONES.neutral, className,
+      quiet ? TONES.neutral : TONES[tone] || TONES.neutral, className,
     )}>
-      {showDot && <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", DOT[tone] || DOT.neutral, pulse && "pulse-dot")} aria-hidden />}
+      {showDot && <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", (quiet ? QUIET_DOT : DOT)[tone] || DOT.neutral, pulse && "pulse-dot")} aria-hidden />}
       {children}
     </span>
   );
 }
 
-export function StatusChip({ map, status, size }) {
+export function StatusChip({ map, status, size, quiet, className }) {
   const m = map[status] || { label: status || "Unknown", tone: "neutral" };
-  return <Chip tone={m.tone} pulse={m.pulse} size={size}>{m.label}</Chip>;
+  return <Chip tone={m.tone} pulse={m.pulse} size={size} quiet={quiet} dot={quiet || undefined} className={className}>{m.label}</Chip>;
 }
 
 /** The label every number carries (v6.5): MEASURED, ESTIMATE or UNAVAILABLE. The uppercase is literal text (tests).
@@ -163,6 +166,16 @@ export function Skeleton({ className, style }) {
  * A soft cream "token" with the glyph in deep red (the one red detail on an empty screen), a Jakarta title and plain
  * words. `shapes` (optional) adds two still orbs behind the token, for full-page empty and done states only.
  */
+/** The 3.10 token: a 72 px hero-cream squircle with a 28 px glyph. tone "tint" (default: the empty screen's one red
+ * detail) or "ink" where the screen allows no red (the Library drop zone at rest). */
+export function Token({ icon: Icon, tone = "tint", className }) {
+  return (
+    <span className={cx("hero-cream relative flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-sheet !shadow-sm", className)} aria-hidden>
+      <Icon className={cx("h-7 w-7", tone === "ink" ? "text-ink-soft" : "text-tint")} strokeWidth={1.5} aria-hidden />
+    </span>
+  );
+}
+
 export function EmptyState({ icon: Icon, title, children, action, className, shapes }) {
   return (
     <motion.div
@@ -179,9 +192,7 @@ export function EmptyState({ icon: Icon, title, children, action, className, sha
               <span className="orb -right-12 top-8 h-10 w-10" style={{ "--orb": "#D8CBC1" }} />
             </span>
           )}
-          <div className="hero-cream relative flex h-[72px] w-[72px] items-center justify-center rounded-sheet !shadow-sm">
-            <Icon className="h-7 w-7 text-tint" strokeWidth={1.5} aria-hidden />
-          </div>
+          <Token icon={Icon} />
         </div>
       )}
       <div className="text-title-2 font-semibold text-ink">{title}</div>

@@ -4,8 +4,8 @@
 // First sight in a session gets a short choreography (2.9); later visits only the page fade.
 import { useMemo, useRef, useState } from "react";
 import { m as motion } from "framer-motion";
-import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, BarChart3, HardDrive, RotateCw, ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { KindLabel, weekWords } from "../components/Health.jsx";
+import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, BarChart3, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { KindLabel, StorageMeter, weekWords } from "../components/Health.jsx";
 import { useNeeds, plural } from "../lib/needs.js";
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
@@ -22,7 +22,7 @@ import { useTeam, teamSummary, AGENT_BY_KEY } from "../lib/agents.js";
 import { NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
 import { TodaySearch } from "../components/Shell.jsx";
 import { thisWeek } from "../lib/market.js";
-import { storageState, scorecardRows, WARN_PCT, ALERT_PCT } from "../lib/learning.js";
+import { scorecardRows } from "../lib/learning.js";
 
 const n = plural;
 const asText = (v) => String(v);
@@ -140,7 +140,7 @@ export default function Overview() {
         <div className="min-w-0 space-y-10 lg:col-span-5 lg:space-y-14">
           <motion.section {...tile(1)}>
             <SectionHead title="Storage" />
-            <StorageCard loading={loading} usage={d.storage} failed={d.storageFailed} live={live} onRetry={d.actions.reload} />
+            <StorageMeter compact loading={loading} usage={d.storage} failed={d.storageFailed} live={live} onRetry={d.actions.reload} />
           </motion.section>
           <motion.section {...tile(3)}>
             <SectionHead title="Latest research" />
@@ -272,7 +272,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly, fir
           <h2 id="needs-title" data-testid="needs-count" data-count={total}>
             {total ? (
               <>
-                <AnimatedNumber value={total} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num mr-1 text-num-hero lg:mb-3 lg:mr-0 lg:block" />{" "}
+                <AnimatedNumber value={total} className="num mr-1 text-num-hero lg:mb-3 lg:mr-0 lg:block" />{" "}
                 <span className="text-hero-line font-semibold">{total === 1 ? "thing needs" : "things need"} you</span>
               </>
             ) : <span className="text-hero-line font-semibold">Something needs a look</span>}
@@ -356,10 +356,10 @@ function Figure({ value, suffix }) {
     <span className="mt-1.5 block text-ink">
       {of ? (
         <>
-          <AnimatedNumber value={of[1]} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />{" "}
+          <AnimatedNumber value={of[1]} format={asText} className="num text-num-l" />{" "}
           <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
         </>
-      ) : <AnimatedNumber value={value} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />}
+      ) : <AnimatedNumber value={value} format={asText} className="num text-num-l" />}
       {suffix && <>{" "}<span className="ml-0.5 text-footnote font-medium text-ink-mute">{suffix}</span></>}
     </span>
   );
@@ -417,76 +417,6 @@ function Scorecard({ loading, cards, failed }) {
         </>
       )}
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ storage */
-const BAR = { calm: "bg-ok", warn: "bg-warn", alert: "bg-danger" };
-const hhmm = (d) => new Date(d).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-
-/**
- * UI-SPEC D.9 on Today: "412 MB used" as the headline figure, "About 612 MB left of 1,024 MB", a meter in three
- * zones (calm, Warning, Almost full) whose fill slides in once, a measured time and what to do. A failed check says so.
- */
-function StorageCard({ loading, usage, failed, live, onRetry }) {
-  if (loading) return <Card className="p-5 lg:p-6"><Skeleton className="h-11 w-44" /><Skeleton className="mt-2 h-4 w-56" /><Skeleton className="mt-6 h-2" /><Skeleton className="mt-6 h-4 w-48" /></Card>;
-  const s = storageState(usage, live);
-  if (!s) {
-    return (
-      <Card className="flex items-start gap-3 p-5 lg:p-6" data-testid="storage-meter" data-level="unknown">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><HardDrive className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-headline font-semibold text-ink">Couldn't check storage</div>
-          <p className="mt-0.5 text-footnote text-ink-mute">{failed ? "Studio tries again in 30 seconds. Your work is safe." : "Checking…"}</p>
-          {failed && onRetry && <Button size="sm" variant="secondary" icon={RotateCw} className="mt-3" onClick={onRetry}>Try again</Button>}
-        </div>
-      </Card>
-    );
-  }
-  const width = Math.min(100, Math.max(s.pct, s.used > 0 ? 1.5 : 0));
-  const usedMb = Math.round(s.used / 1048576);
-  return (
-    <Card className="p-5 lg:p-6" data-testid="storage-meter" data-level={s.level}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-ink">
-            {/* "412 MB used": the figure settles in; the unit is words (a space inside the figure would collapse). */}
-            <AnimatedNumber value={usedMb} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-xl" />{" "}
-            <span className="ml-0.5 text-title-3 font-medium text-ink-mute">MB used</span>
-          </div>
-          <div className="tnum mt-1 text-callout text-ink-mute">{s.leftWords}</div>
-        </div>
-        <KindLabel className="mt-1">{s.measuredAt ? `Measured ${hhmm(s.measuredAt)}` : "Measured"}</KindLabel>
-      </div>
-      <div
-        className="relative mt-6 h-2 overflow-hidden rounded-full bg-fill"
-        role="meter"
-        aria-label="Storage used"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(s.pct)}
-        aria-valuetext={`${s.usedWords}. ${s.leftWords}.`}
-      >
-        {/* The fill slides in from the left once (translate, not width): its rounded end keeps its shape. */}
-        <motion.div
-          className={cx("absolute inset-0 rounded-full", BAR[s.level])}
-          initial={{ x: "-100%" }}
-          animate={{ x: `${width - 100}%` }}
-          transition={{ duration: dur.settle, ease: easeDecel, delay: 0.36 }}
-        />
-        {[WARN_PCT, ALERT_PCT].map((t) => <span key={t} className="absolute top-0 h-full w-[2px] -translate-x-1/2 bg-surface" style={{ left: `${t}%` }} aria-hidden />)}
-      </div>
-      <div className="relative mt-2 h-4 text-caption text-ink-mute" aria-hidden>
-        <span className="absolute -translate-x-full whitespace-nowrap pr-1" style={{ left: `${WARN_PCT}%` }}>Warning</span>
-        <span className="absolute right-0 whitespace-nowrap">Almost full</span>
-      </div>
-      <p className={cx("mt-4 text-callout", s.level === "calm" ? "text-ink-soft" : "text-ink")} data-testid="storage-reason">{s.todo}</p>
-      {s.level !== "calm" && (
-        <Link to="/published?files=1" className="hit mt-2 inline-flex items-center gap-1 text-callout font-semibold text-ink hover:underline">
-          Free up space <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
-      )}
-    </Card>
   );
 }
 
@@ -583,7 +513,7 @@ function WeekRow({ row, first }) {
         className="flex min-h-[72px] w-full items-center gap-5 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:min-h-[68px]"
         data-testid="week-row"
       >
-        <span className={cx("flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-control", ok ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>
+        <span className={cx("date-tile", ok ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>
           <span className={cx("text-caption font-semibold", ok ? "text-ok" : "text-ink-mute")}>{formatDate(when, { weekday: "short" })}</span>
           <span className="num -mt-0.5 text-num-m">{formatDate(when, { day: "numeric" })}</span>
         </span>

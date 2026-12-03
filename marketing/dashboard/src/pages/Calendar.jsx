@@ -165,7 +165,7 @@ export default function Calendar() {
                 return (
                   <li key={t.id} className={cx("relative", k > 0 && "max-sm:hairline-t", k > 1 && "sm:max-xl:hairline-t", k > 2 && "xl:hairline-t", k % 2 === 1 && "sm:max-xl:shadow-[inset_1px_0_0_var(--hairline)]", k % 3 !== 0 && "xl:shadow-[inset_1px_0_0_var(--hairline)]")}>
                     <button type="button" onClick={() => (blog ? navigate(`/review/${blog.id}`) : move(1))} className="flex min-h-[72px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill">
-                      <span className="flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-control bg-fill text-ink">
+                      <span className="date-tile bg-fill text-ink">
                         <span className="text-caption font-semibold text-ink-mute">{t.planned_publish_date ? formatDate(dateOnly(t.planned_publish_date), { weekday: "short" }) : "TBD"}</span>
                         <span className="num -mt-0.5 text-num-m">{t.planned_publish_date ? Number(t.planned_publish_date.slice(8)) : "–"}</span>
                       </span>
