@@ -13,6 +13,9 @@ import { useNeeds } from "../lib/needs.js";
 import { formatDate, formatTime, dateOnly, fromISTInput, addDays, todayIST } from "../lib/format.js";
 import { softSpring } from "../lib/motion.js";
 import { Button, IconButton, Segmented, StatusChip, Skeleton, EmptyState, Kbd, Chip, cx } from "../components/ui.jsx";
+import { AgentAvatar } from "../components/Agent.jsx";
+import { AmbientShapes } from "../components/Ambient.jsx";
+import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { Menu } from "../components/Menu.jsx";
 import { Confirm } from "../components/Sheet.jsx";
 import { ItemThumb } from "../components/ItemBits.jsx";
@@ -327,7 +330,7 @@ export default function Review({ id, live: liveMode = false }) {
                 </span>
               </div>
               {/* Phone: one inset grouped card per blog (iOS lists); desktop: plain rows in the queue column. */}
-              <div className="mx-4 overflow-hidden rounded-control bg-surface md:mx-6 lg:mx-0 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:px-2 lg:pt-1 [&>button:first-child>.qsep]:hidden">
+              <div className="card mx-4 overflow-hidden md:mx-6 lg:mx-0 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:px-2 lg:pt-1 lg:shadow-none [&>button:first-child>.qsep]:hidden">
                 {g.items.map((it) => <QueueRow key={it.id} item={it} topic={g.topic} jobs={d.jobs} quiet={filter === "review"} active={desktop && it.id === sel?.id} onClick={() => open(it)} />)}
               </div>
             </div>
@@ -357,7 +360,7 @@ export default function Review({ id, live: liveMode = false }) {
       onMedia={() => setMediaOpen(true)}
     />
   ) : desktop && !loading ? (
-    <div className="flex h-full items-center justify-center">
+    <div className="flex h-full items-center justify-center overflow-y-auto">
       {id ? (
         <EmptyState icon={Inbox} title="This is gone">It may have been replaced by a newer copy.</EmptyState>
       ) : flat.length && !done ? (
@@ -446,32 +449,47 @@ function DoneScreen({ nextLive, onOther }) {
   const counted = needs.rows.filter((r) => r.count);
   const next = counted[0] || null;
   const left = needs.total;
+  // DESIGN-V7 6.4: a calm cream card over two still orbs, a check that scales in once, the title in Fraunces. No red
+  // here (8.1: "Review done" is the shell only), so the way on is a quiet secondary button.
   return (
-    <div className="mx-auto flex max-w-[400px] flex-col items-center px-6 py-16 text-center" data-testid="done-screen" data-left={left}>
-      <motion.span initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="flex h-14 w-14 items-center justify-center rounded-control bg-ok-tint text-ok">
-        <Check className="h-7 w-7" strokeWidth={2} />
-      </motion.span>
-      {left > 0 && next ? (
-        <>
-          <h2 className="mt-5 text-title-1 font-bold text-ink">Pieces done</h2>
-          <p className="mt-2 text-callout text-ink-mute">{counted.length === 1 ? `${counted[0].label} still ${left === 1 ? "needs" : "need"} you.` : `${left} things still need you: ${counted.map((r) => r.label).join(", ")}.`}</p>
-          <div className="mt-6 flex w-full flex-col gap-2">
-            <Button variant="primary" size="lg" onClick={() => navigate(next.to)} data-testid="done-next">{next.cta}</Button>
-            <Button variant="plain" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
-          </div>
-        </>
-      ) : (
-        <>
-          <h2 className="mt-5 text-title-1 font-bold text-ink">All done for today</h2>
-          <p className="mt-2 text-callout text-ink-mute">
-            {nextLive ? `Next: ${formatDate(nextLive.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(nextLive.scheduled_for)}.` : "New blogs arrive on Monday morning."}
-          </p>
-          <div className="mt-6 flex w-full flex-col gap-2">
-            <Button variant="primary" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
-            <Button variant="plain" size="lg" onClick={onOther}>Review something else</Button>
-          </div>
-        </>
-      )}
+    <div className="relative flex min-h-full w-full items-center justify-center overflow-hidden px-4 py-12 lg:px-8" data-testid="done-screen" data-left={left}>
+      <AmbientShapes variant="still" />
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.42, ease: [0.05, 0.7, 0.1, 1] }}
+        className="hero-cream relative w-full max-w-[440px] rounded-sheet px-6 pb-6 pt-8 text-center lg:rounded-hero lg:px-10 lg:pb-8 lg:pt-10"
+      >
+        <motion.span
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.12 }}
+          className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-ok-tint text-ok shadow-sm"
+        >
+          <Check className="h-7 w-7" strokeWidth={2.25} aria-hidden />
+        </motion.span>
+        {left > 0 && next ? (
+          <>
+            <h2 className="mt-6 text-balance font-display text-display-s text-ink">Pieces done</h2>
+            <p className="mx-auto mt-2 max-w-[34ch] text-pretty text-body text-ink-soft">{counted.length === 1 ? `${counted[0].label} still ${left === 1 ? "needs" : "need"} you.` : `${left} things still need you: ${counted.map((r) => r.label).join(", ")}.`}</p>
+            <div className="mt-8 flex w-full flex-col gap-2">
+              <Button variant="secondary" size="lg" onClick={() => navigate(next.to)} data-testid="done-next">{next.cta}</Button>
+              <Button variant="plain" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 className="mt-6 text-balance font-display text-display-s text-ink">All done for today</h2>
+            <p className="mx-auto mt-2 max-w-[34ch] text-pretty text-body text-ink-soft">
+              {nextLive ? `Next: ${formatDate(nextLive.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(nextLive.scheduled_for)}.` : "New blogs arrive on Monday morning."}
+            </p>
+            <div className="mt-8 flex w-full flex-col gap-2">
+              <Button variant="secondary" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
+              <Button variant="plain" size="lg" onClick={onOther}>Review something else</Button>
+            </div>
+          </>
+        )}
+      </motion.div>
     </div>
   );
 }
@@ -533,18 +551,18 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={cx(
-        "group relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors lg:min-h-[60px] lg:rounded-control lg:px-2 lg:py-2",
+        "group relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-quick lg:min-h-[64px] lg:rounded-control lg:px-2.5 lg:py-2",
         // Selected is neutral and raised (DESIGN-V7 2.2): white on light, surface-raised on dark, never a darker fill
         // (ink-mute on fill-strong over the new canvas fell to 4.4:1).
         active ? "bg-surface shadow-sm dark:bg-surface-raised" : "hover:bg-fill active:bg-fill-strong",
       )}
       data-testid="queue-row"
     >
-      <span className="qsep pointer-events-none absolute left-[84px] right-0 top-0 h-px bg-[var(--hairline)] lg:hidden" aria-hidden />
+      <span className="qsep hairline-t pointer-events-none absolute left-[84px] right-0 top-0 lg:hidden" aria-hidden />
       {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-ink" aria-hidden />}
-      <ItemThumb item={item} className="h-14 w-14" />
+      <ItemThumb item={item} className="h-14 w-14 lg:h-12 lg:w-12 lg:!rounded-tag" />
       <div className="min-w-0 flex-1">
-        <div className="line-clamp-2 text-headline font-medium text-ink lg:text-callout">{rowTitle(item, topic, assets)}</div>
+        <div className="line-clamp-2 text-body font-medium text-ink lg:text-headline lg:font-semibold">{rowTitle(item, topic, assets)}</div>
         {showMeta && (
           <div className="mt-1 flex items-center gap-2">
             <ItemStatus item={item} jobs={jobs} />
@@ -605,9 +623,11 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
   let stage, meta;
   if (item.status === "generating") {
     stage = (
-      <div className="mx-auto max-w-[560px] pt-10">
-        <EmptyState icon={Inbox} title="Making it now">It shows up here as soon as it's ready.</EmptyState>
-        <Skeleton className="mx-auto mt-2 aspect-[4/5] w-2/3 rounded-control" />
+      <div className="mx-auto flex max-w-[560px] flex-col items-center pt-10 text-center" data-testid="making">
+        <AgentAvatar agent={AGENT_BY_KEY[item.type === "blog" ? "blog-writer" : "media-maker"]} size={64} status="working" ring="rgb(var(--canvas))" />
+        <div className="mt-5 text-title-2 font-semibold text-ink">Making it now</div>
+        <p className="mt-2 text-body text-ink-mute">It shows up here as soon as it's ready.</p>
+        <Skeleton className={cx("mt-8 w-2/3 rounded-card", item.type === "blog" ? "aspect-[16/9]" : "aspect-[4/5]")} />
       </div>
     );
   } else if (item.media_removed_at && item.type !== "blog") {
@@ -647,7 +667,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
     const el = barRef.current;
     if (!el) return undefined;
     const root = document.documentElement;
-    const set = () => root.style.setProperty("--toast-bottom", `${Math.round(el.getBoundingClientRect().height) + 12}px`);
+    const set = () => root.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - el.getBoundingClientRect().top) + 12}px`);
     set();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(set) : null;
     ro?.observe(el);
@@ -664,7 +684,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
   };
 
   const banner = item.status === "changes_requested" && item.feedback ? (
-    <div id="my-note" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-control bg-warn-tint p-4">
+    <div id="my-note" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-warn-tint p-4">
       <MessageSquareWarning className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="min-w-0 flex-1">
         <div className="text-callout font-semibold text-ink">Sent back. Studio is fixing it.</div>
@@ -672,12 +692,12 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
       </div>
     </div>
   ) : item.status === "failed" && item.error ? (
-    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-control bg-danger-tint p-4" data-testid="problem">
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-danger-tint p-4" data-testid="problem">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
       <div className="text-callout text-ink-soft"><span className="font-semibold text-ink">Something went wrong. </span>{item.error} Tap Try again and say what to change.</div>
     </div>
   ) : liProblem ? (
-    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-control bg-danger-tint p-4" role="alert" data-testid="problem">
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-danger-tint p-4" role="alert" data-testid="problem">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
       <div className="min-w-0 flex-1 text-callout text-ink-soft">
         <div className="font-semibold text-ink">{liProblem.status === "failed" ? "The LinkedIn post didn't go out." : "The LinkedIn comment with the blog link didn't go out."}</div>
@@ -688,27 +708,40 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
 
   // Creatives have no fact list: say so, so a number on a slide is checked by eye against the blog (review only).
   const creativeNote = item.type !== "blog" && ["pending_review", "awaiting_voiceover"].includes(item.status) ? (
-    <div className="mx-auto mb-5 flex max-w-[680px] items-start gap-2.5 rounded-control bg-fill px-4 py-3 text-footnote text-ink-soft" data-testid="creative-facts-note">
+    <div className="mx-auto mb-5 flex max-w-[680px] items-start gap-2.5 rounded-card bg-fill px-4 py-3 text-footnote text-ink-soft" data-testid="creative-facts-note">
       <Info className="mt-px h-4 w-4 shrink-0 text-ink-mute" />
       <span>Studio checks facts in the blog only. Check that every number here is the same as in the blog.</span>
     </div>
   ) : null;
 
   const label = `${T.label}${total > 0 && index >= 0 ? ` · ${index + 1} of ${total}` : ""}`;
+  // The toolbar sits over the article (DESIGN-V7 6.4): clear at the top, the bar's glass and hairline once text scrolls
+  // under it. One class on the bar, set at most once a frame; no React state, so scrolling never re-renders the viewer.
+  const bar = useRef(null);
+  const tick = useRef(0);
+  const onScroll = () => {
+    if (tick.current) return;
+    tick.current = requestAnimationFrame(() => {
+      tick.current = 0;
+      bar.current?.toggleAttribute("data-scrolled", (scroller.current?.scrollTop || 0) > 4);
+    });
+  };
+  useEffect(() => { bar.current?.removeAttribute("data-scrolled"); return () => cancelAnimationFrame(tick.current); }, [item.id]);
 
   return (
     <div className="flex h-full flex-col">
-      {/* top bar */}
+      {/* top bar: over the article, so the text scrolls under its glass */}
       {desktop ? (
-        <div className="hairline-b z-20 flex h-[60px] shrink-0 items-center gap-2 bg-canvas px-4 xl:px-6">
+        <div ref={bar} className="group relative z-20 -mb-[60px] flex h-[60px] shrink-0 items-center gap-2 px-4 xl:px-6">
+          <span className="glass pointer-events-none absolute inset-0 -z-10 opacity-0 shadow-bar transition-opacity duration-quick group-data-[scrolled]:opacity-100" aria-hidden />
           {liveView && (
-            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-control pl-1 pr-3 text-callout font-semibold text-ink transition-colors hover:bg-fill" data-testid="back-to-live">
+            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-control pl-1 pr-3 text-callout font-semibold text-ink-soft transition-colors hover:bg-fill hover:text-ink" data-testid="back-to-live">
               <ChevronLeft className="h-5 w-5" strokeWidth={2} /> Live
             </button>
           )}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="truncate text-headline font-semibold" title={topic?.title || itemTitle(parentBlog) || undefined}>{rowTitle(item, topic, d.assets)}</span>
+              <span className="truncate text-headline font-semibold text-ink" title={topic?.title || itemTitle(parentBlog) || undefined}>{rowTitle(item, topic, d.assets)}</span>
               {/* Only states worth noticing get a chip here; "Ready for you" is implied, and the title gets the room. */}
               {item.status !== "pending_review" && <span className="shrink-0"><ItemStatus item={item} jobs={d.jobs} /></span>}
             </div>
@@ -721,7 +754,8 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
           <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} onChangeTime={changeTime} liProblem={liProblem} />
         </div>
       ) : (
-        <div className="glass shadow-bar z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
+        <div ref={bar} className="group relative z-20 -mb-[calc(44px+env(safe-area-inset-top))] flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
+          <span className="glass pointer-events-none absolute inset-0 -z-10 opacity-0 shadow-bar transition-opacity duration-quick group-data-[scrolled]:opacity-100" aria-hidden />
           <button onClick={onBack} aria-label={liveView ? "Back to Live" : "Back"} className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:opacity-60"><ChevronLeft className="h-7 w-7" strokeWidth={2} /></button>
           <div className="tnum min-w-0 flex-1 truncate text-center text-headline font-semibold" data-testid="viewer-title">{label}</div>
           <span className="w-11 shrink-0" aria-hidden />
@@ -730,15 +764,15 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
 
       {/* body */}
       <div className="relative flex min-h-0 flex-1">
-        <div ref={scroller} className="cq min-w-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]" tabIndex={0} role="region" aria-label={`${T.label} preview`}>
+        <div ref={scroller} onScroll={onScroll} className={cx("cq min-w-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]", desktop ? "scroll-pt-[72px]" : "scroll-pt-[calc(56px+env(safe-area-inset-top))]")} tabIndex={0} role="region" aria-label={`${T.label} preview`}>
           <motion.div
             key={item.id}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}
-            className={cx("px-4 md:px-6", desktop ? "py-10 lg:px-10" : "pb-40 pt-4")}
+            className={cx("px-4 md:px-6", desktop ? "pb-16 pt-[100px] lg:px-10" : "pb-40 pt-[calc(60px+env(safe-area-inset-top))]")}
           >
-            {!desktop && (
+            {!desktop && item.status !== "pending_review" && (
               <div className="mx-auto mb-4 flex max-w-[680px] items-center gap-2">
                 <ItemStatus item={item} jobs={d.jobs} size="md" />
                 {item.status === "published" && item.published_at && <span className="text-footnote text-ink-mute">Live since {formatDate(item.published_at, { weekday: "short", day: "numeric", month: "short" })}</span>}
@@ -752,7 +786,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
           </motion.div>
         </div>
         {desktop && meta && wide && (
-          <aside className="hairline-l w-[340px] shrink-0 overflow-y-auto bg-surface" data-testid="details-panel">{detailsPanel}</aside>
+          <aside className="hairline-l w-[340px] shrink-0 overflow-y-auto bg-surface pt-[60px]" data-testid="details-panel">{detailsPanel}</aside>
         )}
         <AnimatePresence>
           {desktop && meta && !wide && details && (
@@ -762,7 +796,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
               animate={{ x: 0 }}
               exit={{ x: 400, transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } }}
               transition={softSpring}
-              className="popover absolute inset-y-0 right-0 z-30 w-[380px] overflow-y-auto rounded-none"
+              className="popover absolute bottom-0 right-0 top-[60px] z-30 w-[380px] overflow-y-auto rounded-none rounded-tl-card"
               data-testid="details-panel"
               aria-label="Details"
             >
@@ -777,7 +811,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
       </div>
 
       {!desktop && (
-        <div ref={barRef} className="glass glass-strong fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(12px+var(--safe-bottom))] pt-3 shadow-[0_-1px_0_var(--hairline)]" {...swipe} data-testid="action-bar">
+        <div ref={barRef} className="fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-30" {...swipe} data-testid="action-bar">
           <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} onChangeTime={changeTime} liProblem={liProblem} compact />
         </div>
       )}
@@ -893,27 +927,33 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
       items={cleanMore}
       side={compact ? "top" : "bottom"}
       trigger={({ toggle, open, triggerProps }) => (
-        <IconButton icon={MoreHorizontal} label="More actions" onClick={toggle} active={open} {...triggerProps} className={compact ? "h-[50px] w-[50px] bg-fill" : ""} />
+        <IconButton icon={MoreHorizontal} label="More actions" onClick={toggle} active={open} {...triggerProps} className={compact ? "h-[52px] w-[52px] !rounded-full bg-fill" : ""} />
       )}
       className="shrink-0"
     />
   );
 
+  // Phone: one floating capsule like the tab bar, solid (DESIGN-V7 6.4); a state line floats above it as its own pill.
+  const capsule = "glass-solid rounded-full p-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-hair-lg";
   if (compact && !secondary && !primary) {
     // Nothing to do here (sent back, posts by itself): the state on the left, More on the right.
     return (
-      <div className="flex min-h-[50px] items-center justify-between gap-3">
+      <div className={cx(capsule, "flex min-h-[64px] items-center justify-between gap-3 pl-4")}>
         <div className="min-w-0" data-testid="bar-state">{state}</div>
         {menu}
       </div>
     );
   }
   if (compact) {
-    const cols = [secondary && "minmax(0,1fr)", primary && "minmax(0,1.4fr)", menu && "50px"].filter(Boolean).join(" ");
+    const cols = [secondary && "minmax(0,1fr)", primary && "minmax(0,1.4fr)", menu && "52px"].filter(Boolean).join(" ");
     return (
       <>
-        {state && <div className="mb-2.5 flex min-h-[26px] justify-center" data-testid="bar-state">{state}</div>}
-        <div className="grid items-center gap-2 [&_button]:w-full" style={{ gridTemplateColumns: cols }}>
+        {state && (
+          <div className="mb-2 flex justify-center" data-testid="bar-state">
+            <span className={cx("inline-flex min-h-[32px] max-w-full items-center rounded-full glass-solid p-1 shadow-md dark:shadow-hair-lg", typeof state.type === "string" && "px-3")}>{state}</span>
+          </div>
+        )}
+        <div className={cx(capsule, "grid items-center gap-1.5 [&>button]:w-full [&>button]:!rounded-full")} style={{ gridTemplateColumns: cols }}>
           {secondary}
           {primary}
           {menu}
