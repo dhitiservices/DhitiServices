@@ -1,5 +1,6 @@
 ---
 title: "Hotel night audit checklist: what to check before rollover"
+seo_title: "Hotel night audit checklist: checks before rollover"
 description: "A practical hotel night audit checklist: what to post, reconcile and verify before the business day closes, and how a morning review catches the rest."
 category: "Hotel operations"
 image: "hotel-night-audit-checklist.webp"

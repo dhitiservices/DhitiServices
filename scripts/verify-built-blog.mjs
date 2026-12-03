@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { root, loadPosts } from './blog-data.mjs';
+import { root, esc, loadPosts, pageTitle, TITLE_SUFFIX, TITLE_MIN, TITLE_MAX } from './blog-data.mjs';
 const dist=path.join(root,'dist');
 const posts=loadPosts();
 const postCount=posts.length;
 const pages=['blog/index.html',...posts.map(p=>`blog/${p.slug}/index.html`)];
 let checked=0;
+const longFallbacks=[];
 for(const filename of pages) {
   const file=path.join(dist,filename);
   const html=fs.readFileSync(file,'utf8');
@@ -14,6 +15,23 @@ for(const filename of pages) {
   assert.match(html,/<link rel="canonical" href="https:\/\/www\.dhitiservices\.com\/blog\//);
   assert.match(html,/<meta name="description" content="[^"]+"/);
   assert.match(html,/<meta property="og:image"/);
+  const rawTitle=(html.match(/<title>([^<]*)<\/title>/)||[])[1]||'';
+  const title=rawTitle.replace(/&(amp|lt|gt|quot|#39);/g,(_,e)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[e]));
+  const post=posts.find(p=>filename===`blog/${p.slug}/index.html`);
+  if(post){
+    assert.equal(title,pageTitle(post),`${filename}: <title> uses seo_title or title`);
+    assert(html.includes(`<meta property="og:title" content="${rawTitle}">`),`${filename}: og:title matches <title>`);
+    assert(html.includes(`<meta name="twitter:title" content="${rawTitle}">`),`${filename}: twitter:title matches <title>`);
+    assert(html.includes('<meta property="og:site_name" content="Dhiti Services">'),`${filename}: og:site_name`);
+    assert(html.includes(`<h1>${esc(post.title)}</h1>`),`${filename}: H1 keeps the full title`);
+  }
+  if(post&&!post.seo_title&&`${post.title}${TITLE_SUFFIX}`.length>TITLE_MAX){
+    // Fallback (no seo_title): the suffix is dropped rather than failing the build. check-blog warns about it.
+    assert.equal(title,post.title,`${filename}: long title without seo_title drops the suffix`);
+    longFallbacks.push(post.slug);
+  } else {
+    assert(title.length>=TITLE_MIN&&title.length<=TITLE_MAX,`${filename}: <title> is ${title.length} characters ("${title}"); keep it ${TITLE_MIN}-${TITLE_MAX}`);
+  }
   JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   for(const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
     const link=match[1].replaceAll('&amp;','&');
@@ -39,4 +57,5 @@ assert.equal((sitemap.match(/<url>/g)||[]).length,12+postCount,'sitemap lists ev
 const rss=fs.readFileSync(path.join(dist,'blog/feed.xml'),'utf8');
 assert.equal((rss.match(/<item>/g)||[]).length,postCount,'RSS lists every article');
 assert(fs.existsSync(path.join(dist,'404.html')));
+if(longFallbacks.length)console.warn(`WARNING: no seo_title, page title falls back to the bare title: ${longFallbacks.join(', ')}`);
 console.log(`PASS: ${pages.length} blog pages, ${checked} local resources and links, ${postCount} RSS entries, ${12+postCount} sitemap URLs.`);

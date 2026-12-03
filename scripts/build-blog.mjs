@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { root, esc, loadPosts } from './blog-data.mjs';
+import { root, esc, loadPosts, pageTitle } from './blog-data.mjs';
 
 const posts = loadPosts();
 const out = path.join(root,'dist');
@@ -29,7 +29,9 @@ function footer(home,blog) {
 }
 function meta(p,home,blog) {
   const url = `${origin}/blog/${p ? `${p.slug}/` : ''}`;
-  const title = p ? `${p.title} | Dhiti` : 'Dhiti Blog | People, Process & Better Work';
+  // pageTitle(): seo_title (optional frontmatter) or title, with the " | Dhiti" suffix dropped when it would push past 65 chars.
+  // Only <title>, og:title and twitter:title change; the H1, headline, cards and RSS keep `title`.
+  const title = p ? pageTitle(p) : 'Dhiti Blog | People, Process & Better Work';
   const description = p?.description || 'Practical guides to better operations, customer support, quality and careers. Clear thinking for the people doing the work.';
   const image = `${origin}/blog/images/${p?.image || posts[0].image}`;
   let schema = p ? {
@@ -53,7 +55,7 @@ function meta(p,home,blog) {
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f)})(window,document,'script','dataLayer','GTM-MN4H87CM');</script>
     <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
     <meta name="robots" content="${preview?'noindex, nofollow':'index, follow'}"><link rel="canonical" href="${esc(url)}">
-    <meta property="og:type" content="${p?'article':'website'}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${image}">
+    <meta property="og:type" content="${p?'article':'website'}"><meta property="og:site_name" content="Dhiti Services"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${image}">
     <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${image}">
     <link rel="icon" href="${home}favicon.ico"><link rel="alternate" type="application/rss+xml" title="Dhiti Blog" href="${blog}feed.xml">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

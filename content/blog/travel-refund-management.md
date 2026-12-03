@@ -1,5 +1,6 @@
 ---
 title: "The refund queue: where travel companies quietly lose trust"
+seo_title: "Travel refund management: track every refund to payout"
 description: "How travel companies can track every refund from request to payout, keep clients informed and stop money and goodwill leaking out of the refund queue."
 category: "Travel operations"
 image: "travel-refund-management.webp"

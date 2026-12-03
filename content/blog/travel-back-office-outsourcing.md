@@ -1,5 +1,6 @@
 ---
 title: "Travel back-office outsourcing: what to hand over first, and what to keep"
+seo_title: "Travel back-office outsourcing: what to hand over first"
 description: "Which travel back-office work to outsource first, what to keep in-house, and how to start without losing control of quality or money."
 category: "Travel operations"
 image: "travel-back-office.webp"

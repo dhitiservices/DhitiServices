@@ -1,5 +1,6 @@
 ---
 title: "Agency debit memos: how travel agencies stop paying for avoidable mistakes"
+seo_title: "Agency debit memos: how travel agencies prevent ADMs"
 description: "Why airline ADMs keep costing travel agencies money, which errors cause most of them, and a simple process to prevent, review and dispute them on time."
 category: "Travel operations"
 image: "agency-debit-memos.webp"

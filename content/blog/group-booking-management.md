@@ -1,5 +1,6 @@
 ---
 title: "Group bookings without the chaos: rooming lists, name changes and deadlines"
+seo_title: "Group booking management: rooming lists and deadlines"
 description: "A practical guide for travel companies and hotels to manage group bookings, from one master list and key deadlines to clean invoices after the event."
 category: "Travel operations"
 image: "group-booking-management.webp"

@@ -85,7 +85,8 @@ Then verify by hand:
 - The reader is the travel business (planning filter 5), and the CTA names a buyer type from `quality-bar.md`
   section 1.
 - No relative time ("has just closed", "this month") that stops being true after `planned_publish_date`.
-- Frontmatter holds only the house keys (title, description, category, image, imageAlt, order, date); keywords
+- Frontmatter holds only the house keys (title, optional seo_title, description, category, image, imageAlt, order,
+  date); a title longer than 57 characters needs a seo_title (seo.md section 3); keywords
   and FAQ live in `sources.json` / `meta.json`, never as extra frontmatter keys.
 - Every link is inline `[text](https://...)`: no reference-style `[text][1]` links or `[1]: url` lines
   (`check-blog` rejects them, along with any non-https scheme).

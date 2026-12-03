@@ -267,6 +267,7 @@ Frontmatter in the exact house format and key order (all strings double-quoted, 
 ```markdown
 ---
 title: "Agency debit memos: how travel agencies stop paying for avoidable mistakes"
+seo_title: "Agency debit memos: how travel agencies prevent ADMs"
 description: "Why airline ADMs keep costing travel agencies money, which errors cause most of them, and a simple process to prevent, review and dispute them on time."
 category: "Travel operations"
 image: "agency-debit-memos.webp"
@@ -279,6 +280,9 @@ The email arrives on a Tuesday morning. ...
 ```
 
 - `title`: 50 to 80 characters, primary keyword included naturally, house style (see `quality-bar.md` section 6).
+- `seo_title` (only when `title` is longer than 57 characters, right after `title`): 42 to 57 characters, primary
+  keyword first, the same promise as the title. The page `<title>` is `<seo_title> | Dhiti` and must be 30 to 65
+  characters (`seo.md` section 3). The H1 keeps `title`. Omit the key when `title` is 57 characters or shorter.
 - `description`: 130 to 155 characters (hard limit 160), says what the reader will learn, no quotes inside, no em
   dashes. It is the Google snippet: make it specific and worth clicking.
 - `category`: the topic's category (one of the six allowed).
