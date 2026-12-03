@@ -6,15 +6,10 @@ import { socialValues, DocumentPages, useUnseenPages, creativeLine } from "./lin
 import { formatOptions, captionChecks, commentChecks, blocking, FORMAT_LABEL, needsVoice } from "../lib/linkedin.js";
 import { claimSummary } from "../lib/claims.js";
 import { MOD } from "../lib/hotkeys.js";
-import { toISTInput, fromISTInput, formatDateTime, addDays, todayIST } from "../lib/format.js";
+import { toISTInput, fromISTInput, formatDateTime } from "../lib/format.js";
 import { useData } from "../lib/store.jsx";
+import { defaultBlogSlot, slotClash } from "../lib/slots.js";
 import { PublishTimePicker } from "./PublishTimePicker.jsx";
-
-function defaultSlot(item, topic) {
-  if (item.scheduled_for && new Date(item.scheduled_for) > new Date()) return item.scheduled_for;
-  if (topic?.planned_publish_date && topic.planned_publish_date >= todayIST()) return new Date(`${topic.planned_publish_date}T10:00:00+05:30`).toISOString();
-  return new Date(`${addDays(todayIST(), 1)}T10:00:00+05:30`).toISOString();
-}
 
 /**
  * Approve a blog: the go-live time (IST), one simple LinkedIn question when the blog has a LinkedIn post, and a red
@@ -27,15 +22,19 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   const [showPages, setShowPages] = useState(false);
   // Reset only when the sheet opens or moves to another item. Polls, focus refetches and realtime events create a
   // new `item` object every few seconds; resetting on those would silently undo the time the owner picked.
-  const latest = useRef({ item, topic });
-  latest.current = { item, topic };
+  const { settings, socialByBlog, items, linkedin } = useData();
+  const latest = useRef({ item, topic, items, settings });
+  latest.current = { item, topic, items, settings };
   useEffect(() => {
-    if (open && latest.current.item) setValue(toISTInput(defaultSlot(latest.current.item, latest.current.topic)));
+    // The default follows the engine's slot rules (lib/slots.js): never past, one blog a day, the weekly cap.
+    const l = latest.current;
+    if (open && l.item) setValue(toISTInput(defaultBlogSlot(l.item, l.topic, { items: l.items, settings: l.settings })));
     if (open) { setPostLi(true); setFactsOk(false); setShowPages(false); }
   }, [open, item?.id]);
-  const { settings, socialByBlog, items, linkedin } = useData();
   const iso = fromISTInput(value);
   const past = iso && new Date(iso) < new Date(Date.now() - 60000);
+  // A time the owner picked by hand that puts two blogs on one day or goes over the weekly cap is pointed out.
+  const clash = item ? slotClash(iso, item, { items, settings }) : null;
 
   // LinkedIn: only a post that is waiting for review can be approved here (LINKEDIN.md 2.4 guard).
   const post = item ? socialByBlog.get(item.id) : null;
@@ -95,6 +94,9 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
         <div className={cx("mt-4 rounded-card px-4 py-3 text-callout", past ? "bg-warn-tint text-warn" : "bg-surface-sunken text-ink-soft")} data-testid="approve-summary">
           {iso ? (past ? "That time has passed, so it goes live in about 30 minutes." : <>Goes live <span className="font-semibold text-ink">{formatDateTime(iso)}</span> (India time).</>) : "Pick a day and time."}
         </div>
+        {clash && !past && (
+          <div className="mt-2 rounded-xl bg-warn-tint px-4 py-3 text-callout text-warn" data-testid="approve-clash">{clash} Pick another day, or approve anyway.</div>
+        )}
 
         {askLi && (
           <div className="card mt-4 p-4" data-testid="approve-linkedin">

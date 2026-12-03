@@ -26,7 +26,7 @@ Score each criterion 1 to 5 with one specific note. Be honest; 5 means nothing i
 10. **Length.** 1,300 to 1,900 words (ideal 1,450 to 1,750).
 11. **Currency and accuracy.** Score 5 only when every item of `blog-writing.md` section 1, points 6 to 10, was done
     and noted: the superseded-rule search for each rule (with what it found), conditions counted exactly, the
-    scenario's causes walked through the system, every deadline computed against `planned_publish_date` (and the
+    scenario's causes walked through the system, every deadline computed against the go-live day (the frontmatter `date`, from `cli.js slot`) (and the
     publish-day case stated with its year), descriptors quoted exactly. A finance reader who knows the law must
     find nothing out of date. Any score below 5 here blocks saving.
 
@@ -84,8 +84,9 @@ Then verify by hand:
 - `meta.sources[].title` / `sources.json` titles follow "Publisher: page title (Mon YYYY)", not the anchor text.
 - The reader is the travel business (planning filter 5), and the CTA names a buyer type from `quality-bar.md`
   section 1.
-- No relative time ("has just closed", "this month") that stops being true after `planned_publish_date`.
-- Frontmatter holds only the house keys (title, description, category, image, imageAlt, order, date); keywords
+- No relative time ("has just closed", "this month") that stops being true after the go-live day (the frontmatter `date`).
+- Frontmatter holds only the house keys (title, optional seo_title, description, category, image, imageAlt, order,
+  date); a title longer than 57 characters needs a seo_title (seo.md section 3; `check-blog` fails without it); keywords
   and FAQ live in `sources.json` / `meta.json`, never as extra frontmatter keys.
 - Every link is inline `[text](https://...)`: no reference-style `[text][1]` links or `[1]: url` lines
   (`check-blog` rejects them, along with any non-https scheme).

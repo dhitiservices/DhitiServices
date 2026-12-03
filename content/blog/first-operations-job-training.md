@@ -1,5 +1,6 @@
 ---
 title: "Your first operations job: what to practise before day one"
+seo_title: "First operations job: what to practise before day one"
 description: "A practical preparation guide for first-time operations candidates, covering computer habits, communication, accuracy and asking for help."
 category: "People & careers"
 image: "train-train.webp"

@@ -3,6 +3,8 @@
 //   scripts/blog-data.mjs  loadPosts(): required frontmatter keys, quoted YYYY-MM-DD date, no raw HTML,
 //                          word count, TOC from marked's <h2> output (ids via the site's slugify).
 //   scripts/check-blog.mjs: >= 1000 words, >= 5 sections, no em dash, description <= 160, >= 1 "](https:" source.
+//                          Page <title> `${seo_title || title} | Dhiti` 30-65 chars (seo_title checked; long titles without it
+//                          warn on the site, and fail the engine's pre-review checks with opts.strictPageTitle).
 //
 // The same libraries are used (gray-matter + marked 15.0.12). When the website's node_modules exist under
 // REPO_ROOT they are preferred, so the result is byte-for-byte what `node scripts/check-blog.mjs` computes.
@@ -21,8 +23,10 @@
 //   listExistingPosts(opts)    -> [{ slug, title, description, category, date, order, image, words, file }] (tolerant)
 //   siteSlugify(text)          -> the website's slug rule (heading ids)
 //   hrefScheme(href)           -> lowercase scheme a browser sees ('' relative, '//' protocol-relative)
-//   renderFrontmatter(fm)      -> YAML frontmatter block in the house format (quoted strings, int order)
-// opts: { repoRoot, slug, allowExisting: bool | 'same-content', existingSlugs }
+//   renderFrontmatter(fm)      -> YAML frontmatter block in the house format (quoted strings, int order,
+//                                 seo_title right after title when set)
+// opts: { repoRoot, slug, allowExisting: bool | 'same-content', existingSlugs, strictPageTitle (a title too long for
+//        " | Dhiti" without seo_title is an error, not a warning: the engine's pre-review checks) }
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -65,7 +69,41 @@ async function libs(repoRoot) {
 export const siteSlugify = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 'order', 'date'];
+/** Optional house keys that are validated here and kept through save and publish (renderFrontmatter writes them). */
+const OPTIONAL_KEYS = ['seo_title'];
+export const PAGE_TITLE_SUFFIX = ' | Dhiti';
+export const PAGE_TITLE_MIN = 30;
+export const PAGE_TITLE_MAX = 65;
 const RAW_HTML = /<\/?[a-z][^>]*>/i;
+
+/**
+ * The page <title> rules (scripts/check-blog.mjs + blog-data.mjs pageTitle(): `${seo_title || title} | Dhiti`, 30-65
+ * chars) for a frontmatter object. Without seo_title, a title too long for the suffix publishes as the bare title:
+ * the site only warns; with `strict` (the engine's pre-review checks: check-blog, save-blog, reslot's audit of blogs
+ * already in Review) it is an error, so no blog reaches the owner with a broken page title. The publisher keeps the
+ * site's rule (a warning), so blogs approved earlier still publish. Returns { errors, warnings }.
+ */
+export function pageTitleProblems(data = {}, { strict = false } = {}) {
+  const errors = [];
+  const warnings = [];
+  if (data.seo_title !== undefined && (typeof data.seo_title !== 'string' || !data.seo_title.trim() || /\n/.test(data.seo_title))) {
+    errors.push('frontmatter seo_title must be a non-empty single-line string');
+  } else if (data.seo_title) {
+    const pageTitle = `${data.seo_title}${PAGE_TITLE_SUFFIX}`;
+    if (pageTitle.length > PAGE_TITLE_MAX || pageTitle.length < PAGE_TITLE_MIN) errors.push(`page title "${pageTitle}" is ${pageTitle.length} chars; seo_title must make it ${PAGE_TITLE_MIN}-${PAGE_TITLE_MAX} (about 22-57 chars, main keyword first)`);
+    // The page title is not in the claims check: it may only repeat numbers the (fact-checked) title or description has.
+    if (typeof data.title === 'string') {
+      const seen = `${data.title} ${typeof data.description === 'string' ? data.description : ''}`;
+      const extra = (data.seo_title.match(/\d[\d.,]*\d|\d/g) || []).filter((n) => !seen.includes(n));
+      if (extra.length) errors.push(`seo_title has ${extra.map((n) => `"${n}"`).join(', ')}, which the title and description do not; the seo_title makes the same promise as the title and adds no new facts`);
+    }
+  } else if (typeof data.title === 'string' && `${data.title}${PAGE_TITLE_SUFFIX}`.length > PAGE_TITLE_MAX) {
+    const msg = `"${data.title}${PAGE_TITLE_SUFFIX}" is ${data.title.length + PAGE_TITLE_SUFFIX.length} chars (max ${PAGE_TITLE_MAX}); add seo_title (42-57 chars, main keyword first, right after title; playbook/seo.md section 3)`;
+    if (strict) errors.push(`${msg}. Without it the page title drops " | Dhiti"`);
+    else warnings.push(`${msg}, otherwise the page title drops " | Dhiti"`);
+  }
+  return { errors, warnings };
+}
 
 /** scripts/blog-data.mjs word count, verbatim. */
 function siteWords(content) {
@@ -215,6 +253,7 @@ export function renderFrontmatter(fm) {
   return [
     '---',
     `title: ${q(fm.title)}`,
+    ...(fm.seo_title ? [`seo_title: ${q(fm.seo_title)}`] : []),
     `description: ${q(fm.description)}`,
     `category: ${q(fm.category)}`,
     `image: ${q(fm.image)}`,
@@ -260,7 +299,7 @@ export async function checkBlogText(text, opts = {}) {
   // Engine-only (stricter than the site): characters that hide what a reader sees from the fact checks.
   // An HTML comment inside a number ("1<!-- -->2%") renders as "12%"; format characters (zero-width, invisible
   // separators, bidi marks, soft hyphens) and non-ASCII digits do the same.
-  for (const [name, value] of [['body', content], ['title', data.title], ['description', data.description], ['imageAlt', data.imageAlt]]) {
+  for (const [name, value] of [['body', content], ['title', data.title], ['seo_title', data.seo_title], ['description', data.description], ['imageAlt', data.imageAlt]]) {
     const v = String(value ?? '');
     if (/<!--|-->/.test(v)) errors.push(`${label}.md: HTML comments ("<!--") are not allowed in the ${name}`);
     const cf = v.match(/\p{Cf}/u);
@@ -302,7 +341,14 @@ export async function checkBlogText(text, opts = {}) {
     if (data.title.length > 80) warnings.push(`title is ${data.title.length} chars; keep it under about 80`);
     if (/\n/.test(data.title)) errors.push('title must be a single line');
   }
-  for (const key of ['title', 'description', 'imageAlt']) {
+  // scripts/check-blog.mjs + blog-data.mjs pageTitle(): the page <title> is `${seo_title || title} | Dhiti`, 30-65 chars.
+  // Without seo_title, a title too long for the suffix publishes as the bare title. The site only warns; the engine
+  // refuses it before review (opts.strictPageTitle: check-blog, save-blog), so no blog reaches the owner with a
+  // broken page title. The publisher keeps the site's rule (a warning), so blogs approved earlier still publish.
+  const pt = pageTitleProblems(data, { strict: Boolean(opts.strictPageTitle) });
+  errors.push(...pt.errors);
+  warnings.push(...pt.warnings);
+  for (const key of ['title', 'seo_title', 'description', 'imageAlt']) {
     if (typeof data[key] === 'string' && data[key].includes('—')) errors.push(`${key}: remove em dashes`);
   }
 
@@ -417,6 +463,8 @@ export async function checkBlogText(text, opts = {}) {
 
   const frontmatter = {};
   for (const key of REQUIRED_KEYS) if (data[key] !== undefined) frontmatter[key] = data[key] instanceof Date ? data[key].toISOString().slice(0, 10) : data[key];
+  // Optional keys travel with the post only when valid (an invalid one is an error above, so the post cannot pass).
+  for (const key of OPTIONAL_KEYS) if (typeof data[key] === 'string' && data[key].trim()) frontmatter[key] = data[key].trim();
 
   return {
     passed: errors.length === 0,

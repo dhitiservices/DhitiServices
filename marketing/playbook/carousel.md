@@ -101,11 +101,11 @@ toward the top of the slide; confirm on the render.
 
 ```bash
 source ~/dhiti-work/env.sh && cd "$ENGINE" && bash ~/dhiti-work/bin/lint.sh "$WORK/<slug>/carousel.json" \
-  && node src/cli.js preview carousel --spec "$WORK/<slug>/carousel.json" --out "$WORK/<slug>/preview-carousel" --publish-date "<planned_publish_date>"
+  && node src/cli.js preview carousel --spec "$WORK/<slug>/carousel.json" --out "$WORK/<slug>/preview-carousel" --publish-date "<go-live date>"
 jq -r '.slides[] | (.body // "" | split(" ") | length | tostring) + " words: " + .headline' "$WORK/<slug>/carousel.json"
 ```
 
-Run the preview with `--publish-date <planned_publish_date>` and resolve every entry in its `warnings` (dates without
+Run the preview with `--publish-date <go-live date>` (the blog's `scheduled_for` day: `.slot.date` in `blog.saved.json`, or `node src/cli.js item --id <blog id> | jq -r '.scheduled_for[:10]'`; not the planning-time date) and resolve every entry in its `warnings` (dates without
 a year, dates before the publish date). Read **every** PNG in the preview folder, and page 9 of the PDF (the
 LinkedIn CTA). For each slide check:
 - Text is fully visible, not clipped, not crowded against edges or the footer; no single word orphaned on the last

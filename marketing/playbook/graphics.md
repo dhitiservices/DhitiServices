@@ -73,7 +73,7 @@ Text may use `**word**` for one red highlight. Every fact must come from the pos
 
 ```bash
 source ~/dhiti-work/env.sh && cd "$ENGINE" && bash ~/dhiti-work/bin/lint.sh "$WORK/<slug>/graphic-1.json" \
-  && node src/cli.js preview graphic --spec "$WORK/<slug>/graphic-1.json" --out "$WORK/<slug>/preview-graphic-1" --publish-date "<planned_publish_date>"
+  && node src/cli.js preview graphic --spec "$WORK/<slug>/graphic-1.json" --out "$WORK/<slug>/preview-graphic-1" --publish-date "<go-live date>"
 ```
 
 Read both PNGs (square and landscape). Check: the message reads in three seconds; nothing is clipped or squeezed

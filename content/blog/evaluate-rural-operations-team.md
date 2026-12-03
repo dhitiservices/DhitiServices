@@ -1,5 +1,6 @@
 ---
 title: "Evaluate a rural operations team on the work, not the postcode"
+seo_title: "How to evaluate a rural operations team on the work"
 description: "A buyer’s guide to assessing a rural operations team through process fit, training, supervision, infrastructure and delivery evidence."
 category: "People & careers"
 image: "impact-norelocation.webp"

@@ -146,7 +146,7 @@ reason.
 
 ```bash
 source ~/dhiti-work/env.sh && cd "$ENGINE" && bash ~/dhiti-work/bin/lint.sh "$WORK/<slug>/video.json" \
-  && node src/cli.js preview video --spec "$WORK/<slug>/video.json" --out "$WORK/<slug>/preview-video" --publish-date "<planned_publish_date>" | tee "$WORK/<slug>/preview-video.json"
+  && node src/cli.js preview video --spec "$WORK/<slug>/video.json" --out "$WORK/<slug>/preview-video" --publish-date "<go-live date>" | tee "$WORK/<slug>/preview-video.json"
 ```
 
 The output includes the MP4 path, a `timeline` (start, duration and wordmark corner of each scene), `warnings`

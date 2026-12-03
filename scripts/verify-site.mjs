@@ -11,6 +11,7 @@ for(const file of pages){
  assert(h.includes('class="ds-header"'),`${name}: shared header`);
  assert(h.includes('class="ds-footer"'),`${name}: shared footer`);
  assert.match(h,/<title>[^<]+<\/title>/,`${name}: title`);
+ if(!name.startsWith('blog'+path.sep)){const t=h.match(/<title>([^<]+)<\/title>/)[1].replace(/&(amp|lt|gt|quot|#39);/g,(_,e)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[e]));assert(t.length>=30&&t.length<=65,`${name}: <title> is ${t.length} characters ("${t}"); keep it 30-65`);} // blog titles: verify-built-blog.mjs
  assert.match(h,/<meta name="description" content="[^"]+"/,`${name}: description`);
  assert.match(h,/<link rel="canonical" href="https:\/\/www.dhitiservices.com\//,`${name}: canonical`);
  for(const script of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))JSON.parse(script[1]);

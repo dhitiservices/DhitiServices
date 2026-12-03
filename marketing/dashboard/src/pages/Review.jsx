@@ -10,7 +10,8 @@ import { navigate, useLocation } from "../lib/router.jsx";
 import { useHotkeys } from "../lib/hotkeys.js";
 import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, pieceTitle } from "../lib/model.js";
 import { useNeeds } from "../lib/needs.js";
-import { formatDate, formatTime, dateOnly, fromISTInput, addDays, todayIST } from "../lib/format.js";
+import { formatDate, formatTime, dateOnly } from "../lib/format.js";
+import { defaultBlogSlot } from "../lib/slots.js";
 import { softSpring } from "../lib/motion.js";
 import { Button, IconButton, Segmented, StatusChip, Skeleton, EmptyState, Kbd, Chip, cx } from "../components/ui.jsx";
 import { AgentAvatar } from "../components/Agent.jsx";
@@ -224,7 +225,8 @@ export default function Review({ id, live: liveMode = false }) {
       if (d.paused?.has(item.type)) return pausedNote(item);
       if (!canApprove(item)) return why(item, "approve");
       if (item.type !== "blog" || !factsClear(item.body)) return act.approve(item);
-      const slot = defaultBlogSlot(item, d.topicById.get(item.topic_id));
+      // Same default as the Approve sheet (lib/slots.js: the engine's slot rules).
+      const slot = defaultBlogSlot(item, d.topicById.get(item.topic_id), { items: d.items, settings: d.settings });
       advanceFrom(item, "approved");
       d.actions.approve(item, { scheduledFor: slot });
     },
@@ -503,12 +505,6 @@ const canApprove = (i) => i.status === "pending_review" && (i.type !== "blog" ||
 /** Put live now: an approved blog, or a blog waiting for review whose facts all have a quote (never a sent-back one). */
 const canPublishNow = (i) => i?.type === "blog" && (i.status === "approved" || (i.status === "pending_review" && factsClear(i.body)));
 
-/** Same default as the approve sheet: a future scheduled_for, else the topic's planned date 10:00 IST, else tomorrow. */
-function defaultBlogSlot(item, topic) {
-  if (item.scheduled_for && new Date(item.scheduled_for) > new Date()) return item.scheduled_for;
-  if (topic?.planned_publish_date && topic.planned_publish_date >= todayIST()) return fromISTInput(`${topic.planned_publish_date}T10:00`) || new Date(`${topic.planned_publish_date}T10:00:00+05:30`).toISOString();
-  return new Date(`${addDays(todayIST(), 1)}T10:00:00+05:30`).toISOString();
-}
 const canChange = (i) => ["pending_review", "awaiting_voiceover", "changes_requested", "failed", "approved"].includes(i.status);
 
 /** The item's status chip; a reel getting the owner's voice shows that state instead of "Needs your voice". */

@@ -1,5 +1,6 @@
 ---
 title: "The first 60 days with a new corporate client decide the next three years"
+seo_title: "Corporate client onboarding: the first 60 days in travel"
 description: "How travel management companies can onboard a new corporate client smoothly, with clean traveller data, correct policies and billing that works from day one."
 category: "Travel operations"
 image: "corporate-client-onboarding.webp"

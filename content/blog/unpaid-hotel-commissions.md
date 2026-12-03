@@ -1,5 +1,6 @@
 ---
 title: "Unpaid hotel commissions: the money travel companies forget to collect"
+seo_title: "Unpaid hotel commissions: how travel firms collect them"
 description: "Why hotel commissions go unpaid, and how travel companies can track, reconcile and recover the commission they have already earned."
 category: "Travel operations"
 image: "unpaid-hotel-commissions.webp"

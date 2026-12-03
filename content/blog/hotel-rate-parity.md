@@ -1,5 +1,6 @@
 ---
 title: "Why your hotel is cheaper on someone else's website than on your own"
+seo_title: "Hotel rate parity: why OTAs undercut your direct price"
 description: "Why hotel rates drift out of parity across OTAs and resellers, what it costs in direct bookings, and a simple daily check that catches gaps early."
 category: "Hotel operations"
 image: "hotel-rate-parity.webp"

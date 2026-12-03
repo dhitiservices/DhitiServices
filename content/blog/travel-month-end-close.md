@@ -1,5 +1,6 @@
 ---
 title: "Why month-end drags in travel and hotels, and how to shorten it"
+seo_title: "Travel month-end close: why it drags, how to shorten it"
 description: "A practical guide for travel companies and hotels to speed up the month-end close with steady daily work, clear owners and fewer surprises."
 category: "Travel operations"
 image: "travel-month-end-close.webp"

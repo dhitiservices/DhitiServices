@@ -27,6 +27,27 @@ Worklist = one entry per content item: every claimed/abandoned `regenerate` job 
 a job (dedupe by item id; if several jobs exist for one item, combine their feedback in order and finish all of
 them). `render_video` jobs are separate entries.
 
+**A blog the engine sent back** (status `changes_requested`, no `feedback`, `error` starting "revision v" or "The
+session ended" and ending "the next revisions run saves it again"): an earlier save failed and the engine server
+could not put the previous version back into Review unchecked (an older fact list, or a server before engine
+2.10.0). It is not an owner request. Re-save it unchanged through section 3 (rebuild the draft, claims and sources,
+full fact-check, save with `--item`), so it returns to Review with a fresh server check, and say so in the run log.
+
+**A blog in Review that is not ready** (an entry in `.needs_resave` of `reslot --pending`, PLAYBOOK sections 1.5
+and 6): the owner did not ask for anything, but approving it as it is would be wrong. Each entry lists its
+`problems`, the go-live `date` and the `creatives` still waiting for the owner. Revise it through section 3 like an
+owner request, with these instructions as the feedback:
+- "written and date-checked for <day> but goes live <date>": redo `blog-writing.md` section 1 point 9 for `<date>`
+  (every deadline, cut-off and "last chance" against that day; a deadline that has passed by then is written as
+  past, with its year, and the next cycle is given), check every relative phrase, set `date: "<date>"`, and edit the
+  claims of every sentence you change. `date_warnings` lists the dated lines before the go-live day to re-read;
+- "add seo_title": add a `seo_title` of 42 to 57 characters (`blog-writing.md` section 2, `seo.md` section 3);
+- then the full check, fact-check of every changed claim, and save with `--item` (section 3 step 5);
+- each listed creative: re-read the listed `date_warnings` against `<date>`; revise the creative (section 3, with
+  `--publish-date <date>`) when a line is wrong for that day, or when the blog's revision changed a fact it uses.
+Say in the run log that the engine sent it back for the go-live day or the page title, not the owner. Never touch an
+approved blog: if an approved blog would publish without " | Dhiti", list it in the summary only.
+
 For each entry, load the current item and its assets:
 
 ```bash
@@ -84,7 +105,12 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule 
    sha256). For every rule the post states, also fetch the source again (`fetch-source`) and search for newer
    circulars or advisories (`blog-writing.md` section 1, point 6): a restored source proves what the page said
    then, not that it is still current. New facts need new sources fetched with `fetch-source` and new claims. Edit
-   `claim_text` whenever you edit a factual sentence.
+   `claim_text` whenever you edit a factual sentence. Keep `note` only on advice claims: the server stores no note on
+   any other kind, so `check-blog` and `factcheck-sheet` drop it (with a warning) before hashing. Verdicts given
+   before 3 Dec 2026 can carry a different `claim_hash` for claims with `derived.steps` or a non-advice `note` (the
+   engine now hashes the steps in the database's key order): when `check-blog --factcheck` reports "the fact-check
+   verdict was given for a different version of this claim", make a new sheet and have the fact-checker check those
+   claims again; never copy a hash by hand.
    **Older blogs** (saved before the v4.1 gate: no `body.claims_check.server`, or `restore-sources` fails, or a claim
    has a free-text `derived.arithmetic`): fetch every source again with `fetch-source`, rewrite each derived claim
    with `derived.steps`, and build anything missing from scratch (`blog-writing.md` section 1b). The engine server
@@ -102,6 +128,13 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule 
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic_id>" --md "$WORK/rev/<id>/<slug>.md" --claims "$WORK/rev/<id>/claims.json" --factcheck "$WORK/rev/<id>/factcheck.json" --cover "<cover file>" --stock "$WORK/rev/<id>/stock.json" --meta "$WORK/rev/<id>/meta.json" --item "<id>"
    ```
+   `save-blog` asks the engine server to check the new version first (`verify_blog`); if the server refuses, nothing
+   is changed and the previous version stays in Review: fix what it lists and save again. It keeps the blog's go-live
+   day when that is still safe, else the next free slot. The draft's frontmatter `date` must be that day: check it
+   first with `node src/cli.js slot --topic "<topic_id>" --item "<id>"` and date-check the post for it
+   (`blog-writing.md` section 1 point 9); `save-blog` refuses a draft dated for another day and prints the day.
+   Never set `scheduled_for` by hand. If a later step fails, the item goes back to its previous status with its previous content and cover
+   (never left in `generating`).
 6. Consistency: if the revision removed or changed a fact that a derived item (carousel, graphic, reel) of this
    blog still uses, and that derived item is `pending_review` or `awaiting_voiceover`, revise it too (same rules)
    and say so in the run log. Never touch approved derived items; mention the mismatch in the log instead.

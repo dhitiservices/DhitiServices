@@ -84,8 +84,67 @@ async function postJson(url, token, body, fetchImpl) {
   return json;
 }
 
-const pathOf = (u) => { try { return new URL(u).pathname + new URL(u).search; } catch { return String(u); } };
 const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+// metrics_daily.dimension is capped at 500 characters and (day, source, metric, dimension) is unique, so every
+// dimension is cut here once and rows that end up with the same value are merged before they are stored.
+export const DIM_MAX = 500;
+const dimOf = (v) => String(v ?? '').slice(0, DIM_MAX);
+
+/**
+ * The stored dimension for a Search Console page URL. A page on the site's own host becomes its path plus query;
+ * the #fragment is always dropped (GSC lists e.g. /blog/x/#faq separately for rich results, but it is the same
+ * page), so http/https and fragment variants of one page share one dimension.
+ */
+export function gscPageDimension(raw, siteHost = 'www.dhitiservices.com') {
+  const s = String(raw ?? '');
+  let u;
+  try { u = new URL(s); } catch { return dimOf(s); }
+  if (u.hostname === siteHost) return dimOf(u.pathname + u.search);
+  u.hash = '';
+  return dimOf(u.href);
+}
+
+/**
+ * Merges Search Console rows that share a stored dimension (dimOf(row) after normalisation): clicks and impressions
+ * are summed, ctr is clicks / impressions (0 without impressions) and position is the impression-weighted average
+ * (a plain mean when there are no impressions), which is how Search Console itself aggregates them. Returns
+ * [{dimension, clicks, impressions, ctr, position}] by clicks, highest first (ties keep Google's order).
+ */
+export function mergeGscRows(rows, dimensionOf = (r) => dimOf(r.keys?.[0])) {
+  const by = new Map();
+  for (const r of rows || []) {
+    const dimension = dimensionOf(r);
+    let a = by.get(dimension);
+    if (!a) by.set(dimension, (a = { dimension, clicks: 0, impressions: 0, posW: 0, posImpr: 0, posSum: 0, posN: 0 }));
+    const clicks = Number(r.clicks);
+    const impressions = Number(r.impressions);
+    const position = Number(r.position);
+    if (Number.isFinite(clicks)) a.clicks += clicks;
+    if (Number.isFinite(impressions)) a.impressions += impressions;
+    if (Number.isFinite(position)) {
+      a.posSum += position; a.posN++;
+      if (Number.isFinite(impressions) && impressions > 0) { a.posW += position * impressions; a.posImpr += impressions; }
+    }
+  }
+  return [...by.values()].map((a) => ({
+    dimension: a.dimension,
+    clicks: a.clicks,
+    impressions: a.impressions,
+    ctr: a.impressions > 0 ? round(a.clicks / a.impressions, 4) : 0,
+    position: a.posImpr > 0 ? round(a.posW / a.posImpr, 2) : a.posN ? round(a.posSum / a.posN, 2) : null,
+  })).sort((x, y) => y.clicks - x.clicks);
+}
+
+/** Sums GA4 rows ([{dimension, metric, value}]) that share a (metric, dimension), keeping first-seen order. */
+function sumByDimension(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    const k = `${r.metric}\u0000${r.dimension}`;
+    const prev = by.get(k);
+    if (prev) prev.value += r.value; else by.set(k, { ...r });
+  }
+  return [...by.values()];
+}
 
 /**
  * Search Console: daily totals for the last DAILY_DAYS days, then the top pages and queries for the latest 7 days
@@ -109,18 +168,16 @@ export async function collectGsc({ token, property = DEFAULT_GSC_PROPERTY, today
     const window = { start: addDays(end, -6), end };
     const top = async (dim) => (await postJson(url, token, { startDate: window.start, endDate: window.end, dimensions: [dim], rowLimit: TOP_N }, fetchImpl)).rows || [];
     const [pages, queries] = [await top('page'), await top('query')];
-    const topPages = [];
-    for (const r of pages) {
-      let dim = r.keys[0];
-      try { const u = new URL(dim); if (u.hostname === siteHost) dim = pathOf(dim); } catch { /* keep as is */ }
-      topPages.push({ page: dim, clicks: r.clicks, impressions: r.impressions });
-      for (const [k, v] of [['clicks', r.clicks], ['impressions', r.impressions], ['ctr', round(r.ctr, 4)], ['position', round(r.position, 2)]]) {
-        metrics.push({ day: end, source: 'gsc', metric: `page_${k}_7d`, dimension: dim.slice(0, 500), value: v });
-      }
-    }
-    for (const r of queries) {
-      for (const [k, v] of [['clicks', r.clicks], ['impressions', r.impressions], ['ctr', round(r.ctr, 4)], ['position', round(r.position, 2)]]) {
-        metrics.push({ day: end, source: 'gsc', metric: `query_${k}_7d`, dimension: String(r.keys[0]).slice(0, 500), value: v });
+    // Several GSC rows can map to one stored dimension (fragment or http/https variants of a page, values that only
+    // differ past 500 characters); they are merged so each (day, metric, dimension) is sent once.
+    const pageRows = mergeGscRows(pages, (r) => gscPageDimension(r.keys?.[0], siteHost));
+    const queryRows = mergeGscRows(queries);
+    const topPages = pageRows.map((r) => ({ page: r.dimension, clicks: r.clicks, impressions: r.impressions }));
+    for (const [prefix, merged] of [['page', pageRows], ['query', queryRows]]) {
+      for (const r of merged) {
+        for (const k of ['clicks', 'impressions', 'ctr', 'position']) {
+          if (Number.isFinite(r[k])) metrics.push({ day: end, source: 'gsc', metric: `${prefix}_${k}_7d`, dimension: r.dimension, value: r[k] });
+        }
       }
     }
     // Weekly totals exactly as Search Console aggregates them (no dimensions), for this window and the one before.
@@ -135,7 +192,7 @@ export async function collectGsc({ token, property = DEFAULT_GSC_PROPERTY, today
       };
       weeks = { cur: await total(window.start, window.end), prev: await total(addDays(window.start, -7), addDays(window.start, -1)) };
     }
-    return { source: source('ok', `${rows.length} days of data up to ${end}; top ${pages.length} pages and ${queries.length} queries for ${window.start} to ${window.end}`), metrics, topPages, window, weeks };
+    return { source: source('ok', `${rows.length} days of data up to ${end}; top ${pageRows.length} pages and ${queryRows.length} queries for ${window.start} to ${window.end}`), metrics, topPages, window, weeks };
   } catch (e) {
     if (e instanceof ApiError) return { source: source('error', explainGoogleError('gsc', e.status, e.body, property)), metrics: [], topPages: [], window: null, weeks: null };
     return { source: source('error', `Search Console request failed: ${scrub(e?.message || e)}`), metrics: [], topPages: [], window: null, weeks: null };
@@ -184,15 +241,20 @@ export async function collectGa4({ token, propertyId, today, fetchImpl = globalT
     const landing = await run({ dateRanges: [{ startDate: addDays(end, -6), endDate: end }], dimensions: [{ name: 'landingPage' }],
       metrics: ['sessions', 'engagedSessions', eventMetric].map((name) => ({ name })), orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 25 });
     const lnames = (landing.metricHeaders || []).map((h) => h.name);
-    let pages = 0;
+    // Landing pages that share a stored dimension (an empty value is GA4's "(not set)"; values cut at 500
+    // characters) are summed, so each (metric, page) is sent once.
+    const landingRows = [];
+    const landingPages = new Set();
     for (const r of landing.rows || []) {
-      const page = String(r.dimensionValues?.[0]?.value ?? '').slice(0, 500);
-      pages++;
-      r.metricValues.forEach((mv, i) => {
+      const page = dimOf(r.dimensionValues?.[0]?.value) || '(not set)';
+      landingPages.add(page);
+      (r.metricValues || []).forEach((mv, i) => {
         const v = Number(mv.value);
-        if (snake[lnames[i]] && Number.isFinite(v)) metrics.push({ day: end, source: 'ga4', metric: `landing_${snake[lnames[i]]}_7d`, dimension: page, value: v });
+        if (snake[lnames[i]] && Number.isFinite(v)) landingRows.push({ day: end, source: 'ga4', metric: `landing_${snake[lnames[i]]}_7d`, dimension: page, value: v });
       });
     }
+    metrics.push(...sumByDimension(landingRows));
+    const pages = landingPages.size;
     // Weekly totals (users are de-duplicated by GA4 over the week, so they are not a sum of daily users).
     let weeks = null;
     if (weekStart) {
@@ -220,12 +282,12 @@ export async function collectGa4({ token, propertyId, today, fetchImpl = globalT
           metrics: [{ name: 'sessions' }], orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit });
         const rows = [];
         for (const r of res.rows || []) {
-          const dim = String(r.dimensionValues?.[0]?.value ?? '').slice(0, 500);
+          const dim = dimOf(r.dimensionValues?.[0]?.value);
           const v = Number(r.metricValues?.[0]?.value);
           if (!dim || !Number.isFinite(v)) continue;
           rows.push({ day: end, source: 'ga4', metric, dimension: dim, value: v });
         }
-        metrics.push(...rows);
+        metrics.push(...sumByDimension(rows));
         done.push(label);
       } catch (e) {
         missing.push(`${label} (${breakdownReason(e, propertyId)})`);

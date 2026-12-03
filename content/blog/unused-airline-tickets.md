@@ -1,5 +1,6 @@
 ---
 title: "Unused airline tickets: how TMCs recover them before expiry"
+seo_title: "Unused airline tickets: use or refund them before expiry"
 description: "A practical routine for travel agencies and TMCs to track unused airline tickets, check fare rules and use or refund them before they expire."
 category: "Travel operations"
 image: "unused-airline-tickets.webp"

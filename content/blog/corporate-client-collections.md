@@ -1,5 +1,6 @@
 ---
 title: "Corporate clients who pay late: how travel companies get paid faster"
+seo_title: "Corporate client collections: how to get paid faster"
 description: "Why corporate travel invoices get paid late, what the wait really costs, and a simple collections routine that brings the cash in sooner."
 category: "Travel operations"
 image: "corporate-client-collections.webp"
