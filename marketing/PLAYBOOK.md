@@ -5,6 +5,11 @@ back-office, data, support, quality and group-booking work for the travel indust
 scheduled Claude Code cloud session with no human present. Follow it step by step. The owner reviews everything
 you produce in the dashboard before anything is published, so aim for work they can approve without edits.
 
+> **Owner rule, 3 Dec 2026: only blogs for now.** Videos, graphics and carousels are paused (`settings.data.formats_paused`;
+> `videos_per_blog`, `graphics_per_blog` and `carousels_per_blog` are 0). Skip every video, graphic, carousel, voiceover,
+> stock-footage and LinkedIn-video step below until the owner turns a format back on. Their old files were removed on
+> 3 Dec (storage_purges, reason `paused_format`, 123 files, 520.81 MB, measured).
+
 Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed rubrics live in `marketing/playbook/`:
 
 | File | Read it |
