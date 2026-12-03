@@ -1100,24 +1100,40 @@ function buildMarket() {
   const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const thisMonth = `${today.slice(0, 8)}01`;
   const prevMonth = (() => { const d = new Date(`${thisMonth}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 10); })();
-  const src = (host, path, title, v) => ({ url: `https://${host}${path}`, title, verified_on: v });
+  // competitor_reviews.data: each strength, weakness and gap is one sentence citing its source as [n] (1-based).
+  const src = (host, path, title, v, quote) => ({ url: `https://${host}${path}`, title, verified_on: v, quote });
   const reviews = [
     { id: "creview-02-demo", month: thisMonth, created_at: at(thisMonth, "09:00"), data: {
       summary: "Sample review (made up): competitors are adding night and weekend cover. Nobody publishes clear guides for agencies on month-end close, which is a gap Dhiti can fill.",
       competitors: [
-        { name: "Example Back Office Co", strengths: ["Night desk for ticket changes", "Prices on the website"], weaknesses: ["No hotel work", "Few case studies"],
-          gaps_for_dhiti: ["Offer hotel back-office work they don't", "Publish case studies with dummy data"], sources: [src("backoffice.example.com", "/services/night-desk", "Night desk", thisMonth), src("backoffice.example.com", "/pricing/", "Pricing", thisMonth)] },
-        { name: "Sample Travel Ops Ltd", strengths: ["Simple monthly plans"], weaknesses: ["Accounts only, no reporting"],
-          gaps_for_dhiti: ["Sell accounts and reporting together"], sources: [src("travelops.example.org", "/pricing/", null, thisMonth)] },
-        { name: "Demo BPO Partners", strengths: ["Large team", "Many languages"], weaknesses: ["Travel is a small part of their work", "Slow to start"],
-          gaps_for_dhiti: ["Start in days, not months", "Show travel know-how in every blog"], sources: [src("bpo.example.net", "/travel/", "Travel team", thisMonth)] },
+        { competitor_id: id(1), name: "Example Back Office Co",
+          strengths: ["They run a night desk for ticket changes [1].", "Their prices are shown on the website [2]."],
+          weaknesses: ["Their services page lists no hotel work [1].", "Their site shows no case studies [2]."],
+          gaps_for_dhiti: ["Dhiti can offer hotel back-office work, which they do not list [1].", "Dhiti can publish case studies built on dummy data [2]."],
+          sources: [
+            src("backoffice.example.com", "/services/night-desk", "Night desk", thisMonth, "Our night desk handles reissues and refunds from 10 pm to 6 am."),
+            src("backoffice.example.com", "/pricing/", "Pricing", thisMonth, "Plans start from one desk."),
+          ] },
+        { competitor_id: id(2), name: "Sample Travel Ops Ltd",
+          strengths: ["They sell simple monthly plans [1]."], weaknesses: ["They offer accounts work only, with no reporting [1]."],
+          gaps_for_dhiti: ["Dhiti can sell accounts and reporting together [1]."],
+          sources: [src("travelops.example.org", "/pricing/", null, thisMonth, "Monthly plans, cancel any time.")] },
+        { competitor_id: id(3), name: "Demo BPO Partners",
+          strengths: ["They have a large team that works in many languages [1]."], weaknesses: ["Travel is a small part of their work [1].", "They say a new team takes two months to start [2]."],
+          gaps_for_dhiti: ["Dhiti can start in days, not months [2].", "Dhiti can show travel know-how in every blog [1]."],
+          sources: [
+            src("bpo.example.net", "/travel/", "Travel team", thisMonth, "Travel is one of our twelve industries."),
+            src("bpo.example.net", "/", "Home", thisMonth, "New teams go live in about eight weeks."),
+          ] },
       ],
     } },
     { id: "creview-01-demo", month: prevMonth, created_at: at(prevMonth, "09:00"), data: {
       summary: "Sample review (made up): a quiet month. Two competitors changed their home pages.",
       competitors: [
-        { name: "Example Back Office Co", strengths: ["Known by agencies"], weaknesses: ["Office hours only"], gaps_for_dhiti: ["Offer longer hours"], sources: [src("backoffice.example.com", "/", "Home", prevMonth)] },
-        { name: "Mock Ledger Services", strengths: ["Hotel month-end close"], weaknesses: ["No agency work"], gaps_for_dhiti: ["Serve agencies and hotels together"], sources: [src("ledger.example.net", "/hotels/", "Hotels", prevMonth)] },
+        { competitor_id: id(1), name: "Example Back Office Co", strengths: ["Agencies know them well [1]."], weaknesses: ["They worked office hours only [1]."], gaps_for_dhiti: ["Dhiti can offer longer hours [1]."],
+          sources: [src("backoffice.example.com", "/", "Home", prevMonth, "Office hours: 9 am to 7 pm.")] },
+        { competitor_id: id(6), name: "Mock Ledger Services", strengths: ["They do month-end close for hotels [1]."], weaknesses: ["They do no work for agencies [1]."], gaps_for_dhiti: ["Dhiti can serve agencies and hotels together [1]."],
+          sources: [src("ledger.example.net", "/hotels/", "Hotels", prevMonth, "Month-end close for hotel groups.")] },
       ],
     } },
   ];

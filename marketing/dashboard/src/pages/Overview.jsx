@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, Bot } from "lucide-react";
+import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, Bot, Radar, Lightbulb } from "lucide-react";
 import { StorageMeter, Scorecard, weekWords } from "../components/Health.jsx";
 import { useNeeds, plural } from "../lib/needs.js";
 import { useData } from "../lib/store.jsx";
@@ -12,6 +12,8 @@ import { greeting, formatLongDay, formatDate, formatTime, dateOnly, addDays, tod
 import { spring } from "../lib/motion.js";
 import { List, ListRow } from "../components/List.jsx";
 import { useTeam, teamSummary } from "../lib/agents.js";
+import { NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
+import { thisWeek } from "../lib/market.js";
 
 const n = plural;
 
@@ -56,6 +58,8 @@ export default function Overview() {
   const weeklyActive = !!weeklyJob && (weeklyJob.status === "queued" || weeklyJob.status === "running");
   const comingBlogs = week.some((r) => r.blog);
   const brief = d.briefs[0];
+  // One AI Team load for the Team and Market cards (v6.10).
+  const { team, failed: teamFailed } = useTeam(d.backend);
 
   return (
     <div className="page">
@@ -87,6 +91,11 @@ export default function Overview() {
             )}
           </section>
 
+          <section data-testid="today-week">
+            <SectionHead title="This week so far" action={<Link to="/reports" className="hit inline-flex items-center gap-1 text-callout font-semibold text-ink hover:underline">Reports <ArrowRight className="h-4 w-4" /></Link>} />
+            <ThisWeek backend={d.backend} />
+          </section>
+
           <section>
             <SectionHead title={numbersTitle(d.scorecards)} action={weekWords(d.scorecards) ? <span className="tnum text-footnote font-medium text-ink-mute">{weekWords(d.scorecards)}</span> : null} />
             <Scorecard loading={loading} cards={d.scorecards} failed={d.learningFailed && d.scorecards === null} />
@@ -104,8 +113,14 @@ export default function Overview() {
           </section>
           {!loading && (
             <section>
+              <SectionHead title="Market" />
+              <MarketCard team={team} failed={teamFailed} />
+            </section>
+          )}
+          {!loading && (
+            <section>
               <SectionHead title="AI Team" />
-              <TeamCard d={d} />
+              <TeamCard d={d} team={team} failed={teamFailed} />
             </section>
           )}
         </div>
@@ -148,14 +163,57 @@ function ProblemNotice({ failed }) {
   );
 }
 
-/** The numbers section names its dates: "This week so far" or "Last week's numbers", never a wrong "last week". */
+/** The scorecard names its dates: "Scorecard this week" or "Last week's scorecard", never a wrong "last week". (v6.11:
+ *  "This week so far" is now the live counts card above it.) */
 function numbersTitle(cards) {
   const ws = cards?.[0]?.week_start;
-  if (!ws) return "Weekly numbers";
+  if (!ws) return "Weekly scorecard";
   const thisMon = weekStartIST();
-  if (ws === thisMon) return "This week so far";
-  if (ws === addDays(thisMon, -7)) return "Last week's numbers";
-  return "Weekly numbers";
+  if (ws === thisMon) return "Scorecard this week";
+  if (ws === addDays(thisMon, -7)) return "Last week's scorecard";
+  return "Weekly scorecard";
+}
+
+/** v6.11: this week's counts from digest_numbers (Monday to Sunday, IST), all MEASURED. Leads are "found". */
+function ThisWeek({ backend }) {
+  const week = useMemo(() => thisWeek(), []);
+  const live = useDigestNumbers(backend, week.start, week.end);
+  return (
+    <>
+      <NumberTiles numbers={live.data} loading={live.status === "loading"} failed={live.status === "error"} testid="today-week-tiles" />
+      <p className="mt-2 text-footnote text-ink-mute">
+        {live.status === "error" ? "Couldn't count them right now, so they show as UNAVAILABLE." : `Counted now, ${weekRange(week.start)}. Leads found are not pipeline.`}
+      </p>
+    </>
+  );
+}
+
+/** v6.10: what Scout left for the owner: new opportunities and suggested competitors, each a link to the Market page. */
+function MarketCard({ team, failed }) {
+  const comps = team?.competitors;
+  const opps = team?.opportunities;
+  if (!team && !failed) return <Card className="p-4"><Skeleton className="h-11" /></Card>;
+  if (failed || comps?.failed || opps?.failed) {
+    return (
+      <List className="!mb-0" data-testid="today-market">
+        <ListRow icon={Radar} tile="teal" title="Market" subtitle="Couldn't check Scout's ideas right now." to="/market" testid="today-market-row" />
+      </List>
+    );
+  }
+  const fresh = opps.rows.filter((o) => o.status === "new").length;
+  const proposed = comps.rows.filter((c) => c.status === "proposed").length;
+  return (
+    <List className="!mb-0" data-testid="today-market">
+      {!fresh && !proposed ? (
+        <ListRow icon={Radar} tile="teal" title="Nothing new from Scout" subtitle="New ideas come with the Monday brief." to="/market" testid="today-market-row" />
+      ) : (
+        <>
+          {fresh > 0 && <ListRow icon={Lightbulb} tile="yellow" title={n(fresh, "new opportunity", "new opportunities")} subtitle="Blog topics and lead searches to use or dismiss" to="/market" testid="today-market-opps" />}
+          {proposed > 0 && <ListRow icon={Radar} tile="teal" title={n(proposed, "suggested competitor", "suggested competitors")} subtitle="Waiting for you to confirm or reject" to="/market#competitors" testid="today-market-comps" />}
+        </>
+      )}
+    </List>
+  );
 }
 
 function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
@@ -279,8 +337,7 @@ function ResearchCard({ loading, brief }) {
 
 
 /** v6.6: one row for the whole AI Team: what is waiting for the owner across every helper, and who needs attention. */
-function TeamCard({ d }) {
-  const { team, failed } = useTeam(d.backend);
+function TeamCard({ d, team, failed }) {
   const sum = useMemo(() => teamSummary({ ...d, team, teamFailed: failed }), [d, team, failed]);
   const words = sum.loading
     ? "Checking your helpers…"

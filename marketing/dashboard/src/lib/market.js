@@ -105,7 +105,11 @@ export function recentChanges(changes, days = 30, now = Date.now()) {
 }
 
 /* ------------------------------------------------------------------ monthly review */
-/** Defensive reader for competitor_reviews.data. Unknown fields are ignored; any list may be missing. */
+/**
+ * Defensive reader for competitor_reviews.data = {summary, competitors:[{competitor_id?, name, strengths[],
+ * weaknesses[], gaps_for_dhiti[], sources:[{url, title, verified_on, quote}]}]}. Each strength, weakness and gap is
+ * one sentence citing its source as [n] (1-based into sources). Unknown fields are ignored; any list may be missing.
+ */
 export function readReview(data) {
   const d = data && typeof data === "object" ? data : {};
   const arr = (v) => (Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean) : []);
@@ -114,7 +118,11 @@ export function readReview(data) {
     strengths: arr(c?.strengths),
     weaknesses: arr(c?.weaknesses),
     gaps: arr(c?.gaps_for_dhiti),
-    sources: (Array.isArray(c?.sources) ? c.sources : []).map((s) => ({ url: s?.url, title: s?.title ? String(s.title) : null, verified_on: s?.verified_on || null })).filter((s) => s.url),
+    // kept in order (never filtered), so [n] still points at source n
+    sources: (Array.isArray(c?.sources) ? c.sources : []).map((s, i) => ({
+      n: i + 1, url: typeof s?.url === "string" ? s.url : null, title: s?.title ? String(s.title) : null,
+      verified_on: s?.verified_on || null, quote: s?.quote ? String(s.quote) : null,
+    })),
   }));
   return { summary: typeof d.summary === "string" ? d.summary : "", competitors };
 }
