@@ -550,10 +550,24 @@ function buildLeads() {
   return { companies, contacts, evidence, activity };
 }
 
-/* ---------- Website (v6.5). A made-up site on example.com with made-up numbers: Search Console, PageSpeed, the site
-   check and uptime "connected", Google Analytics "not connected" (so the UNAVAILABLE path shows). The weekly reports
-   are added up from the same made-up daily rows, so the numbers agree with each other. ---------- */
-function buildSite() {
+/* ---------- Website (v6.5, v6.12). A made-up site on example.com with made-up numbers: Search Console, Google
+   Analytics, PageSpeed, the site check and uptime "connected" (one PageSpeed error). With { ga4: false } Google
+   Analytics is "not connected", so the UNAVAILABLE path shows (demo ?site=ga4off). The weekly reports, the 7-day
+   breakdowns (country, channel, landing page) and the demo live panel are added up from the same made-up daily rows,
+   so the numbers agree with each other. ---------- */
+export const DEMO_COUNTRIES = [["India", 0.46], ["United States", 0.17], ["United Kingdom", 0.11], ["United Arab Emirates", 0.08], ["Australia", 0.06], ["Canada", 0.05], ["Singapore", 0.04], ["Germany", 0.03]];
+export const DEMO_CHANNELS = [["Organic Search", 0.44], ["Direct", 0.27], ["Referral", 0.11], ["Organic Social", 0.1], ["Email", 0.05], ["Unassigned", 0.03]];
+/** Splits a whole number by shares so the parts add up to it exactly (largest remainder). [[name, share]] -> [[name, n]]. */
+export function splitWhole(total, shares) {
+  const sum = shares.reduce((t, [, w]) => t + w, 0) || 1;
+  const raw = shares.map(([k, w]) => [k, (total * w) / sum]);
+  const out = raw.map(([k, v]) => [k, Math.floor(v)]);
+  let left = total - out.reduce((t, [, v]) => t + v, 0);
+  const order = raw.map(([, v], i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]);
+  for (let j = 0; left > 0 && j < order.length; j++, left--) out[order[j][1]][1] += 1;
+  return out;
+}
+export function buildSite({ ga4: ga4On = true } = {}) {
   const DAY = 86400000;
   const SITE = "https://www.example.com";
   let seed = 7;
@@ -563,9 +577,20 @@ function buildSite() {
   const metrics = [];
   const put = (day, source, metric, value, dimension = "") => metrics.push({ day, source, metric, dimension, value, kind: "measured" });
   const FIRST = 45; // the first made-up run was 45 days ago
+  // GA4 has its own seed, so the other made-up numbers stay the same with or without it.
+  let seed4 = 11;
+  const rnd4 = () => { seed4 = (seed4 * 16807) % 2147483647; return (seed4 - 1) / 2147483646; };
   for (let d = FIRST; d >= 0; d--) {
     const day = ymd(d);
     const growth = (FIRST - d) / FIRST;
+    if (ga4On && d >= 1) { // GA4 daily numbers end yesterday, like the collector
+      const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
+      const sessions = Math.round((36 + growth * 30) * (dow === 0 || dow === 6 ? 0.68 : 1) + rnd4() * 12);
+      put(day, "ga4", "sessions", sessions);
+      put(day, "ga4", "total_users", Math.round(sessions * (0.8 + rnd4() * 0.06)));
+      put(day, "ga4", "engaged_sessions", Math.round(sessions * (0.54 + rnd4() * 0.1)));
+      put(day, "ga4", "key_events", Math.floor(sessions * 0.035 + rnd4() * 1.6));
+    }
     if (d >= 3) { // Search Console data arrives about 3 days late
       const impressions = Math.round(260 + growth * 180 + rnd() * 90);
       const clicks = Math.round(impressions * (0.028 + rnd() * 0.02));
@@ -589,9 +614,29 @@ function buildSite() {
     put(day, "crawl", "pages_checked", 28);
     put(day, "crawl", "pages_ok", d > 8 ? 26 : 27);
   }
+  // GA4 7-day breakdowns for the 7 days to yesterday (day = yesterday), like collectGa4.
+  if (ga4On) {
+    const end = ymd(1);
+    const week = metrics.filter((m) => m.source === "ga4" && m.dimension === "" && m.day > ymd(8) && m.day <= end);
+    const total = (m) => week.filter((r) => r.metric === m).reduce((t, r) => t + r.value, 0);
+    const sessions7 = total("sessions"), engaged7 = total("engaged_sessions"), key7 = total("key_events");
+    for (const [name, n] of splitWhole(sessions7, DEMO_COUNTRIES)) if (n) put(end, "ga4", "country_sessions_7d", n, name);
+    for (const [name, n] of splitWhole(sessions7, DEMO_CHANNELS)) if (n) put(end, "ga4", "channel_sessions_7d", n, name);
+    // Landing pages: the top 8 of the made-up site (the rest are small pages not listed).
+    const pages = [["/", 0.34, 0.25], ["/blog/sample-guide/", 0.19, 0.05], ["/services/sample-service/", 0.12, 0.15], ["/services/", 0.09, 0.05], ["/blog/sample-post/", 0.08, 0], ["/contact/", 0.06, 0.5], ["/about/", 0.05, 0], ["/blog/another-sample/", 0.04, 0]];
+    const listed = Math.round(sessions7 * 0.97);
+    const bySessions = splitWhole(listed, pages.map(([p, w]) => [p, w]));
+    const byKey = splitWhole(key7, pages.map(([p, , k]) => [p, k]));
+    const rate = engaged7 / Math.max(1, sessions7);
+    bySessions.forEach(([page, n], i) => {
+      put(end, "ga4", "landing_sessions_7d", n, page);
+      put(end, "ga4", "landing_engaged_sessions_7d", Math.min(n, Math.round(n * (rate + (i % 3 === 0 ? 0.08 : -0.05)))), page);
+      put(end, "ga4", "landing_key_events_7d", Math.min(n, byKey[i][1]), page);
+    });
+  }
   const sources = (o = {}) => ({
     gsc: { status: "ok", detail: "Its numbers arrive about 3 days late." },
-    ga4: { status: "not_connected", detail: "No read-only access yet." },
+    ga4: ga4On ? { status: "ok", detail: "45 days with data up to yesterday; landing pages, countries and channels for the last 7 days." } : { status: "not_connected", detail: "No read-only access yet." },
     psi: { status: "ok", detail: "3 pages checked on phone and computer." },
     crawl: { status: "ok", detail: "28 pages checked." },
     uptime: { status: "ok", detail: "Answered in 412 ms." },
@@ -638,6 +683,14 @@ function buildSite() {
     const ups = rows(ws, we, "uptime", "up", "*");
     const homeMs = rows(today, today, "uptime", "response_ms", "/")[0]?.value ?? null;
     const ga = "No read-only access yet.";
+    // GA4: the Monday to Sunday week and the week before. Users are de-duplicated over a week by GA4, so the weekly
+    // number is less than the sum of the daily ones (made up here as 88% of the sum).
+    const gaWeek = (a, b) => {
+      const t = (m) => sum(rows(a, b, "ga4", m));
+      return { sessions: t("sessions"), users: Math.round(t("total_users") * 0.88), engaged: t("engaged_sessions"), key_events: t("key_events") };
+    };
+    const aw = gaWeek(ws, we), ap = gaWeek(addDays(ws, -7), addDays(ws, -1));
+    const aPer = { start: ws, end: we }, aPrev = { start: addDays(ws, -7), end: addDays(ws, -1) };
     return {
       version: 1, generated_at: `${today}T01:10:00.000Z`, week_start: ws, week_end: we,
       headline: [
@@ -645,10 +698,17 @@ function buildSite() {
         item("gsc_impressions", "Search impressions", "gsc", "count", g.impressions, gp.impressions, gPer, gPrev),
         item("gsc_ctr", "Search click-through rate", "gsc", "percent", g.ctr, gp.ctr, gPer, gPrev),
         item("gsc_position", "Average Search position", "gsc", "position", g.position, gp.position, gPer, gPrev),
-        off("ga4_sessions", "Website visits (sessions)", "ga4", "count", ga),
-        off("ga4_users", "Visitors (users)", "ga4", "count", ga),
-        off("ga4_engaged_sessions", "Engaged visits", "ga4", "count", ga),
-        off("ga4_key_events", "Key events (enquiries and other goals)", "ga4", "count", ga),
+        ...(ga4On ? [
+          item("ga4_sessions", "Website visits (sessions)", "ga4", "count", aw.sessions, ap.sessions, aPer, aPrev),
+          item("ga4_users", "Visitors (users)", "ga4", "count", aw.users, ap.users, aPer, aPrev),
+          item("ga4_engaged_sessions", "Engaged visits", "ga4", "count", aw.engaged, ap.engaged, aPer, aPrev),
+          item("ga4_key_events", "Key events (enquiries and other goals)", "ga4", "count", aw.key_events, ap.key_events, aPer, aPrev),
+        ] : [
+          off("ga4_sessions", "Website visits (sessions)", "ga4", "count", ga),
+          off("ga4_users", "Visitors (users)", "ga4", "count", ga),
+          off("ga4_engaged_sessions", "Engaged visits", "ga4", "count", ga),
+          off("ga4_key_events", "Key events (enquiries and other goals)", "ga4", "count", ga),
+        ]),
         { key: "uptime_home", label: "Home page up at check time", source: "uptime", unit: "boolean", status: "MEASURED", value: 1, period: { start: today, end: today } },
         { key: "home_response_ms", label: "Home page response time", source: "uptime", unit: "ms", status: "MEASURED", value: homeMs, period: { start: today, end: today } },
         { key: "uptime_pct", label: "Uptime (daily checks of key pages)", source: "uptime", unit: "percent", status: "MEASURED", value: Math.round((sum(ups) / Math.max(1, ups.length)) * 1000) / 10, checks: ups.length, days: 7, period: { start: ws, end: we } },
@@ -672,8 +732,7 @@ function buildSite() {
       },
       sources: sources(),
       cannot_measure: [
-        `Google Analytics (GA4): not connected (${ga})`,
-        "Visits, visitors and enquiries from the website (needs GA4).",
+        ...(ga4On ? [] : [`Google Analytics (GA4): not connected (${ga})`, "Visits, visitors and enquiries from the website (needs GA4)."]),
         "LinkedIn page and post analytics (no LinkedIn connection in this report).",
         "Backlinks and competitor rankings (no free, reliable source; never estimated).",
       ],
