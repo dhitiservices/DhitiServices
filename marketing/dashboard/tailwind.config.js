@@ -18,7 +18,7 @@ export default {
     extend: {
       colors: {
         // brand: the logo and the needs-you dot only. brand-ink is kept as the danger text colour (red warns).
-        brand: { DEFAULT: v("brand"), deep: v("brand-deep"), bright: v("brand-bright"), tint: v("brand-tint"), ink: v("danger") },
+        brand: { DEFAULT: v("brand"), tint: v("brand-tint"), ink: v("danger") },
         ink: { DEFAULT: v("ink"), soft: v("ink-soft"), mute: v("ink-mute"), faint: v("ink-faint"), icon: v("ink-icon") },
         accent: v("accent"),
         // Red text and icons (rare, DESIGN-V7 8.1). Links and selected states are ink, not tint.
@@ -31,11 +31,9 @@ export default {
         danger: { DEFAULT: v("danger"), fill: v("danger-fill"), tint: v("danger-tint") },
         canvas: v("canvas"),
         surface: { DEFAULT: v("surface"), raised: v("surface-raised"), sunken: v("surface-sunken"), 3: v("surface-3") },
-        line: { DEFAULT: v("line"), strong: v("line-strong") },
         ok: { DEFAULT: v("ok"), tint: v("ok-tint") },
         warn: { DEFAULT: v("warn"), tint: v("warn-tint") },
         info: { DEFAULT: v("info"), tint: v("info-tint") },
-        violet: v("violet"),
         // v7 brand scale (2.1) and chart palette (2.3); additive names.
         red: {
           50: "#FFF1EF", 100: "#FFE0DB", 200: "#FFC2B8", 300: "#FF8A7C", 400: "#FF3322", 500: "#EE0800", 550: "#D3120B",

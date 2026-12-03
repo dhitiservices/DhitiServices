@@ -322,7 +322,7 @@ function MinuteBars({ minutes }) {
 }
 
 /* ------------------------------------------------------------------ device split: a thin segmented bar */
-const SERIES = ["--series-1", "--series-2", "--series-3"];
+const SERIES = ["--chart-1", "--chart-2", "--chart-3"];
 function DeviceSplit({ devices }) {
   const by = new Map(devices.map((d) => [String(d.device).toLowerCase(), d.users]));
   const known = DEVICES.map((d, i) => ({ ...d, users: by.get(d.key) || 0, color: `rgb(var(${SERIES[i]}))` }));

@@ -8,8 +8,6 @@
      computed (scratchpad cr*.js); ink-mute is the lowest text colour. Channels are "r g b" for Tailwind's alpha. */
   :root {
     --brand: 238 8 0;          /* #EE0800 logo, needs-you dot, red full stop */
-    --brand-deep: 194 6 0;     /* #C20600 */
-    --brand-bright: 255 51 34; /* #FF3322 */
     --brand-tint: 255 241 239; /* blush #FFF1EF */
     --badge: 217 7 0;          /* #D90700 needs-you count, white 5.28:1 */
     --danger: 194 6 0;         /* #C20600 text, 5.75:1 on blush */
@@ -32,20 +30,16 @@
     --surface-sunken: 239 232 225; /* #EFE8E1 */
     --surface-3: 255 255 255;
     --sidebar: 255 255 255;    /* used at .55, no blur: only the static ambient layer sits behind it */
-    --line: 232 225 219;
-    --line-strong: 214 205 198;
     --shadow: 40 24 20;        /* warm, never grey */
     --switch-on: 36 138 61;    /* #248A3D 4.40:1 on white */
 
     --ok: 11 122 75;           --ok-tint: 233 245 238;
     --warn: 138 83 0;          --warn-tint: 253 241 222;
     --info: 31 95 209;         --info-tint: 234 240 252;
-    --violet: 123 91 214;
-    /* Chart palette (2.3, validated). series-* are the v6 names for the first three slots. */
+    /* Chart palette (2.3, validated). The v6 series-1..3 are now chart-1..3. */
     --chart-1: 47 107 224;  --chart-2: 217 105 11;  --chart-3: 15 154 133;  --chart-4: 123 91 214;  --chart-5: 166 124 0;
     --chart-highlight: 238 8 0;
     --chart-grid: rgb(21 22 26 / 0.07);
-    --series-1: 47 107 224;    --series-2: 217 105 11;    --series-3: 15 154 133;
 
     --glass: 251 248 245;      /* bar material */
     --glass-alpha: 0.78;
@@ -102,8 +96,6 @@
   /* Dark is designed, not inverted: deep warm charcoal, elevation by lightness, an ember glow instead of red. */
   :root[data-theme="dark"] {
     --brand: 255 51 34;
-    --brand-deep: 217 35 20;
-    --brand-bright: 255 92 72;
     --brand-tint: 42 23 21;
     --badge: 211 20 12;        /* #D3140C white 5.42:1 */
     --danger: 255 106 92;      /* #FF6A5C 6.06:1 */
@@ -126,19 +118,15 @@
     --surface-sunken: 14 12 13;
     --surface-3: 50 42 41;
     --sidebar: 31 26 26;
-    --line: 52 44 43;
-    --line-strong: 70 61 60;
     --shadow: 0 0 0;
     --switch-on: 48 209 88;
 
     --ok: 61 214 140;          --ok-tint: 18 41 29;
     --warn: 255 181 71;        --warn-tint: 51 37 15;
     --info: 122 174 255;       --info-tint: 20 34 61;
-    --violet: 142 114 230;
     --chart-1: 74 130 236;  --chart-2: 224 112 28;  --chart-3: 16 160 136;  --chart-4: 142 114 230;  --chart-5: 196 148 8;
     --chart-highlight: 255 51 34;
     --chart-grid: rgb(255 255 255 / 0.07);
-    --series-1: 74 130 236;    --series-2: 224 112 28;    --series-3: 16 160 136;
 
     --glass: 19 16 18;
     --glass-alpha: 0.72;
