@@ -184,7 +184,7 @@ function FactTile({ f }) {
         : of ? (
           <div className="mt-1.5 text-ink">
             <AnimatedNumber value={of[1]} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />{" "}
-            <span className="tnum text-headline font-medium text-ink-mute">of {of[2]}</span>
+            <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
           </div>
         ) : NUMERIC.test(text) ? <AnimatedNumber value={text} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num mt-1.5 text-num-l text-ink" />
           : <div className="mt-2 text-title-3 font-semibold text-ink">{text}</div>}

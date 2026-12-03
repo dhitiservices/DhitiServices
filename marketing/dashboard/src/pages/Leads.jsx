@@ -18,7 +18,10 @@ import { useToast } from "../components/Toast.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
 import { Sheet } from "../components/Sheet.jsx";
-import { Button, IconButton, Chip, StatusChip, Segmented, EmptyState, Skeleton, Card, CopyButton, Counter, cx } from "../components/ui.jsx";
+import { Button, IconButton, Chip, StatusChip, Segmented, EmptyState, Skeleton, Card, CopyButton, Counter, KindChip, cx } from "../components/ui.jsx";
+import { useIsMobile } from "../components/Sheet.jsx";
+import { AnimatedNumber } from "../components/Figures.jsx";
+import { useSeen } from "../components/BarList.jsx";
 import { relative, weekStartIST, plural } from "../lib/format.js";
 import { safeHref } from "../lib/safe.js";
 import {
@@ -87,33 +90,65 @@ export default function Leads({ id }) {
 /* ------------------------------------------------------------------ small pieces */
 const clamp01 = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
 
-/** Five small bars, one per score part, filled by points / max. Decorative: the numbers are said in words. */
-function ScoreBars({ breakdown, wide }) {
+/**
+ * The score as a ring (DESIGN-V7 6.11): a 3 px chart-1 arc on a quiet track, static, with the number in the middle.
+ * Decorative: the score is said in words next to it.
+ */
+function ScoreRing({ score, size = 36, stroke = 3, children }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const f = clamp01((Number(score) || 0) / 100);
   return (
-    <span className={cx("flex", wide ? "gap-1" : "gap-[2px]")} aria-hidden>
-      {SCORE_PARTS.map((p) => {
-        const b = breakdown?.[p.key];
-        return (
-          <span key={p.key} className={cx("overflow-hidden bg-fill-strong", wide ? "h-1.5 w-8 rounded-full" : "h-[5px] w-[7px] rounded-[1.5px]")}>
-            <span className="block h-full bg-ink-soft" style={{ width: `${clamp01(b?.max ? b.points / b.max : 0) * 100}%` }} />
-          </span>
-        );
-      })}
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} aria-hidden>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--fill-strong)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--chart-1))" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(c * f).toFixed(2)} ${c.toFixed(2)}`} />
+      </svg>
+      {children}
     </span>
   );
 }
 
 function ScoreLead({ c }) {
   return (
-    <span className="flex w-[43px] flex-col items-center justify-center gap-1">
-      <span className="tnum text-headline font-semibold leading-none text-ink" aria-hidden>{c.score}</span>
-      <ScoreBars breakdown={c.score_breakdown} />
+    <span className="flex w-10 items-center justify-center">
+      <ScoreRing score={c.score}>
+        <span className="tnum relative text-footnote font-bold text-ink">{c.score}</span>
+      </ScoreRing>
       <span className="sr-only">Score {c.score} of 100.</span>
     </span>
   );
 }
 
-const leadChip = (status, size = "sm") => <StatusChip map={LEAD_STATUS} status={status} size={size} />;
+/** The five score parts as horizontal bars that fill once (scaleX) when first seen, with the reason under each. */
+function ScoreParts({ breakdown }) {
+  const [ref, seen] = useSeen();
+  return (
+    <ul ref={ref} className="space-y-4">
+      {SCORE_PARTS.map((p, i) => {
+        const b = breakdown?.[p.key];
+        const f = clamp01(b?.max ? b.points / b.max : 0);
+        return (
+          <li key={p.key} data-testid="score-part">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-footnote font-semibold text-ink-soft">{p.label}</span>
+              <span className="tnum shrink-0 text-footnote font-semibold text-ink">{b ? `${b.points}/${b.max}` : "–"}</span>
+            </div>
+            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-fill-strong" aria-hidden>
+              <span className="live-bar block h-full origin-left rounded-full bg-chart-1" style={{ transform: `scaleX(${seen ? f : 0})`, transitionDelay: `${i * 40}ms` }} />
+            </span>
+            <p className="mt-1.5 text-footnote text-ink-mute">{b ? partDetail(p.key, b.detail) || "No reason recorded." : "Not available."}</p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Status chips without red: on Leads the one red is the primary action (DESIGN-V7 8.1). New gets a blue dot, the steps
+// in progress a quiet dot; the labels are the shared ones.
+const LEAD_CHIP = { ...LEAD_STATUS, new: { ...LEAD_STATUS.new, tone: "info" }, reviewed: { ...LEAD_STATUS.reviewed, tone: "active" } };
+const leadChip = (status, size = "sm") => <StatusChip map={LEAD_CHIP} status={status} size={size} />;
 
 const CONF_TONE = { high: "ok", medium: "info", low: "warn" };
 const QUOTE_CHECK = {
@@ -184,6 +219,7 @@ function LeadList({ leads, idx }) {
   };
 
   const tab = STATUS_TABS.find((t) => t.value === f.tab) || STATUS_TABS[0];
+  const phone = useIsMobile();
   return (
     <div className="page" data-testid="leads-page">
       <div>
@@ -195,44 +231,46 @@ function LeadList({ leads, idx }) {
 
         <WeeklyStrip data={leads.data} loading={loading} />
 
-        <div className="edge-fade mb-3 no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
+        <div className={cx("edge-fade no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0", phone ? "mb-3" : "mb-5")}>
           <Segmented
             value={f.tab}
             onChange={(v) => set({ tab: v })}
             label="Lead status"
             layoutId="leads-tab"
-            className="min-w-max"
+            variant={phone ? undefined : "tabs"}
+            className={phone ? "min-w-max" : "w-full justify-start [&>button]:flex-none"}
             options={STATUS_TABS.map((t) => ({ value: t.value, label: t.label, count: loading ? null : counts[t.value] }))}
           />
         </div>
 
-        <label className="relative mb-3 block">
-          <span className="sr-only">Search leads</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-icon" strokeWidth={2} aria-hidden />
-          <input
-            type="search"
-            value={f.q}
-            onChange={(e) => set({ q: e.target.value })}
-            placeholder="Search company, person or place"
-            className="search-field"
-            data-testid="leads-search"
-          />
-        </label>
-
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button variant={active.length ? "primary" : "secondary"} size="sm" icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)} data-testid="leads-filters">
-            Filters{active.length ? ` (${active.length})` : ""}
-          </Button>
-          <div className="flex items-center gap-2">
-            <span className="text-footnote text-ink-mute" aria-hidden>Sort</span>
-            <Segmented
-              value={f.sort}
-              onChange={(v) => set({ sort: v })}
-              label="Sort leads by"
-              layoutId="leads-sort"
-              size="sm"
-              options={SORTS.map((s) => ({ value: s.value, label: s.value === "score" ? "Score" : s.value === "newest" ? "Newest fact" : "Name" }))}
+        <div className="mb-3 flex flex-col gap-3 lg:mb-4 lg:flex-row lg:items-center lg:gap-4">
+          <label className="relative block lg:flex-1">
+            <span className="sr-only">Search leads</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-icon" strokeWidth={2} aria-hidden />
+            <input
+              type="search"
+              value={f.q}
+              onChange={(e) => set({ q: e.target.value })}
+              placeholder="Search company, person or place"
+              className="search-field"
+              data-testid="leads-search"
             />
+          </label>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button variant="secondary" size="sm" icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)} data-testid="leads-filters">
+              Filters{active.length ? ` (${active.length})` : ""}
+            </Button>
+            <div className="flex items-center gap-2">
+              <span className="text-footnote text-ink-mute" aria-hidden>Sort</span>
+              <Segmented
+                value={f.sort}
+                onChange={(v) => set({ sort: v })}
+                label="Sort leads by"
+                layoutId="leads-sort"
+                size="sm"
+                options={SORTS.map((s) => ({ value: s.value, label: s.value === "score" ? "Score" : s.value === "newest" ? "Newest fact" : "Name" }))}
+              />
+            </div>
           </div>
         </div>
 
@@ -255,7 +293,7 @@ function LeadList({ leads, idx }) {
         )}
 
         {loading ? (
-          <div className="space-y-px overflow-hidden rounded-control">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px] rounded-none" />)}</div>
+          <div className="space-y-px overflow-hidden rounded-card">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px] rounded-none" />)}</div>
         ) : !companies.length ? (
           <Card data-testid="leads-empty">
             <EmptyState icon={UsersRound} title="No leads yet">
@@ -285,7 +323,7 @@ function LeadList({ leads, idx }) {
                 testid="lead-row"
                 data-status={c.status}
                 leading={<ScoreLead c={c} />}
-                title={<span className="font-semibold">{c.name}</span>}
+                title={<span className="font-semibold lg:text-title-3">{c.name}</span>}
                 subtitle={
                   <>
                     <span className="block">{c.service} · {c.hq_country || "Country not known"}</span>
@@ -315,21 +353,23 @@ function WeeklyStrip({ data, loading }) {
     ["accepted", "Accepted"], ["meetings_booked", "Meetings"], ["rejected", "Rejected"],
   ];
   return (
-    <section className="mb-6" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
-      <div className="mb-1.5 flex items-center gap-2 px-4">
-        <h2 id="leads-weekly-h" className="text-footnote font-semibold text-ink-mute">This week</h2>
-        <Chip size="sm" tone={failed ? "neutral" : "info"} dot={false}>{failed ? "UNAVAILABLE" : "MEASURED"}</Chip>
+    <section className="mb-8 lg:mb-10" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
+      <div className="mb-3 flex items-center gap-2.5 lg:mb-4">
+        <h2 id="leads-weekly-h" className="text-title-2 font-semibold text-ink">This week</h2>
+        <KindChip kind={failed ? "unavailable" : "measured"} />
       </div>
-      {/* Phone: 4 over 3, each row filling the card (no empty cell); 7 in a row from 640 px. */}
-      <div className="card grid grid-cols-12 gap-y-3 px-2 py-3 sm:grid-cols-7">
+      {/* Phone: 4 over 3, each row filling the card (no empty cell); 7 in a row from 640 px, split by hairlines. */}
+      <div className="card grid grid-cols-12 gap-y-1 px-1 py-3 sm:grid-cols-7 sm:gap-y-0 sm:divide-x sm:divide-[var(--hairline)] sm:px-0 sm:py-0">
         {cells.map(([k, label], i) => (
-          <div key={k} className={cx("min-w-0 px-1 text-center sm:col-span-1", i < 4 ? "col-span-3" : "col-span-4")}>
-            <div className="tnum text-title-2 font-bold text-ink">{loading || failed ? "–" : Number(row?.[k] || 0)}</div>
-            <div className="text-caption text-ink-mute">{label}</div>
+          <div key={k} className={cx("min-w-0 px-1 py-1.5 text-center sm:col-span-1 sm:px-4 sm:py-4 sm:text-left lg:px-5 lg:py-5", i < 4 ? "col-span-3" : "col-span-4")}>
+            {loading || failed
+              ? <div className="num text-num-m text-ink-mute lg:text-num-l">–</div>
+              : <AnimatedNumber value={Number(row?.[k] || 0)} className="num text-num-m text-ink lg:text-num-l" />}
+            <div className="mt-0.5 truncate text-caption text-ink-mute sm:text-footnote">{label}</div>
           </div>
         ))}
       </div>
-      <p className="mt-1.5 px-4 text-footnote text-ink-mute">
+      <p className="mt-2 px-4 text-footnote text-ink-mute">
         {failed ? "Couldn't load this week's counts. The list below is still up to date." : "Counted from the lead history since Monday. Leads are not sales: no money is shown here."}
       </p>
     </section>
@@ -528,28 +568,32 @@ function LeadDetail({ id, leads, idx, backend }) {
   const sb = c.score_breakdown || {};
 
   return (
-    <div className="page page-read" data-testid="leads-page" data-lead={id}>
+    <div className="page" data-testid="leads-page" data-lead={id}>
       <BackToLeads />
 
-      <header className="mb-6">
+      {/* Desktop: the facts on the left at the reading measure, the next step and the score beside them. Phone: one
+          column, the next step and the score straight under the name. */}
+      <div className="lg:grid lg:grid-cols-[minmax(0,680px)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-14">
+      <header className="mb-6 lg:col-start-1 lg:row-start-1 lg:mb-8">
         <div className="text-footnote font-semibold text-ink-mute">{c.category}</div>
-        <h1 className="mt-0.5 break-words font-display text-display-m text-ink" data-testid="lead-name">{c.name}</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <h1 className="mt-1 break-words font-display text-display-m text-ink" data-testid="lead-name">{c.name}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span data-testid="lead-status">{leadChip(c.status, "md")}</span>
           <span className="text-footnote text-ink-mute">Found {relative(c.created_at)}</span>
         </div>
-        {c.summary && <p className="mt-3 text-body text-ink-soft">{c.summary}</p>}
+        {c.summary && <p className="mt-4 max-w-[60ch] text-body text-ink-soft">{c.summary}</p>}
       </header>
 
+      <div className="mb-8 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:pt-1">
       {/* Next step: only the moves the database allows from here. */}
-      <section className="card mb-8 p-4 lg:p-5" data-testid="lead-actions" aria-labelledby="lead-next-h">
+      <section className="card p-4 lg:p-5" data-testid="lead-actions" aria-labelledby="lead-next-h">
         <h2 id="lead-next-h" className="text-headline font-semibold text-ink">{c.status === "handed_to_sales" ? "What did Sales say?" : "Next step"}</h2>
         {step >= 0 && (
           <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label="Where this lead is">
             {FLOW_STEPS.map((s, i) => (
               <li key={s.key} className="min-w-0">
                 <span className={cx("block h-1 rounded-full", i <= step ? "bg-ink" : "bg-fill-strong")} aria-hidden />
-                <span className={cx("mt-1.5 block text-caption", i === step ? "font-semibold text-ink" : "text-ink-mute")}>
+                <span className={cx("mt-1.5 block truncate text-caption", i === step ? "font-semibold text-ink" : "text-ink-mute")}>
                   {s.label}{i === step && <span className="sr-only"> (now)</span>}
                 </span>
               </li>
@@ -563,7 +607,7 @@ function LeadDetail({ id, leads, idx, backend }) {
           </p>
         )}
         {actions.length > 0 && (
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:flex-col">
             {actions.map((a) => (
               <Button
                 key={a.to}
@@ -573,7 +617,7 @@ function LeadDetail({ id, leads, idx, backend }) {
                 disabled={!!busy}
                 onClick={() => (NEEDS_REASON.has(a.to) ? setReasonFor(a.to) : move(a.to))}
                 data-testid={`lead-action-${a.to}`}
-                className="w-full sm:w-auto"
+                className="w-full sm:w-auto lg:w-full"
               >
                 {a.label}
               </Button>
@@ -582,8 +626,24 @@ function LeadDetail({ id, leads, idx, backend }) {
         )}
       </section>
 
+      <section className="card p-4 lg:p-5" data-testid="lead-score" aria-labelledby="lead-score-h">
+        <h2 id="lead-score-h" className="text-footnote font-semibold text-ink-mute">Score (computed by script)</h2>
+        <div className="mt-2 flex items-center justify-between gap-4">
+          <div className="flex items-baseline gap-1.5">
+            <AnimatedNumber value={c.score} className="num text-num-xl text-ink" />
+            <span className="tnum text-title-3 font-medium text-ink-mute">/100</span>
+          </div>
+        </div>
+        <div className="mt-5"><ScoreParts breakdown={sb} /></div>
+        <p className="mt-5 border-t border-[var(--hairline)] pt-3 text-footnote text-ink-mute">
+          A script adds these parts up from the facts below ({c.score_version || "version not recorded"}). It is not AI and not a forecast.
+        </p>
+      </section>
+      </div>
+
+      <div className="min-w-0 lg:col-start-1 lg:row-start-2">
       {warnings.length > 0 && (
-        <section className="mb-8 rounded-control bg-warn-tint p-4" data-testid="lead-warnings" aria-labelledby="lead-warn-h">
+        <section className="mb-8 rounded-card bg-warn-tint p-4" data-testid="lead-warnings" aria-labelledby="lead-warn-h">
           <h2 id="lead-warn-h" className="flex items-center gap-2 text-callout font-semibold text-warn">
             <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden /> Check before you use this
           </h2>
@@ -599,7 +659,7 @@ function LeadDetail({ id, leads, idx, backend }) {
             <span className="text-ink-mute">Website not found</span>
           ) : (
             <>
-              <ExtLink href={site} className="inline-flex min-h-[44px] items-center gap-1 break-all py-1" label={`${domainOf(site)} (opens in a new tab)`}>
+              <ExtLink href={site} className="inline-flex min-h-[44px] items-center gap-1 break-all py-1 lg:min-h-0" label={`${domainOf(site)} (opens in a new tab)`}>
                 {c.domain || domainOf(site)} <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
               </ExtLink>
               {c.website_status === "search_result" && <span className="block text-footnote text-warn">From search result, not opened</span>}
@@ -617,25 +677,6 @@ function LeadDetail({ id, leads, idx, backend }) {
             </>
           ) : <span className="text-ink-mute">Size: not available</span>}
         </FactRow>
-      </List>
-
-      <List
-        header="Score (computed by script)"
-        footer={`A script adds these parts up from the facts below (${c.score_version || "version not recorded"}). It is not AI and not a forecast.`}
-        data-testid="lead-score"
-      >
-        <div className="flex items-center gap-4 px-4 py-3.5">
-          <div className="tnum text-[40px] font-bold leading-none text-ink">{c.score}<span className="text-title-3 font-semibold text-ink-mute">/100</span></div>
-          <ScoreBars breakdown={sb} wide />
-        </div>
-        {SCORE_PARTS.map((p) => {
-          const b = sb[p.key];
-          return (
-            <FactRow key={p.key} label={p.label} accessory={<span className="tnum shrink-0 self-start pt-0.5 text-callout font-semibold text-ink">{b ? `${b.points}/${b.max}` : "–"}</span>}>
-              <span className="text-callout text-ink-soft">{b ? partDetail(p.key, b.detail) || "No reason recorded." : "Not available."}</span>
-            </FactRow>
-          );
-        })}
       </List>
 
       <section className="mb-8" data-testid="lead-pain" aria-labelledby="lead-pain-h">
@@ -662,17 +703,19 @@ function LeadDetail({ id, leads, idx, backend }) {
       <section className="mb-8" data-testid="lead-evidence" aria-labelledby="lead-ev-h">
         <h2 id="lead-ev-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Facts found ({evidence.length})</h2>
         {evidence.length ? (
-          <ol className="overflow-hidden rounded-control bg-surface">
+          <ol className="card overflow-hidden py-1">
             {evidence.map((e, i) => {
               const qc = QUOTE_CHECK[e.quote_check || c.checks?.quote_checks?.[e.idx] || "not_checked"] || QUOTE_CHECK.not_checked;
               const dom = domainOf(e.source_url);
               return (
-                <li key={e.id} id={`ev-${e.idx}`} className={cx("scroll-mt-24 px-4 py-3.5 transition-colors duration-500", i > 0 && "border-t border-[color:var(--hairline)]")}>
-                  <div className="flex items-start gap-3">
-                    <span className="tnum mt-px flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded-full bg-fill px-1.5 text-footnote font-semibold text-ink">{e.idx}</span>
+                <li key={e.id} id={`ev-${e.idx}`} className="relative scroll-mt-24 px-4 py-3.5 transition-colors duration-500 lg:px-5">
+                  {/* The rail joins the facts in order; it stops at the first and last badge. */}
+                  <span className={cx("absolute left-[27px] w-px bg-[var(--separator)] lg:left-[31px]", i === 0 ? "top-7" : "top-0", i === evidence.length - 1 ? "h-3.5" : "bottom-0")} aria-hidden />
+                  <div className="relative flex items-start gap-3.5">
+                    <span className="tnum mt-px flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded-full bg-surface px-1.5 text-footnote font-semibold text-ink ring-1 ring-ink/25">{e.idx}</span>
                     <div className="min-w-0 flex-1">
                       <p className="text-body text-ink">{e.claim}</p>
-                      <blockquote className="mt-2 border-l-[3px] border-[color:var(--separator)] pl-3 text-callout text-ink-soft">“{e.quote}”</blockquote>
+                      <blockquote className="mt-2 rounded-r-tag border-l-2 border-[color:var(--separator)] bg-surface-sunken py-2 pl-3 pr-3 text-callout text-ink-soft">“{e.quote}”</blockquote>
                       <ExtLink href={e.source_url} className="mt-1 inline-flex min-h-[44px] max-w-full items-center gap-1 py-1 text-callout" label={`${e.source_title || dom}, ${dom} (opens in a new tab)`}>
                         <span className="min-w-0 break-words">{e.source_title || dom}</span>
                         {e.source_title && <span className="shrink-0 text-ink-mute">· {dom}</span>}
@@ -711,7 +754,7 @@ function LeadDetail({ id, leads, idx, backend }) {
                 <ExtLink href={p.source_url} className="inline-flex h-11 items-center gap-0.5 px-1 text-callout" label={`Source for ${p.name}: ${domainOf(p.source_url)} (opens in a new tab)`}>
                   Source <ArrowUpRight className="h-4 w-4" aria-hidden />
                 </ExtLink>
-                <IconButton icon={Trash2} label={`Delete ${p.name} on request`} onClick={() => setDel({ kind: "contact", contact: p })} className="h-11 w-11 text-danger hover:text-danger" data-testid="contact-delete" />
+                <IconButton icon={Trash2} label={`Delete ${p.name} on request`} onClick={() => setDel({ kind: "contact", contact: p })} className="h-11 w-11 text-ink-mute hover:text-danger" data-testid="contact-delete" />
               </span>
             }
           />
@@ -751,9 +794,11 @@ function LeadDetail({ id, leads, idx, backend }) {
       </List>
 
       <List header="Delete on request" footer="For a data-protection request, or if you don't want this company kept. Deleting can't be undone.">
-        <ListRow icon={Trash2} tile="red" title="Delete this company and its data" destructive onClick={() => setDel({ kind: "company" })} testid="lead-delete-company" chevron={false} />
+        <ListRow icon={Trash2} tile="gray" title="Delete this company and its data" destructive onClick={() => setDel({ kind: "company" })} testid="lead-delete-company" chevron={false} />
         <ListRow icon={ShieldCheck} tile="gray" title="Kept for 12 months" subtitle={`Then deleted by itself, unless a meeting is booked. Until ${leadDate(c.retain_until)}.`} />
       </List>
+      </div>
+      </div>
 
       <ReasonSheet
         to={reasonFor}

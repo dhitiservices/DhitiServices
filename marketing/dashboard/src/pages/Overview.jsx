@@ -357,10 +357,10 @@ function Figure({ value, suffix }) {
       {of ? (
         <>
           <AnimatedNumber value={of[1]} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />{" "}
-          <span className="tnum text-headline font-medium text-ink-mute">of {of[2]}</span>
+          <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
         </>
       ) : <AnimatedNumber value={value} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />}
-      {suffix && <>{" "}<span className="text-footnote font-medium text-ink-mute">{suffix}</span></>}
+      {suffix && <>{" "}<span className="ml-0.5 text-footnote font-medium text-ink-mute">{suffix}</span></>}
     </span>
   );
 }

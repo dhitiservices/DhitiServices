@@ -171,14 +171,14 @@ function AudioCard({ r, onOpen }) {
   const K = KINDS[r.kind] || KINDS.other;
   const linked = useData().itemById.get(r.content_item_id);
   return (
-    <div className="flex h-full flex-col gap-3 p-3.5">
+    <div className="flex h-full flex-col gap-3 p-4">
       <button type="button" onClick={onOpen} className="flex min-h-[44px] items-center gap-3 text-left" aria-label={`Open ${r.title || "file"}`}>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><K.icon className="h-[18px] w-[18px]" /></span>
+        <span className="hero-cream flex h-11 w-11 shrink-0 items-center justify-center rounded-control !shadow-xs text-ink-soft"><K.icon className="h-5 w-5" strokeWidth={1.75} /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-footnote font-semibold text-ink">{r.title || "Untitled"}</span>
-          <span className="block truncate text-caption text-ink-mute">{K.one} · {relative(r.created_at)}{linked ? ` · for ${linked.title}` : ""}</span>
+          <span className="block truncate text-callout font-semibold text-ink">{r.title || "Untitled"}</span>
+          <span className="block truncate text-footnote text-ink-mute">{K.one} · {relative(r.created_at)}{linked ? ` · for ${linked.title}` : ""}</span>
         </span>
-        {r.used_count > 0 && <span className="shrink-0 text-caption font-semibold text-ok">Used {r.used_count}×</span>}
+        {r.used_count > 0 && <span className="tnum shrink-0 text-footnote font-semibold text-ok">Used {r.used_count}×</span>}
       </button>
       <WavePlayer path={r.storage_path} label={r.title} />
       <Tags tags={r.tags} max={6} />
@@ -189,17 +189,19 @@ function AudioCard({ r, onOpen }) {
 function VisualCard({ r, onOpen }) {
   const K = KINDS[r.kind] || KINDS.other;
   return (
-    <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open ${r.title || "file"}`}>
-      <div className="relative aspect-[4/3] overflow-hidden">
-        {r.kind === "video" ? <VideoThumb path={r.storage_path} /> : <SignedImage path={r.storage_path} className="h-full w-full transition-transform duration-500 ease-apple group-hover:scale-[1.03]" />}
+    <button type="button" onClick={onOpen} className="block w-full rounded-card text-left" aria-label={`Open ${r.title || "file"}`}>
+      {/* 4:3 image under the card's top radius; on hover the card lifts and the image grows 2% (transform only). */}
+      <div className="relative aspect-[4/3] overflow-hidden rounded-t-card bg-fill">
+        {r.kind === "video" ? <VideoThumb path={r.storage_path} /> : <SignedImage path={r.storage_path} className="h-full w-full transition-transform duration-hero ease-standard group-hover:scale-[1.02] motion-reduce:transition-none" />}
+        <span className="pointer-events-none absolute inset-0 rounded-t-card shadow-hair-b" aria-hidden />
       </div>
-      <div className="p-3">
-        <div className="truncate text-footnote font-semibold text-ink">{r.title || "Untitled"}</div>
-        <div className="mt-1 flex items-center gap-1.5 text-caption text-ink-mute">
-          <K.icon className="h-3 w-3" /> {K.one} · {relative(r.created_at)}
-          {r.used_count > 0 && <span className="ml-auto font-semibold text-ok">Used {r.used_count}×</span>}
+      <div className="p-3 lg:p-4">
+        <div className="truncate text-callout font-semibold text-ink">{r.title || "Untitled"}</div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-footnote text-ink-mute">
+          <K.icon className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span className="whitespace-nowrap">{K.one} · {relative(r.created_at)}</span>
+          {r.used_count > 0 && <span className="tnum ml-auto shrink-0 font-semibold text-ok">Used {r.used_count}×</span>}
         </div>
-        {r.tags?.length > 0 && <div className="mt-2"><Tags tags={r.tags} /></div>}
+        {r.tags?.length > 0 && <div className="mt-2.5"><Tags tags={r.tags} /></div>}
       </div>
     </button>
   );
@@ -295,22 +297,30 @@ export default function Library() {
       <PageHeader
         title="Library"
         subtitle={photosOnly ? "Your own photos. We use these before stock photos when they fit a blog." : "Your own photos, videos and voice recordings. We use these before stock photos when they fit."}
-        actions={<Button variant="primary" icon={UploadCloud} onClick={browse}>{photosOnly ? "Add photos" : "Upload"}</Button>}
+        actions={<Button variant="secondary" icon={UploadCloud} onClick={browse}>{photosOnly ? "Add photos" : "Upload"}</Button>}
       />
       <input ref={input} type="file" multiple accept={photosOnly ? PHOTO_ACCEPT_ATTR : ACCEPT_ATTR} className="hidden" data-testid="library-input" onChange={(e) => { addFiles(e.target.files || []); e.target.value = ""; }} />
 
-      {/* A drop zone only where dropping exists (a mouse); on a phone the Upload button does it (critique 1 #22). */}
+      {/* A drop zone only where dropping exists (a mouse); on a phone the Upload button does it (critique 1 #22).
+          6.8: a dashed card with the cream token; while files are dragged over the window it turns blush with a deep
+          red dashed edge (the one passing red on this screen). */}
       <button
         type="button"
         onClick={browse}
-        className="group mb-6 flex [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden w-full items-center gap-4 rounded-control border-[1.5px] border-dashed border-ink/[0.14] bg-surface/60 px-5 py-4 text-left transition-colors hover:border-ink/30"
+        data-drag={drag || undefined}
+        className={cx(
+          "group mb-8 flex [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden w-full items-center gap-5 rounded-card border-[1.5px] border-dashed px-5 py-5 text-left transition-colors duration-quick",
+          drag ? "border-tint bg-brand-tint" : "border-[color:var(--input-border)] bg-surface/60 hover:border-[color:var(--input-border-hover)] hover:bg-surface dark:bg-white/[0.02]",
+        )}
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><UploadCloud className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-body font-semibold text-ink">{photosOnly ? "Drop photos here, or click to choose" : "Drop photos or voice recordings here, or tap to choose"}</span>
-          <span className="block text-footnote text-ink-mute">{photosOnly ? `${ACCEPT.photo.label}, up to 40 MB. Reels are paused, so voice and video uploads are off.` : `Photos: ${ACCEPT.photo.label}, up to 40 MB · Voice: ${ACCEPT.audio.label}, up to 50 MB · Videos: ${ACCEPT.video.label}`}</span>
+        <span className="hero-cream relative flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-sheet !shadow-sm transition-transform duration-standard ease-spring group-hover:-translate-y-0.5" aria-hidden>
+          <UploadCloud className={cx("h-7 w-7", drag ? "text-tint" : "text-ink-soft")} strokeWidth={1.5} />
         </span>
-        <span className="hidden text-callout font-semibold text-ink sm:block">Choose files</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-title-3 font-semibold text-ink">{photosOnly ? "Drop photos here, or click to choose" : "Drop photos or voice recordings here, or tap to choose"}</span>
+          <span className="mt-1 block text-footnote text-ink-mute">{photosOnly ? `${ACCEPT.photo.label}, up to 40 MB. Reels are paused, so voice and video uploads are off.` : `Photos: ${ACCEPT.photo.label}, up to 40 MB · Voice: ${ACCEPT.audio.label}, up to 50 MB · Videos: ${ACCEPT.video.label}`}</span>
+        </span>
+        <span className="btn-secondary relative hidden h-10 shrink-0 items-center rounded-control px-4 text-callout font-semibold text-ink sm:inline-flex" aria-hidden>Choose files</span>
       </button>
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -331,10 +341,10 @@ export default function Library() {
 
       <AnimatePresence>
         {drag && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-canvas/80 backdrop-blur-[2px]">
-            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={spring} className="popover flex flex-col items-center px-10 py-8">
-              <UploadCloud className="h-8 w-8 text-ink" />
-              <div className="mt-3 text-headline font-semibold">Drop to add to the library</div>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center bg-canvas/85">
+            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={spring} className="popover flex flex-col items-center rounded-sheet border-[1.5px] border-dashed border-tint px-12 py-10">
+              <span className="hero-cream flex h-[72px] w-[72px] items-center justify-center rounded-sheet !shadow-sm"><UploadCloud className="h-7 w-7 text-tint" strokeWidth={1.5} /></span>
+              <div className="mt-4 text-title-3 font-semibold text-ink">Drop to add to the library</div>
               <div className="mt-1 text-footnote text-ink-mute">{photosOnly ? "Photos only" : "Photos, voice recordings and videos"}</div>
             </motion.div>
           </motion.div>
@@ -342,7 +352,9 @@ export default function Library() {
       </AnimatePresence>
 
       {loading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="aspect-[4/3] rounded-control" />)}</div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">{Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="card overflow-hidden"><Skeleton className="aspect-[4/3] rounded-none" /><div className="space-y-2 p-3 lg:p-4"><Skeleton className="h-4 w-3/4 rounded-tag" /><Skeleton className="h-3 w-1/2 rounded-tag" /></div></div>
+        ))}</div>
       ) : !rows.length ? (
         <Card>
           <EmptyState icon={FolderOpen} title={query ? "Nothing matches" : kind === "all" ? "Your library is empty" : `No ${KINDS[kind]?.label.toLowerCase()} yet`} action={!query && <Button icon={UploadCloud} onClick={browse}>{photosOnly ? "Add photos" : "Upload files"}</Button>}>
@@ -350,17 +362,17 @@ export default function Library() {
           </EmptyState>
         </Card>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-10">
           {[
-            { key: "audio", title: rows.some((r) => r.kind === "music") ? "Voice recordings and music" : KINDS.voiceover.label, list: rows.filter(isAudio), grid: "grid gap-3 sm:grid-cols-2", Card: AudioCard },
-            { key: "visual", title: "Photos and videos", list: rows.filter((r) => !isAudio(r)), grid: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4", Card: VisualCard },
+            { key: "audio", title: rows.some((r) => r.kind === "music") ? "Voice recordings and music" : KINDS.voiceover.label, list: rows.filter(isAudio), grid: "grid gap-3 sm:grid-cols-2 lg:gap-4", Card: AudioCard },
+            { key: "visual", title: "Photos and videos", list: rows.filter((r) => !isAudio(r)), grid: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4", Card: VisualCard },
           ].filter((g) => g.list.length).map((g, _i, groups) => (
             <section key={g.key} aria-label={g.title}>
-              {groups.length > 1 && <h2 className="mb-3 text-footnote font-semibold text-ink-mute">{g.title} · {g.list.length}</h2>}
+              {groups.length > 1 && <h2 className="mb-3 text-footnote font-semibold text-ink-mute">{g.title} · <span className="tnum">{g.list.length}</span></h2>}
               <motion.div className={g.grid}>
                 <AnimatePresence>
                   {g.list.map((r) => (
-                    <motion.div key={r.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={spring} className="card group overflow-hidden" data-testid="library-card">
+                    <motion.div key={r.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.24 }} className={cx("card group", g.key === "visual" && "card-interactive")} data-testid="library-card">
                       <g.Card r={r} onOpen={() => setOpen(r.id)} />
                     </motion.div>
                   ))}

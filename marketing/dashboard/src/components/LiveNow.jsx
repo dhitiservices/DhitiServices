@@ -8,10 +8,11 @@
 // card says so with the reason; nothing is ever estimated or filled in. In demo mode the numbers are made up and the
 // card says "Sample numbers for the demo (made up)".
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "framer-motion";
 import { RefreshCw, Radio, AlertTriangle, RotateCcw, KeyRound } from "lucide-react";
 import { Button, IconButton, KindChip, Skeleton, cx } from "./ui.jsx";
 import { IconTile } from "./List.jsx";
+import { StatusDot } from "./Agent.jsx";
+import { AnimatedNumber } from "./Figures.jsx";
 import { BarList } from "./BarList.jsx";
 import { relative, formatDate, dateOnly } from "../lib/format.js";
 import { readLive, flagOf, channelWords, DEVICES } from "../lib/site.js";
@@ -71,38 +72,13 @@ function useTick(ms) {
   useEffect(() => { const t = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(t); }, [ms]);
 }
 
-/** Counts up (or down) to `value` in 0.7 s; straight to it with reduced motion. Starts from 0 on the first show. */
-function CountUp({ value, className }) {
-  const reduce = useReducedMotion();
-  const [shown, setShown] = useState(reduce ? value : 0);
-  const from = useRef(reduce ? value : 0);
-  useEffect(() => {
-    if (reduce || from.current === value) { from.current = value; setShown(value); return undefined; }
-    const a = from.current, b = value, t0 = performance.now();
-    let raf = 0;
-    const tick = (t) => {
-      const k = Math.min(1, (t - t0) / 700);
-      const e = 1 - (1 - k) ** 3;
-      setShown(Math.round(a + (b - a) * e));
-      if (k < 1) raf = requestAnimationFrame(tick);
-      else from.current = b;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); from.current = b; };
-  }, [value, reduce]);
-  return <span className={className} aria-hidden>{shown.toLocaleString("en-IN")}</span>;
-}
+/* ------------------------------------------------------------------ the card: the Website page hero (DESIGN-V7 6.12) */
+// "The site is alive": fake glass on desktop (no blur), a plain card on phones. The visitor count in the hero face
+// (Space Grotesk, AnimatedNumber: the DOM text is the real number from the first frame, never a count-up), the last 30
+// minutes as thin bars with the current minute in Dhiti red (the one red data mark in Studio), then the three
+// breakdowns. Today so far sits under the hero as stat tiles.
+const HERO = "card overflow-hidden lg:glass-card lg:rounded-hero";
 
-function LiveDot({ on = true }) {
-  return (
-    <span className="relative inline-flex h-2.5 w-2.5 shrink-0" aria-hidden>
-      {on && <span className="live-ping absolute inset-0 rounded-full bg-switch-on" />}
-      <span className={cx("relative inline-flex h-2.5 w-2.5 rounded-full", on ? "bg-switch-on" : "bg-ink-icon")} />
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ the card */
 export function LiveCard({ backend, onHelp }) {
   const live = useLive(backend);
   useTick(15_000);
@@ -110,14 +86,14 @@ export function LiveCard({ backend, onHelp }) {
 
   if (live.phase === "loading") {
     return (
-      <section className="mb-8" data-testid="website-live" data-status="loading" aria-busy aria-label="Live now">
-        <div className="card p-4 sm:p-5">
+      <section data-testid="website-live" data-status="loading" aria-busy aria-label="Live now">
+        <div className={cx(HERO, "p-4 sm:p-6 lg:p-8")}>
           <div className="flex items-center justify-between"><Skeleton className="h-5 w-28" /><Skeleton className="h-5 w-24" /></div>
-          <div className="mt-5 grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-            <div><Skeleton className="h-16 w-24" /><Skeleton className="mt-2 h-4 w-40" /></div>
-            <Skeleton className="h-[96px] rounded-control" />
+          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-12">
+            <div><Skeleton className="h-12 w-20 lg:h-[72px] lg:w-28" /><Skeleton className="mt-3 h-4 w-44" /></div>
+            <Skeleton className="h-[104px] rounded-card lg:h-[128px]" />
           </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-control" />)}</div>
+          <div className="mt-8 grid gap-6 sm:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 rounded-card" />)}</div>
         </div>
       </section>
     );
@@ -163,23 +139,21 @@ export function LiveCard({ backend, onHelp }) {
     ? `Couldn't refresh. Numbers from ${relative(live.at)}`
     : `Updated ${relative(data.fetchedAt && Date.parse(data.fetchedAt) <= Date.now() ? data.fetchedAt : live.at)}`;
   return (
-    <section className="mb-8" data-testid="website-live" data-status="ok" aria-labelledby="live-h">
-      <div className="card overflow-hidden">
-        <div className="p-4 sm:p-5">
-          <div className="flex items-center gap-2.5">
-            <LiveDot on={!live.stale} />
+    <section data-testid="website-live" data-status="ok" aria-labelledby="live-h">
+      <div className={HERO}>
+        <div className="p-4 sm:p-6 lg:p-8">
+          <div className="flex min-h-[32px] items-center gap-2.5">
+            <StatusDot status={live.stale ? "paused" : "live"} size={10} />
             <h2 id="live-h" className="text-headline font-semibold text-ink">Live now</h2>
             <span className="min-w-0 flex-1" />
-            <span className={cx("min-w-0 truncate text-footnote", live.stale ? "text-warn" : "text-ink-mute")} data-testid="live-updated">{updated}</span>
+            <span className={cx("tnum min-w-0 truncate text-footnote", live.stale ? "text-warn" : "text-ink-mute")} data-testid="live-updated">{updated}</span>
             <IconButton icon={RefreshCw} label="Refresh the live numbers" size="sm" className={cx("hit -mr-1.5", live.busy && "[&>svg]:animate-spin")} onClick={live.load} disabled={live.busy} data-testid="live-refresh" />
           </div>
 
-          <div className="mt-4 grid items-end gap-x-8 gap-y-5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+          <div className="mt-4 grid items-end gap-x-12 gap-y-6 lg:mt-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
             <div data-testid="live-active">
-              <div className="flex items-baseline gap-2">
-                <CountUp value={rt.active} className="num text-[64px] leading-[64px] tracking-[-0.03em] text-ink sm:text-[72px] sm:leading-[72px]" />
-              </div>
-              <p className="mt-1.5 text-callout text-ink-mute">
+              <AnimatedNumber value={rt.active} className="num flex text-num-hero text-ink" />
+              <p className="mt-2 max-w-[16rem] text-callout text-ink-soft lg:mt-3 lg:text-body">
                 <span className="sr-only">{int(rt.active)} </span>
                 {rt.active === 1 ? "person" : "people"} on the site in the last 30 minutes
               </p>
@@ -203,35 +177,35 @@ export function LiveCard({ backend, onHelp }) {
             {rt.devices.length ? <DeviceSplit devices={rt.devices} /> : <Empty />}
           </Panel>
         </div>
-
-        {today && <TodayRow today={today} />}
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
         <KindChip kind="measured" />
         <p className="text-footnote text-ink-mute" data-testid="live-footnote">
           {data.detail ? `${data.detail.replace(/\.$/, "")}. ` : ""}It refreshes every minute while this page is open.
         </p>
       </div>
+
+      {today && <TodayRow today={today} />}
     </section>
   );
 }
 
 function Compact({ status, icon, tile, title, text, action, children }) {
   return (
-    <section className="mb-8" data-testid="website-live" data-status={status} aria-label="Live now">
+    <section data-testid="website-live" data-status={status} aria-label="Live now">
       <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 p-4">
-          <IconTile icon={icon} tile={tile} size={32} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 p-4 lg:p-5">
+          <IconTile icon={icon} tile={tile} size={40} />
           <div className="min-w-0 flex-1 basis-[14rem]">
             <div className="text-body font-semibold text-ink">{title}</div>
             <p className="mt-0.5 text-footnote text-ink-mute" data-testid="live-detail">{text}</p>
           </div>
           <div className="shrink-0">{action}</div>
         </div>
-        {children}
       </div>
+      {children}
       {children && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
           <KindChip kind="measured" />
           <p className="text-footnote text-ink-mute">Today so far is from Google Analytics. It refreshes every minute while this page is open.</p>
         </div>
@@ -242,21 +216,30 @@ function Compact({ status, icon, tile, title, text, action, children }) {
 
 function Panel({ title, children, testid }) {
   return (
-    <div className="min-w-0 border-t border-[var(--hairline)] px-2.5 pb-3 pt-3 first:border-t-0 sm:border-t-0 sm:px-3" data-testid={testid}>
-      <h3 className="mb-1.5 px-1.5 text-footnote font-semibold text-ink-mute">{title}</h3>
+    <div className="min-w-0 border-t border-[var(--hairline)] px-2.5 pb-4 pt-4 first:border-t-0 sm:border-t-0 sm:px-3 lg:px-4 lg:pb-5" data-testid={testid}>
+      <h3 className="mb-2 px-2.5 text-footnote font-semibold text-ink-mute">{title}</h3>
       {children}
     </div>
   );
 }
-const Empty = () => <p className="px-1.5 py-2 text-footnote text-ink-mute">Nobody right now.</p>;
+const Empty = () => <p className="px-2.5 py-2 text-footnote text-ink-mute">Nobody right now.</p>;
 
 /* ------------------------------------------------------------------ 30 bars, one per minute */
+// Thin rounded bars (6 px on phones, 8 on desktop) centred in full-height columns, so the touch target stays the whole
+// column. Older minutes are quieter than recent ones; the current minute is chart-highlight. The bars rise once
+// (transform only) and slide to new heights on refresh; both are off for reduced motion.
 function MinuteBars({ minutes }) {
   const [hover, setHover] = useState(null);
+  const [risen, setRisen] = useState(false);
   const box = useRef(null);
   // A little room above the busiest minute, so the tallest bar does not touch the top.
   const max = Math.max(2, ...minutes.map((m) => m.users)) * 1.12;
   const h = minutes[hover];
+  useEffect(() => {
+    let a = 0;
+    const b = requestAnimationFrame(() => { a = requestAnimationFrame(() => setRisen(true)); });
+    return () => { cancelAnimationFrame(b); cancelAnimationFrame(a); };
+  }, []);
   // On touch the finger lifting counts as leaving, so a tapped minute stays until a tap outside the bars.
   useEffect(() => {
     if (hover == null) return undefined;
@@ -264,25 +247,31 @@ function MinuteBars({ minutes }) {
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [hover]);
+  const last = minutes.length - 1;
   return (
     <figure className="relative min-w-0" data-testid="live-minutes">
       <div ref={box} className="relative" onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }}>
-        <div className="flex h-[96px] items-end gap-[2px]" aria-hidden>
+        <div className="flex h-[104px] items-end lg:h-[128px]" aria-hidden>
           {minutes.map((m, i) => {
             const f = m.users / max;
+            const now = m.ago === 0;
             return (
               <div
                 key={i}
-                className="relative flex h-full min-w-0 flex-1 items-end"
+                className="relative flex h-full min-w-0 flex-1 cursor-default items-end justify-center"
                 onPointerEnter={() => setHover(i)}
                 onPointerDown={() => setHover(i)}
               >
                 {/* a faint base for every minute, so a minute with nobody still has its place */}
-                <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-fill-strong" />
-                <span className="relative h-full w-full overflow-hidden">
+                <span className="absolute bottom-0 h-[3px] w-1.5 rounded-full bg-fill-strong lg:w-2" />
+                <span className="relative h-full w-1.5 overflow-hidden lg:w-2">
                   <span
-                    className={cx("live-bar absolute inset-0 rounded-t-[4px]", m.ago === 0 ? "bg-chart-highlight" : "bg-chart-1/70", hover === i && m.ago !== 0 && "!bg-chart-1")}
-                    style={{ transform: `translateY(${(1 - f) * 100}%)` }}
+                    className={cx("live-bar absolute inset-0 rounded-t-full", now ? "bg-chart-highlight" : "bg-chart-1")}
+                    style={{
+                      transform: `translateY(${risen ? (1 - f) * 100 : 100}%)`,
+                      transitionDelay: `${i * 10}ms`,
+                      opacity: now || hover === i ? 1 : 0.28 + 0.5 * (i / Math.max(1, last)),
+                    }}
                   />
                 </span>
               </div>
@@ -305,9 +294,9 @@ function MinuteBars({ minutes }) {
           </span>
         )}
       </div>
-      <figcaption className="mt-2 flex justify-between text-caption text-ink-mute" aria-hidden>
+      <figcaption className="tnum mt-2.5 flex justify-between text-caption text-ink-mute" aria-hidden>
         <span>30 min ago</span>
-        <span>now</span>
+        <span className="font-semibold text-ink-soft">now</span>
       </figcaption>
       {/* A table ignores sr-only's 1 px width, so the clipping box is a div around it (else it widens the page on a phone). */}
       <div className="sr-only">
@@ -331,19 +320,19 @@ function DeviceSplit({ devices }) {
   const total = parts.reduce((t, p) => t + p.users, 0) || 1;
   const pct = (n) => Math.round((n / total) * 100);
   return (
-    <div className="px-1.5 pt-1" data-testid="device-split">
-      <div className="flex h-2 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={parts.filter((p) => p.users).map((p) => `${p.label} ${pct(p.users)}%`).join(", ")}>
+    <div className="px-2.5 pt-1" data-testid="device-split">
+      <div className="flex h-2 gap-[3px] overflow-hidden rounded-full" role="img" aria-label={parts.filter((p) => p.users).map((p) => `${p.label} ${pct(p.users)}%`).join(", ")}>
         {parts.filter((p) => p.users > 0).map((p) => (
-          <span key={p.key} className="h-full rounded-full first:rounded-l-full last:rounded-r-full" style={{ flexGrow: p.users, flexBasis: 0, background: p.color }} title={`${p.label}: ${p.users}`} />
+          <span key={p.key} className="h-full rounded-full" style={{ flexGrow: p.users, flexBasis: 0, background: p.color }} title={`${p.label}: ${p.users}`} />
         ))}
       </div>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-4 space-y-2.5">
         {parts.map((p) => (
-          <li key={p.key} className="flex items-center gap-2 text-callout">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} aria-hidden />
+          <li key={p.key} className="flex items-center gap-2.5 text-callout">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} aria-hidden />
             <span className="flex-1 text-ink">{p.label}</span>
             <span className="tnum font-semibold text-ink">{p.users}</span>
-            <span className="tnum w-10 text-right text-footnote text-ink-mute">{pct(p.users)}%</span>
+            <span className="tnum w-9 text-right text-footnote text-ink-mute">{pct(p.users)}%</span>
           </li>
         ))}
       </ul>
@@ -362,23 +351,27 @@ function TodayRow({ today }) {
   const day = today.date ? formatDate(dateOnly(today.date), { weekday: "short", day: "numeric", month: "short" }) : "";
   const total = today.channels.reduce((t, c) => t + c.sessions, 0);
   return (
-    <div className="border-t border-[var(--hairline)] p-4 sm:p-5" data-testid="live-today">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-headline font-semibold text-ink">Today so far</h3>
+    <div className="mt-10 lg:mt-12" data-testid="live-today">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 lg:mb-4">
+        <h3 className="text-title-2 font-semibold text-ink">Today so far</h3>
         {day && <span className="text-footnote text-ink-mute">{day}, from midnight</span>}
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {stats.map(([label, v]) => (
-          <div key={label} className="rounded-control bg-fill px-3.5 py-3" data-testid="today-stat" data-kind={v == null ? "unavailable" : "measured"}>
-            <dt className="text-footnote font-semibold text-ink-mute">{label}</dt>
-            <dd className={cx("mt-0.5 text-title-2 font-bold", v == null ? "text-ink-mute" : "text-ink")}>{v == null ? "–" : <CountUp value={v} />}{v != null && <span className="sr-only">{int(v)}</span>}</dd>
+          <div key={label} className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="today-stat" data-kind={v == null ? "unavailable" : "measured"}>
+            <dt className="text-footnote font-medium text-ink-mute">{label}</dt>
+            <dd className="mt-1.5">
+              {v == null
+                ? <span className="num text-num-l text-ink-mute">–</span>
+                : <AnimatedNumber value={v} className="num text-num-l text-ink" />}
+            </dd>
           </div>
         ))}
       </dl>
       {today.channels.length > 0 && (
-        <div className="mt-4" data-testid="live-channels">
-          <h4 className="mb-1.5 text-footnote font-semibold text-ink-mute">How they found the site today</h4>
-          <BarList dense share total={total} rows={today.channels.map((c) => ({ key: c.channel, label: c.channel, sub: channelWords(c.channel) || null, value: c.sessions }))} unit="visits" label="Channels, visits today" columns className="-mx-1" />
+        <div className="card mt-3 p-3 lg:mt-4 lg:p-4" data-testid="live-channels">
+          <h4 className="mb-2 px-2.5 pt-1 text-footnote font-semibold text-ink-mute">How they found the site today</h4>
+          <BarList dense share total={total} rows={today.channels.map((c) => ({ key: c.channel, label: c.channel, sub: channelWords(c.channel) || null, value: c.sessions }))} unit="visits" label="Channels, visits today" columns />
         </div>
       )}
     </div>

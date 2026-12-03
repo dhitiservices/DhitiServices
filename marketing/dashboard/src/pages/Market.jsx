@@ -18,6 +18,9 @@ import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
 import { Sheet } from "../components/Sheet.jsx";
 import { Button, Chip, Segmented, EmptyState, Skeleton, Card, Counter, cx } from "../components/ui.jsx";
+import { useIsMobile } from "../components/Sheet.jsx";
+import { AgentAvatar } from "../components/Agent.jsx";
+import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { relative, weekStartIST } from "../lib/format.js";
 import { safeHref } from "../lib/safe.js";
 import {
@@ -27,6 +30,8 @@ import {
 import { splitRefs } from "../lib/leads.js";
 
 const TAB_KEY = "dhiti.market.tab";
+const SECTION = "mb-10 lg:mb-14";
+const SCOUT = AGENT_BY_KEY["market-watch"];
 
 /* ------------------------------------------------------------------ data */
 function useMarket(backend) {
@@ -51,14 +56,18 @@ function ExtLink({ href, children, className, label, testid }) {
   return <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink", className)} data-testid={testid}>{children}</a>;
 }
 
-function SectionHead({ id, title, aside }) {
+function SectionHead({ id, title, aside, children }) {
   return (
-    <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 px-4">
-      <h2 id={id} className="text-footnote font-semibold text-ink-mute">{title}</h2>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:mb-4">
+      <h2 id={id} className="text-title-2 font-semibold text-ink">{title}</h2>
       {aside && <span className="text-footnote text-ink-mute">{aside}</span>}
+      {children}
     </div>
   );
 }
+
+/** Small print under a block: the house footnote, aligned with the card edge. */
+const Foot = ({ children, className }) => <p className={cx("mt-2 text-footnote text-ink-mute", className)}>{children}</p>;
 
 export default function Market() {
   const d = useData();
@@ -129,8 +138,8 @@ export default function Market() {
 
         {loading ? (
           <div className="space-y-4" aria-busy>
-            <Skeleton className="h-24 rounded-control" />
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-control" />)}
+            <Skeleton className="h-44 rounded-sheet lg:h-52 lg:rounded-hero" />
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-card" />)}
           </div>
         ) : (
           <>
@@ -159,38 +168,56 @@ export default function Market() {
 /* ------------------------------------------------------------------ the brief */
 function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest }) {
   const title = `${week === thisMon ? "This week's brief" : "Brief"} · ${briefWeekLabel(week)}`;
+  const read = brief ? `${brief.changes_read || 0} competitor ${brief.changes_read === 1 ? "change" : "changes"}` : "";
+  // The page's one hero (hero-cream): the brief's headline, its counts, and who wrote it. The heading is the eyebrow.
+  const eyebrow = (
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h2 id="brief-h" className="eyebrow-caps text-ink-soft">{title}</h2>
+        {brief?.created_at && <p className="mt-1 text-footnote text-ink-mute">Scout · written {relative(brief.created_at)}</p>}
+      </div>
+      <AgentAvatar agent={SCOUT} size={40} className="max-sm:hidden" />
+      <AgentAvatar agent={SCOUT} size={28} className="sm:hidden" />
+    </div>
+  );
   return (
-    <section className="mb-8" data-testid="market-brief" data-week={week} data-state={!brief ? "none" : brief.nothing_material ? "nothing" : "items"} aria-labelledby="brief-h">
-      <SectionHead id="brief-h" title={title} aside={brief?.created_at ? `Written ${relative(brief.created_at)}` : null} />
+    <section className={SECTION} data-testid="market-brief" data-week={week} data-state={!brief ? "none" : brief.nothing_material ? "nothing" : "items"} aria-labelledby="brief-h">
       {!brief ? (
-        <Card data-testid="brief-none">
-          <EmptyState
-            icon={Radar}
-            title={week === thisMon ? "No brief for this week yet" : "No brief that week"}
-            action={latest ? <Button variant="secondary" onClick={onLatest} data-testid="brief-latest">See the brief of {briefWeekLabel(latest.week_start)}</Button> : null}
-          >
-            Scout writes the brief every Monday, from the competitor changes and the news of the week before.
-          </EmptyState>
-        </Card>
+        <>
+          <SectionHead id="brief-h" title={title} />
+          <Card data-testid="brief-none">
+            <EmptyState
+              icon={Radar}
+              title={week === thisMon ? "No brief for this week yet" : "No brief that week"}
+              action={latest ? <Button variant="secondary" onClick={onLatest} data-testid="brief-latest">See the brief of {briefWeekLabel(latest.week_start)}</Button> : null}
+            >
+              Scout writes the brief every Monday, from the competitor changes and the news of the week before.
+            </EmptyState>
+          </Card>
+        </>
       ) : brief.nothing_material ? (
-        <Card className="flex items-start gap-4 p-5" data-testid="brief-nothing">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-ok-tint text-ok"><CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden /></span>
-          <div className="min-w-0">
-            <p className="text-headline font-semibold text-ink">Nothing material this week.</p>
-            <p className="mt-1 text-callout text-ink-mute" data-testid="brief-changes-read">
-              Scout read {brief.changes_read || 0} competitor {brief.changes_read === 1 ? "change" : "changes"} and found nothing that changes what Dhiti should do.
-            </p>
-            {brief.summary && !/^nothing material\.?$/i.test(brief.summary.trim()) && <p className="mt-2 text-footnote text-ink-mute">{brief.summary}</p>}
+        <Card variant="hero-cream" className="relative p-5 lg:p-8" data-testid="brief-nothing">
+          {eyebrow}
+          <div className="mt-5 flex items-start gap-3 lg:mt-6">
+            <CheckCircle2 className="mt-1 h-6 w-6 shrink-0 text-ok" strokeWidth={1.75} aria-hidden />
+            <div className="min-w-0">
+              <p className="text-title-2 font-semibold text-ink lg:text-title-1">Nothing material this week.</p>
+              <p className="mt-2 max-w-[60ch] text-callout text-ink-soft" data-testid="brief-changes-read">
+                Scout read {read} and found nothing that changes what Dhiti should do.
+              </p>
+              {brief.summary && !/^nothing material\.?$/i.test(brief.summary.trim()) && <p className="mt-2 text-footnote text-ink-mute">{brief.summary}</p>}
+            </div>
           </div>
         </Card>
       ) : (
         <>
-          <div className="card mb-3 p-4" data-testid="brief-summary">
-            <p className="text-headline font-semibold text-ink">{brief.summary}</p>
-            <p className="mt-1 text-footnote text-ink-mute">{brief.item_count} {brief.item_count === 1 ? "item" : "items"} · {brief.changes_read || 0} competitor {brief.changes_read === 1 ? "change" : "changes"} read</p>
-          </div>
-          <ol className="space-y-3">
-            {items.slice(0, 5).map((it) => <BriefItem key={it.id} it={it} comp={it.competitor_id ? compById.get(it.competitor_id) : null} />)}
+          <Card variant="hero-cream" className="relative p-5 lg:p-8" data-testid="brief-summary">
+            {eyebrow}
+            <p className="mt-5 max-w-[46ch] text-pretty text-title-2 font-semibold text-ink lg:mt-6 lg:text-title-1">{brief.summary}</p>
+            <p className="tnum mt-4 text-footnote text-ink-soft">{brief.item_count} {brief.item_count === 1 ? "item" : "items"} · {read} read</p>
+          </Card>
+          <ol className="mt-4 space-y-3 lg:mt-5 lg:space-y-4">
+            {items.slice(0, 5).map((it, i) => <BriefItem key={it.id} it={it} n={i + 1} comp={it.competitor_id ? compById.get(it.competitor_id) : null} />)}
           </ol>
         </>
       )}
@@ -198,26 +225,32 @@ function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest 
   );
 }
 
-function BriefItem({ it, comp }) {
+function BriefItem({ it, comp, n }) {
   const k = itemKind(it.kind);
   const dom = domainLabel(it.source_url);
   return (
-    <li id={`item-${it.id}`} className="card scroll-mt-24 p-4" data-testid="brief-item" data-kind={it.kind}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Chip size="sm" tone={k.tone}>{k.label}</Chip>
-        {comp && <Chip size="sm" tone="neutral">{comp.name}</Chip>}
+    <li id={`item-${it.id}`} className="card scroll-mt-24 p-4 lg:flex lg:gap-6 lg:p-6" data-testid="brief-item" data-kind={it.kind}>
+      {/* Desktop: the item's place in the brief as a quiet numeral, so five items read as one list. */}
+      {n != null && <span className="num hidden w-8 shrink-0 pt-0.5 text-num-m text-ink-mute/70 lg:block" aria-hidden>{String(n).padStart(2, "0")}</span>}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip size="sm" tone={k.tone}>{k.label}</Chip>
+          {comp && <Chip size="sm" tone="neutral">{comp.name}</Chip>}
+        </div>
+        <h3 className="mt-2.5 text-title-3 font-semibold text-ink">{it.title}</h3>
+        <p className="mt-1.5 max-w-[72ch] text-callout text-ink-soft"><span className="font-semibold text-ink">Why it matters: </span>{it.why_it_matters}</p>
+        {it.quote && <blockquote className="mt-3 max-w-[72ch] rounded-r-tag border-l-2 border-[color:var(--separator)] bg-surface-sunken px-3 py-2 text-callout text-ink-soft" data-testid="item-quote">“{it.quote}”</blockquote>}
+        <div className="mt-2 flex flex-wrap items-center gap-x-4">
+          <ExtLink href={it.source_url} className="inline-flex min-h-[44px] max-w-full items-center gap-1 py-1 text-callout" label={`${it.source_title || dom}, ${dom} (opens in a new tab)`} testid="item-source">
+            <span className="min-w-0 break-words">{it.source_title || dom}</span>
+            {it.source_title && <span className="shrink-0 text-ink-mute">· {dom}</span>}
+            <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+          </ExtLink>
+          <p className="text-footnote text-ink-mute" data-testid="item-dates">
+            {it.published_date ? `Published ${dayLabel(it.published_date)}` : "Publish date not given"} · Verified {dayLabel(it.verified_on)}
+          </p>
+        </div>
       </div>
-      <h3 className="mt-2 text-headline font-semibold text-ink">{it.title}</h3>
-      <p className="mt-1 text-callout text-ink-soft"><span className="font-semibold text-ink">Why it matters: </span>{it.why_it_matters}</p>
-      {it.quote && <blockquote className="mt-2 border-l-[3px] border-[color:var(--separator)] pl-3 text-callout text-ink-soft" data-testid="item-quote">“{it.quote}”</blockquote>}
-      <ExtLink href={it.source_url} className="mt-1 inline-flex min-h-[44px] max-w-full items-center gap-1 py-1 text-callout" label={`${it.source_title || dom}, ${dom} (opens in a new tab)`} testid="item-source">
-        <span className="min-w-0 break-words">{it.source_title || dom}</span>
-        {it.source_title && <span className="shrink-0 text-ink-mute">· {dom}</span>}
-        <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
-      </ExtLink>
-      <p className="text-footnote text-ink-mute" data-testid="item-dates">
-        {it.published_date ? `Published ${dayLabel(it.published_date)}` : "Publish date not given"} · Verified {dayLabel(it.verified_on)}
-      </p>
     </li>
   );
 }
@@ -258,17 +291,19 @@ function OpportunitiesSection({ opps, itemsById, busy, act, backend }) {
   const queue = (o) => act(o.id, () => backend.opportunityAct(o.id, "queue"), oppKind(o.kind).done);
   const reopen = (o) => act(o.id, () => backend.opportunityAct(o.id, "reopen"), { title: "Brought back", description: "It's under New again." });
   const tabLabel = OPP_TABS.find((t) => t.value === tab)?.label;
+  const phone = useIsMobile();
 
   return (
-    <section className="mb-8" data-testid="market-opps" aria-labelledby="opp-h">
+    <section className={SECTION} data-testid="market-opps" aria-labelledby="opp-h">
       <SectionHead id="opp-h" title="Opportunities" />
-      <div className="no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
+      <div className="no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0 lg:mb-4">
         <Segmented
           value={tab}
           onChange={setTab}
           label="Opportunity status"
           layoutId="opp-tab"
-          className="min-w-max"
+          variant={phone ? undefined : "tabs"}
+          className={phone ? "min-w-max" : "w-full justify-start [&>button]:flex-none"}
           options={OPP_TABS.map((t) => ({ value: t.value, label: t.label, count: counts[t.value] }))}
         />
       </div>
@@ -279,13 +314,13 @@ function OpportunitiesSection({ opps, itemsById, busy, act, backend }) {
           </EmptyState>
         </Card>
       ) : (
-        <ul className="overflow-hidden rounded-control bg-surface">
+        <ul className="card overflow-hidden">
           {rows.map((o, i) => (
-            <OppRow key={o.id} o={o} first={i === 0} itemsById={itemsById} busy={busy === o.id} disabled={!!busy} onQueue={() => queue(o)} onDismiss={() => setDismissFor(o)} onReopen={() => reopen(o)} />
+            <OppRow key={o.id} o={o} first={i === 0} primary={i === 0} itemsById={itemsById} busy={busy === o.id} disabled={!!busy} onQueue={() => queue(o)} onDismiss={() => setDismissFor(o)} onReopen={() => reopen(o)} />
           ))}
         </ul>
       )}
-      <p className="mt-1.5 px-4 text-footnote text-ink-mute">A blog topic goes into next week's blog plan. A lead search goes to the lead researcher. Nothing is published or sent.</p>
+      <Foot>A blog topic goes into next week's blog plan. A lead search goes to the lead researcher. Nothing is published or sent.</Foot>
       <ReasonSheet
         open={!!dismissFor}
         onClose={() => setDismissFor(null)}
@@ -302,30 +337,33 @@ function OpportunitiesSection({ opps, itemsById, busy, act, backend }) {
   );
 }
 
-function OppRow({ o, first, itemsById, busy, disabled, onQueue, onDismiss, onReopen }) {
+function OppRow({ o, first, primary, itemsById, busy, disabled, onQueue, onDismiss, onReopen }) {
   const k = oppKind(o.kind);
   const linked = (o.market_item_ids || []).map((id) => itemsById.get(id)).filter(Boolean);
   return (
-    <li className={cx("px-4 py-3.5", !first && "border-t border-[color:var(--hairline)]")} data-testid="opp" data-id={o.id} data-status={o.status} data-kind={o.kind}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Chip size="sm" tone={k.tone}>{k.label}</Chip>
-        {o.status === "used" && <Chip size="sm" tone="ok">Used</Chip>}
-        {o.status === "queued" && <Chip size="sm" tone="active">Queued</Chip>}
+    <li className={cx("px-4 py-4 lg:flex lg:items-start lg:gap-8 lg:px-5", !first && "border-t border-[color:var(--hairline)]")} data-testid="opp" data-id={o.id} data-status={o.status} data-kind={o.kind}>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip size="sm" tone={k.tone}>{k.label}</Chip>
+          {o.status === "used" && <Chip size="sm" tone="ok">Used</Chip>}
+          {o.status === "queued" && <Chip size="sm" tone="active">Queued</Chip>}
+        </div>
+        <h3 className="mt-2 text-headline font-semibold text-ink">{o.title}</h3>
+        <p className="mt-0.5 max-w-[72ch] text-callout text-ink-soft">{o.rationale}</p>
+        {(o.service || o.audience) && <p className="mt-1.5 text-footnote text-ink-mute">For: {[o.service, o.audience].filter(Boolean).join(" · ")}</p>}
+        {linked.length > 0 && (
+          <p className="mt-0.5 text-footnote text-ink-mute" data-testid="opp-items">
+            From the brief of {briefWeekLabel(o.week_start)}: {linked.map((x) => `“${x.title}”`).join(", ")}
+          </p>
+        )}
+        {o.status === "queued" && <p className="mt-1 text-footnote text-ink-mute">{o.kind === "blog_topic" ? "Waiting for next week's blog plan." : "Waiting for the lead researcher's next batch."}</p>}
+        {o.status === "used" && o.used_ref && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-used"><span className="font-semibold">Used: </span>{o.used_ref}</p>}
+        {o.owner_note && o.status !== "used" && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-note"><span className="font-semibold">{o.status === "dismissed" ? "Why dismissed: " : "Your note: "}</span>{o.owner_note}</p>}
       </div>
-      <h3 className="mt-2 text-body font-semibold text-ink">{o.title}</h3>
-      <p className="mt-0.5 text-callout text-ink-soft">{o.rationale}</p>
-      {(o.service || o.audience) && <p className="mt-1 text-footnote text-ink-mute">For: {[o.service, o.audience].filter(Boolean).join(" · ")}</p>}
-      {linked.length > 0 && (
-        <p className="mt-1 text-footnote text-ink-mute" data-testid="opp-items">
-          From the brief of {briefWeekLabel(o.week_start)}: {linked.map((x) => `“${x.title}”`).join(", ")}
-        </p>
-      )}
-      {o.status === "queued" && <p className="mt-1 text-footnote text-ink-mute">{o.kind === "blog_topic" ? "Waiting for next week's blog plan." : "Waiting for the lead researcher's next batch."}</p>}
-      {o.status === "used" && o.used_ref && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-used"><span className="font-semibold">Used: </span>{o.used_ref}</p>}
-      {o.owner_note && o.status !== "used" && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-note"><span className="font-semibold">{o.status === "dismissed" ? "Why dismissed: " : "Your note: "}</span>{o.owner_note}</p>}
       {o.status !== "used" && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {canAct(o.status, "queue") && <Button size="sm" variant="primary" icon={o.kind === "lead_search" ? UsersRound : PenLine} onClick={onQueue} disabled={disabled} loading={busy} data-testid="opp-queue">{k.use}</Button>}
+        <div className="mt-3 flex flex-wrap gap-2 lg:mt-0 lg:shrink-0 lg:justify-end lg:pt-0.5">
+          {/* One red per screen (DESIGN-V7 8.1): only the top idea's main action is primary. */}
+          {canAct(o.status, "queue") && <Button size="sm" variant={primary ? "primary" : "secondary"} icon={o.kind === "lead_search" ? UsersRound : PenLine} onClick={onQueue} disabled={disabled} loading={busy} data-testid="opp-queue">{k.use}</Button>}
           {canAct(o.status, "reopen") && <Button size="sm" variant="secondary" icon={Undo2} onClick={onReopen} disabled={disabled} loading={busy} data-testid="opp-reopen">Bring back</Button>}
           {canAct(o.status, "dismiss") && <Button size="sm" variant="secondary" icon={X} onClick={onDismiss} disabled={disabled} data-testid="opp-dismiss">Dismiss</Button>}
         </div>
@@ -351,24 +389,24 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
   };
 
   return (
-    <section className="mb-8 scroll-mt-24" id="competitors" data-testid="market-competitors" aria-labelledby="comp-h">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4">
-        <h2 id="comp-h" className="text-footnote font-semibold text-ink-mute">Competitors</h2>
-        <span className="flex items-center gap-2 text-footnote text-ink-mute" data-testid="comp-count">
-          <span className="flex gap-0.5" aria-hidden>
-            {Array.from({ length: COMPETITOR_MAX }, (_, i) => <span key={i} className={cx("h-2 w-2 rounded-full", i < watched.length ? "bg-ok" : "bg-fill-strong")} />)}
+    <section className={cx(SECTION, "scroll-mt-24")} id="competitors" data-testid="market-competitors" aria-labelledby="comp-h">
+      <SectionHead id="comp-h" title="Competitors">
+        <span className="tnum flex items-center gap-2 text-footnote text-ink-mute" data-testid="comp-count">
+          <span className="flex gap-1" aria-hidden>
+            {Array.from({ length: COMPETITOR_MAX }, (_, i) => <span key={i} className={cx("h-2 w-2 rounded-full", i < watched.length ? "bg-ink" : "bg-fill-strong")} />)}
           </span>
           {watched.length} of {COMPETITOR_MAX} watched
         </span>
-      </div>
+      </SectionHead>
 
       {proposed.length > 0 && (
         <div className="mb-6" data-testid="comp-proposed">
-          <h3 className="mb-1.5 px-4 text-footnote font-semibold text-ink-soft">Suggested by Scout · {proposed.length}</h3>
-          {full && <p className="mb-2 px-4 text-footnote text-ink-mute" data-testid="comp-full">You watch {COMPETITOR_MAX} of {COMPETITOR_MAX}. Stop watching one before you confirm another.</p>}
-          <ul className="overflow-hidden rounded-control bg-surface">
+          <h3 className="mb-2 text-headline font-semibold text-ink">Suggested by Scout · {proposed.length}</h3>
+          {full && <p className="mb-2 text-footnote text-ink-mute" data-testid="comp-full">You watch {COMPETITOR_MAX} of {COMPETITOR_MAX}. Stop watching one before you confirm another.</p>}
+          <ul className="card overflow-hidden">
             {proposed.map((c, i) => (
-              <li key={c.id} className={cx("px-4 py-3.5", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="competitor" data-id={c.id} data-status={c.status}>
+              <li key={c.id} className={cx("px-4 py-4 lg:flex lg:items-start lg:gap-8 lg:px-5", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="competitor" data-id={c.id} data-status={c.status}>
+                <div className="min-w-0 flex-1">
                 <CompHead c={c} />
                 <p className="mt-1 text-callout text-ink-soft"><span className="font-semibold text-ink">Why: </span>{c.why}</p>
                 {c.evidence_url && (
@@ -377,8 +415,9 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
                   </ExtLink>
                 )}
                 {pagesOf(c.id).length > 0 && <p className="text-footnote text-ink-mute">Pages Scout would watch: {pagesOf(c.id).map((p) => p.label).join(", ")}</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" variant="primary" icon={Eye} onClick={() => set(c, "confirmed", null, { title: `Watching ${c.name}`, description: "Scout checks its pages every day from now on." })} disabled={!!busy} loading={busy === c.id} data-testid="comp-confirm">Confirm</Button>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 lg:mt-1 lg:shrink-0">
+                  <Button size="sm" variant="secondary" icon={Eye} onClick={() => set(c, "confirmed", null, { title: `Watching ${c.name}`, description: "Scout checks its pages every day from now on." })} disabled={!!busy} loading={busy === c.id} data-testid="comp-confirm">Confirm</Button>
                   <Button size="sm" variant="secondary" icon={X} onClick={() => setRejectFor(c)} disabled={!!busy} data-testid="comp-reject">Reject</Button>
                 </div>
               </li>
@@ -387,9 +426,9 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
         </div>
       )}
 
-      <h3 className="mb-1.5 px-4 text-footnote font-semibold text-ink-soft">Watched · {watched.length}</h3>
+      <h3 className="mb-2 text-headline font-semibold text-ink">Watched · {watched.length}</h3>
       {watched.length ? (
-        <ul className="space-y-3" data-testid="comp-watched">
+        <ul className="grid items-start gap-3 lg:grid-cols-2 lg:gap-4" data-testid="comp-watched">
           {watched.map((c) => <WatchedCompetitor key={c.id} c={c} pages={pagesOf(c.id)} busy={busy} onStop={() => setStopFor(c)} />)}
         </ul>
       ) : (
@@ -402,14 +441,14 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
 
       {rejected.length > 0 && (
         <div className="mt-4" data-testid="comp-rejected">
-          <button type="button" onClick={() => setShowRejected((v) => !v)} aria-expanded={showRejected} className="flex min-h-[44px] items-center gap-1.5 rounded-tag px-4 text-callout font-semibold text-ink-soft hover:text-ink" data-testid="comp-rejected-toggle">
+          <button type="button" onClick={() => setShowRejected((v) => !v)} aria-expanded={showRejected} className="-ml-1 flex min-h-[44px] items-center gap-1.5 rounded-tag px-1 text-callout font-semibold text-ink-soft hover:text-ink" data-testid="comp-rejected-toggle">
             <ChevronRight className={cx("h-4 w-4 transition-transform", showRejected && "rotate-90")} aria-hidden />
             Not watched · {rejected.length}
           </button>
           {showRejected && (
-            <ul className="mt-1 overflow-hidden rounded-control bg-surface">
+            <ul className="card mt-1 overflow-hidden">
               {rejected.map((c, i) => (
-                <li key={c.id} className={cx("px-4 py-3.5", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="competitor" data-id={c.id} data-status={c.status}>
+                <li key={c.id} className={cx("px-4 py-4 lg:px-5", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="competitor" data-id={c.id} data-status={c.status}>
                   <CompHead c={c} />
                   {c.owner_note && <p className="mt-1 text-callout text-ink-soft" data-testid="comp-note"><span className="font-semibold text-ink">Your reason: </span>{c.owner_note}</p>}
                   <div className="mt-3">
@@ -421,7 +460,7 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
           )}
         </div>
       )}
-      <p className="mt-1.5 px-4 text-footnote text-ink-mute">Scout watches only the competitors you confirm, {COMPETITOR_MAX} at most. It reads their public pages and never LinkedIn.</p>
+      <Foot className="mt-3">Scout watches only the competitors you confirm, {COMPETITOR_MAX} at most. It reads their public pages and never LinkedIn.</Foot>
 
       <ReasonSheet
         open={!!rejectFor}
@@ -453,14 +492,14 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
   const errors = pages.filter((p) => p.last_error).length;
   const checked = pages.map((p) => p.last_checked).filter(Boolean).sort().pop();
   return (
-    <li className="card px-4 py-3.5" data-testid="competitor" data-id={c.id} data-status={c.status}>
+    <li className="card px-4 py-4 lg:px-5" data-testid="competitor" data-id={c.id} data-status={c.status}>
       <CompHead c={c} />
       {c.why && <p className="mt-1 text-footnote text-ink-mute">{c.why}</p>}
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-control border border-[color:var(--hairline-strong)] px-3 py-2 text-left transition-colors hover:bg-fill" data-testid="comp-pages-toggle">
         <span className="min-w-0 flex-1 text-callout text-ink">
           {pages.length} watched {pages.length === 1 ? "page" : "pages"}
           <span className="text-ink-mute">{checked ? ` · checked ${relative(checked)}` : " · not checked yet"}</span>
-          {errors > 0 && <span className="text-danger"> · {errors} {errors === 1 ? "error" : "errors"}</span>}
+          {errors > 0 && <span className="text-warn"> · {errors} {errors === 1 ? "error" : "errors"}</span>}
         </span>
         <ChevronRight className={cx("h-[18px] w-[18px] shrink-0 text-ink-icon transition-transform", open && "rotate-90")} aria-hidden />
       </button>
@@ -478,7 +517,7 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
                 {p.last_checked ? `Checked ${relative(p.last_checked)}` : "Not checked yet"}
                 {p.last_changed ? ` · Changed ${relative(p.last_changed)}` : p.last_checked ? " · No change seen yet" : ""}
               </p>
-              {p.last_error && <p className="text-footnote text-danger" data-testid="page-error">Last check: {p.last_error}</p>}
+              {p.last_error && <p className="text-footnote text-warn" data-testid="page-error">Last check: {p.last_error}</p>}
             </li>
           )) : <li className="px-3 py-2 text-footnote text-ink-mute">No pages yet. Scout adds them with the next brief.</li>}
         </ul>
@@ -494,7 +533,7 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
 function CompHead({ c }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2">
-      <h4 className="text-body font-semibold text-ink">{c.name}</h4>
+      <h4 className="text-headline font-semibold text-ink">{c.name}</h4>
       {c.website && (
         <ExtLink href={c.website} className="inline-flex min-h-[44px] items-center gap-1 text-footnote" label={`${c.name} website, ${domainLabel(c.website)} (opens in a new tab)`}>
           {domainLabel(c.website)}<ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
@@ -511,12 +550,12 @@ function ChangesSection({ changes, compById, pages }) {
   const [open, setOpen] = useState(() => new Set());
   const toggle = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
-    <section className="mb-8" data-testid="market-changes" aria-labelledby="chg-h">
+    <section className={SECTION} data-testid="market-changes" aria-labelledby="chg-h">
       <SectionHead id="chg-h" title="Recent changes · last 30 days" aside={rows.length ? `${rows.length} ${rows.length === 1 ? "change" : "changes"}` : null} />
       {!rows.length ? (
         <Card data-testid="changes-none"><EmptyState icon={History} title="No changes in the last 30 days">Scout checks the watched pages every day and keeps only what changed.</EmptyState></Card>
       ) : (
-        <ul className="overflow-hidden rounded-control bg-surface">
+        <ul className="card overflow-hidden">
           {rows.map((c, i) => {
             const comp = compById.get(c.competitor_id);
             const page = pageById.get(c.page_id);
@@ -525,19 +564,19 @@ function ChangesSection({ changes, compById, pages }) {
             const removed = diffLines(c.removed);
             return (
               <li key={c.id} className={cx(i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="change" data-id={c.id}>
-                <button type="button" onClick={() => toggle(c.id)} aria-expanded={isOpen} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-fill" data-testid="change-toggle">
+                <button type="button" onClick={() => toggle(c.id)} aria-expanded={isOpen} className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--hover)] lg:px-5" data-testid="change-toggle">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-body font-semibold text-ink">{comp?.name || "A competitor"}</span>
+                    <span className="block text-headline font-semibold text-ink">{comp?.name || "A competitor"}</span>
                     <span className="block text-footnote text-ink-mute">{page?.label || "Page"} · {relative(c.detected_at)}</span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="tnum text-footnote font-semibold"><span className="text-ok">+{c.lines_added}</span> <span className="text-danger">−{c.lines_removed}</span><span className="sr-only"> lines</span></span>
+                    <span className="tnum text-footnote font-semibold text-ink-soft">+{c.lines_added} <span className="text-ink-mute">−{c.lines_removed}</span><span className="sr-only"> lines</span></span>
                     <Chip size="sm" tone={c.reviewed ? "ok" : "neutral"}>{c.reviewed ? "Reviewed" : "Not reviewed yet"}</Chip>
                   </span>
                   <ChevronRight className={cx("h-[18px] w-[18px] shrink-0 text-ink-icon transition-transform", isOpen && "rotate-90")} aria-hidden />
                 </button>
                 {isOpen && (
-                  <div className="px-4 pb-4" data-testid="change-detail">
+                  <div className="px-4 pb-4 lg:px-5" data-testid="change-detail">
                     {page?.url && (
                       <ExtLink href={page.url} className="inline-flex min-h-[44px] max-w-full items-center gap-1 break-all text-callout" label={`${page.label}: ${page.url} (opens in a new tab)`}>
                         <span className="min-w-0">{page.url}</span><ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
@@ -558,7 +597,7 @@ function ChangesSection({ changes, compById, pages }) {
           })}
         </ul>
       )}
-      <p className="mt-1.5 px-4 text-footnote text-ink-mute">Green lines were added to the page, red lines were taken off. Reviewed means Scout read it for a brief.</p>
+      <Foot>Green lines were added to the page, red lines were taken off. Reviewed means Scout read it for a brief.</Foot>
     </section>
   );
 }
@@ -571,31 +610,30 @@ function ReviewSection({ reviews, failed }) {
   const r = sorted[Math.min(idx, Math.max(0, sorted.length - 1))] || null;
   const data = r ? readReview(r.data) : null;
   return (
-    <section className="mb-8" data-testid="market-review" data-month={r?.month || ""} aria-labelledby="rev-h">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4">
-        <h2 id="rev-h" className="text-footnote font-semibold text-ink-mute">Monthly review{r ? ` · ${monthLabel(r.month)}` : ""}</h2>
+    <section className={SECTION} data-testid="market-review" data-month={r?.month || ""} aria-labelledby="rev-h">
+      <SectionHead id="rev-h" title={`Monthly review${r ? ` · ${monthLabel(r.month)}` : ""}`}>
         {sorted.length > 1 && (
-          <Button size="sm" variant="plain" icon={CalendarDays} iconRight={ChevronDown} onClick={() => setPick(true)} data-testid="review-month">Pick a month</Button>
+          <Button size="sm" variant="plain" icon={CalendarDays} iconRight={ChevronDown} onClick={() => setPick(true)} data-testid="review-month" className="-mr-2">Pick a month</Button>
         )}
-      </div>
+      </SectionHead>
       {failed && !r ? (
         <div className="card p-4 text-callout text-ink-mute">Couldn't load the monthly reviews. Try again later.</div>
       ) : !r ? (
         <Card data-testid="review-none"><EmptyState icon={Radar} title="No monthly review yet">Scout writes one on the 1st of each month: what each watched competitor does well, where they are weak, and the gaps Dhiti can fill.</EmptyState></Card>
       ) : (
         <>
-          {data.summary && <div className="card mb-3 p-4 text-callout text-ink" data-testid="review-summary">{data.summary}</div>}
+          {data.summary && <p className="mb-4 max-w-[72ch] text-body text-ink-soft" data-testid="review-summary">{data.summary}</p>}
           <ul className="space-y-3">
             {data.competitors.map((c, i) => (
-              <li key={`${c.name}-${i}`} className="card p-4" data-testid="review-competitor">
-                <h3 className="text-headline font-semibold text-ink">{c.name}</h3>
-                <div className="mt-2 grid gap-3 sm:grid-cols-3">
+              <li key={`${c.name}-${i}`} className="card p-4 lg:p-6" data-testid="review-competitor">
+                <h3 className="text-title-3 font-semibold text-ink">{c.name}</h3>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   <Points title="Strengths" items={c.strengths} sources={c.sources} />
                   <Points title="Weaknesses" items={c.weaknesses} sources={c.sources} />
                   <Points title="Gaps Dhiti can fill" items={c.gaps} sources={c.sources} strong />
                 </div>
                 {c.sources.length > 0 && (
-                  <div className="mt-3 border-t border-[color:var(--hairline)] pt-2">
+                  <div className="mt-4 border-t border-[color:var(--hairline)] pt-3">
                     <h4 className="text-footnote font-semibold text-ink-soft">Sources</h4>
                     <ol className="mt-1 space-y-2">
                       {c.sources.map((s) => (
@@ -607,7 +645,7 @@ function ReviewSection({ reviews, failed }) {
                                 <span className="min-w-0 break-words">{s.title || pagePath(s.url)}</span><span className="shrink-0 text-ink-mute">· {domainLabel(s.url)}</span><ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
                               </ExtLink>
                             ) : <p className="py-3 text-callout text-ink-mute">{s.title || "No link given"}</p>}
-                            {s.quote && <blockquote className="border-l-[3px] border-[color:var(--separator)] pl-3 text-callout text-ink-soft" data-testid="review-quote">“{s.quote}”</blockquote>}
+                            {s.quote && <blockquote className="rounded-r-tag border-l-2 border-[color:var(--separator)] bg-surface-sunken px-3 py-1.5 text-callout text-ink-soft" data-testid="review-quote">“{s.quote}”</blockquote>}
                             <p className="mt-0.5 text-footnote text-ink-mute">{s.verified_on ? `Verified ${shortDayLabel(s.verified_on)}` : "Verified date not given"}</p>
                           </div>
                         </li>
@@ -618,7 +656,7 @@ function ReviewSection({ reviews, failed }) {
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 px-4 text-footnote text-ink-mute">Written {relative(r.created_at)}, from the competitors' public pages.</p>
+          <Foot>Written {relative(r.created_at)}, from the competitors' public pages.</Foot>
         </>
       )}
       <Sheet open={pick} onClose={() => setPick(false)} title="Pick a month" grouped width={440} footer={<Button variant="primary" onClick={() => setPick(false)} data-autofocus>Done</Button>}>

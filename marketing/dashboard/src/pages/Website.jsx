@@ -22,6 +22,8 @@ import { TrendChart } from "../components/TrendChart.jsx";
 import { LiveCard } from "../components/LiveNow.jsx";
 import { BarList } from "../components/BarList.jsx";
 import { Button, Chip, Segmented, EmptyState, Skeleton, Card, Counter, KindChip, cx } from "../components/ui.jsx";
+import { useIsMobile } from "../components/Sheet.jsx";
+import { AnimatedNumber, Sparkline } from "../components/Figures.jsx";
 import { relative, formatDateTime, formatDate, plural, addDays } from "../lib/format.js";
 import { safeHref } from "../lib/safe.js";
 import {
@@ -97,21 +99,20 @@ export default function Website() {
               {weekLabel(report?.week_start)}
             </Button>
           ) : null}
+          hero={<LiveCard backend={d.backend} onHelp={setHelp} />}
         />
 
-        <LiveCard backend={d.backend} onHelp={setHelp} />
-
         {loading ? (
-          <div className="space-y-4" aria-busy>
-            <Skeleton className="h-28 rounded-control" />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-control" />)}</div>
-            <Skeleton className="h-64 rounded-control" />
+          <div aria-busy>
+            <Skeleton className="mb-3 h-7 w-48" />
+            <Skeleton className="h-24 rounded-card" />
+            <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-[132px] rounded-card" />)}</div>
           </div>
         ) : nothingYet ? (
           <NothingYet onHelp={() => setHelp("gsc")} />
         ) : (
           <>
-            <ReportSection report={report} prev={reports.find((r) => r.week_start === addDays(String(report?.week_start || "").slice(0, 10), -7)) || null} runs={runs} latestRun={latestRun} failed={data?.reportsFailed} />
+            <ReportSection report={report} prev={reports.find((r) => r.week_start === addDays(String(report?.week_start || "").slice(0, 10), -7)) || null} runs={runs} latestRun={latestRun} failed={data?.reportsFailed} metrics={data?.metrics || []} />
             <VisitorSources metrics={data?.metrics || []} run={latestRun} failed={data?.metricsFailed} />
             <SourcesList run={latestRun} onHelp={setHelp} />
             <IssuesSection issues={data?.issues || []} backend={d.backend} reload={site.load} />
@@ -144,13 +145,45 @@ function NothingYet({ onHelp }) {
   );
 }
 
+/* ------------------------------------------------------------------ section heads */
+// One section title style for the page (title-2, Jakarta 600), with an optional chip and a quiet note on the right.
+// Sub-groups inside a section keep the small grey List headers, so there are two clear levels.
+const SECTION = "mb-10 lg:mb-14";
+function SectionHead({ id, title, chip, aside }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 lg:mb-4">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <h2 id={id} className="text-title-2 font-semibold text-ink">{title}</h2>
+        {chip}
+      </div>
+      {aside && <span className="text-footnote text-ink-mute">{aside}</span>}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ weekly report */
-function ReportSection({ report, prev, runs, latestRun, failed }) {
+// Daily series behind each headline tile's sparkline (the last 4 weeks). Position is left out (lower is better, so a
+// rising line would read as good news), and uptime is a flat line at 100 on almost every day.
+const SPARK = {
+  gsc_clicks: (m, days) => dailySeries(m, days, "gsc", "clicks"),
+  gsc_impressions: (m, days) => dailySeries(m, days, "gsc", "impressions"),
+  ga4_sessions: (m, days) => dailySeries(m, days, "ga4", "sessions"),
+  ga4_users: (m, days) => dailySeries(m, days, "ga4", "total_users"),
+  ga4_key_events: (m, days) => dailySeries(m, days, "ga4", "key_events"),
+  psi_mobile_performance: (m, days) => psiSeries(m, days, "performance"),
+};
+
+function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
+  const days = useMemo(() => lastDays(28), []);
+  const sparks = useMemo(() => Object.fromEntries(Object.entries(SPARK).map(([k, f]) => {
+    const vals = f(metrics, days).map((p) => p.value);
+    return [k, vals.filter((v) => v != null).length >= 4 ? vals : null];
+  })), [metrics, days]);
   if (!report) {
     return (
-      <section className="mb-8" data-testid="website-report" aria-labelledby="rep-h">
-        <h2 id="rep-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Weekly report</h2>
-        <div className="card p-4 text-callout text-ink-mute">
+      <section className={SECTION} data-testid="website-report" aria-labelledby="rep-h">
+        <SectionHead id="rep-h" title="Weekly report" />
+        <div className="card p-4 text-callout text-ink-mute lg:p-5">
           {failed ? "Couldn't load the weekly reports. The checks below are still up to date." : "The first weekly report is built on Monday, from the daily checks of the week before."}
         </div>
       </section>
@@ -167,36 +200,37 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
   const psiOff = reportPsiStatus(data);
   const search = reportSearch(data);
   return (
-    <section className="mb-8" data-testid="website-report" data-week={report.week_start} aria-labelledby="rep-h">
-      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 px-4">
-        <h2 id="rep-h" className="text-footnote font-semibold text-ink-mute">Weekly report · {weekLabel(report.week_start).replace(/^Week of /, "")}</h2>
-        {report.created_at && <span className="text-footnote text-ink-mute">Built {relative(report.created_at)}</span>}
-      </div>
-      <div className="card mb-3 p-4" data-testid="website-summary">
-        <p className="text-headline font-semibold text-ink">{nothing && !text ? "Nothing material this week." : text || "No summary in this report."}</p>
+    <section className={SECTION} data-testid="website-report" data-week={report.week_start} aria-labelledby="rep-h">
+      <SectionHead
+        id="rep-h"
+        title="Weekly report"
+        aside={[weekLabel(report.week_start).replace(/^Week of /, ""), report.created_at ? `Built ${relative(report.created_at)}` : null].filter(Boolean).join(" · ")}
+      />
+      <div className="card mb-3 p-4 lg:mb-4 lg:p-6" data-testid="website-summary">
+        <p className="max-w-[68ch] text-pretty text-title-3 font-semibold text-ink">{nothing && !text ? "Nothing material this week." : text || "No summary in this report."}</p>
         {counts && !counts.unavailable && (
-          <p className="mt-1 text-footnote text-ink-mute" data-testid="website-counts">
+          <p className="tnum mt-1.5 text-footnote text-ink-mute" data-testid="website-counts">
             Issues: {counts.open != null ? `${counts.open} open` : ""}{counts.high ? ` (${counts.high} high)` : ""}{counts.new ? ` · ${counts.new} new` : ""}{counts.fixed ? ` · ${counts.fixed} fixed` : ""}
           </p>
         )}
-        {counts?.unavailable && <p className="mt-1 text-footnote text-ink-mute" data-testid="website-counts">Issues: not checked that week. {counts.reason}</p>}
+        {counts?.unavailable && <p className="mt-1.5 text-footnote text-ink-mute" data-testid="website-counts">Issues: not checked that week. {counts.reason}</p>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="website-tiles">
-        {tiles.map((t) => <Tile key={t.key} t={t} run={run} />)}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" data-testid="website-tiles">
+        {tiles.map((t) => <Tile key={t.key} t={t} run={run} spark={sparks[t.key]} />)}
       </div>
-      <p className="mt-1.5 px-4 text-footnote text-ink-mute">The arrow compares with the week before, only when both weeks were measured.</p>
+      <p className="mt-2 px-4 text-footnote text-ink-mute">The arrow compares with the week before, only when both weeks were measured.</p>
 
       {other.length > 0 && (
-        <List header="Other numbers in this report" className="!mb-0 mt-6" data-testid="website-other">
+        <List header="Other numbers in this report" className="!mb-0 mt-8" data-testid="website-other">
           {other.map((it) => (
             <ListRow
               key={it.key}
               title={it.label}
               subtitle={it.kind !== "measured" ? it.note || "Not available this week." : [it.when, it.note].filter(Boolean).join(" · ") || null}
               accessory={
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="tnum text-body text-ink-mute">{it.value == null ? "–" : `${formatValue(it.value, fmtOfUnit(it.unit), it.unit)}${it.of != null && fmtOfUnit(it.unit) == null ? ` of ${formatValue(it.of)}` : ""}`}</span>
+                <span className="flex shrink-0 items-center gap-2.5">
+                  <span className="tnum text-body font-medium text-ink">{it.value == null ? "–" : `${formatValue(it.value, fmtOfUnit(it.unit), it.unit)}${it.of != null && fmtOfUnit(it.unit) == null ? ` of ${formatValue(it.of)}` : ""}`}</span>
                   <KindChip kind={it.kind} />
                 </span>
               }
@@ -206,12 +240,12 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
       )}
 
       {psi.length === 0 && psiOff && (
-        <List header="PageSpeed scores this week" className="!mb-0 mt-6" data-testid="website-psi">
+        <List header="PageSpeed scores this week" className="!mb-0 mt-8" data-testid="website-psi">
           <ListRow title="Not tested that week" subtitle={psiOff.reason || null} accessory={<KindChip kind="unavailable" />} />
         </List>
       )}
       {psi.length > 0 && (
-        <List header="PageSpeed scores this week (out of 100)" footer="Averaged over the pages checked." className="!mb-0 mt-6" data-testid="website-psi">
+        <List header="PageSpeed scores this week (out of 100)" footer="Averaged over the pages checked." className="!mb-0 mt-8" data-testid="website-psi">
           {psi.map((p) => (
             <ListRow
               key={p.strategy}
@@ -224,7 +258,7 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
       )}
 
       {top.length > 0 && (
-        <List header="Top issues this week" className="!mb-0 mt-6" data-testid="website-top">
+        <List header="Top issues this week" className="!mb-0 mt-8" data-testid="website-top">
           {top.map((x, i) => (
             <ListRow
               key={i}
@@ -233,7 +267,7 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
               accessory={
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   {x.severity && <SeverityChip s={x.severity} />}
-                  {x.isNew && <Chip size="sm" tone="brand">New</Chip>}
+                  {x.isNew && <Chip size="sm" tone="info">New</Chip>}
                 </span>
               }
             />
@@ -250,7 +284,7 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
 function SearchDetail({ search }) {
   if (search.status === "unavailable") {
     return (
-      <List header="Top pages and searches in Google" className="!mb-0 mt-6" data-testid="website-search">
+      <List header="Top pages and searches in Google" className="!mb-0 mt-8" data-testid="website-search">
         <ListRow title="Not available that week" subtitle={search.reason || "Search Console is not connected yet."} accessory={<KindChip kind="unavailable" />} />
       </List>
     );
@@ -262,20 +296,20 @@ function SearchDetail({ search }) {
     r.position != null ? `position ${formatValue(r.position, "pos")}` : null,
   ].filter(Boolean).join(" · ");
   const clicks = (r) => (
-    <span className="flex shrink-0 items-center gap-2">
-      <span className="tnum text-body text-ink-mute">{r.clicks == null ? "–" : `${formatValue(r.clicks)} ${r.clicks === 1 ? "click" : "clicks"}`}</span>
+    <span className="flex shrink-0 items-center gap-2.5">
+      <span className="tnum text-body font-medium text-ink">{r.clicks == null ? "–" : `${formatValue(r.clicks)} ${r.clicks === 1 ? "click" : "clicks"}`}</span>
       <KindChip kind={r.clicks == null ? "unavailable" : "measured"} />
     </span>
   );
   return (
-    <div data-testid="website-search">
+    <div className="lg:grid lg:grid-cols-2 lg:gap-4" data-testid="website-search">
       {search.pages.length > 0 && (
-        <List header="Top pages in Google" footer={`From Search Console, ${when || "its latest week"}.`} className="!mb-0 mt-6" data-testid="website-search-pages">
+        <List header="Top pages in Google" footer={`From Search Console, ${when || "its latest week"}.`} className="!mb-0 mt-8" data-testid="website-search-pages">
           {search.pages.map((r) => <ListRow key={r.name} title={<span className="break-all">{pathOf(r.name)}</span>} subtitle={line(r) || null} accessory={clicks(r)} />)}
         </List>
       )}
       {search.queries.length > 0 && (
-        <List header="Top searches that found the site" footer={`From Search Console, ${when || "its latest week"}.`} className="!mb-0 mt-6" data-testid="website-search-queries">
+        <List header="Top searches that found the site" footer={`From Search Console, ${when || "its latest week"}.`} className="!mb-0 mt-8" data-testid="website-search-queries">
           {search.queries.map((r) => <ListRow key={r.name} title={r.name} subtitle={line(r) || null} accessory={clicks(r)} />)}
         </List>
       )}
@@ -283,12 +317,27 @@ function SearchDetail({ search }) {
   );
 }
 
+// Severity without red: red on this screen is only the "now" bar (DESIGN-V7 8.1). High is the amber tint (the strongest
+// chip here), Medium is neutral with an amber dot, Low is neutral. The word always says it.
+const SEV = {
+  high: { cls: "bg-warn-tint text-warn", dot: "bg-warn" },
+  medium: { cls: "bg-fill text-ink-soft", dot: "bg-warn" },
+  low: { cls: "bg-fill text-ink-soft", dot: "bg-ink-mute" },
+};
 function SeverityChip({ s }) {
   const m = SEVERITIES.find((x) => x.key === s);
-  return m ? <Chip size="sm" tone={m.tone}>{m.label}</Chip> : null;
+  if (!m) return null;
+  const k = SEV[s] || SEV.low;
+  return (
+    <span className={cx("inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-caption font-semibold", k.cls)}>
+      <span className={cx("h-1.5 w-1.5 rounded-full", k.dot)} aria-hidden />{m.label}
+    </span>
+  );
 }
 
-function Tile({ t, run }) {
+/** A headline number (3.12): label, the figure in Space Grotesk, its label chip and the week-on-week change, a
+ *  sparkline of the last 4 weeks when there are enough days. Unavailable says why in words, with no dash glyph. */
+function Tile({ t, run, spark }) {
   const it = t.item;
   const kind = it?.kind || "unavailable";
   const ch = changeOf(t);
@@ -298,24 +347,29 @@ function Tile({ t, run }) {
     why = st === "not_connected" ? "Not connected yet" : st === "error" ? "Couldn't read it" : it?.note || "Not in this report";
   }
   const Arrow = ch?.dir === "up" ? ArrowUp : ch?.dir === "down" ? ArrowDown : Minus;
+  const when = !why && (t.scope || it?.when) ? [t.scope, it?.when].filter(Boolean).join(" · ") : "";
   return (
-    <div className="card flex min-w-0 flex-col p-3.5" data-testid="website-tile" data-key={t.key} data-kind={kind}>
-      <div className="text-footnote font-semibold text-ink-mute">{t.label}</div>
-      <div className={cx("tnum mt-1 text-title-1 font-bold", kind === "unavailable" ? "text-ink-mute" : "text-ink")}>
-        {kind === "unavailable" ? "–" : formatValue(it.value, t.fmt, it.unit)}
+    <div className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="website-tile" data-key={t.key} data-kind={kind}>
+      <div className="text-footnote font-medium text-ink-mute">{t.label}</div>
+      {kind === "unavailable" ? (
+        <div className="mt-2 text-[15px] leading-[22px] text-ink-mute">{why}</div>
+      ) : (
+        <AnimatedNumber value={formatValue(it.value, t.fmt, it.unit)} format={(v) => v} className="num mt-1.5 text-num-l text-ink" />
+      )}
+      {when && <div className="mt-0.5 text-caption text-ink-mute" data-testid="tile-when">{when}</div>}
+      <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <KindChip kind={kind} />
+          {ch && (
+            <span className="tnum inline-flex items-center gap-0.5 text-footnote text-ink-soft" data-testid="tile-change">
+              <Arrow className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden />
+              <span aria-hidden>{ch.text}</span>
+              <span className="sr-only">{ch.dir === "same" ? "Same as the week before" : `${ch.dir === "up" ? "Up" : "Down"} ${ch.text} on the week before`}</span>
+            </span>
+          )}
+        </span>
+        {kind !== "unavailable" && spark && <Sparkline values={spark} width={64} height={24} className="mb-0.5 shrink-0 max-[380px]:hidden" />}
       </div>
-      <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
-        <KindChip kind={kind} />
-        {ch && (
-          <span className="tnum inline-flex items-center gap-0.5 text-footnote text-ink-mute" data-testid="tile-change">
-            <Arrow className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden />
-            <span aria-hidden>{ch.text}</span>
-            <span className="sr-only">{ch.dir === "same" ? "Same as the week before" : `${ch.dir === "up" ? "Up" : "Down"} ${ch.text} on the week before`}</span>
-          </span>
-        )}
-      </div>
-      {why && <div className="mt-1 text-caption text-ink-mute">{why}</div>}
-      {!why && (t.scope || it?.when) && <div className="mt-1 text-caption text-ink-mute" data-testid="tile-when">{[t.scope, it?.when].filter(Boolean).join(" · ")}</div>}
     </div>
   );
 }
@@ -344,10 +398,10 @@ function WeekSheet({ open, onClose, reports, value, onChange }) {
 function SourcesList({ run, onHelp }) {
   const n = connectedCount(run);
   return (
+    <section className={SECTION} data-testid="website-sources" aria-labelledby="src-h">
+    <SectionHead id="src-h" title="Sources" aside={<span className="tnum">{`${n} of ${SOURCES.length} connected`}</span>} />
     <List
-      header={`Sources · ${n} of ${SOURCES.length} connected`}
       footer={run ? `Last checked ${formatDateTime(run.finished_at || run.started_at)}.${run.pages_checked ? ` ${plural(run.pages_checked, "page")} checked.` : ""}` : "No daily check has run yet."}
-      data-testid="website-sources"
     >
       {SOURCES.map((s) => {
         const st = sourceState(run, s.key);
@@ -373,6 +427,7 @@ function SourcesList({ run, onHelp }) {
         );
       })}
     </List>
+    </section>
   );
 }
 
@@ -459,16 +514,18 @@ function IssuesSection({ issues, backend, reload }) {
   };
 
   const tabLabel = ISSUE_TABS.find((t) => t.value === tab)?.label;
+  const phone = useIsMobile();
   return (
-    <section className="mb-8" data-testid="website-issues" aria-labelledby="iss-h">
-      <h2 id="iss-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Issues the checks found</h2>
-      <div className="edge-fade no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
+    <section className={SECTION} data-testid="website-issues" aria-labelledby="iss-h">
+      <SectionHead id="iss-h" title="Issues the checks found" />
+      <div className={cx("edge-fade no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0", phone ? "mb-3" : "mb-5")}>
         <Segmented
           value={tab}
           onChange={setTab}
           label="Issue status"
           layoutId="site-issue-tab"
-          className="min-w-max"
+          variant={phone ? undefined : "tabs"}
+          className={phone ? "min-w-max" : "w-full justify-start [&>button]:flex-none"}
           options={ISSUE_TABS.map((t) => ({ value: t.value, label: t.label, count: counts[t.value] }))}
         />
       </div>
@@ -489,7 +546,7 @@ function IssuesSection({ issues, backend, reload }) {
           </List>
         );
       })}
-      <p className="mt-1.5 px-4 text-footnote text-ink-mute">Fixed is set by the daily check when the problem is gone. Ask for a fix and Studio prepares a pull request for you to approve.</p>
+      <p className="mt-2 px-4 text-footnote text-ink-mute">Fixed is set by the daily check when the problem is gone. Ask for a fix and Studio prepares a pull request for you to approve.</p>
 
       <FixSheet issue={fixFor} onClose={() => setFixFor(null)} onSubmit={async (note) => { if (await set(fixFor, "fix_requested", note)) setFixFor(null); }} />
       <IgnoreSheet issue={ignoreFor} onClose={() => setIgnoreFor(null)} onSubmit={async (note) => { if (await set(ignoreFor, "ignored", note)) setIgnoreFor(null); }} />
@@ -501,27 +558,29 @@ function IssueRow({ x, busy, disabled, onFix, onIgnore, onReopen }) {
   const w = checkWords(x.check_key);
   const pr = safeHref(x.fix_pr_url);
   return (
-    <div className="relative px-4 py-3.5" data-testid="site-issue" data-status={x.status} data-id={x.id}>
-      <span className="row-sep pointer-events-none absolute inset-x-4 top-0 hidden h-px bg-[var(--hairline)] [transform:scaleY(0.5)] [transform-origin:top]" aria-hidden />
-      <div className="text-body font-semibold text-ink" data-testid="issue-title">{w.title}</div>
-      <ExtLink href={x.url} className="inline-flex min-h-[44px] max-w-full items-center gap-1 break-all py-1 text-callout" label={`${pathOf(x.url)} (opens the page in a new tab)`}>
-        <span className="min-w-0">{pathOf(x.url)}</span><ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
-      </ExtLink>
-      {x.detail && <p className="text-callout text-ink-soft">{x.detail}</p>}
-      {w.todo && x.status !== "fixed" && <p className="mt-1 text-footnote text-ink-mute"><span className="font-semibold text-ink-soft">What to do: </span>{w.todo}</p>}
-      <p className="mt-1 text-footnote text-ink-mute">
-        First seen {formatDate(x.first_seen, { day: "numeric", month: "short" })}
-        {x.status === "fixed" && x.resolved_at ? ` · Fixed ${formatDate(x.resolved_at, { day: "numeric", month: "short" })}, the check passed again` : x.last_seen ? ` · Last seen ${relative(x.last_seen)}` : ""}
-      </p>
-      {x.owner_note && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="issue-note"><span className="font-semibold">{x.status === "ignored" ? "Why ignored: " : "Your note: "}</span>{x.owner_note}</p>}
-      {pr && (
-        <a href={pr} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-callout font-semibold text-ink hover:underline" data-testid="issue-pr">
-          <GitPullRequest className="h-4 w-4" aria-hidden /> See the pull request <ArrowUpRight className="h-4 w-4" aria-hidden />
-        </a>
-      )}
-      {x.status === "fix_requested" && !pr && <p className="mt-1 text-footnote text-ink-mute">Waiting for Studio to open the pull request.</p>}
+    <div className="relative px-4 py-4 lg:flex lg:items-start lg:gap-8 lg:px-5" data-testid="site-issue" data-status={x.status} data-id={x.id}>
+      <span className="row-sep pointer-events-none absolute inset-x-4 top-0 hidden h-px bg-[var(--hairline)] [transform:scaleY(0.5)] [transform-origin:top] lg:inset-x-5" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="text-body font-semibold text-ink" data-testid="issue-title">{w.title}</div>
+        <ExtLink href={x.url} className="inline-flex min-h-[44px] max-w-full items-center gap-1 break-all py-1 text-callout lg:min-h-0 lg:py-0.5" label={`${pathOf(x.url)} (opens the page in a new tab)`}>
+          <span className="min-w-0">{pathOf(x.url)}</span><ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+        </ExtLink>
+        {x.detail && <p className="text-callout text-ink-soft lg:mt-1">{x.detail}</p>}
+        {w.todo && x.status !== "fixed" && <p className="mt-1 text-footnote text-ink-mute"><span className="font-semibold text-ink-soft">What to do: </span>{w.todo}</p>}
+        <p className="tnum mt-1 text-footnote text-ink-mute">
+          First seen {formatDate(x.first_seen, { day: "numeric", month: "short" })}
+          {x.status === "fixed" && x.resolved_at ? ` · Fixed ${formatDate(x.resolved_at, { day: "numeric", month: "short" })}, the check passed again` : x.last_seen ? ` · Last seen ${relative(x.last_seen)}` : ""}
+        </p>
+        {x.owner_note && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="issue-note"><span className="font-semibold">{x.status === "ignored" ? "Why ignored: " : "Your note: "}</span>{x.owner_note}</p>}
+        {pr && (
+          <a href={pr} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-callout font-semibold text-ink hover:underline" data-testid="issue-pr">
+            <GitPullRequest className="h-4 w-4" aria-hidden /> See the pull request <ArrowUpRight className="h-4 w-4" aria-hidden />
+          </a>
+        )}
+        {x.status === "fix_requested" && !pr && <p className="mt-1 text-footnote text-ink-mute">Waiting for Studio to open the pull request.</p>}
+      </div>
       {x.status !== "fixed" && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2 lg:mt-0 lg:shrink-0 lg:justify-end">
           {canSetIssue(x.status, "fix_requested") && <Button size="sm" variant="secondary" icon={Wrench} onClick={onFix} disabled={disabled} data-testid="issue-fix">Ask for a fix</Button>}
           {canSetIssue(x.status, "ignored") && <Button size="sm" variant="secondary" icon={EyeOff} onClick={onIgnore} disabled={disabled} data-testid="issue-ignore">Ignore</Button>}
           {canSetIssue(x.status, "open") && <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onReopen} disabled={disabled} loading={busy} data-testid="issue-reopen">Reopen</Button>}
@@ -617,45 +676,42 @@ function VisitorSources({ metrics, run, failed }) {
   const ref = countries || channels || landing;
   const when = ref ? `${shortDay(ref.start)} – ${shortDay(ref.day)}` : "";
   return (
-    <section className="mb-8" data-testid="website-visitors" aria-labelledby="vis-h">
-      <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
-        <h2 id="vis-h" className="text-footnote font-semibold text-ink-mute">Where visitors come from{when ? ` · ${when}` : ""}</h2>
-        {any && <KindChip kind="measured" />}
-      </div>
+    <section className={SECTION} data-testid="website-visitors" aria-labelledby="vis-h">
+      <SectionHead id="vis-h" title="Where visitors come from" chip={any ? <KindChip kind="measured" /> : null} aside={when || null} />
       {!any ? (
         <div className="card p-4 text-callout text-ink-mute" data-testid="visitors-none">Countries, channels and landing pages come with the next daily check.</div>
       ) : (
         <>
           {(countries || channels) && (
-            <div className={cx("grid gap-3", countries && channels && "md:grid-cols-2")}>
+            <div className={cx("grid gap-3 lg:gap-4", countries && channels && "md:grid-cols-2")}>
               {countries && (
-                <div className="card min-w-0 p-3" data-testid="visitors-countries">
-                  <h3 className="mb-1.5 px-1.5 pt-1 text-callout font-semibold text-ink">Top countries <span className="font-normal text-ink-mute">(last 7 days)</span></h3>
+                <div className="card min-w-0 p-3 lg:p-4" data-testid="visitors-countries">
+                  <h3 className="mb-2 px-2.5 pt-1 text-callout font-semibold text-ink">Top countries <span className="font-normal text-ink-mute">(last 7 days)</span></h3>
                   <BarList share total={countries.total} rows={countries.rows.map((r) => ({ key: r.name, label: r.name, lead: flagOf(r.name) || null, value: r.value }))} unit="visits" label="Visits by country, last 7 days" />
                 </div>
               )}
               {channels && (
-                <div className="card min-w-0 p-3" data-testid="visitors-channels">
-                  <h3 className="mb-1.5 px-1.5 pt-1 text-callout font-semibold text-ink">How people found the site</h3>
+                <div className="card min-w-0 p-3 lg:p-4" data-testid="visitors-channels">
+                  <h3 className="mb-2 px-2.5 pt-1 text-callout font-semibold text-ink">How people found the site</h3>
                   <BarList share total={channels.total} rows={channels.rows.map((r) => ({ key: r.name, label: r.name, sub: channelWords(r.name) || null, value: r.value }))} unit="visits" label="Visits by channel, last 7 days" />
                 </div>
               )}
             </div>
           )}
           {landing && (
-            <List header="Top landing pages" className="!mb-0 mt-6" data-testid="visitors-landing">
+            <List header="Top landing pages" className="!mb-0 mt-8" data-testid="visitors-landing">
               {landing.rows.map((r) => (
                 <ListRow
                   key={r.name}
                   title={<span className="break-all">{r.name}</span>}
                   subtitle={[r.engaged != null ? `${formatValue(r.engaged)} engaged` : null, r.key_events ? `${formatValue(r.key_events)} ${r.key_events === 1 ? "key event" : "key events"}` : null].filter(Boolean).join(" · ") || null}
-                  accessory={<span className="tnum shrink-0 text-body text-ink-mute">{`${formatValue(r.sessions)} ${r.sessions === 1 ? "visit" : "visits"}`}</span>}
+                  accessory={<span className="tnum shrink-0 text-body font-medium text-ink">{`${formatValue(r.sessions)} ${r.sessions === 1 ? "visit" : "visits"}`}</span>}
                   testid="landing-row"
                 />
               ))}
             </List>
           )}
-          <p className="mt-1.5 px-4 text-footnote text-ink-mute">From Google Analytics: visits (sessions) in the 7 days to {shortDay(ref.day)}. The page where a visit started counts as its landing page.</p>
+          <p className="mt-2 px-4 text-footnote text-ink-mute">From Google Analytics: visits (sessions) in the 7 days to {shortDay(ref.day)}. The page where a visit started counts as its landing page.</p>
         </>
       )}
     </section>
@@ -680,28 +736,25 @@ function Trends({ metrics, run, failed }) {
   };
   const any = Object.values(series).some(hasData);
   return (
-    <section className="mb-8" data-testid="website-trends" aria-labelledby="tr-h">
-      <div className="mb-1.5 flex items-center gap-2 px-4">
-        <h2 id="tr-h" className="text-footnote font-semibold text-ink-mute">Last 8 weeks, day by day</h2>
-        <KindChip kind={failed ? "unavailable" : "measured"} />
-      </div>
+    <section className={SECTION} data-testid="website-trends" aria-labelledby="tr-h">
+      <SectionHead id="tr-h" title="Last 8 weeks, day by day" chip={<KindChip kind={failed ? "unavailable" : "measured"} />} />
       {failed ? (
         <div className="card p-4 text-callout text-ink-mute">Couldn't load the daily numbers. Try again later.</div>
       ) : !any ? (
         <Card data-testid="trends-empty"><EmptyState icon={BarChart3} title="No data yet">The first run happens after the GitHub Action is turned on.</EmptyState></Card>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:gap-4">
             <TrendChart title="Search clicks" points={series.clicks} fmt={int} empty={empty("gsc")} testid="trend-clicks" footnote="Search Console is about 3 days behind." />
             <TrendChart title="Visits (sessions)" points={series.sessions} fmt={int} empty={empty("ga4")} testid="trend-sessions" />
             <TrendChart title="Phone speed score" points={series.perf} fmt={int} max={100} empty={empty("psi")} testid="trend-psi" />
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:mt-4 lg:gap-4">
             <TrendChart compact title="Accessibility" points={series.a11y} fmt={int} max={100} empty={empty("psi")} />
             <TrendChart compact title="Best practices" points={series.bp} fmt={int} max={100} empty={empty("psi")} />
             <TrendChart compact title="SEO" points={series.seo} fmt={int} max={100} empty={empty("psi")} />
           </div>
-          <p className="mt-1.5 px-4 text-footnote text-ink-mute">Phone scores from PageSpeed, out of 100: the average of the phone pages checked that day. A gap means no number that day.</p>
+          <p className="mt-2 px-4 text-footnote text-ink-mute">Phone scores from PageSpeed, out of 100: the average of the phone pages checked that day. A gap means no number that day.</p>
         </>
       )}
     </section>
@@ -722,14 +775,13 @@ function CannotMeasure({ report, run }) {
     else if (st.status === "error") add(s.what, `${s.short} gave an error on the last check.${st.detail ? ` ${st.detail}` : ""}`);
   }
   return (
-    <List
-      header="What we cannot measure yet"
-      footer="These numbers are left out, never guessed."
-      data-testid="website-cannot"
-    >
-      {items.length ? items.map((x, i) => (
-        <ListRow key={i} icon={EyeOff} tile="gray" title={x.what} subtitle={x.why || null} accessory={<KindChip kind="unavailable" />} />
-      )) : <ListRow icon={Check} tile="ok" title="Everything in the report is measured" subtitle="Nothing is missing right now." />}
-    </List>
+    <section data-testid="website-cannot" aria-labelledby="cm-h">
+      <SectionHead id="cm-h" title="What we cannot measure yet" />
+      <List footer="These numbers are left out, never guessed.">
+        {items.length ? items.map((x, i) => (
+          <ListRow key={i} icon={EyeOff} tile="gray" title={x.what} subtitle={x.why || null} accessory={<KindChip kind="unavailable" />} />
+        )) : <ListRow icon={Check} tile="ok" title="Everything in the report is measured" subtitle="Nothing is missing right now." />}
+      </List>
+    </section>
   );
 }

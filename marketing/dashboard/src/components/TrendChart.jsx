@@ -64,6 +64,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
   // A single day between gaps has no line: give it a dot so it is not lost.
   const lone = points.map((p, i) => ({ p, i })).filter(({ p, i }) => p.value != null && points[i - 1]?.value == null && points[i + 1]?.value == null);
   const last = [...points].reverse().find((p) => p.value != null);
+  const lastI = last ? points.lastIndexOf(last) : -1;
 
   const onMove = (e) => {
     const r = box.current?.getBoundingClientRect();
@@ -82,13 +83,13 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
 
   const hp = hover != null ? points[hover] : null;
   return (
-    <figure className="card min-w-0 p-4" data-testid={testid} aria-labelledby={`${id}-t`}>
+    <figure className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid={testid} aria-labelledby={`${id}-t`}>
       <figcaption className="flex items-baseline justify-between gap-3">
-        <span id={`${id}-t`} className="text-callout font-semibold text-ink">{title}</span>
-        {has && last && <span className="tnum shrink-0 text-footnote text-ink-mute">Latest {fmt(last.value)}</span>}
+        <span id={`${id}-t`} className="min-w-0 text-callout font-semibold text-ink">{title}</span>
+        {has && last && <span className="tnum shrink-0 text-footnote text-ink-mute">Latest <span className="font-semibold text-ink">{fmt(last.value)}</span></span>}
       </figcaption>
       {!has ? (
-        <p className={cx("mt-3 flex items-center justify-center rounded-control bg-fill px-4 text-center text-footnote text-ink-mute", compact ? "min-h-[64px]" : "min-h-[112px]")}>{empty || "No data yet."}</p>
+        <p className={cx("mt-3 flex flex-1 items-center justify-center rounded-control bg-surface-sunken px-4 text-center text-footnote text-ink-mute", compact ? "min-h-[64px]" : "min-h-[112px]")}>{empty || "No data yet."}</p>
       ) : (
         <>
           <div
@@ -115,6 +116,8 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
             </svg>
             {/* Dots in HTML so they stay round on a stretched SVG. */}
             {lone.map(({ p, i }) => <span key={p.day} className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-1" style={{ left: `${(x(i) / W) * 100}%`, top: y(p.value) }} />)}
+            {/* The latest day, marked (a chart-1 dot with a surface ring, never red). */}
+            {!hp && lastI >= 0 && <span className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-1 shadow-[0_0_0_2px_rgb(var(--surface))]" style={{ left: `${(x(lastI) / W) * 100}%`, top: y(points[lastI].value) }} />}
             {hp && (
               <>
                 <span className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-1 shadow-[0_0_0_2px_rgb(var(--surface))]" style={{ left: `${(x(hover) / W) * 100}%`, top: y(hp.value) }} />

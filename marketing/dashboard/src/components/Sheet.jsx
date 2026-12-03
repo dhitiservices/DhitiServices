@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m as motion } from "framer-motion";
-import { X } from "lucide-react";
+import { X, Trash2 } from "lucide-react";
 import { softSpring, dur, easeDecel, easeAccel } from "../lib/motion.js";
 import { startDrag } from "../lib/drag.js";
 import { cx, IconButton, Button } from "./ui.jsx";
@@ -18,6 +18,8 @@ function useIsMobile() {
   return m;
 }
 export { useIsMobile };
+
+const SCRIM_BLUR = { backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" };
 
 let openCount = 0;
 function useScrollLock(open) {
@@ -81,9 +83,11 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[70]" initial="closed" animate="open" exit="closed">
-          {/* Scrim: blurred on desktop only (DESIGN-V7 2.6, blur-scrim); a phone gets a plain dim. */}
+          {/* Scrim: blurred on desktop only (DESIGN-V7 2.6, blur-scrim); a phone gets a plain dim. Inline, so the
+              blur costs no CSS and is never on a phone (at most two blur layers there: top bar and tab bar). */}
           <motion.div
-            className="absolute inset-0 bg-[var(--scrim)] md:backdrop-blur-[8px]"
+            className="absolute inset-0 bg-[var(--scrim)]"
+            style={mobile ? undefined : SCRIM_BLUR}
             variants={{ open: { opacity: 1 }, closed: { opacity: 0 } }}
             transition={{ duration: 0.22 }}
             onClick={onClose}
@@ -145,21 +149,28 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
   );
 }
 
-/** Small confirm dialog: Cancel (secondary) and the action (primary, the one red on the sheet). */
-export function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = "Confirm", children }) {
+/**
+ * Small confirm dialog: Cancel (secondary) and the action (primary, the one red on the sheet). tone="danger" (optional)
+ * makes it the final step of a destructive flow (3.1, 3.7): the 3 px danger edge and a flat destructive button with an
+ * icon (`confirmIcon`, a trash can by default), never the red gradient.
+ */
+export function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = "Confirm", children, tone, confirmIcon }) {
   const [busy, setBusy] = useState(false);
+  const danger = tone === "danger";
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title={title}
       description={description}
+      tone={tone}
       width={440}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button
-            variant="primary"
+            variant={danger ? "destructive" : "primary"}
+            icon={danger ? confirmIcon || Trash2 : undefined}
             data-autofocus
             disabled={busy}
             loading={busy}
