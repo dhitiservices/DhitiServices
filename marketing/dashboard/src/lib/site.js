@@ -6,25 +6,26 @@
 // here and nothing on the website changes from the dashboard: "Ask for a fix" only sets the issue to fix_requested;
 // the daily session then opens a pull request for the owner to approve.
 //
-// site_reports.data is written by a collector that is still being built, so its shape is read loosely. The shape
-// this page understands best (any field may be missing; unknown fields are ignored):
+// site_reports.data is written by the collector (marketing/engine/src/site/report.js, the source of truth). The shape
+// read here (any field may be missing; unknown fields are ignored, older or looser shapes are still read):
 //   {
-//     week_start: "YYYY-MM-DD", summary: "one line" | null, nothing_material: true | false,
-//     headline: { gsc_clicks: { value, prev, kind: "measured" | "unavailable", note }, ... }   (or an array of
-//               { key, label, value, prev, kind } , or { gsc: { clicks: ... } })
-//     issues: { open, high, medium, low, new, fixed },
-//     top_issues: [{ check_key, url, severity, what_to_do }],
-//     psi: { mobile: { performance, accessibility, best_practices, seo, lcp_ms, cls }, desktop: { ... } },
-//     cannot_measure: ["..."] | [{ what, why }]
+//     week_start, week_end, summary: "one line" | "nothing material", nothing_material: bool, material: [],
+//     headline: [{ key, label, source, unit: count|percent|position|score|boolean|ms, status: MEASURED|UNAVAILABLE,
+//                  value, period: {start, end}, previous, change, change_pct, change_note, reason: "UNAVAILABLE: ..." }],
+//     issues: { status, reason, open, high, medium, low, new, fixed },
+//     top_issues: [{ check_key, url, severity, detail, what_to_do, new }],
+//     psi: { status, reason, mobile: { pages, performance, accessibility, best_practices, seo, lcp_ms, cls }, desktop, by_page },
+//     search: { status, reason, period, top_pages: [{ page, clicks, impressions, ctr_pct, position }], top_queries: [...] },
+//     sources: { gsc: { status, detail }, ... }, cannot_measure: ["..."], thresholds
 //   }
 import { formatDate, dateOnly, addDays, todayIST, weekRange } from "./format.js";
 
 export const SOURCES = [
-  { key: "gsc", label: "Google Search Console", short: "Search Console", what: "Clicks, times shown and position in Google search", access: true },
-  { key: "ga4", label: "Google Analytics (GA4)", short: "Google Analytics", what: "Visits, visitors and key events on the site", access: true },
-  { key: "psi", label: "PageSpeed", short: "PageSpeed", what: "Speed and quality scores for phone and computer", access: false },
-  { key: "crawl", label: "Site check", short: "Site check", what: "Broken links, titles, descriptions, sitemap and robots", access: false },
-  { key: "uptime", label: "Uptime", short: "Uptime", what: "Whether the site answers, and how fast", access: false },
+  { key: "gsc", label: "Google Search Console", short: "Search Console", what: "Clicks, times shown and position in Google search", access: true, words: ["search console"] },
+  { key: "ga4", label: "Google Analytics (GA4)", short: "Google Analytics", what: "Visits, visitors and key events on the site", access: true, words: ["google analytics", "ga4"] },
+  { key: "psi", label: "PageSpeed", short: "PageSpeed", what: "Speed and quality scores for phone and computer", access: false, words: ["pagespeed"] },
+  { key: "crawl", label: "Site check", short: "Site check", what: "Broken links, titles, descriptions, sitemap and robots", access: false, words: ["site check", "crawl"] },
+  { key: "uptime", label: "Uptime", short: "Uptime", what: "Whether the site answers, and how fast", access: false, words: ["uptime"] },
 ];
 export const SOURCE_BY_KEY = Object.fromEntries(SOURCES.map((s) => [s.key, s]));
 
@@ -42,6 +43,8 @@ export const SOURCE_STATUS = {
   error: { label: "Error", tone: "danger" },
   unknown: { label: "Not checked yet", tone: "neutral" },
 };
+/** True when a sentence names the source (so "what we cannot measure" does not list it twice). */
+export const mentionsSource = (text, key) => (SOURCE_BY_KEY[key]?.words || []).some((w) => String(text || "").toLowerCase().includes(w));
 export const connectedCount = (run) => SOURCES.filter((s) => sourceState(run, s.key).status === "ok").length;
 
 /* ------------------------------------------------------------------ issues */
@@ -73,7 +76,7 @@ const CHECKS = [
   ["robots_disallow_all", "robots.txt blocks the whole site from Google", "Remove the robots.txt rule that blocks the whole site from search engines."],
   ["robots_no_sitemap", "robots.txt doesn't point to the sitemap", "Add a Sitemap line with the sitemap's address to robots.txt."],
   ["sitemap_missing", "The sitemap is missing", "Publish a valid sitemap.xml that lists every public page."],
-  ["sitemap_wrong_host", "The sitemap lists addresses on another domain", "List only https://www.dhitiservices.com addresses in the sitemap."],
+  ["sitemap_wrong_host", "The sitemap lists addresses on another domain", "List only addresses on the site's own main domain in the sitemap."],
   ["sitemap_url_not_200", "A page in the sitemap doesn't open", "Fix the page, or remove its address from the sitemap if the page is gone."],
   ["sitemap_url_redirect", "The sitemap lists an address that redirects", "List the final address in the sitemap, not one that redirects."],
   ["robots_blocked", "robots.txt blocks a page that is in the sitemap", "Allow this page in robots.txt, or remove it from the sitemap."],
@@ -85,7 +88,7 @@ const CHECKS = [
   ["h1_missing", "The page has no main heading", "Give the page one visible main heading (h1)."],
   ["h1_multiple", "The page has more than one main heading", "Keep one main heading (h1) and make the others smaller headings (h2)."],
   ["canonical_missing", "The page doesn't say which address is the main one", "Add a canonical link with the page's full https address."],
-  ["canonical_not_absolute", "The main-address link is not a full address", "Use the full https://www.dhitiservices.com/... address in the canonical link."],
+  ["canonical_not_absolute", "The main-address link is not a full address", "Use the full https:// address (with the domain) in the canonical link."],
   ["canonical_multiple", "The page names more than one main address", "Leave exactly one canonical link on the page."],
   ["canonical_mismatch", "The page points Google to a different address", "Point the canonical link at the page's own address, or take the page out of the sitemap if it is a duplicate."],
   ["noindex_in_sitemap", "A page in the sitemap tells Google not to list it", "Remove noindex if the page should be in Google; otherwise take it out of the sitemap."],
@@ -103,8 +106,8 @@ const CHECKS = [
   ["duplicate_description", "Two pages have the same description", "Give each page its own meta description."],
   ["soft_404", "Missing pages don't return a real \"not found\"", "Make unknown addresses return a real 404 status (remove any rule that serves the homepage for every path)."],
   ["internal_links_noncanonical", "Links use more than one address for the same page", "Link to clean addresses (/services/) instead of /services/index.html, so every page has one address."],
-  ["host_redirect_wrong", "Other versions of the domain don't lead to the site", "Redirect every variant of the domain (http, without www) to https://www.dhitiservices.com/."],
-  ["host_redirect_chain", "Other versions of the domain redirect more than once", "Redirect old domain variants to https://www.dhitiservices.com/ in a single step."],
+  ["host_redirect_wrong", "Other versions of the domain don't lead to the site", "Redirect every variant of the domain (http, with or without www) to the main https address."],
+  ["host_redirect_chain", "Other versions of the domain redirect more than once", "Redirect old domain variants to the main https address in a single step."],
 ];
 const CHECK_MAP = new Map();
 for (const [k, title, todo] of CHECKS) CHECK_MAP.set(k, { title, todo });
@@ -140,8 +143,8 @@ export const TILES = [
   { key: "ga4_sessions", label: "Visits", hint: "Sessions in Google Analytics", source: "ga4", fmt: "int", aliases: ["ga4_sessions", "sessions", "visits"] },
   { key: "ga4_users", label: "Visitors", hint: "Users in Google Analytics", source: "ga4", fmt: "int", aliases: ["ga4_total_users", "ga4_users", "total_users", "users", "visitors"] },
   { key: "ga4_key_events", label: "Key events", hint: "For example a contact form sent", source: "ga4", fmt: "int", aliases: ["ga4_key_events", "key_events", "conversions", "ga4_conversions"] },
-  { key: "psi_mobile_performance", label: "Phone speed score", hint: "PageSpeed, out of 100", source: "psi", fmt: "score", aliases: ["psi_mobile_performance", "mobile_performance", "psi_performance_mobile", "performance_mobile", "psi_mobile_performance_score", "mobile_performance_score"] },
-  { key: "uptime", label: "Uptime", hint: "Share of checks the site answered", source: "uptime", fmt: "pct", aliases: ["uptime", "uptime_pct", "uptime_percent", "uptime_up", "up_pct"] },
+  { key: "psi_mobile_performance", label: "Phone speed score", scope: "Home page", hint: "PageSpeed score out of 100, home page, phone", source: "psi", fmt: "score", aliases: ["psi_mobile_performance", "mobile_performance", "psi_performance_mobile", "performance_mobile", "psi_mobile_performance_score", "mobile_performance_score"] },
+  { key: "uptime_pct", label: "Uptime", hint: "Share of the daily checks of key pages that answered", source: "uptime", fmt: "pct", aliases: ["uptime_pct", "uptime", "uptime_percent", "uptime_up", "up_pct"] },
 ];
 const ALIAS = new Map();
 for (const t of TILES) for (const a of t.aliases) ALIAS.set(a, t.key);
@@ -154,6 +157,15 @@ function kindOf(raw, value) {
   return "measured";
 }
 
+/** "UNAVAILABLE: no data for that week" -> "No data for that week" (the chip already says UNAVAILABLE). */
+export function cleanReason(t) {
+  const s = String(t || "").replace(/^\s*(unavailable|estimate|measured)\s*[:\-–]\s*/i, "").trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : "";
+}
+
+/** The display format for a collector unit. */
+export const fmtOfUnit = (unit) => ({ percent: "pct", "%": "pct", position: "pos", score: "score", boolean: "bool", ms: "ms" }[String(unit || "").toLowerCase()] || null);
+
 /** One headline item in a common form, or null. */
 function normItem(key, raw, label) {
   if (raw == null) return { key, label, value: null, kind: "unavailable", raw };
@@ -165,11 +177,15 @@ function normItem(key, raw, label) {
   const value = num(raw.value ?? raw.current ?? raw.this_week ?? raw.now);
   const prev = num(raw.prev ?? raw.previous ?? raw.last_week ?? raw.before);
   const prevKind = String(raw.prev_kind ?? raw.previous_kind ?? "").toLowerCase();
+  // The collector says so when there is no measured week before: then no other report is used to make one up.
+  const noPrev = (prevKind && UNAVAILABLE_KINDS.has(prevKind)) || ("change" in raw && raw.change == null) || (typeof raw.change_note === "string" && /^unavailable/i.test(raw.change_note));
+  const per = isObj(raw.period) && typeof raw.period.start === "string" ? { start: raw.period.start.slice(0, 10), end: String(raw.period.end || raw.period.start).slice(0, 10) } : null;
   return {
     key, label: raw.label || raw.name || label, value, kind: kindOf(raw, value),
-    prev: prevKind && UNAVAILABLE_KINDS.has(prevKind) ? null : prev,
+    prev: noPrev ? null : prev, noPrev,
     change: num(raw.change_pct ?? raw.wow_pct ?? raw.change_percent ?? raw.pct_change),
-    unit: typeof raw.unit === "string" ? raw.unit : "", note: typeof raw.note === "string" ? raw.note : typeof raw.reason === "string" ? raw.reason : "",
+    unit: typeof raw.unit === "string" ? raw.unit : "", of: num(raw.of), period: per,
+    note: cleanReason(typeof raw.note === "string" ? raw.note : typeof raw.reason === "string" ? raw.reason : ""),
   };
 }
 
@@ -207,6 +223,19 @@ export function headlineItems(data) {
 /** Score values may be stored as 0..1 (PageSpeed API) or 0..100. */
 export const score100 = (v) => (v == null ? null : v <= 1 ? Math.round(v * 100) : Math.round(v));
 
+/**
+ * When a number is not for the report's own week (Search Console lags about 3 days; PageSpeed and the crawl are one
+ * day's test), say which days it covers: "23–29 Nov" or "On 1 Dec". Empty when it is the report week.
+ */
+export function periodText(period, data) {
+  if (!period?.start) return "";
+  const ws = isObj(data) && typeof data.week_start === "string" ? data.week_start.slice(0, 10) : null;
+  const we = isObj(data) && typeof data.week_end === "string" ? data.week_end.slice(0, 10) : ws ? addDays(ws, 6) : null;
+  if (period.start === ws && period.end === we) return "";
+  if (period.start === period.end) return `On ${shortDay(period.start)}`;
+  return `${shortDay(period.start)} – ${shortDay(period.end)}`;
+}
+
 /** {tiles: [{...tile, item|null}], other: [items that are not tiles]} for a report (and the week before, for change). */
 export function reportTiles(data, prevData) {
   const items = headlineItems(data);
@@ -227,22 +256,24 @@ export function reportTiles(data, prevData) {
     if (t.fmt === "score" && value != null) value = score100(value);
     let prev = it.prev ?? null;
     const p = prevByTile.get(t.key);
-    if (prev == null && p && p.kind === "measured") prev = p.value;
+    if (prev == null && !it.noPrev && p && p.kind === "measured") prev = p.value;
     if (t.fmt === "score" && prev != null) prev = score100(prev);
     // Week-on-week only when both weeks are measured numbers.
     const both = it.kind === "measured" && value != null && prev != null;
-    return { ...t, item: { ...it, value, prev: both ? prev : null } };
+    return { ...t, item: { ...it, value, prev: both ? prev : null, when: periodText(it.period, data) } };
   });
-  return { tiles, other };
+  return { tiles, other: other.map((it) => ({ ...it, when: periodText(it.period, data) })) };
 }
 
 export function formatValue(v, fmt, unit = "") {
   if (v == null) return "–";
+  if (fmt === "bool") return v ? "Yes" : "No";
+  if (fmt === "ms") return `${Math.round(v).toLocaleString("en-IN")} ms`;
   if (fmt === "pos") return v.toLocaleString("en-IN", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
   if (fmt === "pct") return `${v.toLocaleString("en-IN", { maximumFractionDigits: v >= 99 && v < 100 ? 2 : 1 })}%`;
   if (fmt === "score") return String(Math.round(v));
   const s = Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString("en-IN") : v.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  return unit && unit !== "count" ? `${s} ${unit}` : s;
+  return unit && !["count", "percent", "position", "score", "boolean", "ms"].includes(unit) ? `${s} ${unit}` : s;
 }
 
 /** {dir:'up'|'down'|'same', text:'12%'|'0.4'} or null. Position and scores change in points, counts in percent. */
@@ -265,7 +296,15 @@ export function reportSummary(data) {
   if (!isObj(data)) return { text: null, nothing: false };
   const text = [data.summary, data.one_line, data.summary_line].find((x) => typeof x === "string" && x.trim());
   const nothing = data.nothing_material === true || (typeof text === "string" && /^nothing material/i.test(text.trim()));
-  return { text: text ? text.trim() : null, nothing };
+  // The collector writes "nothing material" (lower case) when nothing crossed a threshold: the page says it in full.
+  const plain = text && !/^nothing material\.?$/i.test(text.trim()) ? text.trim() : null;
+  return { text: plain, nothing };
+}
+
+/** The collector writes "Thing (why)." in one string: show the reason on its own line. */
+function splitWhy(t) {
+  const m = String(t).trim().match(/^(.+?)\s*\(([^()]+)\)\.?$/);
+  return m ? { what: m[1].trim(), why: cleanReason(m[2].trim()).replace(/([^.!?])$/, "$1.") } : { what: String(t).trim(), why: "" };
 }
 
 /** "What we cannot measure yet" items from the report: [{what, why}]. */
@@ -273,20 +312,21 @@ export function cannotMeasure(data) {
   if (!isObj(data)) return [];
   const src = data.cannot_measure ?? data.unmeasured ?? data.what_we_cannot_measure ?? data.not_measured ?? data.cannot_measure_yet;
   if (!Array.isArray(src)) return [];
-  return src.map((x) => (typeof x === "string" ? { what: x, why: "" } : isObj(x) ? { what: String(x.what ?? x.item ?? x.label ?? x.title ?? x.metric ?? ""), why: String(x.why ?? x.reason ?? x.detail ?? x.note ?? "") } : null))
+  return src.map((x) => (typeof x === "string" ? splitWhy(x) : isObj(x) ? { what: String(x.what ?? x.item ?? x.label ?? x.title ?? x.metric ?? ""), why: String(x.why ?? x.reason ?? x.detail ?? x.note ?? "") } : null))
     .filter((x) => x && x.what);
 }
 
-/** Issue counts from the report ({open, high, medium, low, new, fixed}, numbers only). */
+/** Issue counts from the report ({open, high, medium, low, new, fixed}, numbers only; new/fixed only when compared), or {unavailable, reason}. */
 export function reportIssueCounts(data) {
   const src = isObj(data) ? (isObj(data.issues) ? data.issues : isObj(data.issue_counts) ? data.issue_counts : null) : null;
   if (!src) return null;
+  if (String(src.status || "").toUpperCase() === "UNAVAILABLE") return { unavailable: true, reason: cleanReason(src.reason) || "The site check did not run that week." };
   const out = {};
   for (const k of ["open", "high", "medium", "low", "new", "fixed", "fix_requested", "ignored"]) { const v = num(src[k]); if (v != null) out[k] = v; }
   return Object.keys(out).length ? out : null;
 }
 
-/** Top issues with "what to do": [{title, url, severity, todo}]. */
+/** Top issues with "what to do": [{title, url, severity, todo, detail, isNew}]. */
 export function reportTopIssues(data) {
   if (!isObj(data)) return [];
   const src = data.top_issues ?? data.issues_top ?? data.top ?? (Array.isArray(data.issues) ? data.issues : null);
@@ -296,6 +336,7 @@ export function reportTopIssues(data) {
     return {
       title: x.title || w.title, url: typeof x.url === "string" ? x.url : "", severity: ["high", "medium", "low"].includes(x.severity) ? x.severity : null,
       todo: String(x.what_to_do ?? x.todo ?? x.action ?? x.fix ?? "") || w.todo, detail: typeof x.detail === "string" ? x.detail : "",
+      isNew: x.new === true,
     };
   });
 }
@@ -315,6 +356,27 @@ export function reportPsi(data) {
     if (scores.length || lcp != null || cls != null) out.push({ strategy: label, scores, lcp_ms: lcp, cls, pages: num(s.pages ?? src.pages) });
   }
   return out;
+}
+
+/** {unavailable, reason} when the report says PageSpeed did not run, else null. */
+export function reportPsiStatus(data) {
+  const src = isObj(data) ? data.psi : null;
+  return isObj(src) && String(src.status || "").toUpperCase() === "UNAVAILABLE" ? { unavailable: true, reason: cleanReason(src.reason) } : null;
+}
+
+/**
+ * Search Console detail: {status:'measured'|'unavailable', reason, period, pages:[{name, clicks, impressions, ctr_pct,
+ * position}], queries:[...]} or null when the report has no search section.
+ */
+export function reportSearch(data) {
+  const src = isObj(data) ? data.search : null;
+  if (!isObj(src)) return null;
+  if (String(src.status || "").toUpperCase() === "UNAVAILABLE") return { status: "unavailable", reason: cleanReason(src.reason), pages: [], queries: [] };
+  const rows = (arr, k) => (Array.isArray(arr) ? arr : []).filter(isObj).slice(0, 10).map((r) => ({
+    name: String(r[k] ?? r.name ?? r.key ?? ""), clicks: num(r.clicks), impressions: num(r.impressions), ctr_pct: num(r.ctr_pct), position: num(r.position),
+  })).filter((r) => r.name);
+  const per = isObj(src.period) && src.period.start ? { start: String(src.period.start).slice(0, 10), end: String(src.period.end || src.period.start).slice(0, 10) } : null;
+  return { status: "measured", reason: "", period: per, pages: rows(src.top_pages, "page"), queries: rows(src.top_queries, "query") };
 }
 
 export const weekLabel = (ws) => (ws ? `Week of ${weekRange(ws)}` : "");

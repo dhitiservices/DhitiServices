@@ -1,4 +1,4 @@
-// Leads (v6.4, Module 1 "Sales Intelligence"; UI-SPEC V6.4 Leads page).
+// Leads (v6.4, Module 1 "Sales Intelligence"; UI-SPEC V6.8 Leads page).
 //
 // /leads: a filterable, sortable list with a MEASURED weekly strip and a CSV export of the rows on screen.
 // /leads/:id: everything Studio found about one company, the status flow

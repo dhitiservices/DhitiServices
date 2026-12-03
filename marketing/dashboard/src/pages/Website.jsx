@@ -24,7 +24,7 @@ import { safeHref } from "../lib/safe.js";
 import {
   SOURCES, SOURCE_BY_KEY, SOURCE_STATUS, sourceState, connectedCount, ISSUE_TABS, SEVERITIES, canSetIssue, ISSUE_NOTE_MAX,
   FIX_WORDS, checkWords, pathOf, reportTiles, formatValue, changeOf, reportSummary, cannotMeasure, reportIssueCounts,
-  reportTopIssues, reportPsi, weekLabel, lastDays, dailySeries, psiSeries, hasData,
+  reportTopIssues, reportPsi, reportPsiStatus, reportSearch, fmtOfUnit, mentionsSource, shortDay, weekLabel, lastDays, dailySeries, psiSeries, hasData,
 } from "../lib/site.js";
 
 const SOURCE_ICON = { gsc: { icon: Search, tile: "blue" }, ga4: { icon: BarChart3, tile: "orange" }, psi: { icon: Gauge, tile: "green" }, crawl: { icon: Radar, tile: "indigo" }, uptime: { icon: Activity, tile: "teal" } };
@@ -150,12 +150,15 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
     );
   }
   const data = report.data || {};
-  const run = runs.find((r) => r.id === report.run_id) || latestRun;
+  // The report keeps the state of each source for its own week; older reports fall back to the run.
+  const run = data.sources && typeof data.sources === "object" ? { sources: data.sources } : runs.find((r) => r.id === report.run_id) || latestRun;
   const { tiles, other } = reportTiles(data, prev?.data);
   const { text, nothing } = reportSummary(data);
   const counts = reportIssueCounts(data);
   const top = reportTopIssues(data);
   const psi = reportPsi(data);
+  const psiOff = reportPsiStatus(data);
+  const search = reportSearch(data);
   return (
     <section className="mb-8" data-testid="website-report" data-week={report.week_start} aria-labelledby="rep-h">
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 px-4">
@@ -164,11 +167,12 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
       </div>
       <div className="card mb-3 p-4" data-testid="website-summary">
         <p className="text-headline font-semibold text-ink">{nothing && !text ? "Nothing material this week." : text || "No summary in this report."}</p>
-        {counts && (
-          <p className="mt-1 text-footnote text-ink-mute">
+        {counts && !counts.unavailable && (
+          <p className="mt-1 text-footnote text-ink-mute" data-testid="website-counts">
             Issues: {counts.open != null ? `${counts.open} open` : ""}{counts.high ? ` (${counts.high} high)` : ""}{counts.new ? ` · ${counts.new} new` : ""}{counts.fixed ? ` · ${counts.fixed} fixed` : ""}
           </p>
         )}
+        {counts?.unavailable && <p className="mt-1 text-footnote text-ink-mute" data-testid="website-counts">Issues: not checked that week. {counts.reason}</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="website-tiles">
@@ -179,11 +183,26 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
       {other.length > 0 && (
         <List header="Other numbers in this report" className="!mb-0 mt-6" data-testid="website-other">
           {other.map((it) => (
-            <ListRow key={it.key} title={it.label} subtitle={it.kind !== "measured" ? it.note || "Not available this week." : it.note || null} accessory={<span className="flex shrink-0 items-center gap-2"><span className="tnum text-body text-ink-mute">{it.value == null ? "–" : formatValue(it.value, it.unit === "%" ? "pct" : null, it.unit)}</span><KindChip kind={it.kind} /></span>} />
+            <ListRow
+              key={it.key}
+              title={it.label}
+              subtitle={it.kind !== "measured" ? it.note || "Not available this week." : [it.when, it.note].filter(Boolean).join(" · ") || null}
+              accessory={
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="tnum text-body text-ink-mute">{it.value == null ? "–" : `${formatValue(it.value, fmtOfUnit(it.unit), it.unit)}${it.of != null && fmtOfUnit(it.unit) == null ? ` of ${formatValue(it.of)}` : ""}`}</span>
+                  <KindChip kind={it.kind} />
+                </span>
+              }
+            />
           ))}
         </List>
       )}
 
+      {psi.length === 0 && psiOff && (
+        <List header="PageSpeed scores this week" className="!mb-0 mt-6" data-testid="website-psi">
+          <ListRow title="Not tested that week" subtitle={psiOff.reason || null} accessory={<KindChip kind="unavailable" />} />
+        </List>
+      )}
       {psi.length > 0 && (
         <List header="PageSpeed scores this week (out of 100)" footer="Averaged over the pages checked." className="!mb-0 mt-6" data-testid="website-psi">
           {psi.map((p) => (
@@ -200,11 +219,60 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
       {top.length > 0 && (
         <List header="Top issues this week" className="!mb-0 mt-6" data-testid="website-top">
           {top.map((x, i) => (
-            <ListRow key={i} title={x.title} subtitle={[x.url ? pathOf(x.url) : null, x.todo ? `What to do: ${x.todo}` : null].filter(Boolean).join(" · ")} accessory={x.severity ? <SeverityChip s={x.severity} /> : null} />
+            <ListRow
+              key={i}
+              title={x.title}
+              subtitle={[x.url ? pathOf(x.url) : null, x.detail || null, x.todo ? `What to do: ${x.todo}` : null].filter(Boolean).join(" · ")}
+              accessory={
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  {x.severity && <SeverityChip s={x.severity} />}
+                  {x.isNew && <Chip size="sm" tone="info">New</Chip>}
+                </span>
+              }
+            />
           ))}
         </List>
       )}
+
+      {search && <SearchDetail search={search} />}
     </section>
+  );
+}
+
+/** Top pages and searches from Search Console (MEASURED for its own week, which runs about 3 days behind). */
+function SearchDetail({ search }) {
+  if (search.status === "unavailable") {
+    return (
+      <List header="Top pages and searches in Google" className="!mb-0 mt-6" data-testid="website-search">
+        <ListRow title="Not available that week" subtitle={search.reason || "Search Console is not connected yet."} accessory={<KindChip kind="unavailable" />} />
+      </List>
+    );
+  }
+  if (!search.pages.length && !search.queries.length) return null;
+  const when = search.period ? `${shortDay(search.period.start)} – ${shortDay(search.period.end)}` : "";
+  const line = (r) => [
+    r.impressions != null ? `Shown ${formatValue(r.impressions)} times` : null,
+    r.position != null ? `position ${formatValue(r.position, "pos")}` : null,
+  ].filter(Boolean).join(" · ");
+  const clicks = (r) => (
+    <span className="flex shrink-0 items-center gap-2">
+      <span className="tnum text-body text-ink-mute">{r.clicks == null ? "–" : `${formatValue(r.clicks)} ${r.clicks === 1 ? "click" : "clicks"}`}</span>
+      <KindChip kind={r.clicks == null ? "unavailable" : "measured"} />
+    </span>
+  );
+  return (
+    <div data-testid="website-search">
+      {search.pages.length > 0 && (
+        <List header="Top pages in Google" footer={`From Search Console, ${when || "its latest week"}.`} className="!mb-0 mt-6" data-testid="website-search-pages">
+          {search.pages.map((r) => <ListRow key={r.name} title={<span className="break-all">{pathOf(r.name)}</span>} subtitle={line(r) || null} accessory={clicks(r)} />)}
+        </List>
+      )}
+      {search.queries.length > 0 && (
+        <List header="Top searches that found the site" footer={`From Search Console, ${when || "its latest week"}.`} className="!mb-0 mt-6" data-testid="website-search-queries">
+          {search.queries.map((r) => <ListRow key={r.name} title={r.name} subtitle={line(r) || null} accessory={clicks(r)} />)}
+        </List>
+      )}
+    </div>
   );
 }
 
@@ -240,6 +308,7 @@ function Tile({ t, run }) {
         )}
       </div>
       {why && <div className="mt-1 text-caption text-ink-mute">{why}</div>}
+      {!why && (t.scope || it?.when) && <div className="mt-1 text-caption text-ink-mute" data-testid="tile-when">{[t.scope, it?.when].filter(Boolean).join(" · ")}</div>}
     </div>
   );
 }
@@ -445,7 +514,7 @@ function IssueRow({ x, busy, disabled, onFix, onIgnore, onReopen }) {
       {x.status === "fix_requested" && !pr && <p className="mt-1 text-footnote text-ink-mute">Waiting for Studio to open the pull request.</p>}
       {x.status !== "fixed" && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {canSetIssue(x.status, "fix_requested") && <Button size="sm" variant="secondary" icon={Wrench} className="!text-tint" onClick={onFix} disabled={disabled} data-testid="issue-fix">Ask for a fix</Button>}
+          {canSetIssue(x.status, "fix_requested") && <Button size="sm" variant="secondary" icon={Wrench} onClick={onFix} disabled={disabled} data-testid="issue-fix">Ask for a fix</Button>}
           {canSetIssue(x.status, "ignored") && <Button size="sm" variant="secondary" icon={EyeOff} onClick={onIgnore} disabled={disabled} data-testid="issue-ignore">Ignore</Button>}
           {canSetIssue(x.status, "open") && <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onReopen} disabled={disabled} loading={busy} data-testid="issue-reopen">Reopen</Button>}
         </div>
@@ -581,7 +650,7 @@ function CannotMeasure({ report, run }) {
   const add = (what, why) => { const k = what.toLowerCase(); if (!seen.has(k)) { seen.add(k); items.push({ what, why }); } };
   for (const x of cannotMeasure(report?.data)) add(x.what, x.why);
   // A source the report already explains (its name is in a reason) is not listed twice.
-  const explained = (s) => items.some((x) => `${x.what} ${x.why}`.toLowerCase().includes(s.short.toLowerCase()));
+  const explained = (s) => items.some((x) => mentionsSource(`${x.what} ${x.why}`, s.key));
   for (const s of SOURCES) {
     const st = sourceState(run, s.key);
     if (st.status === "not_connected" && !explained(s)) add(s.what, `${s.short} is not connected yet.`);

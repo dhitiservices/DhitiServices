@@ -15,7 +15,7 @@ import { IconTile, List, ListRow } from "./List.jsx";
 
 // UI-SPEC E.0 + V6.4: four groups, like the sections of iOS Settings. Group 0 holds the places that can need the owner
 // (the phone tab bar is group 0 plus More). Badges: Review = needs-you pieces (red); Guides & lessons and To post are
-// neutral counts. `tile` is the coloured icon square (components/List.jsx TILE). Leads: UI-SPEC "V6.4 Leads page".
+// neutral counts. `tile` is the coloured icon square (components/List.jsx TILE). Leads: UI-SPEC "V6.8 Leads page".
 export const NAV = [
   { to: "/", label: "Today", icon: Sun, group: 0, tile: "orange" },
   // v6.6: every AI helper in one place (UI-SPEC "V6.6 AI Team"). In the sidebar right after Today; on a phone in More.
