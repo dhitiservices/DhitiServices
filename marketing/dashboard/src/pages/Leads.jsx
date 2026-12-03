@@ -94,8 +94,8 @@ function ScoreBars({ breakdown, wide }) {
       {SCORE_PARTS.map((p) => {
         const b = breakdown?.[p.key];
         return (
-          <span key={p.key} className={cx("overflow-hidden rounded-full bg-fill-strong", wide ? "h-1.5 w-8" : "h-1 w-[7px]")}>
-            <span className="block h-full rounded-full bg-info" style={{ width: `${clamp01(b?.max ? b.points / b.max : 0) * 100}%` }} />
+          <span key={p.key} className={cx("overflow-hidden bg-fill-strong", wide ? "h-1.5 w-8 rounded-full" : "h-[5px] w-[7px] rounded-[1.5px]")}>
+            <span className="block h-full bg-info" style={{ width: `${clamp01(b?.max ? b.points / b.max : 0) * 100}%` }} />
           </span>
         );
       })}
@@ -455,7 +455,7 @@ function FactRow({ label, children, accessory, testid }) {
 function WithRefs({ text, evidence }) {
   const have = new Set(evidence.map((e) => e.idx));
   return splitRefs(text).map((p, i) => (p.ref == null ? <span key={i}>{p.text}</span> : have.has(p.ref) ? (
-    <a key={i} href={`#ev-${p.ref}`} onClick={(e) => { e.preventDefault(); jumpTo(p.ref); }} className="font-semibold text-tint hover:underline" aria-label={`Evidence ${p.ref}`}>[{p.ref}]</a>
+    <a key={i} href={`#ev-${p.ref}`} onClick={(e) => { e.preventDefault(); jumpTo(p.ref); }} className="font-semibold text-tint underline decoration-1 underline-offset-2" aria-label={`Evidence ${p.ref}`}>[{p.ref}]</a>
   ) : <span key={i}>[{p.ref}]</span>));
 }
 function jumpTo(n) {
@@ -612,7 +612,7 @@ function LeadDetail({ id, leads, idx, backend }) {
           {c.size_band && c.size_band !== "unknown" ? (
             <>
               {c.size_band} staff
-              {safeHref(c.size_source_url) && <> · <ExtLink href={c.size_source_url} label={`Size source: ${domainOf(c.size_source_url)}`}>source</ExtLink></>}
+              {safeHref(c.size_source_url) && <> · <ExtLink href={c.size_source_url} className="underline underline-offset-2" label={`Size source: ${domainOf(c.size_source_url)}`}>source</ExtLink></>}
             </>
           ) : <span className="text-ink-mute">Size: not available</span>}
         </FactRow>
@@ -806,6 +806,42 @@ function BackToLeads() {
 }
 
 /* ------------------------------------------------------------------ sheets */
+/**
+ * A short single choice as iOS checkmark rows. Used inside sheets instead of Segmented: a Segmented thumb that has
+ * just moved (shared layout animation) keeps the sheet's exit animation from finishing, which left a dead overlay.
+ */
+function Choice({ value, onChange, options, label }) {
+  const onKeyDown = (e) => {
+    const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const i = options.findIndex((o) => o.value === value);
+    onChange(options[(i + step + options.length) % options.length].value);
+    requestAnimationFrame(() => e.currentTarget?.querySelector('[aria-checked="true"]')?.focus());
+  };
+  return (
+    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="overflow-hidden rounded-2xl bg-fill">
+      {options.map((o, i) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(o.value)}
+            className={cx("flex min-h-[44px] w-full items-center gap-3 px-4 text-left text-body text-ink hover:bg-fill", i > 0 && "border-t border-[color:var(--hairline)]")}
+          >
+            <span className="flex-1">{o.label}</span>
+            {on && <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ReasonSheet({ to, onClose, onSubmit, busy }) {
   const [text, setText] = useState("");
   useEffect(() => { if (to) setText(""); }, [to]);
@@ -869,7 +905,7 @@ function NoteSheet({ open, onClose, onSubmit }) {
     >
       <div className="mb-4">
         <div className="mb-1.5 text-footnote font-semibold text-ink-soft">Who is it from?</div>
-        <Segmented value={actor} onChange={setActor} label="Note from" options={[{ value: "owner", label: "Me" }, { value: "sales", label: "Sales" }]} className="w-full" />
+        <Choice value={actor} onChange={setActor} label="Note from" options={[{ value: "owner", label: "Me" }, { value: "sales", label: "Sales" }]} />
       </div>
       <label className="block">
         <span className="mb-1.5 flex items-baseline justify-between gap-2">
@@ -906,11 +942,10 @@ function DeleteSheet({ target, company, onClose, onConfirm }) {
       }
     >
       <div className="mb-1.5 text-footnote font-semibold text-ink-soft">Why?</div>
-      <Segmented
+      <Choice
         value={reason}
         onChange={setReason}
         label="Why delete"
-        className="w-full"
         options={[{ value: "owner_request", label: "My decision" }, { value: "subject_request", label: "They asked us" }]}
       />
       <p className="mt-2 text-footnote text-ink-mute">

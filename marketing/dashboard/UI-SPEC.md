@@ -1311,13 +1311,50 @@ NAV (`Shell.jsx`) has four groups: 0 Today, Review, Calendar, Guides & lessons; 
 - Library: photos only (the file picker, drop zone, kind filter and copy), with one line saying why.
 - Demo: paused like the live row; `?demo=1&formats=all` shows the old all-formats state.
 
-### V6.6 Leads (stub, ready for the next build)
+### V6.6 Leads (stub; replaced by "V6.4 Leads page" below)
 
 Route `/leads` (and `/leads/:id`, passed to the page as `id`) renders `pages/Leads.jsx`: a large title, an
 `EmptyState` card ("No leads yet") and a static `List` "How it will work". The file's header comment says how to build
 the real page with `PageHeader`, `List` / `ListRow` (lead row: company as title, why it may need Dhiti as subtitle,
 `to={`/leads/${id}`}`), `Segmented`, `Chip`, `EmptyState` and `Sheet`; numbers labelled MEASURED / ESTIMATE /
 UNAVAILABLE; real data from Supabase only, never from git; nothing sent without the owner's approval.
+
+### V6.4 Leads page (v6.4 build, Module 1 "Sales Intelligence")
+
+Replaces the V6.6 stub. `pages/Leads.jsx` (list and `/leads/:id`), helpers in `lib/leads.js`, data through
+`backend.fetchLeads / fetchLeadActivity / leadSetStatus / leadAddNote / leadDelete` (`lib/backend.js`, demo twins in
+`demo/backend.js`). Reads `companies`, `contacts`, `lead_evidence`, `lead_activity` and the `leads_weekly` view with the
+signed-in team member's RLS; every change is one of the three RPCs, then the page reloads from the database.
+
+- **List.** `PageHeader` + Export CSV. A "This week" strip (`leads_weekly`, chip **MEASURED**, **UNAVAILABLE** when the
+  view fails; Found, Reviewed, To Sales, Dismissed, Accepted, Meetings, Rejected). Status `Segmented` New / Reviewed /
+  With Sales / Feedback (accepted, rejected, meeting booked) / All, with counts (scrolls inside itself on a phone, never
+  the page). Search (company, domain, place, service, contact names). Filters sheet (grouped checkmark rows: service,
+  audience, country, confidence); active filters show as removable pills. Sort `Segmented`: Score (default), Newest
+  fact, Name. One `List`; a row = score + a 5-part bar (one bar per score part, points / max), company, service ·
+  country, status chip (under the text on a phone).
+- **CSV.** Exactly the rows on screen, in their order: company, website, country, service, audience, score, status,
+  status_reason, top contact name / title / source, newest fact date, first evidence URL. Built in the browser, every
+  cell quoted (quotes doubled; a leading = + - @ gets a `'`), UTF-8 BOM, `leads-YYYY-MM-DD.csv` (IST date).
+- **Detail.** "< Leads" back (tint). Category, name, status chip, summary. **Next step** card: the 4-step line
+  (New, Reviewed, With Sales, Feedback) and only the moves `lead_set_status` allows from the current status
+  (`LEAD_MOVES`). Rejected and Dismissed open a reason sheet (required, 500 max). Then: warnings from
+  `checks.warnings`; About (website, or "From search result, not opened", or "Website not found"; head office; regions;
+  category; size or "Size: not available"); **Score (computed by script)** with each part's points/max and its reason;
+  "Why they may need Dhiti" with a **HYPOTHESIS** / **EVIDENCED** pill and links to the cited facts; What to offer
+  (service, audience, why with `[n]` turned into links to fact n); Facts found (claim, quote block, source title +
+  domain link, published date, "Checked on", quote check chip); Who to talk to (name, title, checked on, source link,
+  delete; footer: no email or phone is stored, never guess one); How to approach; First message draft with Copy ("Never
+  sent from here"); How sure we are; History (+ Add a note, from Me or Sales); Delete on request.
+- **Delete on request.** A company (with everything) or one contact, behind a danger sheet with "My decision" /
+  "They asked us" (`owner_request` / `subject_request`) and a red "Delete for good".
+- **Words.** No "pipeline", no money. Leads are not sales. Choices inside sheets use checkmark rows (`Choice`), not
+  `Segmented`: a Segmented thumb that just moved stops a sheet's exit animation and leaves a dead overlay.
+- **Demo.** Eight made-up leads across every status (Example Tours Ltd, Asha Example, example.com / .org / .net).
+  Real lead data is never in git.
+- **Checks.** `scratchpad/v6/ui-v6/flows3.cjs`: filter, sort, search, CSV, open a lead, Reviewed, Hand to Sales,
+  Rejected with reason, note, delete a contact and a company, iPhone and desktop; list and detail screenshots, light
+  and dark, in `ui-v6/leads/`. `qa.cjs` also checks the lead detail.
 
 ### V6.7 Checks
 
