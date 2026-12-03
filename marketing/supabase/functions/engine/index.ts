@@ -61,7 +61,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.4
 import { marked } from "npm:marked@15.0.12";
 import { getDocumentProxy } from "npm:unpdf@1.9.1";
 
-const VERSION = "2.8.1";
+const VERSION = "2.9.0";
 /**
  * The claims rules (marketing/engine/src/claims-core.js; supabase/functions/engine/claims-core.js is the same file).
  * The function runs exactly this version: it loads the module from storage (code/, which only this function
@@ -1559,6 +1559,51 @@ const actions: Record<string, Handler> = {
 
   /** Read-only: measured storage use ({used_bytes, limit_bytes, pct, by_prefix}). */
   storage_usage: () => run("storage_usage", db().rpc("storage_usage")),
+
+  /**
+   * v2.9 (owner instruction 3 Dec 2026: "only blogs; delete the video files"): removes every stored file of items whose
+   * type is in settings.data.formats_paused (video / graphic / carousel) and that were never published, after the item
+   * was moved to rejected and its LinkedIn post cancelled. Session token only; dry run by default; each removal is logged
+   * in storage_purges (reason paused_format) and media_removed_at is set. Blogs and anything published are never touched.
+   */
+  async retire_paused_media(p, caller) {
+    if (caller.kind !== "session") throw new ApiError(403, "only session tokens may call retire_paused_media");
+    const dryRun = p.dry_run !== false;
+    const paused = (await rawSettings()).formats_paused;
+    const types = Array.isArray(paused) ? paused.filter((t) => ["video", "graphic", "carousel"].includes(String(t))) : [];
+    if (!types.length) return { dry_run: dryRun, groups: [], files: 0, mb: 0, note: "No format is paused" };
+    const items = await allRows<{ id: string; type: string; status: string; published_at: string | null }>("retire.items", () =>
+      db().from("content_items").select("id, type, status, published_at").in("type", types).order("id"));
+    const posts = await allRows<{ id: string; status: string; source_item_id: string | null }>("retire.posts", () =>
+      db().from("social_posts").select("id, status, source_item_id").order("id"));
+    const groups: { content_item_id: string; type: string; status: string; paths: string[]; bytes: number; skipped?: string }[] = [];
+    for (const it of items) {
+      const files = await listItemFiles(`items/${it.id}/`);
+      if (!files.length) continue;
+      const bytes = files.reduce((a, f) => a + f.bytes, 0);
+      const g = { content_item_id: it.id, type: it.type, status: it.status, paths: files.map((f) => f.name), bytes } as typeof groups[number];
+      if (it.published_at || it.status === "published") g.skipped = "published";
+      else if (it.status !== "rejected") g.skipped = "not rejected yet";
+      else if (posts.some((sp) => sp.source_item_id === it.id && !["cancelled", "failed"].includes(sp.status))) g.skipped = "a LinkedIn post still uses it";
+      groups.push(g);
+    }
+    const todo = groups.filter((g) => !g.skipped);
+    const done: typeof groups = [];
+    if (!dryRun) {
+      for (const g of todo) {
+        const { deleted, error } = await removePaths(g.paths);
+        if (deleted.length) {
+          const b = deleted.length === g.paths.length ? g.bytes : 0;
+          await run("retire.log", db().from("storage_purges").insert({ actor: "one_time", content_item_id: g.content_item_id, reason: "paused_format", paths: deleted, bytes: b }));
+          await run("retire.mark", db().from("content_items").update({ media_removed_at: new Date().toISOString() }).eq("id", g.content_item_id).select("id").maybeSingle());
+        }
+        done.push({ ...g, paths: deleted });
+        if (error) throw new ApiError(500, `Some files of ${g.content_item_id} could not be removed (${deleted.length} of ${g.paths.length}).`);
+      }
+    }
+    const total = (gs: typeof groups) => ({ files: gs.reduce((a, g) => a + g.paths.length, 0), mb: MB(gs.reduce((a, g) => a + g.bytes, 0)) });
+    return { dry_run: dryRun, types, would_remove: total(todo), removed: dryRun ? null : total(done), groups: groups.map(({ paths, ...g }) => ({ ...g, files: paths.length, mb: MB(g.bytes) })), kind: "measured" };
+  },
 
   /** Owner (dashboard JWT): the item's stored files with sizes and 10-minute download links, for the confirm dialog. */
   async owner_media_list(p, caller) {

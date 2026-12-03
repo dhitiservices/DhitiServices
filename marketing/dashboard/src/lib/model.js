@@ -48,6 +48,16 @@ export const JOB_KIND = { run_weekly: "Making this week's blogs", regenerate: "F
 export const GRAPHIC_KIND = { stat: "Number", tip: "Tip", quote: "Quote" };
 export const graphicKind = (k) => GRAPHIC_KIND[k] || (k ? k[0].toUpperCase() + k.slice(1) : "");
 
+/** v6: the creative formats the owner can pause (settings.formats_paused). */
+export const PAUSABLE = ["carousel", "graphic", "video"];
+/** "Carousels, graphics and reels are paused. Only blogs for now." or "" (v6, settings.formats_paused). */
+export function pausedText(paused) {
+  const names = PAUSABLE.filter((t) => paused?.has(t)).map((t) => TYPE_META[t].plural.toLowerCase());
+  if (!names.length) return "";
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  return `${list[0].toUpperCase()}${list.slice(1)} ${names.length > 1 ? "are" : "is"} paused. Only blogs for now.`;
+}
+
 export const REVIEWABLE = ["pending_review", "awaiting_voiceover"];
 
 export const byType = (a, b) => (TYPE_META[a.type]?.order ?? 9) - (TYPE_META[b.type]?.order ?? 9);

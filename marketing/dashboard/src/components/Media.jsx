@@ -147,7 +147,7 @@ export function SignedAudio({ path, className, label = "Voiceover" }) {
       <button onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition-transform active:scale-95">
         {playing ? <Pause className="h-3.5 w-3.5" fill="currentColor" /> : <Play className="ml-0.5 h-3.5 w-3.5" fill="currentColor" />}
       </button>
-      <div className="group relative h-6 flex-1">
+      <div className="group relative h-11 flex-1 lg:h-6">
         <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-ink/[0.1]" />
         <div className="pointer-events-none absolute left-0 top-1/2 h-1 w-full origin-left -translate-y-1/2 rounded-full bg-ink" style={{ transform: `translateY(-50%) scaleX(${pct / 100})` }} />
         {/* A real range input: keyboard (arrows, Home/End) and screen readers work. */}

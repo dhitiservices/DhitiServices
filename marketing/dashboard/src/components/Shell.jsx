@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
-  Sun, Moon, Monitor, LogOut, Lightbulb, ChevronRight,
+  Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge, Radar, Newspaper,
 } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
@@ -11,21 +11,32 @@ import { relative } from "../lib/format.js";
 import { MOD } from "../lib/hotkeys.js";
 import { cx, Kbd, Avatar, Logo, Segmented, CountBadge } from "./ui.jsx";
 import { Sheet } from "./Sheet.jsx";
+import { IconTile, List, ListRow } from "./List.jsx";
 
-// UI-SPEC E.0: the four places that can need the owner, a gap, then five. Badges: Review = needs-you pieces (red);
-// Guides & lessons and To post are neutral counts. The phone tab bar is the first group plus More (critique 2 #4:
-// the page that needs the owner gets a tab; To post, which is optional by-hand posting, lives in More).
+// UI-SPEC E.0 + V6.4: four groups, like the sections of iOS Settings. Group 0 holds the places that can need the owner
+// (the phone tab bar is group 0 plus More). Badges: Review = needs-you pieces (red); Guides & lessons and To post are
+// neutral counts. `tile` is the coloured icon square (components/List.jsx TILE). Leads: UI-SPEC "V6.8 Leads page".
 export const NAV = [
-  { to: "/", label: "Today", icon: Sun, group: 0 },
-  { to: "/review", label: "Review", icon: Inbox, group: 0, badge: "reviewCount", urgent: true },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays, group: 0 },
-  { to: "/lessons", label: "Guides & lessons", short: "Guides", icon: Lightbulb, group: 0, badge: "guidesCount" },
-  { to: "/ready", label: "To post", icon: Send, group: 1, badge: "readyCount" },
-  { to: "/published", label: "Live", icon: Globe2, group: 1 },
-  { to: "/research", label: "Research", icon: Telescope, group: 1 },
-  { to: "/library", label: "Library", icon: FolderOpen, group: 1 },
-  { to: "/settings", label: "Settings", icon: Settings2, group: 1 },
+  { to: "/", label: "Today", icon: Sun, group: 0, tile: "orange" },
+  // v6.6: every AI helper in one place (UI-SPEC "V6.6 AI Team"). In the sidebar right after Today; on a phone in More.
+  { to: "/team", label: "AI Team", icon: Bot, group: 0, tile: "red" },
+  { to: "/review", label: "Review", icon: Inbox, group: 0, badge: "reviewCount", urgent: true, tile: "blue" },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays, group: 0, tile: "pink" },
+  { to: "/lessons", label: "Guides & lessons", short: "Guides", icon: Lightbulb, group: 0, badge: "guidesCount", tile: "yellow" },
+  { to: "/ready", label: "To post", icon: Send, group: 1, badge: "readyCount", tile: "teal" },
+  { to: "/published", label: "Live", icon: Globe2, group: 1, tile: "green" },
+  { to: "/leads", label: "Leads", icon: UsersRound, group: 2, tile: "purple" },
+  { to: "/research", label: "Research", icon: Telescope, group: 2, tile: "indigo" },
+  // v6.5: the weekly website report and the issues the daily check found (UI-SPEC "V6.5 Website page").
+  { to: "/website", label: "Website", icon: Gauge, group: 2, tile: "green" },
+  // v6.10 / v6.11: Scout's market brief, opportunities and competitors; Strategist's weekly digest and monthly report
+  // (UI-SPEC "V6.10 Market page", "V6.11 Reports page").
+  { to: "/market", label: "Market", icon: Radar, group: 2, tile: "teal" },
+  { to: "/reports", label: "Reports", icon: Newspaper, group: 2, tile: "yellow" },
+  { to: "/library", label: "Library", icon: FolderOpen, group: 3, tile: "blue" },
+  { to: "/settings", label: "Settings", icon: Settings2, group: 3, tile: "gray" },
 ];
+const GROUPS = [0, 1, 2, 3];
 
 export const isActive = (to, pathname) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
 
@@ -36,7 +47,7 @@ const darkMq = typeof window !== "undefined" ? window.matchMedia("(prefers-color
 function applyTheme() {
   const dark = themeValue === "dark" || (themeValue === "system" && darkMq?.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#100C0C" : "#FAF7F2"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#000000" : "#F2F2F7"));
 }
 darkMq?.addEventListener("change", applyTheme);
 function setThemeValue(t) {
@@ -91,7 +102,9 @@ export function OfflineBanner() {
   );
 }
 
-/* ------------------------------------------------------------------ sidebar (desktop, UI-SPEC D.15) */
+/* ------------------------------------------------------------------ sidebar (desktop, UI-SPEC D.15 + V6.4) */
+// macOS System Settings: a grey sidebar, a rounded search field, rows with coloured icon squares, the chosen row filled
+// with the tint (Dhiti red) and white text.
 export function Sidebar({ onSearch, onSignOut, demo }) {
   const { pathname } = useLocation();
   const data = useData();
@@ -99,8 +112,8 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
   const ready = data.status === "ready";
 
   return (
-    <aside className="hairline-r sticky top-0 z-30 hidden h-dvh w-[240px] shrink-0 flex-col bg-canvas lg:flex">
-      <div className="flex h-14 items-center gap-2.5 px-5">
+    <aside className="hairline-r sticky top-0 z-30 hidden h-dvh w-[256px] shrink-0 flex-col bg-sidebar lg:flex">
+      <div className="flex h-14 items-center gap-2.5 px-5 pt-1">
         <Logo className="h-[22px]" />
         <span className="mt-[3px] text-footnote font-semibold text-ink-mute">Studio</span>
       </div>
@@ -108,7 +121,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
       <div className="px-3">
         <button
           onClick={onSearch}
-          className="flex h-9 w-full items-center gap-2 rounded-xl bg-fill px-3 text-footnote text-ink-mute transition-colors hover:bg-fill-strong"
+          className="flex h-8 w-full items-center gap-2 rounded-[8px] bg-fill px-2.5 text-callout text-ink-mute transition-colors hover:bg-fill-strong"
         >
           <Search className="h-4 w-4" strokeWidth={2} />
           <span className="flex-1 text-left">Search</span>
@@ -116,9 +129,9 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
         </button>
       </div>
 
-      <nav className="mt-4 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio">
-        {[0, 1].map((g) => (
-          <div key={g} className={g ? "mt-4" : ""}>
+      <nav className="mt-3 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio">
+        {GROUPS.map((g) => (
+          <div key={g} className={g ? "mt-3.5" : ""}>
             {NAV.filter((n) => n.group === g).map((n) => {
               const active = isActive(n.to, pathname);
               const count = ready && n.badge ? data[n.badge] : 0;
@@ -128,21 +141,19 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
                   to={n.to}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "group relative flex h-9 items-center gap-3 rounded-[10px] px-3 text-callout font-medium transition-colors",
-                    active ? "text-ink" : "text-ink-soft hover:text-ink",
+                    "group relative flex h-9 items-center gap-2.5 rounded-[8px] px-2 text-callout transition-colors",
+                    active ? "text-on-accent" : "text-ink",
                   )}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="nav-active"
-                      transition={spring}
-                      className="absolute inset-0 rounded-[10px] bg-surface shadow-[0_0_0_1px_var(--hairline),0_1px_2px_rgb(var(--shadow)/0.06)] dark:bg-surface-raised"
-                    />
+                  {active && <motion.span layoutId="nav-active" transition={spring} className="absolute inset-0 rounded-[8px] bg-accent" />}
+                  {!active && <span className="absolute inset-0 rounded-[8px] transition-colors group-hover:bg-fill" />}
+                  <IconTile icon={n.icon} tile={n.tile} size={24} className={cx("relative", active && "shadow-[0_0_0_1px_rgb(255_255_255/0.35)]")} />
+                  <span className="relative flex-1 truncate">{n.label}</span>
+                  {count > 0 && (
+                    active
+                      ? <span className="tnum relative min-w-[20px] rounded-full bg-white/25 px-1.5 text-center text-caption font-bold leading-5 text-white" aria-label={`${count} waiting`}>{count}</span>
+                      : <CountBadge count={count} urgent={n.urgent} className="relative" label={`${count} waiting`} />
                   )}
-                  {!active && <span className="absolute inset-0 rounded-[10px] transition-colors group-hover:bg-fill" />}
-                  <n.icon className={cx("relative h-5 w-5", active ? "text-ink" : "text-ink-mute group-hover:text-ink-soft")} strokeWidth={1.75} />
-                  <span className="relative flex-1">{n.label}</span>
-                  <CountBadge count={count} urgent={n.urgent} className="relative" label={count ? `${count} waiting` : undefined} />
                 </Link>
               );
             })}
@@ -170,54 +181,70 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
   );
 }
 
-/* ------------------------------------------------------------------ phone chrome (UI-SPEC D.14) */
+/* ------------------------------------------------------------------ top bar and tab bar (UI-SPEC D.14 + V6.2) */
 const TABS = ["/", "/review", "/calendar", "/lessons"];
 
-/** The large title sits in the page; once it scrolls under the bar, the bar turns opaque and shows it. */
-export function MobileHeader({ title, onSearch }) {
-  const [scrolled, setScrolled] = useState(false);
+function useScrollY(threshold) {
+  const [past, setPast] = useState(false);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 40);
+    const on = () => setPast(window.scrollY > threshold);
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
-  }, []);
+  }, [threshold]);
+  return past;
+}
+
+/**
+ * The iOS navigation bar. At the top it is see-through and the page shows its large title. As soon as content moves
+ * under it, it turns into the blurred bar material with a hairline; once the large title has scrolled away (40 px on
+ * a phone, 72 px on a desktop) the small centred title fades in. On a desktop it is a toolbar over the content column
+ * that takes no space and no clicks (the sidebar has search); `desktop={false}` hides it there (Review fills the window).
+ */
+export function TopBar({ title, onSearch, desktop = true }) {
+  const under = useScrollY(2);
+  const mobile = typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+  const titled = useScrollY(mobile ? 40 : 72);
   return (
     <header
       className={cx(
-        "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow] duration-150 lg:hidden",
-        scrolled ? "glass glass-strong shadow-[0_1px_0_var(--hairline)]" : "bg-canvas",
+        "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none",
+        "lg:pointer-events-none lg:-mb-[52px] lg:h-[52px] lg:px-6",
+        !desktop && "lg:hidden",
+        under ? "glass shadow-[0_0.5px_0_var(--separator)]" : "bg-canvas lg:bg-transparent",
       )}
     >
-      <span className="w-11 shrink-0" aria-hidden />
-      <span className={cx("flex-1 truncate text-center text-headline font-semibold transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} aria-hidden={!scrolled}>
+      <span className="w-11 shrink-0 lg:hidden" aria-hidden />
+      <span className={cx("flex-1 truncate text-center text-headline font-semibold text-ink transition-[opacity,transform] duration-200 ease-spring motion-reduce:translate-y-0 motion-reduce:transition-none", titled ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0")} aria-hidden={!titled}>
         {title}
       </span>
-      <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-fill">
-        <Search className="h-[22px] w-[22px]" strokeWidth={1.75} />
+      <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full text-tint active:bg-fill lg:hidden">
+        <Search className="h-[22px] w-[22px]" strokeWidth={2} />
       </button>
     </header>
   );
 }
+/** Old name, kept for imports elsewhere. */
+export const MobileHeader = TopBar;
 
 function Item({ active, icon: Icon, label, count, urgent, onClick, to, badgeLabel }) {
   const inner = (
     <>
       <span className="relative">
-        <Icon className={cx("h-6 w-6", active ? "text-ink" : "text-ink-mute")} strokeWidth={active ? 2 : 1.75} />
+        <Icon className={cx("h-[26px] w-[26px] transition-colors", active ? "text-tint" : "text-ink-mute")} strokeWidth={active ? 2.1 : 1.75} />
         {count > 0 && (
           // Opaque, above and to the right of the glyph (never over it): the neutral fill is layered on the canvas
           // colour so the icon can't show through (critique 1 #24).
-          <span className={cx("tnum absolute -top-2.5 left-[calc(100%-7px)] min-w-[20px] rounded-full px-1 text-center text-caption font-bold leading-5 ring-2 ring-[rgb(var(--glass))]", urgent ? "bg-badge text-white" : "badge-neutral text-ink-soft")} aria-hidden>
+          <span className={cx("tnum absolute -top-2 left-[calc(100%-8px)] min-w-[20px] rounded-full px-1 text-center text-caption font-bold leading-5", urgent ? "bg-badge text-white" : "badge-neutral text-ink-soft")} aria-hidden>
             {count}
           </span>
         )}
       </span>
-      <span className={cx("mt-0.5 text-caption font-semibold", active ? "text-ink" : "text-ink-mute")}>{label}</span>
+      <span className={cx("mt-px text-caption font-semibold", active ? "text-tint" : "text-ink-mute")}>{label}</span>
       {badgeLabel && <span className="sr-only">{badgeLabel}</span>}
     </>
   );
-  const cls = "flex h-[49px] flex-1 flex-col items-center justify-center active:opacity-70";
+  const cls = "flex h-[50px] flex-1 flex-col items-center justify-center active:opacity-60";
   return to ? <Link to={to} className={cls} aria-current={active ? "page" : undefined}>{inner}</Link> : <button onClick={onClick} className={cls} aria-expanded={active || undefined}>{inner}</button>;
 }
 
@@ -229,43 +256,41 @@ export function TabBar({ onSignOut, demo }) {
   const tabs = NAV.filter((n) => TABS.includes(n.to));
   const inMore = !tabs.some((t) => isActive(t.to, pathname));
   const waiting = ready ? data.readyCount : 0;
+  const rest = NAV.filter((n) => !TABS.includes(n.to));
 
   return (
     <>
-      <nav className="glass glass-strong fixed inset-x-0 bottom-0 z-40 flex pb-[var(--safe-bottom)] shadow-[0_-1px_0_var(--hairline)] lg:hidden" aria-label="Studio">
+      <nav className="glass fixed inset-x-0 bottom-0 z-40 flex px-1 pb-[var(--safe-bottom)] shadow-[0_-0.5px_0_var(--separator)] lg:hidden" aria-label="Studio">
         {tabs.map((t) => {
           const count = ready && t.badge ? data[t.badge] : 0;
           return <Item key={t.to} to={t.to} icon={t.icon} label={t.short || t.label} active={isActive(t.to, pathname)} count={count} urgent={t.urgent} badgeLabel={count ? `, ${count} waiting` : null} />;
         })}
         <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={waiting} badgeLabel={waiting ? `, To post: ${waiting} waiting` : null} />
       </nav>
-      <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More">
-        <div className="overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--hairline)] dark:bg-surface-raised">
-          {NAV.filter((n) => !TABS.includes(n.to)).map((n, i) => {
-            const count = ready && n.badge ? data[n.badge] : 0;
-            return (
-              <button
-                key={n.to}
-                onClick={() => { setMore(false); navigate(n.to); }}
-                className="flex min-h-[56px] w-full items-center gap-3 pl-4 text-left text-headline font-medium active:bg-fill"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill"><n.icon className="h-5 w-5 text-ink-soft" strokeWidth={1.75} /></span>
-                <span className={cx("flex min-h-[56px] flex-1 items-center gap-2 pr-4", i > 0 && "hairline-t")}>
-                  <span className="flex-1">{n.label}{count > 0 && <span className="text-ink-mute"> · {count} waiting</span>}</span>
-                  <ChevronRight className="h-5 w-5 text-ink-icon" aria-hidden />
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-[0_0_0_1px_var(--hairline)] dark:bg-surface-raised">
-          <Avatar email={data.user?.email} size={36} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-callout font-semibold">{demo ? "Sample data" : data.user?.email}</div>
-            <SyncBadge />
-          </div>
-          <button onClick={onSignOut} className="h-11 rounded-xl bg-fill px-4 text-callout font-semibold text-ink">Sign out</button>
-        </div>
+      <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More" grouped>
+        {/* Group 0 holds the tabs; what is left of it (AI Team) is the first group here. */}
+        {GROUPS.filter((g) => rest.some((n) => n.group === g)).map((g) => (
+          <List key={g} className="!mb-6">
+            {rest.filter((n) => n.group === g).map((n) => {
+              const count = ready && n.badge ? data[n.badge] : 0;
+              return (
+                <ListRow
+                  key={n.to}
+                  icon={n.icon}
+                  tile={n.tile}
+                  title={n.label}
+                  detail={count > 0 ? `${count} waiting` : null}
+                  onClick={() => { setMore(false); navigate(n.to); }}
+                  aria-current={isActive(n.to, pathname) ? "page" : undefined}
+                />
+              );
+            })}
+          </List>
+        ))}
+        <List footer={<SyncBadge />}>
+          <ListRow leading={<Avatar email={data.user?.email} size={30} />} title={demo ? "Sample data" : data.user?.email} />
+          <ListRow title="Sign out" destructive onClick={onSignOut} chevron={false} />
+        </List>
       </Sheet>
     </>
   );
@@ -274,11 +299,12 @@ export function TabBar({ onSignOut, demo }) {
 /* ------------------------------------------------------------------ page header */
 export function PageHeader({ title, subtitle, eyebrow, actions, className }) {
   return (
-    <div className={cx("mb-8 flex flex-col gap-4 lg:mb-10 lg:flex-row lg:items-end lg:justify-between", className)}>
+    // v6: the large title (34 px bold). It scrolls away under the TopBar, which then shows the same title small.
+    <div className={cx("mb-7 flex flex-col gap-4 lg:mb-9 lg:flex-row lg:items-end lg:justify-between", className)}>
       <div className="min-w-0">
-        {eyebrow && <div className="mb-1 text-footnote font-medium text-ink-mute">{eyebrow}</div>}
+        {eyebrow && <div className="mb-0.5 text-footnote font-semibold text-ink-mute">{eyebrow}</div>}
         <h1 className="text-title-l font-bold text-ink">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl text-body text-ink-mute">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 max-w-2xl text-body text-ink-mute">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>

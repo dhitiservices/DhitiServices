@@ -1,4 +1,7 @@
-# Dhiti Studio: UI audit and redesign spec (v5.1)
+# Dhiti Studio: UI audit and redesign spec (v5.1, with the v6 Apple redesign in part V6)
+
+> **v6 (3 Dec 2026): read part V6 first.** It overrides the colour, radius, elevation and navigation parts of C, D and E
+> (warm cream canvas, ink as the action colour, flat page lists). Everything else in this file still holds.
 
 Owner brief: "make it much better, think like the best UI designer in the world". Apple x Stripe x Notion, SF Pro
 Display only, very simple English, easy flow, great on iPhone, owner-only app, nothing decorative that does not work.
@@ -1212,3 +1215,345 @@ Run on the demo build with the production CSP, desktop 1440x900 and iPhone 14 Pr
 13. **Reduced motion:** with `reducedMotion: "reduce"`, no element has a running CSS animation except spinners and
     progress bars.
 14. **Root checks:** root `npm run build` and `npm run test:blog` pass; dashboard `npm run build` emits no demo chunk.
+
+
+## V6. Apple redesign (3 Dec 2026)
+
+Owner brief: "app la Apple UI ne redesign mast". The app now follows Apple's own apps: iOS Settings, Notes and Health on
+iPhone; macOS System Settings on a desktop. Plain, very simple English. SF Pro Display only (owner OTFs in
+`public/fonts/`, gitignored), then `-apple-system`, `system-ui`.
+
+### V6.1 Tokens (`src/index.css`, `tailwind.config.js`)
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `canvas` | `#F2F2F7` (grouped background) | `#000000` (true black) | page background |
+| `surface` | `#FFFFFF` | `#1C1C1E` | grouped cells, cards, sheets (dark) |
+| `surface-raised` / `-3` | `#FFFFFF` | `#2C2C2E` | menus, cells inside a dark sheet, raised controls |
+| `sidebar` | `#E8E8ED` | `#161618` | desktop sidebar |
+| `ink` / `ink-soft` | `#1D1D1F` / `#3A3A3C` | `#F5F5F7` / `#D1D1D6` | text |
+| `ink-mute` | `#58585D` | `#A1A1A6` | secondary text (4.5:1+ on fills too) |
+| `ink-icon` | `#8E8E93` | `#6E6E73` | chevrons, icons, placeholders only |
+| `accent` | `#D10700` | `#D92314` | **tint fill** (Dhiti red): primary buttons, selected sidebar row, today, chosen days. White text 5.0:1+ |
+| `tint` | `#D10700` | `#FF6352` | tint as text and icons: back buttons, the active tab, plain buttons, search |
+| `danger` | `#C20600` | `#FF5A48` | something went wrong, delete |
+| `fill` / `fill-strong` | `rgb(118 118 128 / .12 / .20)` | `/ .24 / .32` | iOS system fills: segmented track, secondary buttons, pressed rows |
+| `--hairline` / `--separator` | `rgb(60 60 67 / .16 / .20)` | `rgb(84 84 88 / .5 / .65)` | separators (drawn at 0.5 px in lists) |
+| `switch-on` | `#34C759` | `#30D158` | the switch only (non-text) |
+| `glass` | `rgb(249 249 251 / .8)` | `rgb(22 22 24 / .8)` | bar material, `saturate(180%) blur(20px)` |
+
+Radii: `rounded-xl` 10 px (controls, buttons), `rounded-2xl` 12 px (grouped cells, cards), `rounded-3xl` 16 px (media),
+sheets 16 px top corners, dialogs 20 px. Cards have no outline or shadow: white on grey (light), `#1C1C1E` on black
+(dark), exactly like an inset grouped list. Red is the tint: Approve, Save and the chosen row are red; destructive rows
+are red text, and the final delete button keeps the danger top border on its sheet so the two never look the same.
+
+Motion: springs from `src/lib/motion.js` (`spring`, `softSpring`), `ease-spring` = `cubic-bezier(.32,.72,0,1)` for CSS.
+Only transform and opacity move. `MotionConfig reducedMotion="user"` and the `prefers-reduced-motion` block in
+`index.css` turn movement off.
+
+### V6.2 Chrome
+
+- **TopBar** (`components/Shell.jsx`, was MobileHeader): the iOS navigation bar. See-through at the top while the page
+  shows its large title (34 px bold, `PageHeader`); bar material and a 0.5 px separator as soon as content goes under
+  it; the small centred title fades in once the large title has scrolled away (40 px phone, 72 px desktop). On a
+  desktop it overlays the content column, takes no space and no clicks; it is off on the full-height Review and Live
+  viewers. Search (tint) is on the right on phones. Safe-area insets on top.
+- **Tab bar** (phone, < 1024 px): Today, Review, Calendar, Guides, More. Bar material, 50 px + safe area, the active
+  tab in the tint. Badges: red for the needs-you count, neutral otherwise.
+- **More sheet**: a grouped bottom sheet (grabber, drag down to close) with the other places as `ListRow`s in their
+  NAV groups, then the account and a red "Sign out" row.
+- **Sidebar** (desktop, 256 px): macOS System Settings. Grey sidebar, a rounded search field, rows of a 24 px coloured
+  `IconTile` + label, the chosen row filled with the tint and white text, four groups separated by space.
+
+NAV (`Shell.jsx`) has four groups: 0 Today, **AI Team**, Review, Calendar, Guides & lessons; 1 To post, Live;
+2 **Leads**, Research, **Website**, **Market**, **Reports**; 3 Library, Settings. Each entry has a `tile` colour
+(Market teal `Radar`, Reports yellow `Newspaper`). Leads, Website, Market, Reports and AI Team appear in the sidebar,
+the More sheet (AI Team is not a tab; the tab bar stays Today, Review, Calendar, Guides, More) and search.
+
+### V6.3 Components (`components/List.jsx`, `components/ui.jsx`)
+
+- `List({ header, footer, children })`: an inset grouped section. Grey header text above, grey footer text below,
+  rows on one 12 px rounded white (dark `#1C1C1E`; `#2C2C2E` inside a sheet) card.
+- `ListRow({ icon, tile, leading, title, subtitle, detail, accessory, to, onClick, chevron, destructive, disabled })`:
+  44 px minimum (52 px with a subtitle). A link (`to`), a button (`onClick`) or static text. The separator is inset to
+  the text, 0.5 px. A chevron shows by itself on a row that navigates and has no accessory. `destructive` makes the
+  title red. Every interactive row must change real state or navigate.
+- `IconTile({ icon, tile, size })`: a lucide line icon (stroke 2) in white on a coloured rounded square, like iOS
+  Settings. Colours: red, orange, yellow, green, teal, blue, indigo, purple, pink, gray (`TILE`). Size 28 in lists,
+  24 in the sidebar, 22 in the desktop Settings index.
+- `Segmented`: the iOS segmented control. Grey 10 px track, white (dark `#636366`) thumb with a soft shadow that springs
+  between segments, hairline dividers between unselected segments, 44 px on phones, 32 px on a desktop.
+- `Switch`: iOS green when on. `EmptyState`: a 56 px grey icon square, a bold title, one or two short sentences.
+- `Sheet`: bottom sheet with grabber on phones, centred dialog on a desktop; `grouped` gives it the grey grouped
+  background so `List`s inside look like an iOS settings sheet.
+- `Button`: `primary` = tint fill, `secondary` = grey fill, `plain` = tint text, `destructive` = red fill (final delete
+  step only). 44 px high on phones.
+
+### V6.4 Patterns
+
+- Page = `PageHeader` (large title, one sentence) + `List`s or `Card`s on the grey canvas. Phone Settings is an index
+  of three `List` groups with coloured tiles, each section opening on its own page with a tint "< Settings" back button.
+- The phone Review queue is one inset grouped card per blog, separators inset past the thumbnail.
+- Back buttons and plain text buttons are tint coloured, never ink.
+- 44 px touch targets everywhere (`hit` class where the visual is smaller). No horizontal page scroll on an iPhone.
+
+### V6.5 Website page (v6.5 build, Module 2 "Website & SEO weekly report")
+
+Route `/website` (`pages/Website.jsx`, lazy). NAV group 2 after Research (tile green, `Gauge`), so it is in the sidebar,
+the More sheet and search. Helpers in `lib/site.js`, the chart in `components/TrendChart.jsx`. Data:
+`backend.fetchSite()` reads `site_runs` (latest 30), `site_issues`, `site_reports` (latest 12) and `metrics_daily`
+(last 63 days, paged 1000 rows at a time: site totals with `dimension = ''` plus the PageSpeed rows per page), only
+when the page opens, never in the shared load. `backend.siteIssueSet(id, status, note)` calls the RPC
+`site_issue_set(p_issue, p_status, p_note)`; the page then reloads from the database. Demo twins in `demo/backend.js`.
+
+- **Report shape.** `site_reports.data` is written by the collector, `marketing/engine/src/site/report.js` (the source
+  of truth): `headline[]` `{key, label, source, unit: count|percent|position|score|boolean|ms, status:
+  MEASURED|UNAVAILABLE, value, period, previous, change, change_pct, change_note, reason: "UNAVAILABLE: ..."}`;
+  `summary` ("nothing material" when nothing crossed a threshold), `nothing_material`, `issues {status, reason, open,
+  high, medium, low, new, fixed}`, `top_issues[] {check_key, url, severity, detail, what_to_do, new}`, `psi {status,
+  mobile, desktop, by_page}`, `search {status, period, top_pages, top_queries}`, `sources`, `cannot_measure[]`
+  (strings), `thresholds`. The readers in `lib/site.js` are defensive: any field may be missing, older shapes
+  (headline as an object, `kind` instead of `status`) still read, unknown fields are ignored.
+- **Header.** `PageHeader` "Website" and a week button (secondary, calendar icon) when there is more than one report;
+  it opens a sheet of checkmark rows, one per report week with its summary. No `Segmented` inside sheets.
+- **Weekly report.** "Weekly report · 23–29 Nov" and "Built 3 days ago". A summary card: the collector's one line, or
+  "Nothing material this week."; under it "Issues: 6 open (2 high) · 2 new · 1 fixed" (new and fixed only when the
+  collector compared with an earlier week), or "Issues: not checked that week" with the reason.
+- **8 tiles** (2 columns on a phone, 4 on a desktop): Search clicks, Shown in Google, Average position (Search
+  Console); Visits, Visitors, Key events (GA4); Phone speed score (PageSpeed, home page); Uptime (share of the daily
+  checks of four key pages). Each tile shows its value and a **MEASURED** chip, or "–", **UNAVAILABLE** and why ("Not
+  connected yet" when the source is not connected, else the collector's reason without its "UNAVAILABLE:" prefix). A
+  caption names the days when they are not the report week (Search Console lags about 3 days: "21 Nov – 27 Nov";
+  PageSpeed is one day's test: "Home page · On 30 Nov"). The arrow (up, down, "Same") shows only when both weeks were
+  measured; when the collector says there is no measured week before (`change: null` / `change_note`), no other report
+  is used to make one. Counts change in percent; position, scores and percentages in points.
+- **Other numbers in this report.** Every other headline item, generically: its label, value in its unit (percent,
+  "Yes"/"No", "383 ms", "27 of 28"), the days, and its chip. Then PageSpeed this week (phone and computer: speed,
+  accessibility, best practices, SEO, main content time; MEASURED, averaged over the pages tested) or "Not tested that
+  week"; Top issues this week (plain title, path, detail, what to do, severity chip, "New" chip); Top pages in Google
+  and Top searches that found the site (clicks, times shown, position; MEASURED, Search Console's week).
+- **Sources.** One `List`, "Sources · 4 of 5 connected": Search Console, Google Analytics (GA4), PageSpeed, Site check,
+  Uptime, each with a status chip (Connected, Not connected, Error, Not checked yet) and the last check time. A source
+  that is connected is static text. One that is not opens a help sheet: for Google, give read-only access (create a
+  service account, add it as a **Restricted** user in Search Console and as a **Viewer** in GA4, add its key as the
+  GitHub secret `GOOGLE_SA_JSON`; never paste the key in a chat or an email; full steps in
+  `marketing/GOOGLE-ACCESS.md`); for the others, "No access needed" and what the error said.
+- **Issues.** `Segmented` Open / Fix requested / Ignored / Fixed with counts (the tab is remembered for the session),
+  grouped High, Medium, Low. A row: the plain-English title (`checkWords`, one entry per collector check key in
+  `engine/src/site/crawl.js` CHECKS; an unknown key falls back to the key in words), path, detail, "What to do", first
+  seen; the owner's note or "Why ignored"; the pull request link when `fix_pr_url` is set. Actions follow
+  `ISSUE_MOVES`: Open -> **Ask for a fix** (sheet, verbatim: "Studio will prepare the change on a separate branch and
+  open a pull request for you to approve. Nothing changes on the live site until you approve it."; optional note) or
+  **Ignore** (sheet; a reason of at least 2 characters is needed, 500 max); Fix requested and Ignored -> **Reopen**.
+  Fixed is set only by the daily check when the problem is gone, so it has no buttons. PageSpeed never raises issues.
+- **Trends.** "Last 8 weeks, day by day": Search clicks, Visits and Phone speed score full size, then Accessibility,
+  Best practices and SEO as a compact row of three. One series per chart (no legend; the title names it), a 2 px info
+  line, recessive grid, the top and bottom values labelled, a gap for a day without a number (never drawn as zero), a
+  dot for a lone day, crosshair and tooltip on hover or touch, a screen-reader table. A source with no rows shows why
+  ("Google Analytics is not connected yet.").
+- **What we cannot measure yet.** The report's `cannot_measure` items (a trailing "(reason)" becomes the subtitle),
+  then any source that is not connected or failed and is not already named, each with an **UNAVAILABLE** chip. Footer:
+  "These numbers are left out, never guessed."
+- **Empty state** (no runs yet): "No checks yet", then two rows: "Merge the pull request for the daily check" (it adds
+  a read-only GitHub Action; the first report comes on the Monday after) and "Give Google read-only access" (opens the
+  help sheet).
+- **Never.** Nothing is published, sent or changed on the site from this page; no number is estimated.
+- **Demo.** A made-up site on example.com (`?demo=1`), 45 days of made-up rows, Google Analytics not connected, one
+  PageSpeed error, two reports in the collector's shape, 10 issues (one with a made-up check key to show the fallback,
+  one with a pull request on github.com/example). `&site=none` shows the empty state; `&site=data` brings it back.
+
+### V6.6 AI Team (v6.6 build: every AI helper in one place)
+
+Route `/team` and `/team/:id` (`pages/Team.jsx`, lazy). NAV group 0 right after Today (tile red, `Bot`): in the sidebar
+on a desktop and in the More sheet on a phone. Registry in `lib/agents.js` (code, not data): key, name, icon, what it
+does, when it runs, what it reads, planned status and module. `useTeam` adds `backend.fetchTeam()` (companies,
+lead_activity, site_runs, site_issues, storage_purges; each part may fail on its own) to the shared load, only when the
+page or the Today card opens. `agentView(agent, ctx)` turns the rows into the status, note, last run, "Waiting for you",
+facts, activity and cost.
+
+- **Helpers.** Blog writer, Publisher, Lead researcher (Sales Intelligence), Website & SEO monitor, Storage clean-up,
+  Video, graphics and carousel maker, LinkedIn poster, Market & competitor watch ("Scout", Module 3, live since v6.10)
+  and Weekly digest & monthly leadership report ("Strategist", Module 4, live since v6.11). The nickname shows after
+  the name in the list ("Market & competitor watch · Scout") and above it on the detail page.
+- **Status chips.** Working (green), Waiting for you (tint), Waiting for setup (amber), Paused (grey), Planned (blue),
+  Needs attention (red). Rules: a failed last run or a failed source -> Needs attention; something for the owner ->
+  Waiting for you; not started (no run yet, LinkedIn not connected) -> Waiting for setup ("Starts after you merge the
+  pull request..."); paused by the owner (blogs only, the storage sweep not live, LinkedIn paused) -> Paused, with the
+  reason; a registry entry with no live view -> Planned, with no numbers (none since v6.11).
+- **List.** A summary card (Active, Waiting for you, Need attention). One `List`; a row = icon tile, name (a stretched
+  link to the detail), what it does, then the status chip and its note, last run or schedule. "Waiting for you: N" is
+  a badge link straight to where the owner acts: Review (blogs, pieces), Leads (new leads), Website (open issues), Live
+  with files (storage), Market (suggested competitors + new opportunities). On a phone the badges are also a "Waiting for you" list at the top.
+- **Detail.** "< AI Team" back (tint). Name, status chip and note; facts (each count with a **MEASURED** chip, or
+  **UNAVAILABLE** with why); "How it works" (what it does, when, what it reads); the last 10 runs or events (time,
+  what happened, links where the owner can act); **What it costs**: only from runs that recorded a cost or token use
+  (MEASURED), else **UNAVAILABLE** "Not recorded yet". Never guessed.
+- **Today.** An "AI Team" card after Latest research: "N things waiting for you across the team · X needs attention" or
+  "No problems", one row to the team page.
+- **Never.** No button on these pages publishes, sends or starts a helper; they only show state and link to the page
+  where the owner decides.
+
+### V6.7 Paused formats (blogs only)
+
+`settings.formats_paused` (an array of `video`, `graphic`, `carousel`; read from the normal settings load into
+`useData().paused`, a Set, and `isPaused(type)`) hides everything that makes, voices or uploads those formats:
+
+- Today and the Review badge: their pieces and failures never count or show (`reviewItems`, `needs.js`).
+- Review: left out of For you and In progress (still in Done and All). A paused piece shows "Reels are paused. Only
+  blogs for now." in its bar; Approve, Ask for changes, Add voice, Send voice, Try again and Bring it back are hidden
+  and their keys (A, Shift+A, R) show the same note instead; U does nothing. "Don't use it" stays.
+- Reel viewer: no voice step (no script card, no drop zone); the silent preview can still be watched and downloaded.
+- To post: paused pieces are not offered for posting and never ask for a voice; the empty state says which are paused.
+- Settings > Each week: the carousel, graphic and reel steppers are hidden, a "Paused · Blogs only" row explains it,
+  and "Every week you review" counts blogs only. Saving never touches `formats_paused` (it is not a form field).
+- Library: photos only (the file picker, drop zone, kind filter and copy), with one line saying why.
+- Demo: paused like the live row; `?demo=1&formats=all` shows the old all-formats state.
+
+### V6.8 Leads page (v6.4 build, Module 1 "Sales Intelligence")
+
+Replaces the first `/leads` stub (an `EmptyState` and a static "How it will work" list). `pages/Leads.jsx` (list and `/leads/:id`), helpers in `lib/leads.js`, data through
+`backend.fetchLeads / fetchLeadActivity / leadSetStatus / leadAddNote / leadDelete` (`lib/backend.js`, demo twins in
+`demo/backend.js`). Reads `companies`, `contacts`, `lead_evidence`, `lead_activity` and the `leads_weekly` view with the
+signed-in team member's RLS; every change is one of the three RPCs, then the page reloads from the database.
+
+- **List.** `PageHeader` + Export CSV. A "This week" strip (`leads_weekly`, chip **MEASURED**, **UNAVAILABLE** when the
+  view fails; Found, Reviewed, To Sales, Dismissed, Accepted, Meetings, Rejected). Status `Segmented` New / Reviewed /
+  With Sales / Feedback (accepted, rejected, meeting booked) / All, with counts (scrolls inside itself on a phone, never
+  the page). Search (company, domain, place, service, contact names). Filters sheet (grouped checkmark rows: service,
+  audience, country, confidence); active filters show as removable pills. Sort `Segmented`: Score (default), Newest
+  fact, Name. One `List`; a row = score + a 5-part bar (one bar per score part, points / max), company, service ·
+  country, status chip (under the text on a phone).
+- **CSV.** Exactly the rows on screen, in their order: company, website, country, service, audience, score, status,
+  status_reason, top contact name / title / source, newest fact date, first evidence URL. Built in the browser, every
+  cell quoted (quotes doubled; a leading = + - @ gets a `'`), UTF-8 BOM, `leads-YYYY-MM-DD.csv` (IST date).
+- **Detail.** "< Leads" back (tint). Category, name, status chip, summary. **Next step** card: the 4-step line
+  (New, Reviewed, With Sales, Feedback) and only the moves `lead_set_status` allows from the current status
+  (`LEAD_MOVES`). Rejected and Dismissed open a reason sheet (required, 500 max). Then: warnings from
+  `checks.warnings`; About (website, or "From search result, not opened", or "Website not found"; head office; regions;
+  category; size or "Size: not available"); **Score (computed by script)** with each part's points/max and its reason;
+  "Why they may need Dhiti" with a **HYPOTHESIS** / **EVIDENCED** pill and links to the cited facts; What to offer
+  (service, audience, why with `[n]` turned into links to fact n); Facts found (claim, quote block, source title +
+  domain link, published date, "Checked on", quote check chip); Who to talk to (name, title, checked on, source link,
+  delete; footer: no email or phone is stored, never guess one); How to approach; First message draft with Copy ("Never
+  sent from here"); How sure we are; History (+ Add a note, from Me or Sales); Delete on request.
+- **Delete on request.** A company (with everything) or one contact, behind a danger sheet with "My decision" /
+  "They asked us" (`owner_request` / `subject_request`) and a red "Delete for good".
+- **Words.** No "pipeline", no money. Leads are not sales. Choices inside sheets use checkmark rows (`Choice`), not
+  `Segmented`: a Segmented thumb that just moved stops a sheet's exit animation and leaves a dead overlay.
+- **Demo.** Eight made-up leads across every status (Example Tours Ltd, Asha Example, example.com / .org / .net).
+  Real lead data is never in git.
+- **Checks.** `scratchpad/v6/ui-v6/flows3.cjs`: filter, sort, search, CSV, open a lead, Reviewed, Hand to Sales,
+  Rejected with reason, note, delete a contact and a company, iPhone and desktop; list and detail screenshots, light
+  and dark, in `ui-v6/leads/`. `qa.cjs` also checks the lead detail.
+
+### V6.10 Market page (v6.10 build, Module 3 "Market & Competitor Intelligence", helper "Scout")
+
+Route `/market` (`pages/Market.jsx`, lazy). NAV group 2 after Website (tile teal, `Radar`): sidebar, More sheet,
+search. Helpers in `lib/market.js`. Data: `backend.fetchMarket()` reads `market_briefs` (latest 26), `market_items`
+(last 12 weeks), `opportunities` (latest 300), `competitors`, `competitor_pages` (**only** the granted columns `id,
+competitor_id, url, label, last_checked, last_changed, last_error`; never `*`, `last_text` and `last_hash` stay
+server-side), `competitor_changes` (last 45 days) and `competitor_reviews` (latest 12), only when the page opens. Writes:
+`backend.competitorSetStatus(id, status, note)` (RPC `competitor_set_status`) and `backend.opportunityAct(id, action,
+note)` (RPC `opportunity_act`); after each the page reloads from the database and a toast says what changed. Server
+errors are put in plain words (`friendlyError`): "at most 8 competitors can be watched" -> "You already watch 8
+competitors. That is the most Scout watches. Stop watching one first, then confirm this one."
+
+- **Header.** `PageHeader` "Market" and a week button (secondary, calendar icon) when there is more than one week; its
+  sheet lists this week (always) and every week with a brief, as checkmark rows ("No brief yet", "Nothing material",
+  "5 items").
+- **This week's brief.** "This week's brief · 30 Nov – 6 Dec" and "Written 3 days ago". A summary card ("5 items ·
+  3 competitor changes read"), then at most 5 item cards: kind chip (Market, Competitor, Rules, Customers,
+  Technology) and the competitor's name when there is one; title; "Why it matters: ..."; the quote in quote style
+  (3 px left rule, curly quotes); the source link (title · domain, new tab, `rel=noopener noreferrer`, `safeHref`);
+  "Published 25 Nov 2026 · Verified 30 Nov 2026" ("Publish date not given" when there is none).
+  `nothing_material` -> a calm card with a green check: "Nothing material this week." and "Scout read N competitor
+  changes and found nothing that changes what Dhiti should do." No brief for the week -> empty state "No brief for this
+  week yet": "Scout writes the brief every Monday, from the competitor changes and the news of the week before", with a
+  button to the latest brief when there is one.
+- **Opportunities.** `Segmented` New / Queued / Used / Dismissed with counts (remembered for the session). A row: kind
+  chip (Blog topic, Lead search), title, rationale, "For: service · audience", "From the brief of 30 Nov – 6 Dec:
+  "<item title>"". Buttons follow `canAct` (the RPC's rules): New -> **Use as blog topic** or **Use for lead search**
+  (both `queue`; toast "Queued as a blog topic" / "Queued for a lead search") and **Dismiss**; Queued -> **Bring back**
+  (`reopen`) and **Dismiss**; Dismissed -> **Bring back**; Used is final ("Used: <used_ref>", no buttons). Dismiss
+  opens a sheet with a reason that is needed (2 to 500 characters). Footer: a blog topic goes into next week's blog
+  plan, a lead search to the lead researcher; nothing is published or sent.
+- **Competitors** (`#competitors`). A dot meter "6 of 8 watched". **Suggested by Scout** on top: name and website,
+  "Why: ...", the evidence link, the pages Scout would watch, **Confirm** (primary) and **Reject** (sheet, reason
+  optional). At 8 watched a line says "You watch 8 of 8. Stop watching one before you confirm another."; Confirm stays
+  on, and the server's refusal shows as the plain-words toast. **Watched**: one card each with why, a summary row
+  "3 watched pages · checked 5 hours ago · 1 error" that opens the pages (label, path link, "Checked ... · Changed ..."
+  or "No change seen yet", the last error in red), and **Stop watching** (sheet, reason optional) -> rejected.
+  **Not watched · N** is folded (a disclosure, `aria-expanded`); each shows "Your reason" and **Bring back** -> proposed.
+- **Recent changes · last 30 days.** Newest first: competitor, page label, how long ago, "+2 −1" (green, red), a chip
+  Reviewed / Not reviewed yet. A row opens (disclosure) to the page link and the lines: added on green tint with "+",
+  removed on red tint, struck through, with "−". **Text only**: lines are React text nodes, never HTML.
+- **Monthly review.** "Monthly review · December 2026" and "Pick a month" (sheet) when there is more than one. The
+  summary, then a card per competitor: Strengths, Weaknesses, Gaps Dhiti can fill (green tint). Each point is one
+  sentence citing a source as `[n]`; `[n]` becomes a small superscript link to source n (new tab). Then "Sources", a
+  numbered list: title (or path) · domain link, the quote in quote style, "Verified 1 Dec". All text, never HTML.
+- **Never.** Nothing is published, sent or changed on any site from this page. LinkedIn is never watched.
+- **Demo.** Fictional competitors on example.com / .org / .net (Example Back Office Co, Sample Travel Ops Ltd, ...): 6
+  watched, 3 suggested, 1 not watched; this week's brief with 5 items, last week "nothing material", an older one with
+  2; opportunities in every status; 6 changes (one older than 30 days); reviews for this month and the last.
+  `&market=none` shows every empty state (also on Reports and the AI Team); `&market=data` brings the data back;
+  `&inject=1` adds HTML-looking text to a digest and a change (it must show as text).
+
+### V6.11 Reports page (v6.11 build, Module 4 "weekly digest and monthly leadership report", helper "Strategist")
+
+Route `/reports` (`pages/Reports.jsx`, lazy; `?kind=weekly|monthly`). NAV group 2 after Market (tile yellow,
+`Newspaper`). Data: `backend.fetchReports(kind)` reads `digests` of one kind, newest first; `backend.fetchDigestNumbers
+(start, end)` calls `digest_numbers(p_start, p_end)`. Read only: Strategist writes digests through the `intel`
+function, which recomputes the numbers itself. The table and tiles are `components/Numbers.jsx`.
+
+- **Live numbers** (top). "Live numbers · 30 Nov – 6 Dec" and an info chip "Live, counted now": `digest_numbers` for
+  this week, Monday to Sunday IST, as 6 tiles (Blogs published, Blogs approved, Leads found, Handed to Sales, Website
+  issues fixed, Competitor changes), each with **MEASURED**; "Show every number" opens the full table. If the call
+  fails: a line saying so and "Try again"; nothing is shown as 0.
+- **Weekly / Monthly.** `Segmented` with counts, then a `List` of periods ("Week of 23–29 Nov" / "November 2026",
+  "Written 3 days ago", checkmark on the chosen one; 6 shown, "Show N older").
+- **A digest.** Title "Weekly digest · 23–29 Nov". First the **Marathi summary** card (info tint, label "Marathi
+  summary", `lang="mr-Latn"`, one paragraph per line, at most 5 lines). Then the English report in a card,
+  markdown-lite parsed into React elements (`parseReport`, `inlineParts`): `#` -> h3, `##`/`###` -> h4, `- ` / `* `
+  bullets, paragraphs, `**bold**`, `[text](https://...)` links through `safeHref` (new tab). Never HTML: tags in the
+  text show as text. Then **Numbers**: every key of `numbers.measured` in plain English, grouped Blogs / Leads (found,
+  not pipeline) / Website / Market / Studio (`NUMBER_GROUPS`; "leads_generated" is "Leads found (not pipeline)"; a key
+  counted at that moment, like "Blogs waiting for review", says so); an unknown key falls back to its words. Each row
+  has its value and **MEASURED** (or **UNAVAILABLE** when missing). "Google and the website": Search clicks and Website
+  visits, **MEASURED** with the value or **UNAVAILABLE** with the reason ("GA4 not connected or no data"). Estimates:
+  each with **ESTIMATE** and its basis, or "Estimates: none". Then the rules in small text, and "Counted when the
+  digest was written. They never change afterwards."
+- **Empty.** Weekly: "No weekly digest yet. Strategist writes the first one on Monday, from last week's numbers."
+  Monthly: "... on the 1st of the month, from last month's numbers."
+- **Words.** Leads are "found", never pipeline; no money, revenue or potential revenue anywhere.
+
+### V6.10/V6.11 on Today and the AI Team
+
+- **Today.** Left column: **This week so far** (6 tiles from `digest_numbers` for this week, all MEASURED, "Counted now,
+  30 Nov – 6 Dec. Leads found are not pipeline.", a "Reports" link); the scorecard below it is now titled "Scorecard
+  this week" / "Last week's scorecard". Right column, before AI Team: **Market**, one row per thing Scout left: "3 new
+  opportunities" -> /market, "1 suggested competitor" -> /market#competitors (the page scrolls there), or "Nothing new
+  from Scout". Today and the AI Team card share one `useTeam` load.
+- **AI Team.** `fetchTeam` also reads `competitors`, `opportunities`, `market_briefs` and `digests` (each may fail on its
+  own). Scout: Waiting for you = suggested competitors + new opportunities (link /market); last run = the latest brief's
+  `created_at`; facts "Competitors watched 6 of 8", suggested, new, queued (MEASURED), last brief; activity = briefs and
+  suggestions. Nothing yet -> Waiting for setup. Strategist: no "Waiting for you"; last run = the newest digest; facts
+  "Last week's digest: Written / Not written yet", last monthly report, counts; activity rows open /reports. When last
+  week's digest is missing: on Monday "Last week's digest is written today." (Working); from Tuesday Needs attention,
+  "Not written yet: last week's digest (23–29 Nov)". No digests at all -> Waiting for setup.
+
+### V6.9 Checks
+
+`scratchpad/v6/ui-v6/shoot.cjs` serves `dist-demo`, signs in to the demo and shoots login, every page, a review item,
+the More sheet (phone) and search (desktop) at iPhone 15 (393x852) and 1440x900, light and dark, at device scale 1.
+It fails on console errors, horizontal scroll on the iPhone and axe-core serious or critical violations.
+`qa.cjs` covers every page in the NAV, including `/team`, `/team/website-monitor`, `/team/market-watch`, `/website`,
+`/market` and `/reports`; it counts a stretched
+link (`::after` absolute, inset 0) as the size of its row. The page-specific flows: `flows.cjs` / `flows2.cjs`
+(Today, Review, paused formats), `flows3.cjs` (Leads, V6.8), `flows4.cjs` (Website and AI Team, V6.5 and V6.6),
+`flows5.cjs` (Market and Reports, V6.10 and V6.11: every button on both pages, the limit of 8, reasons, digest render,
+no HTML injection with `&inject=1`, empty states with `&market=none`, axe and tap targets on the opened states, Today
+and AI Team; screenshots light and dark in `ui-v6/module3/`).
+
+Numbering note: sections V6.5 to V6.9 were renumbered on 3 Dec 2026 (there were two V6.4s and a V6.6 stub). Code
+comments cite them by name and number: "V6.5 Website page", "V6.6 AI Team", "V6.8 Leads page", "V6.10 Market page",
+"V6.11 Reports page". V6.10 and V6.11 come before V6.9 so the checks stay last.

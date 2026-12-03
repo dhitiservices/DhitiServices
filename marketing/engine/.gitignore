@@ -1,2 +1,4 @@
 node_modules/
 out/
+# Licensed fonts (SF Pro Display for the film style): never commit them
+templates/fonts/private/

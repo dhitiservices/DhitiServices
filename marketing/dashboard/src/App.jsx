@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { MotionConfig, motion } from "framer-motion";
 import { ToastProvider, useToast } from "./components/Toast.jsx";
 import { IdleLock } from "./components/IdleLock.jsx";
-import { Sidebar, TabBar, MobileHeader, OfflineBanner, NAV, isActive } from "./components/Shell.jsx";
+import { Sidebar, TabBar, TopBar, OfflineBanner, NAV, isActive } from "./components/Shell.jsx";
 import { CommandPalette } from "./components/CommandPalette.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { CloudOff, RotateCw, LogOut } from "lucide-react";
@@ -29,6 +29,11 @@ const Published = lazy(() => import("./pages/Published.jsx"));
 const Library = lazy(() => import("./pages/Library.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const Lessons = lazy(() => import("./pages/Lessons.jsx"));
+const Leads = lazy(() => import("./pages/Leads.jsx"));
+const Website = lazy(() => import("./pages/Website.jsx"));
+const Team = lazy(() => import("./pages/Team.jsx"));
+const Market = lazy(() => import("./pages/Market.jsx"));
+const Reports = lazy(() => import("./pages/Reports.jsx"));
 
 /* global __DEMO__ */
 async function makeBackend() {
@@ -191,6 +196,13 @@ const ROUTES = [
   { path: "/published/:id", el: (p) => <Review id={p.id} live /> },
   { path: "/library", el: () => <Library /> },
   { path: "/lessons", el: () => <Lessons /> },
+  { path: "/leads", el: () => <Leads /> },
+  { path: "/leads/:id", el: (p) => <Leads id={p.id} /> },
+  { path: "/website", el: () => <Website /> },
+  { path: "/market", el: () => <Market /> },
+  { path: "/reports", el: () => <Reports /> },
+  { path: "/team", el: () => <Team /> },
+  { path: "/team/:id", el: (p) => <Team id={p.id} /> },
   { path: "/settings", el: () => <Settings /> },
 ];
 
@@ -294,7 +306,7 @@ function Shell({ onSignOut, demo }) {
       <Sidebar onSearch={() => setPalette(true)} onSignOut={onSignOut} demo={demo} />
       <div className="relative min-w-0 flex-1">
         {demo && <DemoStrip />}
-        <MobileHeader title={title} onSearch={() => setPalette(true)} />
+        <TopBar title={title} onSearch={() => setPalette(true)} desktop={!fullHeight} />
         <OfflineBanner />
         <main className={cx("pb-[calc(84px+var(--safe-bottom))]", fullHeight ? "lg:pb-0" : "lg:pb-12")}>
           {/* Enter-only page transition: a keyed remount fades/slides the new page in. No exit wait, so a

@@ -70,15 +70,21 @@ jobs:
           jobs=$(call '{"action":"list_jobs","payload":{"kind":"publish_now","status":["queued","running"],"limit":50}}' || true)
           jobs_code=$(printf '%s' "$jobs" | tail -n1)
           jobs_body=$(printf '%s' "$jobs" | sed '$d')
-          ITEMS="$items_body" JOBS_CODE="$jobs_code" JOBS="$jobs_body" node --input-type=module -e '
+          # The responses go through files, not environment variables: approved blog bodies are large and one
+          # variable over 128 KB makes node fail with "Argument list too long" (3 Dec 2026).
+          printf '%s' "$items_body" > "$RUNNER_TEMP/items.json"
+          printf '%s' "$jobs_body" > "$RUNNER_TEMP/jobs.json"
+          JOBS_CODE="$jobs_code" node --input-type=module -e '
+            const fs = await import("node:fs");
+            const tmp = process.env.RUNNER_TEMP;
             const now = Date.now();
-            const items = JSON.parse(process.env.ITEMS).data ?? [];
+            const items = JSON.parse(fs.readFileSync(`${tmp}/items.json`, "utf8")).data ?? [];
             const due = items.filter((i) => !i.scheduled_for || Date.parse(i.scheduled_for) <= now);
             let queued = null;
             if (process.env.JOBS_CODE === "200") {
               try {
                 const lease = 30 * 60_000;
-                queued = (JSON.parse(process.env.JOBS).data ?? []).filter((j) => (j.kind ?? "publish_now") === "publish_now"
+                queued = (JSON.parse(fs.readFileSync(`${tmp}/jobs.json`, "utf8")).data ?? []).filter((j) => (j.kind ?? "publish_now") === "publish_now"
                   && (j.status !== "running" || (j.started_at && Date.parse(j.started_at) < now - lease))).length;
               } catch { queued = null; }
             }
@@ -86,7 +92,6 @@ jobs:
             const run = due.length > 0 || publishNow || process.env.FORCE === "1";
             console.log(`approved blogs: ${items.length}, due now: ${due.length}, publish_now jobs: ${queued ?? "unknown (no list_jobs action)"}`);
             for (const i of due) console.log(`  due: ${i.title} (scheduled ${i.scheduled_for ?? "unscheduled"})`);
-            const fs = await import("node:fs");
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `run=${run ? "true" : "false"}\n`);
           '
 

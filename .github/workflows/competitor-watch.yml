@@ -1,0 +1,76 @@
+# Competitor page watch (Module 3, "Scout", marketing/playbook/market.md).
+#
+# Every Sunday a READ-ONLY watcher (marketing/engine/src/intel/watch.js) asks the `intel` edge function for the pages
+# of the competitors the OWNER confirmed in the dashboard, fetches each page politely (robots.txt respected, one
+# request at a time, 2 s between requests to a host, 30 s timeout, 2 MB cap, https only, never LinkedIn, user agent
+# "DhitiStudioWatch/1.0") and sends the visible text back. The server keeps a baseline and stores only the lines that
+# changed; the Monday brief session reads only those changes. It never changes any website and never commits: this
+# workflow only has `contents: read`.
+#
+# Secret: DHITI_ENGINE_TOKEN (publisher engine token; without it every run ends green with a warning).
+# The log shows counts only (pages, baseline, unchanged, changed, errors, skipped): never page text, URLs or names,
+# because this repo and its Action logs are public.
+name: Competitor watch
+
+on:
+  schedule:
+    - cron: '47 1 * * 0' # 01:47 UTC = 07:17 IST every Sunday, before the Monday market brief
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: competitor-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the engine token
+        id: token
+        env:
+          ENGINE_TOKEN: ${{ secrets.DHITI_ENGINE_TOKEN }}
+        run: |
+          if [ -z "${ENGINE_TOKEN:-}" ]; then
+            echo "::warning::Secret DHITI_ENGINE_TOKEN is not set, so competitor pages cannot be checked yet (create a publisher token, see marketing/engine/README.md)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out
+        if: steps.token.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        if: steps.token.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: marketing/engine/package-lock.json
+
+      - name: Install engine dependencies
+        if: steps.token.outputs.run == 'true'
+        # The watcher uses only Node built-ins; install scripts (Chromium, ffmpeg downloads) are skipped.
+        run: npm ci --prefix marketing/engine --no-audit --no-fund --ignore-scripts
+
+      - name: Snapshot competitor pages
+        if: steps.token.outputs.run == 'true'
+        env:
+          ENGINE_TOKEN: ${{ secrets.DHITI_ENGINE_TOKEN }}
+        run: |
+          set -o pipefail
+          # stdout is one JSON summary with counts only; it never contains page text, a URL, a name or a secret.
+          node marketing/engine/src/intel/watch.js | tee watch-result.json
+          {
+            echo '### Competitor watch'
+            echo '```json'
+            cat watch-result.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

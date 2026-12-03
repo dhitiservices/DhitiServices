@@ -713,8 +713,12 @@ export function DataProvider({ backend, user, children }) {
   const derived = useMemo(() => {
     const topicById = new Map(data.topics.map((t) => [t.id, t]));
     const itemById = new Map(data.items.map((i) => [i.id, i]));
+    // v6: formats the owner paused (settings.formats_paused: "video" | "graphic" | "carousel"). Their pieces never
+    // count as needing the owner, and their make / voice / upload buttons are hidden. Blogs are never paused here.
+    const paused = new Set((Array.isArray(data.settings?.formats_paused) ? data.settings.formats_paused : []).filter((t) => t !== "blog"));
+    const isPaused = (type) => paused.has(type);
     // Review holds pieces to read and reels that need the owner's voice (not while the voice is being added).
-    const reviewItems = data.items.filter((i) => i.status === "pending_review" || (i.status === "awaiting_voiceover" && voiceoverState(i, data.jobs).state !== "rendering"));
+    const reviewItems = data.items.filter((i) => !paused.has(i.type) && (i.status === "pending_review" || (i.status === "awaiting_voiceover" && voiceoverState(i, data.jobs).state !== "rendering")));
     const reviewCount = reviewItems.length;
     const activeJobs = data.jobs.filter((j) => j.status === "queued" || j.status === "running");
     // The LinkedIn post of each blog: the newest row that is not cancelled (one active row per blog).
@@ -722,7 +726,7 @@ export function DataProvider({ backend, user, children }) {
     for (const p of data.socialPosts) if (p.status !== "cancelled" && !socialByBlog.has(p.blog_item_id)) socialByBlog.set(p.blog_item_id, p);
     // To post (by hand): approved creatives that LinkedIn does not post by itself. A creative whose blog already has a
     // LinkedIn post is optional (a second post) and is not counted in the badge (critique 1 #11).
-    const readyCount = data.items.filter((i) => i.type !== "blog" && i.status === "approved" && !autoPostOf(i, socialByBlog, data.items) && !otherPostOf(i, socialByBlog, data.items)).length;
+    const readyCount = data.items.filter((i) => i.type !== "blog" && !paused.has(i.type) && i.status === "approved" && !autoPostOf(i, socialByBlog, data.items) && !otherPostOf(i, socialByBlog, data.items)).length;
     // Files of an item whose media the owner removed are gone from storage: never try to show or download them.
     const removed = new Set(data.items.filter((i) => i.media_removed_at).map((i) => i.id));
     const assets = removed.size ? data.assets.filter((a) => !removed.has(a.content_item_id)) : data.assets;
@@ -744,7 +748,7 @@ export function DataProvider({ backend, user, children }) {
     const guidesCount = proposalCount + candidateCount;
     // The one "needs you" number (UI-SPEC principle 2), shown on Today and in the window title.
     const needsYou = reviewCount + postsToOk.length + guidesCount;
-    return { topicById, itemById, reviewItems, reviewCount, readyCount, activeJobs, socialByBlog, assets, proposalCount, candidateCount, guidesCount, postsToOk, needsYou, liIntents, waitsForCreative, jobLabel: (k) => JOB_KIND[k] || k };
+    return { paused, isPaused, topicById, itemById, reviewItems, reviewCount, readyCount, activeJobs, socialByBlog, assets, proposalCount, candidateCount, guidesCount, postsToOk, needsYou, liIntents, waitsForCreative, jobLabel: (k) => JOB_KIND[k] || k };
   }, [data, liIntents]);
 
   const value = useMemo(() => ({ ...data, ...derived, savedCopies, status, error, syncError, live, lastSync, actions, user, backend }),

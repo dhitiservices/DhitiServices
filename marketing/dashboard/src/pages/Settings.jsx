@@ -9,9 +9,10 @@ import { useAuth } from "../lib/auth.js";
 import { Confirm } from "../components/Sheet.jsx";
 import { useData } from "../lib/store.jsx";
 import { PageHeader, useTheme } from "../components/Shell.jsx";
+import { List, ListRow, IconTile } from "../components/List.jsx";
 import { LinkedInSettings } from "../components/linkedin/Settings.jsx";
 import { Button, Card, Field, Stepper, StatusChip, Skeleton, Segmented, EmptyState, Avatar, Switch, cx } from "../components/ui.jsx";
-import { RUN_STATUS, RUN_KIND } from "../lib/model.js";
+import { RUN_STATUS, RUN_KIND, pausedText } from "../lib/model.js";
 import { formatDateTime, duration, relative } from "../lib/format.js";
 import { spring } from "../lib/motion.js";
 import { useHotkeys, MOD } from "../lib/hotkeys.js";
@@ -29,12 +30,12 @@ const pick = (s) => Object.fromEntries(FIELDS.map((k) => [k, s?.[k] ?? DEFAULTS[
  */
 function Row({ label, hint, children, stack }) {
   return (
-    <div className={cx("flex min-h-[56px] items-center justify-between gap-x-4 gap-y-3 px-4 py-3 lg:px-6", stack && "max-sm:flex-wrap")}>
+    <div className={cx("flex min-h-[56px] items-center justify-between gap-x-4 gap-y-3 px-4 py-3 lg:px-6", stack && "max-sm:flex-col max-sm:items-stretch")}>
       <div className="min-w-0 flex-1">
         <div className="text-headline font-semibold text-ink">{label}</div>
         {hint && <div className="mt-0.5 text-footnote text-ink-mute">{hint}</div>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className={cx("shrink-0", stack && "max-sm:[&>*]:w-full")}>{children}</div>
     </div>
   );
 }
@@ -52,6 +53,9 @@ function useIsDesktop() {
 }
 
 const SECTION_ICON = { week: CalendarDays, readers: Users, linkedin: Linkedin, storage: HardDrive, rules: Lock, security: ShieldCheck, look: Palette, runs: HistoryIcon };
+// v6: iOS Settings colours, and the groups the phone index shows (UI-SPEC V6.4).
+const SECTION_TILE = { week: "red", readers: "orange", linkedin: "blue", storage: "gray", rules: "green", security: "indigo", look: "pink", runs: "teal" };
+const SECTION_GROUPS = [["week", "readers"], ["linkedin", "storage"], ["rules", "security", "look", "runs"]];
 
 function TokenInput({ value, onChange, placeholder }) {
   const [text, setText] = useState("");
@@ -66,7 +70,7 @@ function TokenInput({ value, onChange, placeholder }) {
         {value.map((v) => (
           <motion.span key={v} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="inline-flex h-7 items-center gap-1 rounded-lg bg-ink/[0.06] pl-2.5 pr-1 text-footnote font-medium text-ink">
             {v}
-            <button onClick={() => onChange(value.filter((x) => x !== v))} className="rounded-md p-0.5 text-ink-mute hover:bg-ink/10 hover:text-ink" aria-label={`Remove ${v}`}><X className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="hit rounded-md p-0.5 text-ink-mute hover:bg-ink/10 hover:text-ink" aria-label={`Remove ${v}`}><X className="h-3.5 w-3.5" /></button>
           </motion.span>
         ))}
       </AnimatePresence>
@@ -79,9 +83,9 @@ function TokenInput({ value, onChange, placeholder }) {
         }}
         onBlur={add}
         placeholder={value.length ? "Add another…" : placeholder}
-        className="min-w-[160px] flex-1 bg-transparent py-1 text-body outline-none placeholder:text-ink-faint"
+        className="min-h-[44px] min-w-[160px] flex-1 bg-transparent py-1 text-body lg:min-h-[32px] outline-none placeholder:text-ink-faint"
       />
-      {text.trim() && <button onClick={add} className="rounded-md p-1 text-ink-mute hover:text-ink" aria-label="Add"><Plus className="h-4 w-4" /></button>}
+      {text.trim() && <button type="button" onClick={add} className="hit rounded-md p-1 text-ink-mute hover:text-ink" aria-label="Add"><Plus className="h-4 w-4" /></button>}
     </div>
   );
 }
@@ -124,7 +128,11 @@ export default function Settings() {
     if (id && !loading) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }, [loading]);
 
-  const perWeek = form.blogs_per_week * (1 + form.carousels_per_blog + form.graphics_per_blog + form.videos_per_blog);
+  // v6: formats the owner paused (settings.formats_paused) make nothing, so they don't count and their steppers hide.
+  const paused = d.paused || new Set();
+  const per = (t, k) => (paused.has(t) ? 0 : form[k]);
+  const perWeek = form.blogs_per_week * (1 + per("carousel", "carousels_per_blog") + per("graphic", "graphics_per_blog") + per("video", "videos_per_blog"));
+  const madeWith = [!paused.has("carousel") && "carousel", !paused.has("graphic") && "graphics", !paused.has("video") && "reel"].filter(Boolean);
   const daysMismatch = form.publish_days.length !== form.blogs_per_week;
 
   const sections = [
@@ -145,10 +153,15 @@ export default function Settings() {
             <section id="week" className="scroll-mt-20">
               <h2 className="mb-3 text-title-2 font-bold">Each week</h2>
               <Card className="divide-y divide-[color:var(--hairline)]">
-                <Row label="Blogs per week" hint="Each blog gets its own carousel, graphics and reel."><Stepper label="blogs per week" value={form.blogs_per_week} onChange={set("blogs_per_week")} min={1} max={7} /></Row>
-                <Row label="Carousels per blog"><Stepper label="carousels per blog" value={form.carousels_per_blog} onChange={set("carousels_per_blog")} min={0} max={3} /></Row>
-                <Row label="Graphics per blog" hint="Square and wide versions of each."><Stepper label="graphics per blog" value={form.graphics_per_blog} onChange={set("graphics_per_blog")} min={0} max={5} /></Row>
-                <Row label="Reels per blog" hint="You record the voice. The reel is timed to it."><Stepper label="reels per blog" value={form.videos_per_blog} onChange={set("videos_per_blog")} min={0} max={2} /></Row>
+                <Row label="Blogs per week" hint={madeWith.length ? `Each blog gets its own ${madeWith.length > 1 ? `${madeWith.slice(0, -1).join(", ")} and ${madeWith[madeWith.length - 1]}` : madeWith[0]}.` : "Each blog also gets a LinkedIn post."}><Stepper label="blogs per week" value={form.blogs_per_week} onChange={set("blogs_per_week")} min={1} max={7} /></Row>
+                {!paused.has("carousel") && <Row label="Carousels per blog"><Stepper label="carousels per blog" value={form.carousels_per_blog} onChange={set("carousels_per_blog")} min={0} max={3} /></Row>}
+                {!paused.has("graphic") && <Row label="Graphics per blog" hint="Square and wide versions of each."><Stepper label="graphics per blog" value={form.graphics_per_blog} onChange={set("graphics_per_blog")} min={0} max={5} /></Row>}
+                {!paused.has("video") && <Row label="Reels per blog" hint="You record the voice. The reel is timed to it."><Stepper label="reels per blog" value={form.videos_per_blog} onChange={set("videos_per_blog")} min={0} max={2} /></Row>}
+                {paused.size > 0 && (
+                  <Row label="Paused" hint={pausedText(paused)}>
+                    <span className="text-body text-ink-mute" data-testid="formats-paused">{paused.size === 3 ? "Blogs only" : `${paused.size} paused`}</span>
+                  </Row>
+                )}
                 <div className="flex items-center justify-between px-4 py-3 text-callout lg:px-6">
                   <span className="text-ink-mute">Every week you review</span>
                   <span className="tnum font-semibold text-ink">{perWeek} pieces</span>
@@ -184,7 +197,7 @@ export default function Settings() {
               <h2 className="mb-3 text-title-2 font-bold">Who we write for</h2>
               <Card className="space-y-5 p-4 lg:p-6">
                 <Field label="Readers" hint="Who every blog is written for.">
-                  <textarea rows={3} className="input resize-y" value={form.audience} onChange={(e) => set("audience")(e.target.value)} />
+                  <textarea rows={4} className="input resize-y" value={form.audience} onChange={(e) => set("audience")(e.target.value)} />
                 </Field>
                 <Field as="div" label="Topics to avoid" hint="Press Enter to add one. Studio never writes about these.">
                   <TokenInput value={form.avoid_topics} onChange={set("avoid_topics")} placeholder="e.g. Visa advice" />
@@ -232,8 +245,8 @@ export default function Settings() {
     <div className="page">
       {pageId ? (
         <div className="mb-6">
-          <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-headline font-medium text-ink active:bg-fill" data-testid="settings-back">
-            <ChevronLeft className="h-6 w-6" strokeWidth={1.75} aria-hidden /> Settings
+          <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-body text-tint active:opacity-60" data-testid="settings-back">
+            <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> Settings
           </button>
           <h1 className="mt-2 text-title-l font-bold text-ink">{sections.find(([id]) => id === pageId)?.[1]}</h1>
         </div>
@@ -248,20 +261,13 @@ export default function Settings() {
           <div className="settings-page" data-testid={`settings-page-${pageId}`}>{blocks[pageId]}</div>
         ) : (
           <nav aria-label="Settings sections" data-testid="settings-index">
-            <Card className="overflow-hidden">
-              {sections.map(([id, label], i) => {
-                const I = SECTION_ICON[id];
-                return (
-                  <button key={id} type="button" onClick={() => navigate(`/settings?s=${id}`)} className="flex min-h-[56px] w-full items-center gap-3 pl-4 text-left active:bg-fill">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-ink-soft"><I className="h-5 w-5" strokeWidth={1.75} /></span>
-                    <span className={cx("flex min-h-[56px] flex-1 items-center gap-2 pr-4", i > 0 && "hairline-t")}>
-                      <span className="flex-1 text-headline font-medium text-ink">{label}</span>
-                      <ChevronRight className="h-5 w-5 text-ink-icon" aria-hidden />
-                    </span>
-                  </button>
-                );
-              })}
-            </Card>
+            {SECTION_GROUPS.map((g) => (
+              <List key={g[0]} className="!mb-6">
+                {g.map((id) => (
+                  <ListRow key={id} icon={SECTION_ICON[id]} tile={SECTION_TILE[id]} title={sections.find(([x]) => x === id)?.[1]} onClick={() => navigate(`/settings?s=${id}`)} />
+                ))}
+              </List>
+            ))}
           </nav>
         )
       ) : (
@@ -269,7 +275,7 @@ export default function Settings() {
           <nav className="sticky top-10 hidden self-start lg:block" aria-label="Settings sections">
             <ul className="space-y-0.5">
               {sections.map(([id, label]) => (
-                <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ block: "start" }); history.replaceState(history.state, "", `#${id}`); }} className="flex h-9 items-center rounded-[10px] px-3 text-callout font-medium text-ink-soft hover:bg-fill hover:text-ink">{label}</a></li>
+                <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ block: "start" }); history.replaceState(history.state, "", `#${id}`); }} className="flex h-9 items-center gap-2.5 rounded-[8px] px-2 text-callout text-ink hover:bg-fill"><IconTile icon={SECTION_ICON[id]} tile={SECTION_TILE[id]} size={22} />{label}</a></li>
               ))}
             </ul>
           </nav>
@@ -286,7 +292,7 @@ export default function Settings() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             transition={spring}
-            className="raised fixed inset-x-3 bottom-[calc(84px+var(--safe-bottom))] z-40 mx-auto flex max-w-[560px] items-center gap-2 rounded-2xl p-2 pl-4 lg:bottom-6 lg:left-[240px]"
+            className="raised fixed inset-x-3 bottom-[calc(84px+var(--safe-bottom))] z-40 mx-auto flex max-w-[560px] items-center gap-2 rounded-2xl p-2 pl-4 lg:bottom-6 lg:left-[256px]"
           >
             <span className="flex-1 text-callout font-medium text-ink-soft">Not saved yet</span>
             <Button variant="secondary" onClick={() => setForm(saved)}>Discard</Button>

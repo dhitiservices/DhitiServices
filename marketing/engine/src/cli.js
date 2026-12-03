@@ -59,6 +59,8 @@ const HELP = `Dhiti marketing engine
   make-video    --parent <blogId> --spec <video.json>    [--item <id>] [--voiceover <file>] [--voiceover-asset <id>]
   make-video    --item <id> --voiceover <file> [--voiceover-asset <id>]   re-render from stored sources
   preview carousel|graphic|video --spec <file> --out <dir> [--voiceover <file>] [--publish-date YYYY-MM-DD]
+  preview video --spec <film.json> --out <dir> --at 0.1,3.2,12      film style: stills at those seconds only
+            (the reel style follows the planned publish month, config.reelStyleByMonth; --publish-date sets it)
             (video previews also write safe-zone-sheet.jpg; warnings lists dates to re-check)
   preview cover --cover <photo> --out <dir> [--focus x,y]
   topic --id <id> --status planned|producing|ready|skipped|failed [--error <msg>]
@@ -985,7 +987,7 @@ async function specFromItem(kind, item, dir) {
       await restore(s, 'photo', 'photo', `${n}-photo`);
     }
   }
-  if (!media.length) throw new UsageError(`item ${item.id} has no stored sources; pass --spec to re-render it`);
+  if (!media.length && body.style !== 'film') throw new UsageError(`item ${item.id} has no stored sources; pass --spec to re-render it`);
   return { body, media };
 }
 
@@ -1027,15 +1029,33 @@ async function renderCreative(kind, body, { brand, stockAll, keepWork }) {
   }
   const { renderVideo, VIDEO_SIZE } = await import('./render/video.js');
   const size = VIDEO_SIZE || { width: 1080, height: 1920 };
-  const r = await renderVideo(body, { brand, workDir: await workRoot(), keepWork });
+  // The reel style (render/reel-styles.js) was resolved by the caller from the spec or the planned publish month.
+  const { REEL_STYLES, DEFAULT_REEL_STYLE } = await import('./render/reel-styles.js');
+  const style = REEL_STYLES[body?.style] ? body.style : DEFAULT_REEL_STYLE;
+  const r = style === DEFAULT_REEL_STYLE
+    ? await renderVideo(body, { brand, workDir: await workRoot(), keepWork })
+    : await REEL_STYLES[style].render(body, { brand, workDir: await workRoot(), keepWork });
   const posterMime = r.posterMime || 'image/jpeg';
   return {
     files: [
-      { name: 'reel.mp4', buffer: r.mp4, mime: 'video/mp4', kind: 'video', width: r.width ?? size.width, height: r.height ?? size.height, position: 0, meta: { duration: r.duration, fps: r.fps, transition: r.transition, timeline: r.timeline, voiceover: Boolean(body.voiceover_path), stock: stockAll } },
+      { name: 'reel.mp4', buffer: r.mp4, mime: 'video/mp4', kind: 'video', width: r.width ?? size.width, height: r.height ?? size.height, position: 0, meta: { duration: r.duration, fps: r.fps, transition: r.transition, timeline: r.timeline, voiceover: Boolean(body.voiceover_path), stock: stockAll, ...(r.audio ? { audio: r.audio, font: r.font } : {}) } },
       { name: `poster${extFromMime(posterMime) || '.jpg'}`, buffer: r.poster, mime: posterMime, kind: 'video_poster', ...size, position: 1, meta: { stock: stockAll } },
     ],
-    info: { duration: r.duration, timeline: r.timeline, voiceover_duration: r.voiceover_duration ?? r.voiceoverDuration },
+    info: { duration: r.duration, timeline: r.timeline, voiceover_duration: r.voiceover_duration ?? r.voiceoverDuration, ...(r.audio ? { audio: r.audio, font: r.font, layout_warnings: r.layout_warnings } : {}) },
   };
+}
+
+/**
+ * Sets body.style to the reel style for this reel (spec, else the planned publish month, else the default; see
+ * render/reel-styles.js) so the saved reel keeps its look when it is re-rendered later. Returns the resolution.
+ */
+async function applyReelStyle(body, publishDate) {
+  const { resolveReelStyle, DEFAULT_REEL_STYLE } = await import('./render/reel-styles.js');
+  const rs = resolveReelStyle(body, { publishDate });
+  if (rs.style === DEFAULT_REEL_STYLE) delete body.style;
+  else body.style = rs.style;
+  log(`reel style: ${rs.style} (${rs.source}${rs.month ? `, publish month ${rs.month}` : ''})`);
+  return rs;
 }
 
 /** Body as stored in the DB: local paths replaced by stock metadata (+ stored source path for re-renders). */
@@ -1127,6 +1147,10 @@ async function cmdMake(kind, { opts }) {
       throw err;
     }
     const warnings = dateWarnings(body, parent.scheduled_for || parent.body?.frontmatter?.date);
+    if (kind === 'video') {
+      const rs = await applyReelStyle(body, parent.scheduled_for || parent.body?.frontmatter?.date);
+      if (rs.warning) warnings.push(rs.warning);
+    }
     for (const w of warnings) log.warn(`date check: ${w}`);
 
     const title = body.title || existing?.title || `${kind[0].toUpperCase()}${kind.slice(1)}: ${parent.title || parent.body?.frontmatter?.title || ''}`.trim();
@@ -1209,6 +1233,19 @@ async function cmdPreview({ pos, opts }) {
   }
   if (!KIND_TYPE[kind]) throw new UsageError('usage: preview carousel|graphic|video|cover --spec <file> --out <dir>');
   const { body, media } = await loadSpec(kind, need(opts, 'spec'));
+  if (kind === 'video') {
+    const rs = await applyReelStyle(body, optStr(opts, 'publish-date'));
+    if (rs.warning) log.warn(`reel style: ${rs.warning}`);
+  }
+  if (kind === 'video' && body.style === 'film' && optStr(opts, 'at')) {
+    // Film review aid: only the frames at the given times (seconds, comma-separated), as PNG files.
+    const times = optStr(opts, 'at').split(',').map(Number).filter((n) => Number.isFinite(n) && n >= 0);
+    if (!times.length) throw new UsageError('--at needs seconds, e.g. --at 0.1,3.2,12');
+    renderersLoaded = true; // closes the browser on exit
+    const { renderFilmStills } = await import('./render/film.js');
+    const r = await renderFilmStills(body, times, { brand: await brandForRender(), outDir, workDir: await workRoot() });
+    return { kind: 'film-stills', files: r.files, total: r.total, fit: r.fit, layout_warnings: r.layout };
+  }
   if (kind === 'video' && optStr(opts, 'voiceover')) body.voiceover_path = resolveLocal(optStr(opts, 'voiceover'), process.cwd(), '--voiceover');
   const stockAll = uniqStock([...media.flatMap((m) => m.stock), ...normalizeStock(body.stock)]);
   const { files, info } = await renderCreative(kind, body, { brand: await brandForRender(), stockAll, keepWork: Boolean(opts['keep-work']) });

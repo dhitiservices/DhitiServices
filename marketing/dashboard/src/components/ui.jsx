@@ -10,9 +10,9 @@ export const cx = (...a) => a.filter(Boolean).join(" ");
 // Ink acts, red warns: primary is ink (warm white in dark). A filled red button exists only as `destructive`, the
 // final button of a delete step. `danger` is the quiet outline that opens a delete flow.
 const VARIANTS = {
-  primary: "bg-accent text-on-accent hover:opacity-90 disabled:opacity-40",
+  primary: "bg-accent text-on-accent hover:brightness-110 active:brightness-95 disabled:opacity-40",
   secondary: "bg-fill text-ink hover:bg-fill-strong disabled:opacity-40",
-  plain: "text-ink hover:bg-fill disabled:opacity-40",
+  plain: "text-tint hover:bg-fill disabled:opacity-40",
   danger: "bg-surface text-danger shadow-[0_0_0_1px_rgb(var(--danger)/0.4)] hover:bg-danger-tint disabled:opacity-40",
   destructive: "bg-danger-fill text-white hover:opacity-90 disabled:opacity-40",
   inverse: "bg-white text-[#161110] hover:bg-white/90 disabled:opacity-40",
@@ -88,7 +88,7 @@ export function Kbd({ children, className, inverted }) {
     <kbd
       className={cx(
         "inline-flex h-5 min-w-[20px] items-center justify-center rounded-[6px] px-1 text-caption font-semibold leading-none tracking-normal",
-        inverted ? "bg-on-accent/20 text-on-accent" : "bg-fill text-ink-mute",
+        inverted ? "bg-on-accent/20 text-on-accent" : "bg-fill text-ink-soft",
         className,
       )}
     >
@@ -129,6 +129,12 @@ export function StatusChip({ map, status, size }) {
   return <Chip tone={m.tone} pulse={m.pulse} size={size}>{m.label}</Chip>;
 }
 
+/** The label every number carries (v6.5): MEASURED, ESTIMATE or UNAVAILABLE. kind: 'measured' | 'estimate' | other. */
+export function KindChip({ kind, className }) {
+  const k = kind === "measured" ? { tone: "info", label: "MEASURED" } : kind === "estimate" ? { tone: "warn", label: "ESTIMATE" } : { tone: "neutral", label: "UNAVAILABLE" };
+  return <Chip size="sm" tone={k.tone} dot={false} className={className}>{k.label}</Chip>;
+}
+
 /** Count badge (UI-SPEC D.5): red only for the needs-you count; everything else neutral. */
 export function CountBadge({ count, urgent, className, label }) {
   if (!count) return null;
@@ -158,12 +164,12 @@ export function EmptyState({ icon: Icon, title, children, action, className }) {
       className={cx("mx-auto flex max-w-[360px] flex-col items-center px-6 py-12 text-center", className)}
     >
       {Icon && (
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-fill text-ink-mute">
-          <Icon className="h-6 w-6" strokeWidth={1.75} />
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[14px] bg-fill text-ink-icon">
+          <Icon className="h-7 w-7" strokeWidth={1.5} />
         </div>
       )}
-      <div className="text-title-3 font-semibold text-ink">{title}</div>
-      {children && <div className="mt-1.5 text-callout text-ink-mute">{children}</div>}
+      <div className="text-title-3 font-bold text-ink">{title}</div>
+      {children && <div className="mt-1.5 text-balance text-callout text-ink-mute">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
     </motion.div>
   );
@@ -183,10 +189,13 @@ export function Segmented({ value, onChange, options, className, size = "md", la
     requestAnimationFrame(() => e.currentTarget?.querySelector('[aria-checked="true"]')?.focus());
   };
   const small = size === "sm";
+  // v6: the iOS segmented control. A grey track, a white (dark: #636366) thumb that springs between segments; the
+  // label colour stays the same and the chosen one turns semibold. Phones keep 44 px segments (touch targets).
   return (
-    <div className={cx("inline-flex rounded-xl bg-fill p-[2px]", className)} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
-      {options.map((o) => {
+    <div className={cx("inline-flex rounded-[10px] bg-fill p-[2px]", className)} role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {options.map((o, i) => {
         const active = o.value === value;
+        const nextActive = options[i + 1]?.value === value;
         return (
           <button
             key={o.value}
@@ -198,22 +207,24 @@ export function Segmented({ value, onChange, options, className, size = "md", la
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cx(
-              "relative flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] font-semibold transition-colors",
-              small ? "hit h-8 px-2.5 text-footnote" : "h-11 px-3 text-callout lg:h-9",
-              active ? "text-ink" : "text-ink-mute hover:text-ink-soft",
+              "relative flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] transition-colors",
+              small ? "hit h-8 px-2.5 text-footnote" : "h-11 px-3.5 text-callout lg:h-8 lg:text-footnote",
+              active ? "font-semibold text-ink" : "text-ink-soft hover:text-ink",
             )}
           >
+            {/* hairline divider between two unselected segments, as on iOS */}
+            {i < options.length - 1 && !active && !nextActive && <span className="absolute right-0 top-1/2 h-4 w-px -translate-y-1/2 bg-ink-icon/30" aria-hidden />}
             {active && (
               <motion.span
                 layoutId={layoutId || `seg-${id}`}
                 transition={spring}
-                className="absolute inset-0 rounded-[10px] bg-surface shadow-[0_0_0_1px_var(--hairline),0_1px_2px_rgb(var(--shadow)/0.08)] dark:bg-surface-3"
+                className="absolute inset-0 rounded-[8px] bg-seg-thumb shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04),0_0_0_0.5px_rgb(0_0_0/0.04)]"
               />
             )}
             <span className="relative z-[1] flex items-center gap-1.5">
               {o.icon && <o.icon className="h-4 w-4" strokeWidth={2} />}
               {o.label}
-              {o.count != null && o.count > 0 && <span className="tnum text-ink-mute">{o.count}</span>}
+              {o.count != null && o.count > 0 && <span className="tnum font-normal">{o.count}</span>}
             </span>
           </button>
         );
@@ -276,7 +287,7 @@ export function Switch({ checked, onChange, label, disabled }) {
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cx("hit relative h-[31px] w-[51px] shrink-0 rounded-full p-[2px] transition-colors duration-150", checked ? "bg-ok" : "bg-ink/[0.16]")}
+      className={cx("hit relative h-[31px] w-[51px] shrink-0 rounded-full p-[2px] transition-colors duration-150", checked ? "bg-switch-on" : "bg-fill-strong")}
     >
       <motion.span
         layout

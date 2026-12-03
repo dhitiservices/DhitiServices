@@ -149,7 +149,7 @@ export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voi
       >
         {playing ? <Pause className="h-3.5 w-3.5" fill="currentColor" /> : <Play className="ml-0.5 h-3.5 w-3.5" fill="currentColor" />}
       </button>
-      <div ref={track} className="relative flex h-8 min-w-0 flex-1 items-center overflow-hidden">
+      <div ref={track} className="relative flex h-11 min-w-0 flex-1 items-center overflow-hidden py-1.5 lg:h-8 lg:py-0">
         {shown ? (
           <div className={cx("flex h-full w-full items-center overflow-hidden", trackWidth && trackWidth < 280 ? "gap-px" : "gap-[2px]")} aria-hidden>
             {shown.map((p, i) => (

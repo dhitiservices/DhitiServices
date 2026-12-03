@@ -17,6 +17,11 @@ export default {
         brand: { DEFAULT: v("brand"), deep: v("brand-deep"), bright: v("brand-bright"), tint: v("brand-tint"), ink: v("danger") },
         ink: { DEFAULT: v("ink"), soft: v("ink-soft"), mute: v("ink-mute"), faint: v("ink-faint"), icon: v("ink-icon") },
         accent: v("accent"),
+        // v6: Dhiti red as the system tint for text and icons (links, the active tab, selected sidebar text).
+        tint: v("tint"),
+        sidebar: v("sidebar"),
+        "switch-on": v("switch-on"),
+        "seg-thumb": v("seg-thumb"),
         "on-accent": v("on-accent"),
         badge: v("badge"),
         danger: { DEFAULT: v("danger"), fill: v("danger-fill"), tint: v("danger-tint") },
@@ -48,15 +53,15 @@ export default {
         caption: ["12px", { lineHeight: "16px", letterSpacing: "0.012em" }],
         "number-l": ["34px", { lineHeight: "38px", letterSpacing: "-0.02em" }],
       },
-      // r-xs 6, r-sm 10, r-md 12, r-lg 16, r-xl 22 (UI-SPEC C.3).
-      borderRadius: { xl: "12px", "2xl": "16px", "3xl": "22px" },
+      // v6 (UI-SPEC V6.1): r-sm 10 (controls), r-md 12 (grouped cells and cards), r-lg 16 (media), r-xl 20 (dialogs).
+      borderRadius: { xl: "10px", "2xl": "12px", "3xl": "16px" },
       boxShadow: {
         hair: "0 0 0 1px var(--hairline)",
         card: "0 0 0 1px var(--hairline), 0 1px 2px rgb(var(--shadow) / 0.04)",
         lift: "0 0 0 1px var(--separator), 0 8px 24px -8px rgb(var(--shadow) / 0.18)",
         pop: "0 0 0 1px var(--separator), 0 24px 64px -16px rgb(var(--shadow) / 0.32)",
       },
-      transitionTimingFunction: { apple: "cubic-bezier(0.2, 0, 0, 1)" },
+      transitionTimingFunction: { apple: "cubic-bezier(0.2, 0, 0, 1)", spring: "cubic-bezier(0.32, 0.72, 0, 1)" },
       screens: { xs: "420px", "3xl": "1600px" },
     },
   },

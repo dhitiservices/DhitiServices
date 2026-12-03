@@ -43,9 +43,11 @@ export function useVoiceStage(id) {
 export { voiceoverChip, voiceoverState };
 
 export function VideoStage({ item }) {
-  const { assets, jobs } = useData();
+  const { assets, jobs, paused } = useData();
   const { video, poster } = videoAssets(assets, item);
-  const awaiting = item.status === "awaiting_voiceover";
+  // v6: with reels paused (settings.formats_paused) the voice step is hidden; the silent preview stays watchable.
+  const reelsPaused = !!paused?.has("video");
+  const awaiting = item.status === "awaiting_voiceover" && !reelsPaused;
   const vo = awaiting ? voiceoverState(item, jobs) : { state: "idle" };
   const scenesLen = (item.body?.scenes || []).reduce((a, x) => a + (Number(x.duration) || 0), 0);
   const player = video ? (
@@ -322,14 +324,14 @@ function VoiceoverStudio({ item, vo }) {
 }
 
 export function VideoMeta({ item, baseName }) {
-  const { assets } = useData();
+  const { assets, paused } = useData();
   const auto = useAutoPost(item);
   const { video, poster } = videoAssets(assets, item);
   const b = item.body || {};
   const total = useMemo(() => (b.scenes || []).reduce((s, x) => s + (Number(x.duration) || 0), 0), [b.scenes]);
   return (
     <>
-      {item.status === "awaiting_voiceover" && <VoiceoverStatus item={item} />}
+      {item.status === "awaiting_voiceover" && !paused?.has("video") && <VoiceoverStatus item={item} />}
       {/* After the owner removed the media there is nothing to download. */}
       {!item.media_removed_at && (
         <MetaSection title="Files">

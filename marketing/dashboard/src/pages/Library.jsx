@@ -12,13 +12,13 @@ import { SignedImage } from "../components/Media.jsx";
 import { WavePlayer } from "../components/Wave.jsx";
 import { useSignedUrl, downloadPath } from "../lib/media.js";
 import { relative, bytes, seconds } from "../lib/format.js";
-import { checkFile, mediaDuration, imageSize, ACCEPT_ATTR, ACCEPT } from "../lib/files.js";
+import { checkFile, mediaDuration, imageSize, ACCEPT_ATTR, PHOTO_ACCEPT_ATTR, ACCEPT } from "../lib/files.js";
 import { spring } from "../lib/motion.js";
 
 const KINDS = {
   photo: { label: "Photos", one: "Photo", icon: ImageIcon },
   video: { label: "Videos", one: "Video", icon: Film },
-  voiceover: { label: "Voice recordings", one: "Voice recording", icon: Mic },
+  voiceover: { label: "Voice recordings", short: "Voice", one: "Voice recording", icon: Mic },
   music: { label: "Music", one: "Music", icon: Music },
   logo: { label: "Logos", one: "Logo", icon: Shapes },
   other: { label: "Other", one: "Other", icon: FolderOpen },
@@ -50,8 +50,8 @@ function LocalThumb({ file }) {
 /* --------------------------------------------------------------------------------------------- upload queue */
 
 let seq = 0;
-async function prepare(file) {
-  const check = await checkFile(file);
+async function prepare(file, only) {
+  const check = await checkFile(file, { only });
   const base = { id: `q${++seq}`, file, title: niceTitle(file.name), tags: "", notes: "", progress: 0 };
   if (!check.ok) return { ...base, status: "rejected", error: check.error };
   const meta = check.group === "photo" ? await imageSize(file) : { duration: await mediaDuration(file) };
@@ -211,6 +211,8 @@ export default function Library() {
   const d = useData();
   const toast = useToast();
   const loading = d.status === "loading";
+  // v6: with reels paused nothing uses voice recordings or video clips, so the library takes photos only.
+  const photosOnly = !!d.paused?.has("video");
   const [kind, setKind] = useState("all");
   const [query, setQuery] = useState("");
   const [queue, setQueue] = useState([]);
@@ -230,7 +232,7 @@ export default function Library() {
   const addFiles = async (files) => {
     const list = [...files];
     if (!list.length) return;
-    const prepared = await Promise.all(list.map(prepare));
+    const prepared = await Promise.all(list.map((f) => prepare(f, photosOnly ? ["photo"] : undefined)));
     setQueue((q) => [...q, ...prepared]);
   };
 
@@ -292,10 +294,10 @@ export default function Library() {
     <div className="page">
       <PageHeader
         title="Library"
-        subtitle="Your own photos, videos and voice recordings. We use these before stock photos when they fit."
-        actions={<Button variant="primary" icon={UploadCloud} onClick={browse}>Upload</Button>}
+        subtitle={photosOnly ? "Your own photos. We use these before stock photos when they fit a blog." : "Your own photos, videos and voice recordings. We use these before stock photos when they fit."}
+        actions={<Button variant="primary" icon={UploadCloud} onClick={browse}>{photosOnly ? "Add photos" : "Upload"}</Button>}
       />
-      <input ref={input} type="file" multiple accept={ACCEPT_ATTR} className="hidden" data-testid="library-input" onChange={(e) => { addFiles(e.target.files || []); e.target.value = ""; }} />
+      <input ref={input} type="file" multiple accept={photosOnly ? PHOTO_ACCEPT_ATTR : ACCEPT_ATTR} className="hidden" data-testid="library-input" onChange={(e) => { addFiles(e.target.files || []); e.target.value = ""; }} />
 
       {/* A drop zone only where dropping exists (a mouse); on a phone the Upload button does it (critique 1 #22). */}
       <button
@@ -305,8 +307,8 @@ export default function Library() {
       >
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fill text-ink-soft"><UploadCloud className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-body font-semibold text-ink">Drop photos or voice recordings here, or tap to choose</span>
-          <span className="block text-footnote text-ink-mute">Photos: {ACCEPT.photo.label}, up to 40 MB · Voice: {ACCEPT.audio.label}, up to 50 MB · Videos: {ACCEPT.video.label}</span>
+          <span className="block text-body font-semibold text-ink">{photosOnly ? "Drop photos here, or click to choose" : "Drop photos or voice recordings here, or tap to choose"}</span>
+          <span className="block text-footnote text-ink-mute">{photosOnly ? `${ACCEPT.photo.label}, up to 40 MB. Reels are paused, so voice and video uploads are off.` : `Photos: ${ACCEPT.photo.label}, up to 40 MB · Voice: ${ACCEPT.audio.label}, up to 50 MB · Videos: ${ACCEPT.video.label}`}</span>
         </span>
         <span className="hidden text-callout font-semibold text-ink sm:block">Choose files</span>
       </button>
@@ -318,7 +320,7 @@ export default function Library() {
             onChange={setKind}
             layoutId="lib-kind"
             label="Show"
-            options={[{ value: "all", label: "All", count: d.library.length }, ...Object.entries(KINDS).filter(([k]) => counts[k] || ["photo", "voiceover"].includes(k)).map(([value, k]) => ({ value, label: k.label, count: counts[value] }))]}
+            options={[{ value: "all", label: "All", count: d.library.length }, ...Object.entries(KINDS).filter(([k]) => counts[k] || (photosOnly ? ["photo"] : ["photo", "voiceover"]).includes(k)).map(([value, k]) => ({ value, label: k.short || k.label, count: counts[value] }))]}
           />
         </div>
         <div className="relative sm:w-64">
@@ -333,7 +335,7 @@ export default function Library() {
             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} transition={spring} className="popover flex flex-col items-center px-10 py-8">
               <UploadCloud className="h-8 w-8 text-ink" />
               <div className="mt-3 text-headline font-semibold">Drop to add to the library</div>
-              <div className="mt-1 text-footnote text-ink-mute">Photos, voice recordings and videos</div>
+              <div className="mt-1 text-footnote text-ink-mute">{photosOnly ? "Photos only" : "Photos, voice recordings and videos"}</div>
             </motion.div>
           </motion.div>
         )}
@@ -343,8 +345,8 @@ export default function Library() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="aspect-[4/3] rounded-2xl" />)}</div>
       ) : !rows.length ? (
         <Card>
-          <EmptyState icon={FolderOpen} title={query ? "Nothing matches" : kind === "all" ? "Your library is empty" : `No ${KINDS[kind]?.label.toLowerCase()} yet`} action={!query && <Button icon={UploadCloud} onClick={browse}>Upload files</Button>}>
-            {query ? "Try another word, or clear the search." : "Add real photos of your team and office, short videos, and your voice recordings."}
+          <EmptyState icon={FolderOpen} title={query ? "Nothing matches" : kind === "all" ? "Your library is empty" : `No ${KINDS[kind]?.label.toLowerCase()} yet`} action={!query && <Button icon={UploadCloud} onClick={browse}>{photosOnly ? "Add photos" : "Upload files"}</Button>}>
+            {query ? "Try another word, or clear the search." : photosOnly ? "Add real photos of your team and office." : "Add real photos of your team and office, short videos, and your voice recordings."}
           </EmptyState>
         </Card>
       ) : (
