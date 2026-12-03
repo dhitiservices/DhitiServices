@@ -3,6 +3,8 @@
  * variables in src/index.css so light and dark swap. Warm neutrals carry the UI; Dhiti red is an accent used with
  * restraint (the logo, the needs-you count, the one primary action). Nothing below 12 px.
  */
+import plugin from "tailwindcss/plugin";
+
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 const SANS = ['"Plus Jakarta Sans Variable"', '"Jakarta Fallback"', "ui-sans-serif", "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"];
 
@@ -100,5 +102,23 @@ export default {
       screens: { xs: "420px", "3xl": "1600px" },
     },
   },
-  plugins: [],
+  // Shadows are plain `box-shadow` (DESIGN-V7 5.1, CSS budget): the core plugin writes every shadow twice through
+  // --tw-shadow / --tw-shadow-colored and reads an arbitrary value that holds var() as a shadow colour (so it drew
+  // nothing). Nothing here combines a shadow-* and a ring-* class on one element, which is all the core plugin adds.
+  // The *Opacity plugins only add a --tw-*-opacity: 1 line to every colour class; colour/alpha (bg-ink/25) still works.
+  // Backdrop blur is the only backdrop filter in use: written plainly (below) instead of the nine-variable chain.
+  corePlugins: {
+    boxShadow: false, boxShadowColor: false, backgroundOpacity: false, textOpacity: false, borderOpacity: false,
+    ringOpacity: false, divideOpacity: false, placeholderOpacity: false, backdropFilter: false, backdropBlur: false,
+    backdropBrightness: false, backdropContrast: false, backdropGrayscale: false, backdropHueRotate: false,
+    backdropInvert: false, backdropOpacity: false, backdropSaturate: false, backdropSepia: false,
+  },
+  // Plain words matched in prose, props and comments (the presence ring, a list filter), never used as classes.
+  blocklist: ["ring", "blur", "filter", "container", "outline", "rounded", "shadow", "static", "table", "transition"],
+  plugins: [
+    plugin(({ matchUtilities, theme }) => {
+      matchUtilities({ shadow: (value) => ({ boxShadow: value }) }, { values: theme("boxShadow"), type: "any" });
+      matchUtilities({ "backdrop-blur": (value) => ({ backdropFilter: `blur(${value})` }) }, { values: theme("backdropBlur"), type: "any" });
+    }),
+  ],
 };

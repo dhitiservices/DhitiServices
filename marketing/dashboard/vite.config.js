@@ -30,6 +30,9 @@ export default defineConfig(({ mode, command }) => {
       target: "es2020",
       sourcemap: false,
       cssMinify: true,
+      // Name real browsers so the CSS minifier keeps -webkit-backdrop-filter (Safari before 18 has no unprefixed one;
+      // with the default target the bars and sheets drew no blur on those iPhones).
+      cssTarget: ["safari15", "chrome100", "firefox100", "edge100"],
       chunkSizeWarningLimit: 900,
       rollupOptions: {
         output: {

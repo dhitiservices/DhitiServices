@@ -123,7 +123,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
 
   return (
     <aside className="hairline-r sticky top-0 z-30 hidden h-dvh w-[264px] shrink-0 flex-col bg-sidebar/55 dark:bg-sidebar/60 lg:flex">
-      <div className="flex h-16 shrink-0 items-center gap-2.5 px-5">
+      <div className="flex h-14 shrink-0 items-center gap-2.5 px-5">
         <Logo className="h-[22px]" />
         <span className="mt-[3px] text-caption font-semibold text-ink-mute">Studio</span>
       </div>
@@ -139,10 +139,10 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
         </button>
       </div>
 
-      <nav className="mt-1 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio" data-glide>
+      <nav className="nav-fade mt-1 min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio" data-glide>
         {GROUPS.map((g) => (
           <div key={g}>
-            <div className="mb-1 mt-5 px-2.5 text-caption font-semibold text-ink-mute" aria-hidden>{GROUP_LABEL[g]}</div>
+            <div className="mb-1 mt-4 px-2.5 text-caption font-semibold text-ink-mute" aria-hidden>{GROUP_LABEL[g]}</div>
             {NAV.filter((n) => n.group === g).map((n) => {
               const active = isActive(n.to, pathname);
               const count = ready && n.badge ? data[n.badge] : 0;
@@ -171,17 +171,19 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
 
       <Link
         to="/team"
-        className="mx-3 mb-3 block rounded-card bg-white/50 px-3 py-3 shadow-[0_0_0_var(--hair-w)_var(--hairline)] transition-colors duration-quick hover:bg-white/80 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+        className="mx-3 mb-3 block rounded-card bg-white/50 px-3 py-2.5 shadow-hair transition-colors duration-quick hover:bg-white/80 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
         data-testid="sidebar-team"
       >
-        <PresenceStack ring="rgb(var(--surface))" />
-        <span className="mt-2.5 block text-footnote font-semibold text-ink">AI Team</span>
-        <span className="block truncate text-caption text-ink-mute">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-footnote font-semibold text-ink">AI Team</span>
+          <PresenceStack ring="rgb(var(--surface))" />
+        </span>
+        <span className="mt-1 block truncate text-caption text-ink-mute">
           {working ? `${working} ${working === 1 ? "helper" : "helpers"} working now` : "See what each helper did"}
         </span>
       </Link>
 
-      <div className="hairline-t space-y-3 px-4 py-4">
+      <div className="hairline-t space-y-2.5 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <SyncBadge />
           <Segmented size="sm" value={theme} onChange={setTheme} layoutId="theme-seg" label="Theme" options={THEME_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: "", ariaLabel: `${o.label} theme` }))} />
@@ -296,7 +298,7 @@ export function TabBar({ onSignOut, demo }) {
   return (
     <>
       <nav
-        className="glass fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-40 flex h-16 rounded-[32px] px-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),var(--shadow-lg)] lg:hidden"
+        className="glass glass-strong fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-40 flex h-16 rounded-[32px] px-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),var(--shadow-lg)] lg:hidden"
         aria-label="Studio"
         data-glide
       >

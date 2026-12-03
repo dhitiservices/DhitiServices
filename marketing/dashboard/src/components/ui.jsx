@@ -391,7 +391,7 @@ export function Logo({ className = "h-6" }) {
 export function AppMark({ size = 32, className, elevated }) {
   return (
     <span
-      className={cx("relative inline-flex shrink-0 overflow-hidden bg-white", elevated ? "shadow-[0_0_0_1px_rgb(21_22_26/0.06),var(--shadow-md)]" : "shadow-[0_0_0_1px_rgb(21_22_26/0.06),0_1px_2px_rgb(40_24_20/0.08)]", className)}
+      className={cx("relative inline-flex shrink-0 overflow-hidden bg-white", elevated ? "shadow-[0_0_0_1px_rgb(21_22_26/0.08),0_2px_4px_rgb(40_24_20/0.08),0_12px_24px_-10px_rgb(40_24_20/0.32)]" : "shadow-[0_0_0_1px_rgb(21_22_26/0.06),0_1px_2px_rgb(40_24_20/0.08)]", className)}
       style={{ width: size, height: size, borderRadius: size * 0.28 }}
     >
       <img src="/brand/dhiti-mark.webp" alt="" className="h-full w-full scale-[1.12] object-cover" draggable={false} />
