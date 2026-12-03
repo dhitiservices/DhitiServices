@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
+import { AnimatePresence, m as motion, useAnimationControls } from "framer-motion";
 import { ArrowLeft, Info, RotateCw, Lock, Eye, EyeOff } from "lucide-react";
 import { Button, Spinner, cx } from "../components/ui.jsx";
 import { DEMO_AVAILABLE } from "../lib/config.js";
@@ -79,7 +79,7 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
               fill(i, v.length === 2 && d ? v.replace(d, "") || v[1] : v);
             }}
             className={cx(
-              "code-box tnum h-14 w-full min-w-0 max-w-[46px] rounded-xl bg-surface text-center text-title-2 font-bold text-ink caret-ink outline-none transition-[box-shadow,background-color] duration-150 sm:max-w-[48px]",
+              "code-box tnum h-14 w-full min-w-0 max-w-[46px] rounded-control bg-surface text-center text-title-2 font-bold text-ink caret-ink outline-none transition-[box-shadow,background-color] duration-150 sm:max-w-[48px]",
               invalid ? "code-box-invalid" : d ? "code-box-filled" : "",
               disabled && "opacity-60",
             )}
@@ -98,7 +98,7 @@ function Notice({ tone = "info", children }) {
       exit={{ opacity: 0 }}
       role={tone === "error" ? "alert" : "status"}
       className={cx(
-        "flex items-start gap-2.5 rounded-xl px-4 py-3 text-callout font-medium",
+        "flex items-start gap-2.5 rounded-control px-4 py-3 text-callout font-medium",
         tone === "error" ? "bg-danger-tint text-danger" : "bg-fill text-ink-soft",
       )}
     >
@@ -215,7 +215,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
           <AnimatePresence mode="wait" initial={false}>
             {step === "email" ? (
               <motion.div key="email" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease }}>
-                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-[16px]" draggable={false} />
+                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-card" draggable={false} />
                 <h1 className="mt-6 text-title-1 font-bold text-ink">Sign in to Studio</h1>
                 <p className="mt-2 text-callout text-ink-mute">
                   {backend.auth.signInWithPassword ? "Use your password, or leave it empty and we'll email you a code." : "We'll email you a 6-digit code."}
@@ -235,7 +235,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                     placeholder="Email"
                     value={email}
                     onChange={(e) => { setEmail(e.target.value); if (error) setError(null); }}
-                    className="input h-[50px] rounded-xl px-4 text-headline"
+                    className="input h-[50px] rounded-control px-4 text-headline"
                     aria-label="Email"
                     aria-invalid={!!error || undefined}
                   />
@@ -248,10 +248,10 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                         placeholder="Password (optional)"
                         value={password}
                         onChange={(e) => { setPassword(e.target.value); if (error) setError(null); }}
-                        className="input h-[50px] rounded-xl pl-4 pr-12 text-headline"
+                        className="input h-[50px] rounded-control pl-4 pr-12 text-headline"
                         aria-label="Password"
                       />
-                      <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-ink-mute hover:text-ink">
+                      <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-control text-ink-mute hover:text-ink">
                         {showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                       </button>
                     </div>
@@ -272,7 +272,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
               </motion.div>
             ) : (
               <motion.div key="code" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease }}>
-                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-[16px]" draggable={false} />
+                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-card" draggable={false} />
                 <h1 className="mt-6 text-title-1 font-bold text-ink">Check your email</h1>
                 <p className="mt-2 text-callout text-ink-mute">
                   If <span className="font-semibold text-ink" data-testid="login-email">{email}</span> has access, a 6-digit code is on its way. It works for 10 minutes.

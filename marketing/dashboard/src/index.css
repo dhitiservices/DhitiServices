@@ -1,137 +1,179 @@
+@import "./styles/fonts.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Type: SF Pro Display, the owner's licensed OTF files in public/fonts/ (gitignored, never committed). local() first, so
-   a Mac with SF Pro Display installed skips the download. If the files are absent the stack falls back to the system
-   SF font (Apple devices) or the system UI font. font-src 'self' in netlify.toml. */
-@font-face {
-  font-family: "SF Pro Display";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: local("SF Pro Display Regular"), local("SFProDisplay-Regular"), url("/fonts/SF-Pro-Display-Regular.otf") format("opentype");
-}
-/* Only Regular, Medium and Bold are licensed here. Medium also answers 600 (Tailwind font-semibold is remapped to 500
-   in tailwind.config.js), so a stray 600 renders Medium instead of being matched to the Bold file. If the owner adds
-   SF-Pro-Display-Semibold.otf, give it its own 600 face, set this one back to 500 and drop the remap. */
-@font-face {
-  font-family: "SF Pro Display";
-  font-style: normal;
-  font-weight: 500 600;
-  font-display: swap;
-  src: local("SF Pro Display Medium"), local("SFProDisplay-Medium"), url("/fonts/SF-Pro-Display-Medium.otf") format("opentype");
-}
-@font-face {
-  font-family: "SF Pro Display";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: local("SF Pro Display Bold"), local("SFProDisplay-Bold"), url("/fonts/SF-Pro-Display-Bold.otf") format("opentype");
-}
-
 @layer base {
-  /* UI-SPEC C.4 + v6 Apple redesign (part V6). iOS/macOS system greys, Dhiti red as the tint. Every text pair is WCAG
-     AA on the surfaces it is used on (checked with axe in the v6 screenshot run). */
+  /* v7 tokens (DESIGN-V7.md 2.1 to 2.10). Warm neutrals carry the UI; Dhiti red is the accent. Every text pair was
+     computed (scratchpad cr*.js); ink-mute is the lowest text colour. Channels are "r g b" for Tailwind's alpha. */
   :root {
-    --brand: 238 8 0;          /* #EE0800 logo, needs-you dot */
+    --brand: 238 8 0;          /* #EE0800 logo, needs-you dot, red full stop */
     --brand-deep: 194 6 0;     /* #C20600 */
     --brand-bright: 255 51 34; /* #FF3322 */
-    --brand-tint: 253 236 234;
-    --badge: 209 7 0;          /* #D10700 count badge, white text 5.6:1 */
-    --danger: 194 6 0;         /* danger text and icons, 5.6:1 on the grouped background */
-    --danger-fill: 194 6 0;    /* the final delete button only */
-    --danger-tint: 253 236 234;
-    --accent: 209 7 0;         /* v6 tint fill: primary buttons, selected rows, today. #D10700, white text 5.6:1 */
+    --brand-tint: 255 241 239; /* blush #FFF1EF */
+    --badge: 217 7 0;          /* #D90700 needs-you count, white 5.28:1 */
+    --danger: 194 6 0;         /* #C20600 text, 5.75:1 on blush */
+    --danger-fill: 194 6 0;    /* final delete button only, white 6.33:1 */
+    --danger-tint: 255 241 239;
+    --accent: 200 13 7;        /* #C80D07 the website's button red; buttons use the primary gradient */
     --on-accent: 255 255 255;
-    --tint: 209 7 0;           /* v6 tint as text and icons (links, active tab), 5.0:1 on #F2F2F7 */
-    --focus: 209 7 0;
+    --tint: 194 6 0;           /* red text, rare */
+    --focus: 238 8 0;
 
-    --ink: 29 29 31;           /* #1D1D1F label */
-    --ink-soft: 58 58 60;      /* #3A3A3C */
-    --ink-mute: 88 88 93;      /* #58585D secondary label, 6.3:1 on #F2F2F7, 4.5:1+ on fills */
-    --ink-faint: 99 99 102;    /* #636366 still readable text */
-    --ink-icon: 142 142 147;   /* #8E8E93 icons, chevrons and placeholders only */
+    --ink: 21 22 26;           /* #15161A 16.4:1 */
+    --ink-soft: 58 61 69;      /* #3A3D45 */
+    --ink-mute: 97 101 111;    /* #61656F 5.28:1 on canvas, 4.8 on sunken */
+    --ink-faint: 97 101 111;   /* v6 pages still use ink-faint as text: kept text-safe (= ink-mute) until part 2 moves icon uses to ink-icon */
+    --ink-icon: 138 142 152;   /* #8A8E98 icons and chevrons only, never text */
 
-    --canvas: 242 242 247;     /* #F2F2F7 systemGroupedBackground */
-    --surface: 255 255 255;    /* grouped cells, cards */
+    --canvas: 247 243 239;     /* #F7F3EF */
+    --surface: 255 255 255;
     --surface-raised: 255 255 255;
-    --surface-sunken: 238 238 243;
+    --surface-sunken: 239 232 225; /* #EFE8E1 */
     --surface-3: 255 255 255;
-    --sidebar: 232 232 237;    /* desktop sidebar, like macOS System Settings */
-    --line: 229 229 234;
-    --line-strong: 209 209 214;
-    --shadow: 0 0 0;
-    --switch-on: 52 199 89;    /* iOS green #34C759 (non-text) */
+    --sidebar: 255 255 255;    /* used at .55, no blur: only the static ambient layer sits behind it */
+    --line: 232 225 219;
+    --line-strong: 214 205 198;
+    --shadow: 40 24 20;        /* warm, never grey */
+    --switch-on: 36 138 61;    /* #248A3D 4.40:1 on white */
 
-    --ok: 11 106 62;           --ok-tint: 230 244 235;
-    --warn: 134 78 0;          --warn-tint: 252 242 226;
-    --info: 0 98 204;          --info-tint: 230 240 252;
-    --violet: 98 64 196;
-    /* Chart series (dataviz categorical slots 1-3, validated for light): the device split on the Website page. */
-    --series-1: 37 125 224;    --series-2: 244 114 48;    --series-3: 0 184 148;
+    --ok: 11 122 75;           --ok-tint: 233 245 238;
+    --warn: 138 83 0;          --warn-tint: 253 241 222;
+    --info: 31 95 209;         --info-tint: 234 240 252;
+    --violet: 123 91 214;
+    /* Chart palette (2.3, validated). series-* are the v6 names for the first three slots. */
+    --chart-1: 47 107 224;  --chart-2: 217 105 11;  --chart-3: 15 154 133;  --chart-4: 123 91 214;  --chart-5: 166 124 0;
+    --chart-highlight: 238 8 0;
+    --chart-grid: rgb(21 22 26 / 0.07);
+    --series-1: 47 107 224;    --series-2: 217 105 11;    --series-3: 15 154 133;
 
-    --glass: 249 249 251;
-    --glass-alpha: 0.8;
-    --hairline: rgb(60 60 67 / 0.16);
-    --hairline-strong: rgb(60 60 67 / 0.24);
-    --separator: rgb(60 60 67 / 0.2);
-    --fill: rgb(118 118 128 / 0.12);
-    --fill-strong: rgb(118 118 128 / 0.2);
+    --glass: 251 248 245;      /* bar material */
+    --glass-alpha: 0.78;
+    --glass-card: rgb(255 255 255 / 0.72);
+    --glass-blur-bg: rgb(255 255 255 / 0.62);
+    --glass-edge: rgb(255 255 255 / 0.7);
+    --glass-highlight: rgb(255 255 255 / 0.8);
+    --hairline: rgb(21 22 26 / 0.08);
+    --hairline-strong: rgb(21 22 26 / 0.14);
+    --separator: rgb(21 22 26 / 0.14);
+    --input-border: rgb(21 22 26 / 0.48);
+    --input-border-hover: rgb(21 22 26 / 0.62);
+    --input-ring: rgb(238 8 0 / 0.14);
+    --fill: rgb(21 22 26 / 0.05);
+    --fill-strong: rgb(21 22 26 / 0.09);
+    --hover: rgb(21 22 26 / 0.03);
     --seg-thumb: 255 255 255;
+    --hair-w: 1px;
+
+    --shadow-xs: 0 1px 2px rgb(40 24 20 / 0.06);
+    --shadow-sm: 0 1px 2px rgb(40 24 20 / 0.06), 0 2px 6px -2px rgb(40 24 20 / 0.08);
+    --shadow-md: 0 1px 2px rgb(40 24 20 / 0.05), 0 4px 12px -4px rgb(40 24 20 / 0.10), 0 12px 32px -12px rgb(40 24 20 / 0.14);
+    --shadow-lg: 0 2px 4px rgb(40 24 20 / 0.04), 0 12px 24px -8px rgb(40 24 20 / 0.14), 0 32px 64px -24px rgb(40 24 20 / 0.22);
+    --shadow-xl: 0 0 0 1px rgb(21 22 26 / 0.06), 0 24px 80px -16px rgb(40 24 20 / 0.32);
+    --glow-red: 0 6px 16px -8px rgb(238 8 0 / 0.28);
+    --card-shadow: 0 0 0 var(--hair-w) var(--hairline), var(--shadow-xs);
+    --seg-thumb-shadow: 0 1px 2px rgb(40 24 20 / 0.08), 0 2px 6px -2px rgb(40 24 20 / 0.12), 0 0 0 0.5px rgb(21 22 26 / 0.06);
+    --scrim: rgb(21 22 26 / 0.40);
+    --toast-bg: 21 22 26;
+    --toast-ink: 246 241 236;
+
+    --primary-top: #D3120B;
+    --primary-bottom: #C20600;
+    --primary-hover: #B00B06;
+    --primary-press: #9A0500;
+    --ring-on-red: #15161A;
+
+    --ease-standard: cubic-bezier(.2, 0, 0, 1);
+    --ease-decel: cubic-bezier(.05, .7, .1, 1);
+    --ease-accel: cubic-bezier(.3, 0, .8, .15);
+    --ease-spring: cubic-bezier(.32, .72, 0, 1);
+    --dur-press: 100ms; --dur-quick: 160ms; --dur-standard: 240ms; --dur-emphasis: 320ms; --dur-hero: 420ms; --dur-settle: 480ms;
+
     --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --body-size: 17px;
-    --body-line: 25px;
+    --tabbar-space: calc(84px + max(8px, var(--safe-bottom) - 12px));
+    --body-size: 16px;
+    --body-line: 24px;
+    --num-hero: 48px;
     color-scheme: light;
   }
-  @media (min-width: 1024px) { :root { --body-size: 15px; --body-line: 22px; } }
+  @media (min-width: 1024px) { :root { --body-size: 15px; --body-line: 23px; --num-hero: 72px; } }
+  @media (min-resolution: 2dppx) { :root { --hair-w: 0.5px; } }
 
-  /* True dark: black base, elevated greys for cells (#1C1C1E), raised controls (#2C2C2E) and sheets. */
+  /* Dark is designed, not inverted: deep warm charcoal, elevation by lightness, an ember glow instead of red. */
   :root[data-theme="dark"] {
     --brand: 255 51 34;
     --brand-deep: 217 35 20;
     --brand-bright: 255 92 72;
-    --brand-tint: 58 20 18;
-    --badge: 217 35 20;        /* #D92314, white text 5.0:1 */
-    --danger: 255 90 72;       /* #FF5A48 */
-    --danger-fill: 217 35 20;
-    --danger-tint: 58 20 18;
-    --accent: 217 35 20;       /* tint fill, white text 5.0:1 */
+    --brand-tint: 42 23 21;
+    --badge: 211 20 12;        /* #D3140C white 5.42:1 */
+    --danger: 255 106 92;      /* #FF6A5C 6.06:1 */
+    --danger-fill: 194 26 16;
+    --danger-tint: 42 23 21;   /* #2A1715 */
+    --accent: 211 20 12;
     --on-accent: 255 255 255;
-    --tint: 255 99 82;         /* #FF6352 tint text, 4.7:1+ on #2C2C2E */
-    --focus: 255 99 82;
+    --tint: 255 106 92;
+    --focus: 255 106 92;
 
-    --ink: 245 245 247;
-    --ink-soft: 209 209 214;
-    --ink-mute: 161 161 166;   /* #A1A1A6 4.9:1+ on fills over #1C1C1E */
-    --ink-faint: 161 161 166;
-    --ink-icon: 110 110 115;
+    --ink: 246 241 236;        /* #F6F1EC */
+    --ink-soft: 213 206 200;
+    --ink-mute: 163 154 148;   /* #A39A94 */
+    --ink-faint: 163 154 148;
+    --ink-icon: 117 108 103;   /* #756C67 icons only */
 
-    --canvas: 0 0 0;
-    --surface: 28 28 30;       /* #1C1C1E */
-    --surface-raised: 44 44 46;/* #2C2C2E */
-    --surface-sunken: 44 44 46;
-    --surface-3: 44 44 46;
-    --sidebar: 22 22 24;
-    --line: 44 44 46;
-    --line-strong: 58 58 60;
+    --canvas: 19 16 18;        /* #131012 */
+    --surface: 31 26 26;       /* #1F1A1A */
+    --surface-raised: 42 35 34;/* #2A2322 */
+    --surface-sunken: 14 12 13;
+    --surface-3: 50 42 41;
+    --sidebar: 31 26 26;
+    --line: 52 44 43;
+    --line-strong: 70 61 60;
     --shadow: 0 0 0;
     --switch-on: 48 209 88;
 
-    --ok: 48 209 88;           --ok-tint: 18 48 28;
-    --warn: 255 179 64;        --warn-tint: 58 42 16;
-    --info: 100 170 255;       --info-tint: 18 36 64;
-    --violet: 172 150 255;
-    --series-1: 51 140 237;    --series-2: 231 102 36;    --series-3: 0 168 136;
+    --ok: 61 214 140;          --ok-tint: 18 41 29;
+    --warn: 255 181 71;        --warn-tint: 51 37 15;
+    --info: 122 174 255;       --info-tint: 20 34 61;
+    --violet: 142 114 230;
+    --chart-1: 74 130 236;  --chart-2: 224 112 28;  --chart-3: 16 160 136;  --chart-4: 142 114 230;  --chart-5: 196 148 8;
+    --chart-highlight: 255 51 34;
+    --chart-grid: rgb(255 255 255 / 0.07);
+    --series-1: 74 130 236;    --series-2: 224 112 28;    --series-3: 16 160 136;
 
-    --glass: 22 22 24;
-    --glass-alpha: 0.8;
-    --hairline: rgb(84 84 88 / 0.5);
-    --hairline-strong: rgb(84 84 88 / 0.7);
-    --separator: rgb(84 84 88 / 0.65);
-    --fill: rgb(118 118 128 / 0.24);
-    --fill-strong: rgb(118 118 128 / 0.32);
-    --seg-thumb: 99 99 102;
+    --glass: 19 16 18;
+    --glass-alpha: 0.72;
+    --glass-card: rgb(42 35 34 / 0.72);
+    --glass-blur-bg: rgb(42 35 34 / 0.58);
+    --glass-edge: rgb(255 255 255 / 0.10);
+    --glass-highlight: rgb(255 255 255 / 0.08);
+    --hairline: rgb(255 255 255 / 0.10);
+    --hairline-strong: rgb(255 255 255 / 0.14);
+    --separator: rgb(255 255 255 / 0.14);
+    --input-border: rgb(255 255 255 / 0.34);
+    --input-border-hover: rgb(255 255 255 / 0.46);
+    --input-ring: rgb(255 106 92 / 0.18);
+    --fill: rgb(255 255 255 / 0.06);
+    --fill-strong: rgb(255 255 255 / 0.11);
+    --hover: rgb(255 255 255 / 0.035);
+    --seg-thumb: 74 65 66;     /* #4A4142 */
+
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.04);
+    --shadow-md: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+    --shadow-lg: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 24px 56px -16px rgb(0 0 0 / 0.7);
+    --shadow-xl: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 80px -16px rgb(0 0 0 / 0.8);
+    --glow-red: 0 6px 18px -8px rgb(255 51 34 / 0.32);
+    --card-shadow: 0 0 0 var(--hair-w) var(--hairline), inset 0 1px 0 rgb(255 255 255 / 0.05);
+    --seg-thumb-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.10), 0 1px 2px rgb(0 0 0 / 0.4);
+    --scrim: rgb(0 0 0 / 0.60);
+    --toast-bg: 246 241 236;
+    --toast-ink: 21 22 26;
+
+    --primary-top: #E0140A;
+    --primary-bottom: #C9120B;
+    --primary-hover: #B5100A;
+    --primary-press: #9A0500;
+    --ring-on-red: #F6F1EC;
     color-scheme: dark;
   }
 
@@ -141,27 +183,31 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "kern" 1, "calt" 1;
-    font-optical-sizing: auto;
+    font-synthesis-weight: none;
     background: rgb(var(--canvas));
   }
+  /* No body background: the fixed ambient layer (z-index -1) sits between the html canvas colour and the app. */
   body {
-    @apply bg-canvas text-ink font-sans text-body;
+    @apply text-ink font-sans text-body;
     min-height: 100dvh;
     overscroll-behavior-y: none;
   }
-  ::selection { background: rgb(var(--ink) / 0.14); }
+  ::selection { background: rgb(238 8 0 / 0.14); }
   button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
-  /* SF Pro Display only: keyboard hints and code never fall back to the UA monospace font. */
-  kbd, code, pre, samp { font-family: inherit; }
+  kbd { font-family: theme("fontFamily.num"); font-variant-numeric: tabular-nums; }
+  code, pre, samp { font-family: inherit; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   button { -webkit-tap-highlight-color: transparent; }
+  ::placeholder { color: rgb(var(--ink-mute)); opacity: 1; }
   :focus { outline: none; }
   :focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
-  /* v6: inside a clipping box (rounded cards, grouped lists, horizontal scrollers) the ring is drawn inside the
-     control, as macOS does in lists, so the box never cuts it off. */
+  /* On red fills the ring is ink: a red ring next to a red button cannot be seen (2.10). */
+  :is(.btn-primary, .btn-destructive, .bg-accent, .bg-badge, .bg-danger-fill):focus-visible { outline-color: var(--ring-on-red); }
+  /* Inside a clipping box (rounded cards, grouped lists, horizontal scrollers) the ring is drawn inside the control,
+     as macOS does in lists, so the box never cuts it off. */
   :is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible { outline-offset: -2px; }
-  :is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible:is(.bg-accent, .text-on-accent) { outline-color: rgb(255 255 255 / 0.92); }
+  :is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible:is(.bg-accent, .text-on-accent, .btn-primary) { outline-color: rgb(255 255 255 / 0.92); }
   img, video { -webkit-user-drag: none; }
   .tnum { font-variant-numeric: tabular-nums; }
 
@@ -172,11 +218,11 @@
 }
 
 @layer components {
-  .hairline { border: 1px solid var(--hairline); }
-  .hairline-b { border-bottom: 1px solid var(--hairline); }
-  .hairline-t { border-top: 1px solid var(--hairline); }
-  .hairline-r { border-right: 1px solid var(--hairline); }
-  .hairline-l { border-left: 1px solid var(--hairline); }
+  .hairline { border: var(--hair-w) solid var(--hairline); }
+  .hairline-b { border-bottom: var(--hair-w) solid var(--hairline); }
+  .hairline-t { border-top: var(--hair-w) solid var(--hairline); }
+  .hairline-r { border-right: var(--hair-w) solid var(--hairline); }
+  .hairline-l { border-left: var(--hair-w) solid var(--hairline); }
   .bg-fill { background-color: var(--fill); }
   .bg-fill-strong { background-color: var(--fill-strong); }
   /* Neutral count badge that is never see-through (fill-strong layered on the canvas colour). */
@@ -184,73 +230,172 @@
   .hover-fill:hover { background-color: var(--fill); }
   .active-fill:active { background-color: var(--fill-strong); }
 
-  /* v6: Apple bar material for the top bar, tab bar and desktop toolbar: translucent, blurred and saturated. */
+  /* ---------- Ambient backdrop (2.7): one fixed, static layer behind the whole app, composited once. */
+  .ambient {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; transform: translateZ(0);
+    background-color: rgb(var(--canvas));
+    background-image:
+      radial-gradient(1100px 620px at 88% -12%, rgb(255 138 124 / 0.20), transparent 62%),
+      radial-gradient(900px 560px at -8% 8%, rgb(245 234 226 / 0.95), transparent 60%),
+      radial-gradient(800px 500px at 50% 115%, rgb(255 241 239 / 0.7), transparent 60%);
+  }
+  :root[data-theme="dark"] .ambient {
+    background-image:
+      radial-gradient(1000px 600px at 90% -15%, rgb(92 10 6 / 0.35) 0, rgb(92 10 6 / 0.22) 25%, rgb(92 10 6 / 0.10) 45%, rgb(92 10 6 / 0.03) 62%, transparent 75%),
+      radial-gradient(800px 520px at -10% 110%, rgb(255 138 124 / 0.06) 0, rgb(255 138 124 / 0.035) 35%, transparent 70%);
+  }
+
+  /* ---------- Materials (2.6). Bar glass: real blur, only on bars over scrolling content, solid fallback. */
   .glass {
     background: rgb(var(--glass) / var(--glass-alpha));
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     backdrop-filter: saturate(180%) blur(20px);
   }
   .glass-strong { --glass-alpha: 0.86; }
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { --glass-alpha: 0.97; } }
-
-  /* Level 1 card */
-  /* v6: an inset grouped cell. White on the grey grouped background (light), #1C1C1E on black (dark): no outline. */
-  .card {
-    @apply rounded-2xl bg-surface;
-    box-shadow: none;
+  /* Same material without blur (demo strip, the phone action bar). */
+  .glass-solid { background: rgb(var(--glass) / 0.97); }
+  /* Fake glass: no blur. Over the smooth ambient gradient it reads as glass and costs nothing (hero cards). */
+  .glass-card {
+    background: var(--glass-card);
+    box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--shadow-lg);
+    isolation: isolate;
   }
-  .card-lift { box-shadow: 0 0 0 1px var(--separator), 0 8px 24px -8px rgb(var(--shadow) / 0.18); }
+  /* Real glass: the sign-in card on desktop only (orbs drift behind it). */
+  .glass-blur {
+    background: var(--glass-blur-bg);
+    box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--shadow-lg);
+    -webkit-backdrop-filter: saturate(160%) blur(24px);
+    backdrop-filter: saturate(160%) blur(24px);
+    isolation: isolate;
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass { --glass-alpha: 0.97; }
+    .glass-blur { background: rgb(var(--surface) / 0.96); }
+  }
+
+  /* ---------- Cards (3.2). Plain: surface + hairline + xs shadow (dark: hairline + top highlight). */
+  .card {
+    @apply rounded-card bg-surface;
+    box-shadow: var(--card-shadow);
+  }
+  /* Raised: menus, popovers, the selected row. */
+  .card-raised { @apply rounded-card bg-surface-raised; box-shadow: var(--shadow-md); }
+  /* Hover lift on interactive cards: a pre-rendered md shadow on ::after whose opacity changes, never box-shadow. */
+  .card-interactive { position: relative; transition: transform var(--dur-quick) var(--ease-standard); }
+  .card-interactive::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: var(--shadow-md); opacity: 0; transition: opacity var(--dur-quick) var(--ease-standard);
+  }
+  @media (hover: hover) {
+    .card-interactive:hover { transform: translateY(-1px); }
+    .card-interactive:hover::after { opacity: 1; }
+  }
+  .card-interactive:active { transform: scale(0.985); }
+  .card-lift { box-shadow: 0 0 0 var(--hair-w) var(--separator), var(--shadow-md); }
+  /* Heroes: one per page (3.2). */
+  /* .mesh-ink is the v6 name for the Today needs-you card: now the warm ink hero with the ember glow. */
+  .hero-ink, .mesh-ink {
+    color: #F6F1EC;
+    background-color: #15161A;
+    background-image:
+      radial-gradient(560px 340px at 100% 0%, rgb(92 10 6 / 0.85), transparent 64%),
+      radial-gradient(420px 300px at 8% 120%, rgb(255 138 124 / 0.16), transparent 60%),
+      linear-gradient(180deg, #1C1D22, #121317);
+    box-shadow: var(--shadow-lg);
+    isolation: isolate;
+  }
+  :root[data-theme="dark"] :is(.hero-ink, .mesh-ink) {
+    background-image:
+      radial-gradient(560px 340px at 100% 0%, rgb(92 10 6 / 0.9) 0, rgb(92 10 6 / 0.57) 25%, rgb(92 10 6 / 0.26) 45%, rgb(92 10 6 / 0.08) 62%, transparent 75%),
+      radial-gradient(420px 300px at 8% 120%, rgb(255 138 124 / 0.12), transparent 60%),
+      linear-gradient(180deg, #241D1D, #1A1515);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.10), inset 0 1px 0 rgb(255 255 255 / 0.08), var(--shadow-lg);
+  }
+  .hero-cream {
+    background-image:
+      radial-gradient(360px 220px at 100% 0%, rgb(255 138 124 / 0.14), transparent 60%),
+      linear-gradient(160deg, #FFF8F3 0%, #F5EAE2 100%);
+    box-shadow: 0 0 0 var(--hair-w) var(--hairline), inset 0 1px 0 rgb(255 255 255 / 0.8), var(--shadow-lg);
+    isolation: isolate;
+  }
+  :root[data-theme="dark"] .hero-cream {
+    background-image:
+      radial-gradient(360px 220px at 100% 0%, rgb(92 10 6 / 0.35) 0, rgb(92 10 6 / 0.22) 25%, rgb(92 10 6 / 0.10) 45%, rgb(92 10 6 / 0.03) 62%, transparent 75%),
+      linear-gradient(160deg, #221B1A, #1A1516);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.06), var(--shadow-lg);
+  }
+
   /* Level 3 (sheets, dialogs, palette) */
   .popover {
-    @apply rounded-2xl bg-surface;
-    box-shadow: 0 0 0 0.5px var(--separator), 0 24px 64px -16px rgb(var(--shadow) / 0.32);
+    @apply rounded-sheet bg-surface;
+    box-shadow: var(--shadow-xl);
   }
-  /* Sheets are grouped screens: grey background (light) / elevated #1C1C1E (dark), white or #2C2C2E cells. */
+  /* Sheets are grouped screens: canvas background (light) / surface (dark) with surface-3 cells. */
   .popover.sheet-grouped { background: rgb(var(--canvas)); }
   :root[data-theme="dark"] .popover { background: rgb(var(--surface)); }
-  :root[data-theme="dark"] .popover .list-cells { background: rgb(var(--surface-raised)); }
+  :root[data-theme="dark"] .popover .list-cells { background: rgb(var(--surface-3)); }
   /* Level 2 (menus, toasts) */
-  .raised { @apply bg-surface; box-shadow: 0 0 0 1px var(--separator), 0 8px 24px -8px rgb(var(--shadow) / 0.18); }
+  .raised { @apply bg-surface; box-shadow: 0 0 0 var(--hair-w) var(--hairline), var(--shadow-md); }
   :root[data-theme="dark"] .raised { background: rgb(var(--surface-raised)); }
 
-  /* Sentence case section labels (no uppercase eyebrows). */
+  /* Sentence case section labels (tests read some of them with innerText, so no transform here). */
   .eyebrow { @apply text-footnote font-semibold text-ink-mute; }
+  /* The tracked uppercase eyebrow (2.8): only for strings no innerText test reads (6.17). */
+  .eyebrow-caps { @apply text-eyebrow font-semibold uppercase text-ink-mute; }
+  /* Numbers: Space Grotesk for standalone figures 22 px and up; Jakarta tnum everywhere else. */
+  .num { font-family: theme("fontFamily.num"); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .font-display { font-synthesis: none; font-weight: 500; }
 
-  .input {
-    @apply w-full rounded-xl bg-surface px-3.5 py-2.5 text-body text-ink placeholder:text-ink-faint transition-[box-shadow,background-color] duration-150;
-    box-shadow: 0 0 0 1px var(--separator);
+  /* ---------- Buttons (3.1). Fills that change on hover are layers whose opacity changes. */
+  .btn-primary {
+    color: #fff;
+    background-image: linear-gradient(180deg, var(--primary-top), var(--primary-bottom));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(194 6 0 / 0.25);
+    isolation: isolate;
   }
-  .input:hover { box-shadow: 0 0 0 1px rgb(var(--ink) / 0.24); }
-  .input:focus { box-shadow: 0 0 0 1px rgb(var(--ink) / 0.4), 0 0 0 4px rgb(var(--ink) / 0.08); outline: none; }
-  .input[aria-invalid="true"] { box-shadow: 0 0 0 1px rgb(var(--danger) / 0.7); }
-  .input[aria-invalid="true"]:focus { box-shadow: 0 0 0 1px rgb(var(--danger) / 0.7), 0 0 0 4px rgb(var(--danger) / 0.12); }
+  .btn-primary::before, .btn-primary::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: 0;
+    transition: opacity var(--dur-quick) var(--ease-standard);
+  }
+  .btn-primary::before { background: var(--primary-hover); }
+  .btn-primary::after { box-shadow: var(--glow-red); }
+  @media (hover: hover) { .btn-primary:not(:disabled):hover::before, .btn-primary:not(:disabled):hover::after { opacity: 1; } }
+  .btn-primary:not(:disabled):active::before { opacity: 1; background: var(--primary-press); }
+  .btn-primary:disabled { box-shadow: none; }
+  .btn-secondary { background: rgb(var(--surface)); color: rgb(var(--ink)); box-shadow: 0 0 0 var(--hair-w) var(--separator), var(--shadow-xs); isolation: isolate; }
+  :root[data-theme="dark"] .btn-secondary { background: rgb(255 255 255 / 0.06); box-shadow: 0 0 0 1px var(--hairline), inset 0 1px 0 rgb(255 255 255 / 0.04); }
+  .btn-secondary::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; background: var(--fill); opacity: 0; transition: opacity var(--dur-quick) var(--ease-standard); }
+  @media (hover: hover) { .btn-secondary:not(:disabled):hover::before { opacity: 1; } }
+  .btn-secondary:not(:disabled):active::before { opacity: 1; background: var(--fill-strong); }
+  .btn-secondary:disabled { box-shadow: 0 0 0 var(--hair-w) var(--hairline); }
+
+  /* ---------- Inputs (3.5): a 3:1 edge (WCAG 1.4.11), red focus halo. */
+  .input {
+    @apply w-full rounded-control bg-surface px-3.5 py-2.5 text-body text-ink transition-[box-shadow,background-color] duration-150;
+    box-shadow: 0 0 0 1px var(--input-border);
+  }
+  :root[data-theme="dark"] .input { background-color: rgb(255 255 255 / 0.04); }
+  .input:hover { box-shadow: 0 0 0 1px var(--input-border-hover); }
+  .input:focus { box-shadow: 0 0 0 1px rgb(var(--focus)), 0 0 0 4px var(--input-ring); outline: none; }
+  .input[aria-invalid="true"] { box-shadow: 0 0 0 1px rgb(var(--danger)); }
+  .input[aria-invalid="true"]:focus { box-shadow: 0 0 0 1px rgb(var(--danger)), 0 0 0 4px rgb(var(--danger) / 0.14); }
   /* iOS zooms into fields under 16 px: inputs stay at 16 px or more on phones. */
   @media (max-width: 1023px) { .input, input, textarea, select { font-size: max(16px, 1em); } }
 
-  /* The one gradient after sign-in: the Needs-you card (static, ink to Dhiti red). */
-  .mesh-ink {
-    background-color: #161110;
-    background-image:
-      radial-gradient(38rem 22rem at 100% 0%, rgb(238 8 0 / 0.5), transparent 60%),
-      radial-gradient(26rem 18rem at -10% 110%, rgb(194 6 0 / 0.22), transparent 60%),
-      linear-gradient(180deg, #1d1716, #120e0d);
-  }
-  /* With a failure in the card the gradient is plain ink, so the one red thing is the problem row (critique 2 #13). */
-  .mesh-ink.mesh-plain { background-image: linear-gradient(180deg, #1d1716, #120e0d); }
-  /* One page frame on every desktop page (critique 2 #10): max 1040 px, centred, 40 px gutters, the same top. */
-  .page { margin-left: auto; margin-right: auto; max-width: 1040px; padding: 8px 16px 32px; }
-  @media (min-width: 768px) { .page { padding: 16px 24px 32px; } }
-  @media (min-width: 1024px) { .page { padding: 40px 40px 32px; } }
+  /* One page frame on every page (2.5): gutters 16 / 24 / 48, max content 1120 px. */
+  .page { margin-left: auto; margin-right: auto; max-width: 1216px; padding: 8px 16px 40px; }
+  @media (min-width: 768px) { .page { padding: 16px 24px 48px; } }
+  @media (min-width: 1024px) { .page { padding: 48px 48px 48px; } }
   /* Reading pages (Guides, Settings content) keep the same left edge, 680 px wide, never re-centred. */
   .page-read { max-width: 680px; }
-  /* Sign-in: one static soft brand wash at the top. */
-  .signin-wash { background: radial-gradient(60rem 22rem at 50% -8rem, rgb(var(--brand) / 0.10), transparent 70%); }
+  /* v6 sign-in wash: the ambient layer does this now. */
+  .signin-wash { background: transparent; }
 
-  .skeleton { position: relative; overflow: hidden; border-radius: 10px; background: var(--fill); }
+  .skeleton { position: relative; overflow: hidden; border-radius: 12px; background: var(--fill); }
   .skeleton::after {
     content: ""; position: absolute; inset: 0; transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.5), transparent);
-    animation: shimmer 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shimmer 1.6s var(--ease-standard) infinite;
   }
   :root[data-theme="dark"] .skeleton::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.05), transparent); }
   @keyframes shimmer { to { transform: translateX(100%); } }
@@ -258,28 +403,45 @@
   .progress-indeterminate { animation: indeterminate 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
   @keyframes indeterminate { from { transform: translateX(-110%); } to { transform: translateX(320%); } }
 
-  /* The "Making it" dot: the one pulse in the app (1.6 s). */
+  /* The "Making it" dot and "Needs attention" (1.6 s). */
   .pulse-dot { animation: pulsedot 1.6s ease-in-out infinite; }
   @keyframes pulsedot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-  /* Website "Live now" (v6.12): a soft ring that grows out of the green dot every 2 s; bars slide up from the base. */
+  /* Live / working: a soft ring that grows out of the green dot every 2 s; bars slide up from the base. */
   .live-ping { animation: liveping 2s cubic-bezier(0, 0, 0.2, 1) infinite; }
   @keyframes liveping { 0% { transform: scale(1); opacity: 0.55; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
-  .live-bar { transition: transform 0.6s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s; }
+  .live-bar { transition: transform 0.48s var(--ease-spring), opacity 0.3s; }
 
-  /* Login code boxes */
-  .code-box { box-shadow: 0 0 0 1px var(--separator); }
-  .code-box:hover { box-shadow: 0 0 0 1px rgb(var(--ink) / 0.24); }
-  .code-box:focus { box-shadow: 0 0 0 1.5px rgb(var(--ink) / 0.5), 0 0 0 5px rgb(var(--ink) / 0.08); }
-  .code-box-filled { box-shadow: 0 0 0 1px rgb(var(--ink) / 0.22); }
-  .code-box-invalid, .code-box-invalid:focus { box-shadow: 0 0 0 1.5px rgb(var(--danger) / 0.8), 0 0 0 4px rgb(var(--danger) / 0.1); }
+  /* ---------- Floating shapes (2.7): CSS-only orbs and one glass squircle, no images, no filter. */
+  .orb { position: absolute; border-radius: 9999px; pointer-events: none; background: radial-gradient(circle at 35% 30%, #fff 0, var(--orb) 38%, transparent 70%); }
+  :root[data-theme="dark"] .orb { opacity: 0.22; }
+  .drift-a { animation: drift-a 18s ease-in-out infinite alternate; }
+  .drift-b { animation: drift-b 22s ease-in-out infinite alternate; }
+  .drift-c { animation: drift-c 26s ease-in-out infinite alternate; }
+  @keyframes drift-a { to { transform: translate3d(-22px, 18px, 0); } }
+  @keyframes drift-b { to { transform: translate3d(18px, -24px, 0); } }
+  @keyframes drift-c { to { transform: translate3d(-16px, -20px, 0) rotate(6deg); } }
+  .shapes-paused .drift-a, .shapes-paused .drift-b, .shapes-paused .drift-c { animation-play-state: paused; }
+
+  /* Login code boxes (3.5): Space Grotesk digits, 3:1 edges. */
+  .code-box { box-shadow: 0 0 0 1px var(--input-border); }
+  .code-box:hover { box-shadow: 0 0 0 1px var(--input-border-hover); }
+  .code-box:focus { box-shadow: 0 0 0 1px rgb(var(--focus)), 0 0 0 4px var(--input-ring); }
+  .code-box-filled { box-shadow: 0 0 0 1px rgb(var(--ink) / 0.55); }
+  .code-box-invalid, .code-box-invalid:focus { box-shadow: 0 0 0 1.5px rgb(var(--danger)), 0 0 0 4px rgb(var(--danger) / 0.12); }
 
   /* Reel waiting for a voice: "Adding your voice" overlay */
   .vo-aurora { background-color: rgb(22 17 16 / 0.9); }
   .vo-bar { animation: vobar 1.1s ease-in-out infinite; transform-origin: 50% 50%; }
   @keyframes vobar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 
-  /* Toasts sit 12 px above the tab bar, or above the viewer's action bar (it sets --toast-bottom), UI-SPEC D.8. */
-  .toast-stack { bottom: var(--toast-bottom, calc(96px + var(--safe-bottom))); }
+  /* Toast (3.8): inverted card. Inside it the tone and mute colours of the other theme apply, so they read on it. */
+  .toast-invert {
+    background: rgb(var(--toast-bg)); color: rgb(var(--toast-ink));
+    --ok: 61 214 140; --warn: 255 181 71; --danger: 255 106 92; --info: 122 174 255; --ink-mute: 176 168 162; --ink: 246 241 236;
+  }
+  :root[data-theme="dark"] .toast-invert { --ok: 11 122 75; --warn: 138 83 0; --danger: 194 6 0; --info: 31 95 209; --ink-mute: 91 95 105; --ink: 21 22 26; }
+  /* Toasts sit above the floating tab bar, or above the viewer's action bar (it sets --toast-bottom). */
+  .toast-stack { bottom: var(--toast-bottom, calc(var(--tabbar-space) + 8px)); }
   @media (min-width: 1024px) { .toast-stack { bottom: 24px; } }
   /* Phone Settings page: the page title already names the section, so its own heading is not repeated. */
   .settings-page > section > h2:first-child { display: none; }
@@ -298,6 +460,8 @@
   @media (pointer: coarse), (max-width: 1023px) {
     .hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
   }
+  /* The primary button uses ::after for its glow: its own size is already 44 px on phones. */
+  .hit.btn-primary::after { left: 0; top: 0; width: 100%; height: 100%; transform: none; }
 
   /* A 44 px hit area that grows downward only, for a control on the very top edge of the screen (demo strip). */
   .hit-below { position: relative; }
@@ -324,14 +488,14 @@
   .diff-add { background: rgb(var(--ok-tint)); color: rgb(var(--ok)); text-decoration: none; }
 }
 
-/* Premium long-form article preview (blog). */
-.article { color: rgb(var(--ink-soft)); font-size: 18px; line-height: 30px; letter-spacing: -0.008em; max-width: 68ch; }
+/* Long-form article preview (blog): the website's faces, so the owner sees what readers will see. */
+.article { color: rgb(var(--ink-soft)); font-size: 18px; line-height: 30px; letter-spacing: -0.006em; max-width: 68ch; }
 @media (min-width: 1024px) { .article { font-size: 19px; line-height: 32px; } }
 .article > * + * { margin-top: 1.05em; }
-.article h2 { color: rgb(var(--ink)); font-size: 26px; line-height: 32px; letter-spacing: -0.02em; font-weight: 700; margin-top: 2.1em; }
-.article h3 { color: rgb(var(--ink)); font-size: 21px; line-height: 28px; letter-spacing: -0.014em; font-weight: 700; margin-top: 1.7em; }
+.article h2 { color: rgb(var(--ink)); font-family: theme("fontFamily.display"); font-weight: 500; font-size: 30px; line-height: 36px; letter-spacing: -0.015em; margin-top: 2em; }
+.article h3 { color: rgb(var(--ink)); font-size: 21px; line-height: 28px; letter-spacing: -0.012em; font-weight: 600; margin-top: 1.7em; }
 .article h2 + *, .article h3 + * { margin-top: 0.6em; }
-.article strong { color: rgb(var(--ink)); font-weight: 700; }
+.article strong { color: rgb(var(--ink)); font-weight: 650; }
 .article a { color: rgb(var(--info)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: rgb(var(--info) / 0.35); transition: text-decoration-color 0.2s; }
 .article a:hover { text-decoration-color: rgb(var(--info)); }
 .article ul, .article ol { padding-left: 1.3em; }
@@ -340,17 +504,20 @@
 .article li { padding-left: 0.25em; }
 .article li + li { margin-top: 0.4em; }
 .article li::marker { color: rgb(var(--ink-mute)); }
-.article blockquote { border-left: 3px solid rgb(var(--ink) / 0.2); padding: 0.2em 0 0.2em 1.1em; color: rgb(var(--ink)); font-size: 21px; line-height: 1.5; letter-spacing: -0.012em; }
+.article blockquote { border-left: 2px solid var(--hairline-strong); padding: 0.2em 0 0.2em 1.1em; color: rgb(var(--ink)); font-size: 21px; line-height: 1.5; letter-spacing: -0.012em; }
 .article hr { border: 0; height: 1px; background: var(--hairline-strong); margin: 2.4em 0; }
 .article code { font-size: 17px; background: rgb(var(--ink) / 0.06); padding: 0.12em 0.4em; border-radius: 6px; }
-.article table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.45; }
+.article table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .article th, .article td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
-.article th { color: rgb(var(--ink)); font-weight: 500; background: rgb(var(--ink) / 0.03); }
-.article img { border-radius: 14px; }
+.article th { color: rgb(var(--ink)); font-weight: 600; background: rgb(var(--ink) / 0.03); }
+.article img { border-radius: 16px; }
 
+/* Reduced motion (2.9): no shapes, tilt, shimmer, pulses or drifting; live dots stay solid. */
 @media (prefers-reduced-motion: reduce) {
-  .skeleton::after, .pulse-dot, .vo-bar, .progress-indeterminate, .live-ping { animation: none; }
+  .skeleton::after, .pulse-dot, .vo-bar, .progress-indeterminate, .live-ping, .drift-a, .drift-b, .drift-c { animation: none; }
   .live-ping { opacity: 0; }
-  .live-bar { transition: none; }
+  .live-bar, .card-interactive, .card-interactive::after { transition: none; }
+  .card-interactive:hover, .card-interactive:active { transform: none; }
+  .motion-shapes { display: none; }
   *, *::before, *::after { scroll-behavior: auto !important; }
 }

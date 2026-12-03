@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import {
   UploadCloud, Image as ImageIcon, Film, Mic, Music, Shapes, FolderOpen, Trash2, Download, X, Check, Search, AlertCircle, RotateCw, Clapperboard,
 } from "lucide-react";
@@ -61,9 +61,9 @@ async function prepare(file, only) {
 function QueueRow({ q, onChange, onRemove, onRetry }) {
   const editable = q.status === "ready" || q.status === "error";
   return (
-    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={spring} className="rounded-2xl bg-ink/[0.03] p-3 shadow-[inset_0_0_0_1px_var(--hairline)]">
+    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={spring} className="rounded-control bg-ink/[0.03] p-3 shadow-[inset_0_0_0_1px_var(--hairline)]">
       <div className="flex items-center gap-3">
-        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface shadow-card">
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-control bg-surface shadow-card">
           {q.group === "photo" ? <LocalThumb file={q.file} /> : q.group === "video" ? <Film className="h-5 w-5 text-ink-soft" /> : q.group === "audio" ? <Mic className="h-5 w-5 text-ink-soft" /> : <AlertCircle className="h-5 w-5 text-brand-ink" />}
         </span>
         <div className="min-w-0 flex-1">
@@ -85,7 +85,7 @@ function QueueRow({ q, onChange, onRemove, onRetry }) {
         </div>
       )}
       {(q.status === "rejected" || q.status === "error") && (
-        <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-danger-tint px-3 py-2 text-footnote font-medium text-danger" role="alert">
+        <div className="mt-2.5 flex items-start gap-2 rounded-control bg-danger-tint px-3 py-2 text-footnote font-medium text-danger" role="alert">
           <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" /> {q.error}
         </div>
       )}
@@ -141,11 +141,11 @@ function DetailSheet({ row: current, onClose, onDelete }) {
       }
     >
       <div className="space-y-4">
-        <div className="overflow-hidden rounded-2xl bg-ink/[0.04]">
+        <div className="overflow-hidden rounded-control bg-ink/[0.04]">
           {isImage(row) ? <SignedImage path={row.storage_path} fit="contain" className="aspect-[4/3] w-full" eager /> : row.kind === "video" ? <div className="aspect-video"><VideoThumb path={row.storage_path} /></div> : <div className="p-3"><WavePlayer path={row.storage_path} bars={72} label={row.title} /></div>}
         </div>
         {linked && (
-          <div className="flex items-center gap-2 rounded-xl bg-ink/[0.045] px-3 py-2 text-footnote font-medium text-ink-soft">
+          <div className="flex items-center gap-2 rounded-control bg-ink/[0.045] px-3 py-2 text-footnote font-medium text-ink-soft">
             <Clapperboard className="h-4 w-4" /> Recorded for: <span className="truncate font-semibold">{linked.title}</span>
           </div>
         )}
@@ -164,7 +164,7 @@ function DetailSheet({ row: current, onClose, onDelete }) {
 /* --------------------------------------------------------------------------------------------- cards */
 
 const Tags = ({ tags, max = 4 }) => (tags?.length > 0 ? (
-  <div className="flex flex-wrap gap-1">{tags.slice(0, max).map((t) => <span key={t} className="rounded-md bg-ink/[0.05] px-1.5 py-0.5 text-caption font-medium text-ink-soft">{t}</span>)}</div>
+  <div className="flex flex-wrap gap-1">{tags.slice(0, max).map((t) => <span key={t} className="rounded-tag bg-ink/[0.05] px-1.5 py-0.5 text-caption font-medium text-ink-soft">{t}</span>)}</div>
 ) : null);
 
 function AudioCard({ r, onOpen }) {
@@ -173,7 +173,7 @@ function AudioCard({ r, onOpen }) {
   return (
     <div className="flex h-full flex-col gap-3 p-3.5">
       <button type="button" onClick={onOpen} className="flex min-h-[44px] items-center gap-3 text-left" aria-label={`Open ${r.title || "file"}`}>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fill text-ink-soft"><K.icon className="h-[18px] w-[18px]" /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><K.icon className="h-[18px] w-[18px]" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-footnote font-semibold text-ink">{r.title || "Untitled"}</span>
           <span className="block truncate text-caption text-ink-mute">{K.one} · {relative(r.created_at)}{linked ? ` · for ${linked.title}` : ""}</span>
@@ -303,9 +303,9 @@ export default function Library() {
       <button
         type="button"
         onClick={browse}
-        className="group mb-6 flex [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden w-full items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-ink/[0.14] bg-surface/60 px-5 py-4 text-left transition-colors hover:border-ink/30"
+        className="group mb-6 flex [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden w-full items-center gap-4 rounded-control border-[1.5px] border-dashed border-ink/[0.14] bg-surface/60 px-5 py-4 text-left transition-colors hover:border-ink/30"
       >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-fill text-ink-soft"><UploadCloud className="h-5 w-5" /></span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><UploadCloud className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-ink">{photosOnly ? "Drop photos here, or click to choose" : "Drop photos or voice recordings here, or tap to choose"}</span>
           <span className="block text-footnote text-ink-mute">{photosOnly ? `${ACCEPT.photo.label}, up to 40 MB. Reels are paused, so voice and video uploads are off.` : `Photos: ${ACCEPT.photo.label}, up to 40 MB · Voice: ${ACCEPT.audio.label}, up to 50 MB · Videos: ${ACCEPT.video.label}`}</span>
@@ -342,7 +342,7 @@ export default function Library() {
       </AnimatePresence>
 
       {loading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="aspect-[4/3] rounded-2xl" />)}</div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="aspect-[4/3] rounded-control" />)}</div>
       ) : !rows.length ? (
         <Card>
           <EmptyState icon={FolderOpen} title={query ? "Nothing matches" : kind === "all" ? "Your library is empty" : `No ${KINDS[kind]?.label.toLowerCase()} yet`} action={!query && <Button icon={UploadCloud} onClick={browse}>{photosOnly ? "Add photos" : "Upload files"}</Button>}>
@@ -407,7 +407,7 @@ export default function Library() {
         tone="danger"
         onConfirm={() => d.actions.deleteLibrary(del)}
       >
-        <div className="rounded-xl bg-ink/[0.04] p-3 text-footnote font-semibold">{del?.title}</div>
+        <div className="rounded-control bg-ink/[0.04] p-3 text-footnote font-semibold">{del?.title}</div>
       </Confirm>
     </div>
   );

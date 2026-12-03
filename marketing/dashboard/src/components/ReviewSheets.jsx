@@ -92,12 +92,12 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
           idPrefix="approve"
           autoFocus
         />
-        <div className={cx("mt-4 rounded-xl px-4 py-3 text-callout", past ? "bg-warn-tint text-warn" : "bg-surface-sunken text-ink-soft")} data-testid="approve-summary">
+        <div className={cx("mt-4 rounded-control px-4 py-3 text-callout", past ? "bg-warn-tint text-warn" : "bg-surface-sunken text-ink-soft")} data-testid="approve-summary">
           {iso ? (past ? "That time has passed, so it goes live in about 30 minutes." : <>Goes live <span className="font-semibold text-ink">{formatDateTime(iso)}</span> (India time).</>) : "Pick a day and time."}
         </div>
 
         {askLi && (
-          <div className="mt-4 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--separator)]" data-testid="approve-linkedin">
+          <div className="mt-4 rounded-control bg-surface p-4 shadow-[0_0_0_1px_var(--separator)]" data-testid="approve-linkedin">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <div id="approve-li-q" className="text-callout font-semibold text-ink">Also post on LinkedIn after it goes live</div>
@@ -112,7 +112,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
             </div>
             {/* One note in the same place whatever the switch says, so the sheet never jumps (critique 2 #2). */}
             {!liBlocked && also && (
-              <div className="mt-3 min-h-[56px] rounded-xl bg-fill px-3 py-2 text-footnote text-ink-soft" data-testid="approve-pages">
+              <div className="mt-3 min-h-[56px] rounded-control bg-fill px-3 py-2 text-footnote text-ink-soft" data-testid="approve-pages">
                 {!liOn ? "Only the blog is approved. The LinkedIn post waits for you on Today."
                   : also.ok ? also.text
                     : `The post waits for the carousel: you've seen ${Math.max(0, (unseen.total || 0) - unseen.length)} of ${unseen.total} pages. Approving the carousel next approves the post too.`}
@@ -124,18 +124,18 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
               </div>
             )}
             {liOn && pagesLeft && showPages && (
-              <div className="mx-auto mt-3 w-full max-w-[240px] overflow-hidden rounded-[10px] shadow-[0_0_0_1px_var(--hairline-strong)]">
+              <div className="mx-auto mt-3 w-full max-w-[240px] overflow-hidden rounded-control shadow-[0_0_0_1px_var(--hairline-strong)]">
                 <DocumentPages item={opt.item} title={item?.body?.frontmatter?.title || item?.title || ""} />
               </div>
             )}
             {liOn && linkedin?.status !== "connected" && (
-              <div className="mt-3 rounded-xl bg-ink/[0.045] px-3 py-2 text-footnote text-ink-soft">LinkedIn is not connected yet. The post waits until you connect it in Settings.</div>
+              <div className="mt-3 rounded-control bg-ink/[0.045] px-3 py-2 text-footnote text-ink-soft">LinkedIn is not connected yet. The post waits until you connect it in Settings.</div>
             )}
           </div>
         )}
 
         {factsBad && (
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-warn-tint p-4" data-testid="approve-facts">
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-control bg-warn-tint p-4" data-testid="approve-facts">
             <input type="checkbox" checked={factsOk} onChange={(e) => setFactsOk(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#161110] dark:accent-[#F6F1EC]" />
             <span className="min-w-0 text-callout text-ink-soft">
               <span className="block font-semibold text-warn">{!facts ? "This blog has no fact list" : facts.unchecked.length === 1 ? "1 fact is not checked" : `${facts.unchecked.length} facts are not checked`}</span>

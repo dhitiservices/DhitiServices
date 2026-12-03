@@ -129,8 +129,8 @@ export default function Market() {
 
         {loading ? (
           <div className="space-y-4" aria-busy>
-            <Skeleton className="h-24 rounded-2xl" />
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}
+            <Skeleton className="h-24 rounded-control" />
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-control" />)}
           </div>
         ) : (
           <>
@@ -174,7 +174,7 @@ function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest 
         </Card>
       ) : brief.nothing_material ? (
         <Card className="flex items-start gap-4 p-5" data-testid="brief-nothing">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ok-tint text-ok"><CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden /></span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-ok-tint text-ok"><CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden /></span>
           <div className="min-w-0">
             <p className="text-headline font-semibold text-ink">Nothing material this week.</p>
             <p className="mt-1 text-callout text-ink-mute" data-testid="brief-changes-read">
@@ -279,7 +279,7 @@ function OpportunitiesSection({ opps, itemsById, busy, act, backend }) {
           </EmptyState>
         </Card>
       ) : (
-        <ul className="overflow-hidden rounded-2xl bg-surface">
+        <ul className="overflow-hidden rounded-control bg-surface">
           {rows.map((o, i) => (
             <OppRow key={o.id} o={o} first={i === 0} itemsById={itemsById} busy={busy === o.id} disabled={!!busy} onQueue={() => queue(o)} onDismiss={() => setDismissFor(o)} onReopen={() => reopen(o)} />
           ))}
@@ -321,8 +321,8 @@ function OppRow({ o, first, itemsById, busy, disabled, onQueue, onDismiss, onReo
         </p>
       )}
       {o.status === "queued" && <p className="mt-1 text-footnote text-ink-mute">{o.kind === "blog_topic" ? "Waiting for next week's blog plan." : "Waiting for the lead researcher's next batch."}</p>}
-      {o.status === "used" && o.used_ref && <p className="mt-2 rounded-xl bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-used"><span className="font-semibold">Used: </span>{o.used_ref}</p>}
-      {o.owner_note && o.status !== "used" && <p className="mt-2 rounded-xl bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-note"><span className="font-semibold">{o.status === "dismissed" ? "Why dismissed: " : "Your note: "}</span>{o.owner_note}</p>}
+      {o.status === "used" && o.used_ref && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-used"><span className="font-semibold">Used: </span>{o.used_ref}</p>}
+      {o.owner_note && o.status !== "used" && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-note"><span className="font-semibold">{o.status === "dismissed" ? "Why dismissed: " : "Your note: "}</span>{o.owner_note}</p>}
       {o.status !== "used" && (
         <div className="mt-3 flex flex-wrap gap-2">
           {canAct(o.status, "queue") && <Button size="sm" variant="primary" icon={o.kind === "lead_search" ? UsersRound : PenLine} onClick={onQueue} disabled={disabled} loading={busy} data-testid="opp-queue">{k.use}</Button>}
@@ -366,7 +366,7 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
         <div className="mb-6" data-testid="comp-proposed">
           <h3 className="mb-1.5 px-4 text-footnote font-semibold text-ink-soft">Suggested by Scout · {proposed.length}</h3>
           {full && <p className="mb-2 px-4 text-footnote text-ink-mute" data-testid="comp-full">You watch {COMPETITOR_MAX} of {COMPETITOR_MAX}. Stop watching one before you confirm another.</p>}
-          <ul className="overflow-hidden rounded-2xl bg-surface">
+          <ul className="overflow-hidden rounded-control bg-surface">
             {proposed.map((c, i) => (
               <li key={c.id} className={cx("px-4 py-3.5", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="competitor" data-id={c.id} data-status={c.status}>
                 <CompHead c={c} />
@@ -402,12 +402,12 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
 
       {rejected.length > 0 && (
         <div className="mt-4" data-testid="comp-rejected">
-          <button type="button" onClick={() => setShowRejected((v) => !v)} aria-expanded={showRejected} className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 text-callout font-semibold text-ink-soft hover:text-ink" data-testid="comp-rejected-toggle">
+          <button type="button" onClick={() => setShowRejected((v) => !v)} aria-expanded={showRejected} className="flex min-h-[44px] items-center gap-1.5 rounded-tag px-4 text-callout font-semibold text-ink-soft hover:text-ink" data-testid="comp-rejected-toggle">
             <ChevronRight className={cx("h-4 w-4 transition-transform", showRejected && "rotate-90")} aria-hidden />
             Not watched · {rejected.length}
           </button>
           {showRejected && (
-            <ul className="mt-1 overflow-hidden rounded-2xl bg-surface">
+            <ul className="mt-1 overflow-hidden rounded-control bg-surface">
               {rejected.map((c, i) => (
                 <li key={c.id} className={cx("px-4 py-3.5", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="competitor" data-id={c.id} data-status={c.status}>
                   <CompHead c={c} />
@@ -456,7 +456,7 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
     <li className="card px-4 py-3.5" data-testid="competitor" data-id={c.id} data-status={c.status}>
       <CompHead c={c} />
       {c.why && <p className="mt-1 text-footnote text-ink-mute">{c.why}</p>}
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-[color:var(--hairline-strong)] px-3 py-2 text-left transition-colors hover:bg-fill" data-testid="comp-pages-toggle">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-control border border-[color:var(--hairline-strong)] px-3 py-2 text-left transition-colors hover:bg-fill" data-testid="comp-pages-toggle">
         <span className="min-w-0 flex-1 text-callout text-ink">
           {pages.length} watched {pages.length === 1 ? "page" : "pages"}
           <span className="text-ink-mute">{checked ? ` · checked ${relative(checked)}` : " · not checked yet"}</span>
@@ -465,7 +465,7 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
         <ChevronRight className={cx("h-[18px] w-[18px] shrink-0 text-ink-icon transition-transform", open && "rotate-90")} aria-hidden />
       </button>
       {open && (
-        <ul className="mt-1 overflow-hidden rounded-xl border border-[color:var(--hairline-strong)]" data-testid="comp-pages">
+        <ul className="mt-1 overflow-hidden rounded-control border border-[color:var(--hairline-strong)]" data-testid="comp-pages">
           {pages.length ? pages.map((p, i) => (
             <li key={p.id} className={cx("px-3 py-2", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="comp-page">
               <div className="flex flex-wrap items-center gap-x-2">
@@ -516,7 +516,7 @@ function ChangesSection({ changes, compById, pages }) {
       {!rows.length ? (
         <Card data-testid="changes-none"><EmptyState icon={History} title="No changes in the last 30 days">Scout checks the watched pages every day and keeps only what changed.</EmptyState></Card>
       ) : (
-        <ul className="overflow-hidden rounded-2xl bg-surface">
+        <ul className="overflow-hidden rounded-control bg-surface">
           {rows.map((c, i) => {
             const comp = compById.get(c.competitor_id);
             const page = pageById.get(c.page_id);
@@ -545,8 +545,8 @@ function ChangesSection({ changes, compById, pages }) {
                     )}
                     {/* Text only: React renders these lines as text, so page HTML in a change can never run. */}
                     <div className="space-y-1 text-callout">
-                      {added.map((l, j) => <p key={`a${j}`} className="diff-add whitespace-pre-wrap break-words rounded-md px-2 py-1" data-testid="change-added"><span aria-hidden>+ </span><span className="sr-only">Added: </span>{l}</p>)}
-                      {removed.map((l, j) => <p key={`r${j}`} className="diff-del whitespace-pre-wrap break-words rounded-md px-2 py-1" data-testid="change-removed"><span aria-hidden>− </span><span className="sr-only">Removed: </span>{l}</p>)}
+                      {added.map((l, j) => <p key={`a${j}`} className="diff-add whitespace-pre-wrap break-words rounded-tag px-2 py-1" data-testid="change-added"><span aria-hidden>+ </span><span className="sr-only">Added: </span>{l}</p>)}
+                      {removed.map((l, j) => <p key={`r${j}`} className="diff-del whitespace-pre-wrap break-words rounded-tag px-2 py-1" data-testid="change-removed"><span aria-hidden>− </span><span className="sr-only">Removed: </span>{l}</p>)}
                       {!added.length && !removed.length && <p className="text-ink-mute">No text was kept for this change.</p>}
                     </div>
                     {(c.lines_added > added.length || c.lines_removed > removed.length) && <p className="mt-1 text-footnote text-ink-mute">Some lines were too long to keep.</p>}
@@ -642,7 +642,7 @@ function ReviewSection({ reviews, failed }) {
 
 function Points({ title, items, sources, strong }) {
   return (
-    <div className={cx("rounded-xl p-3", strong ? "bg-ok-tint" : "border border-[color:var(--hairline-strong)]")}>
+    <div className={cx("rounded-control p-3", strong ? "bg-ok-tint" : "border border-[color:var(--hairline-strong)]")}>
       <h4 className="text-footnote font-semibold text-ink">{title}</h4>
       {items.length ? (
         <ul className="mt-1 list-disc space-y-1 pl-4 text-callout text-ink-soft">{items.map((x, i) => <li key={i} data-testid="review-point"><Cited text={x} sources={sources} /></li>)}</ul>
@@ -685,7 +685,7 @@ function ReasonSheet({ open, onClose, title, description, context, required, sub
         </>
       }
     >
-      {context && <div className="mb-4 rounded-2xl bg-fill px-4 py-3 text-callout font-semibold text-ink">{context}</div>}
+      {context && <div className="mb-4 rounded-control bg-fill px-4 py-3 text-callout font-semibold text-ink">{context}</div>}
       <label className="block">
         <span className="mb-1.5 flex items-baseline justify-between gap-2">
           <span className="text-footnote font-semibold text-ink-soft">{required ? "Reason (needed)" : "Reason (optional)"}</span>

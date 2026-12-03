@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Search, CornerDownLeft, Play, Sun, Moon, ArrowRight } from "lucide-react";
 import { NAV, useTheme } from "./Shell.jsx";
 import { navigate } from "../lib/router.jsx";
@@ -109,7 +109,7 @@ export function CommandPalette({ open, onClose }) {
             transition={spring}
             className={cx(
               "popover relative w-full overflow-hidden",
-              touch ? "flex h-[92dvh] flex-col rounded-b-none rounded-t-[14px] pb-[var(--safe-bottom)]" : "max-w-[620px] !bg-surface-raised/95 backdrop-blur-2xl",
+              touch ? "flex h-[92dvh] flex-col rounded-b-none rounded-t-control pb-[var(--safe-bottom)]" : "max-w-[620px] !bg-surface-raised/95 backdrop-blur-2xl",
             )}
             role="dialog"
             aria-modal="true"
@@ -133,7 +133,7 @@ export function CommandPalette({ open, onClose }) {
                 aria-activedescendant={results[index] ? `cmdk-opt-${index}` : undefined}
               />
               {touch ? (
-                <button type="button" onClick={onClose} className="h-11 shrink-0 rounded-xl px-3 text-callout font-semibold text-ink active:bg-fill">Cancel</button>
+                <button type="button" onClick={onClose} className="h-11 shrink-0 rounded-control px-3 text-callout font-semibold text-ink active:bg-fill">Cancel</button>
               ) : <Kbd>esc</Kbd>}
             </div>
             <div ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" className={cx("overflow-y-auto overscroll-contain p-2", touch ? "min-h-0 flex-1" : "max-h-[min(420px,60vh)]")}>
@@ -154,9 +154,9 @@ export function CommandPalette({ open, onClose }) {
                       data-index={i}
                       onMouseMove={() => !touch && setIndex(i)}
                       onClick={() => run(r)}
-                      className={cx("relative flex w-full items-center gap-3 rounded-xl px-3 text-left transition-colors duration-100", r.sub ? (touch ? "min-h-[60px] py-2" : "min-h-[52px] py-1.5") : touch ? "h-[52px]" : "h-11", active && !touch ? "bg-ink/[0.06]" : "bg-transparent", touch && "active:bg-fill")}
+                      className={cx("relative flex w-full items-center gap-3 rounded-control px-3 text-left transition-colors duration-100", r.sub ? (touch ? "min-h-[60px] py-2" : "min-h-[52px] py-1.5") : touch ? "h-[52px]" : "h-11", active && !touch ? "bg-ink/[0.06]" : "bg-transparent", touch && "active:bg-fill")}
                     >
-                      <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-lg", active && !touch ? "bg-accent text-on-accent" : "bg-fill text-ink-soft")}>
+                      <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-tag", active && !touch ? "bg-accent text-on-accent" : "bg-fill text-ink-soft")}>
                         <Icon className="h-[15px] w-[15px]" strokeWidth={2.1} />
                       </span>
                       <span className="relative min-w-0 flex-1">

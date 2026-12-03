@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import {
   Check, MessageSquareWarning, X, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
   Inbox, AlertTriangle, Send, RotateCcw, Mic, Linkedin, FileText, Info, Trash2, Download, Link2, CalendarClock,
@@ -308,7 +308,7 @@ export default function Review({ id, live: liveMode = false }) {
                 </span>
               </div>
               {/* Phone: one inset grouped card per blog (iOS lists); desktop: plain rows in the queue column. */}
-              <div className="mx-4 overflow-hidden rounded-2xl bg-surface md:mx-6 lg:mx-0 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:px-2 lg:pt-1 [&>button:first-child>.qsep]:hidden">
+              <div className="mx-4 overflow-hidden rounded-control bg-surface md:mx-6 lg:mx-0 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:px-2 lg:pt-1 [&>button:first-child>.qsep]:hidden">
                 {g.items.map((it) => <QueueRow key={it.id} item={it} topic={g.topic} jobs={d.jobs} quiet={filter === "review"} active={desktop && it.id === sel?.id} onClick={() => open(it)} />)}
               </div>
             </div>
@@ -429,7 +429,7 @@ function DoneScreen({ nextLive, onOther }) {
   const left = needs.total;
   return (
     <div className="mx-auto flex max-w-[400px] flex-col items-center px-6 py-16 text-center" data-testid="done-screen" data-left={left}>
-      <motion.span initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-ok-tint text-ok">
+      <motion.span initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 300, damping: 22 }} className="flex h-14 w-14 items-center justify-center rounded-control bg-ok-tint text-ok">
         <Check className="h-7 w-7" strokeWidth={2} />
       </motion.span>
       {left > 0 && next ? (
@@ -514,7 +514,7 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={cx(
-        "group relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors lg:min-h-[60px] lg:rounded-xl lg:px-2 lg:py-2",
+        "group relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors lg:min-h-[60px] lg:rounded-control lg:px-2 lg:py-2",
         active ? "bg-fill-strong" : "hover:bg-fill active:bg-fill-strong",
       )}
       data-testid="queue-row"
@@ -539,7 +539,7 @@ function ViewerSkeleton() {
   return (
     <div className="flex h-full flex-col">
       <div className="hairline-b flex h-[60px] items-center gap-3 px-6"><Skeleton className="h-5 w-48" /><div className="flex-1" /><Skeleton className="h-10 w-28" /><Skeleton className="h-10 w-28" /></div>
-      <div className="mx-auto w-full max-w-[680px] p-8"><Skeleton className="aspect-[16/9] w-full rounded-3xl" /><Skeleton className="mt-8 h-8 w-3/4" /><Skeleton className="mt-4 h-4 w-full" /><Skeleton className="mt-2 h-4 w-5/6" /></div>
+      <div className="mx-auto w-full max-w-[680px] p-8"><Skeleton className="aspect-[16/9] w-full rounded-card" /><Skeleton className="mt-8 h-8 w-3/4" /><Skeleton className="mt-4 h-4 w-full" /><Skeleton className="mt-2 h-4 w-5/6" /></div>
     </div>
   );
 }
@@ -586,7 +586,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
     stage = (
       <div className="mx-auto max-w-[560px] pt-10">
         <EmptyState icon={Inbox} title="Making it now">It shows up here as soon as it's ready.</EmptyState>
-        <Skeleton className="mx-auto mt-2 aspect-[4/5] w-2/3 rounded-2xl" />
+        <Skeleton className="mx-auto mt-2 aspect-[4/5] w-2/3 rounded-control" />
       </div>
     );
   } else if (item.media_removed_at && item.type !== "blog") {
@@ -643,7 +643,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
   };
 
   const banner = item.status === "changes_requested" && item.feedback ? (
-    <div id="my-note" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-2xl bg-warn-tint p-4">
+    <div id="my-note" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-control bg-warn-tint p-4">
       <MessageSquareWarning className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="min-w-0 flex-1">
         <div className="text-callout font-semibold text-ink">Sent back. Studio is fixing it.</div>
@@ -651,12 +651,12 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
       </div>
     </div>
   ) : item.status === "failed" && item.error ? (
-    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-2xl bg-danger-tint p-4" data-testid="problem">
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-control bg-danger-tint p-4" data-testid="problem">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
       <div className="text-callout text-ink-soft"><span className="font-semibold text-ink">Something went wrong. </span>{item.error} Tap Try again and say what to change.</div>
     </div>
   ) : liProblem ? (
-    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-2xl bg-danger-tint p-4" role="alert" data-testid="problem">
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-control bg-danger-tint p-4" role="alert" data-testid="problem">
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
       <div className="min-w-0 flex-1 text-callout text-ink-soft">
         <div className="font-semibold text-ink">{liProblem.status === "failed" ? "The LinkedIn post didn't go out." : "The LinkedIn comment with the blog link didn't go out."}</div>
@@ -667,7 +667,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
 
   // Creatives have no fact list: say so, so a number on a slide is checked by eye against the blog (review only).
   const creativeNote = item.type !== "blog" && ["pending_review", "awaiting_voiceover"].includes(item.status) ? (
-    <div className="mx-auto mb-5 flex max-w-[680px] items-start gap-2.5 rounded-xl bg-fill px-4 py-3 text-footnote text-ink-soft" data-testid="creative-facts-note">
+    <div className="mx-auto mb-5 flex max-w-[680px] items-start gap-2.5 rounded-control bg-fill px-4 py-3 text-footnote text-ink-soft" data-testid="creative-facts-note">
       <Info className="mt-px h-4 w-4 shrink-0 text-ink-mute" />
       <span>Studio checks facts in the blog only. Check that every number here is the same as in the blog.</span>
     </div>
@@ -681,7 +681,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
       {desktop ? (
         <div className="hairline-b z-20 flex h-[60px] shrink-0 items-center gap-2 bg-canvas px-4 xl:px-6">
           {liveView && (
-            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-xl pl-1 pr-3 text-callout font-semibold text-tint transition-colors hover:bg-fill" data-testid="back-to-live">
+            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-control pl-1 pr-3 text-callout font-semibold text-tint transition-colors hover:bg-fill" data-testid="back-to-live">
               <ChevronLeft className="h-5 w-5" strokeWidth={2} /> Live
             </button>
           )}

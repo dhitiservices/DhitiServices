@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Telescope, TrendingUp, Users, Swords, Lightbulb, BookOpen, ArrowUpRight, CalendarDays } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
+import { Glide } from "../components/Glide.jsx";
 import { Card, Chip, Skeleton, EmptyState, StatusChip, cx } from "../components/ui.jsx";
 import { TOPIC_STATUS, ITEM_STATUS } from "../lib/model.js";
 import { formatDate, dateOnly, relative, hostOf, plural } from "../lib/format.js";
@@ -28,7 +29,7 @@ function Section({ icon: Icon, title, count, tone, children }) {
   return (
     <section className="mt-10">
       <div className="mb-4 flex items-center gap-2.5">
-        <span className={cx("flex h-8 w-8 items-center justify-center rounded-[10px]", tones[tone])}><Icon className="h-4 w-4" strokeWidth={2.2} /></span>
+        <span className={cx("flex h-8 w-8 items-center justify-center rounded-control", tones[tone])}><Icon className="h-4 w-4" strokeWidth={2.2} /></span>
         <h2 className="min-w-0 text-title-3 font-bold sm:text-title-2">{title}</h2>
         {count != null && <span className="tnum mt-0.5 text-body font-semibold text-ink-faint">{count}</span>}
       </div>
@@ -47,8 +48,8 @@ export default function Research({ id }) {
   if (loading) {
     return (
       <div className="page">
-        <Skeleton className="h-4 w-28" /><Skeleton className="mt-3 h-10 w-80" /><Skeleton className="mt-8 h-40 rounded-2xl" />
-        <div className="mt-8 grid gap-3 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>
+        <Skeleton className="h-4 w-28" /><Skeleton className="mt-3 h-10 w-80" /><Skeleton className="mt-8 h-40 rounded-control" />
+        <div className="mt-8 grid gap-3 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-control" />)}</div>
       </div>
     );
   }
@@ -75,7 +76,7 @@ export default function Research({ id }) {
                   onClick={() => navigate(`/research/${b.id}`, { replace: true })}
                   className={cx("relative h-11 shrink-0 rounded-full px-3 lg:h-9 text-footnote font-semibold transition-colors", b.id === brief.id ? "text-on-accent" : "text-ink-soft hover:bg-ink/[0.05]")}
                 >
-                  {b.id === brief.id && <motion.span layoutId="brief-pill" transition={spring} className="absolute inset-0 rounded-full bg-accent" />}
+                  {b.id === brief.id && <Glide id="brief-pill" className="absolute inset-0 rounded-full bg-accent" />}
                   <span className="relative">{formatDate(dateOnly(b.week_start), { day: "numeric", month: "short" })}</span>
                 </button>
               ))}
@@ -191,7 +192,7 @@ export default function Research({ id }) {
               <div className="grid gap-2 sm:grid-cols-2">
                 {brief.sources.map((s, i) => (
                   <a key={i} href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="card group flex items-center gap-3 p-3.5 transition-shadow hover:card-lift">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] text-caption font-bold text-ink-mute">{hostOf(s.url)[0] || "?"}</span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-tag bg-ink/[0.05] text-caption font-bold text-ink-mute">{hostOf(s.url)[0] || "?"}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-footnote font-semibold text-ink">{s.title || s.url}</span>
                       <span className="block truncate text-caption text-ink-mute">{hostOf(s.url)}</span>

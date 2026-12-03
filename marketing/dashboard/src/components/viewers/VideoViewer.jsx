@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Download, Mic, Clock3, FileAudio, AlertTriangle, VolumeX, X, Library, Maximize2, ChevronDown } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
 import { assetsFor, captionOf, voiceoverChip, voiceoverState } from "../../lib/model.js";
@@ -52,7 +52,7 @@ export function VideoStage({ item }) {
   const scenesLen = (item.body?.scenes || []).reduce((a, x) => a + (Number(x.duration) || 0), 0);
   const player = video ? (
     <div className="relative mx-auto w-full max-w-[300px]">
-      <SignedVideo path={video.storage_path} posterPath={poster?.storage_path} className="aspect-[9/16] max-h-[min(72vh,720px)] w-full rounded-3xl" aria-label="Reel" />
+      <SignedVideo path={video.storage_path} posterPath={poster?.storage_path} className="aspect-[9/16] max-h-[min(72vh,720px)] w-full rounded-card" aria-label="Reel" />
       {awaiting && (
         <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#161110]/60 px-2.5 py-1 text-caption font-semibold text-white" data-testid="silent-label">
           <VolumeX className="h-3.5 w-3.5" aria-hidden /> Silent preview
@@ -60,7 +60,7 @@ export function VideoStage({ item }) {
       )}
       <AnimatePresence>
         {vo.state === "rendering" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="vo-aurora absolute inset-0 flex flex-col items-center justify-center rounded-3xl text-center text-white">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="vo-aurora absolute inset-0 flex flex-col items-center justify-center rounded-card text-center text-white">
             <Bars className="h-10" />
             <div className="mt-4 text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
             <div className="mt-1 px-8 text-footnote text-white/80">{vo.job.status === "running" ? "Timing each scene to your voice" : "Studio adds it by tomorrow"}</div>
@@ -212,12 +212,12 @@ function VoiceoverStudio({ item, vo }) {
   const long = script.split(/\s+/).length > 70;
 
   return (
-    <section aria-labelledby="vo-title" data-testid="vo-studio" className={cx(drag && "rounded-3xl shadow-[0_0_0_2px_rgb(var(--accent))]")}>
+    <section aria-labelledby="vo-title" data-testid="vo-studio" className={cx(drag && "rounded-card shadow-[0_0_0_2px_rgb(var(--accent))]")}>
       <div className="mb-3 text-footnote font-semibold text-ink-mute" id="vo-title">Step 2 of 2 · Read it aloud and add your voice</div>
       <div className="card p-4 lg:p-6">
-        <blockquote className={cx("relative whitespace-pre-wrap rounded-[10px] bg-surface-sunken p-4 text-[20px] leading-[30px] text-ink lg:text-[21px] lg:leading-[32px]", !all && long && "max-h-[192px] overflow-hidden lg:max-h-[204px]")} data-testid="vo-script">
+        <blockquote className={cx("relative whitespace-pre-wrap rounded-control bg-surface-sunken p-4 text-[20px] leading-[30px] text-ink lg:text-[21px] lg:leading-[32px]", !all && long && "max-h-[192px] overflow-hidden lg:max-h-[204px]")} data-testid="vo-script">
           {script || <span className="text-ink-mute">No script yet. It comes with the next update.</span>}
-          {!all && long && <span className="absolute inset-x-0 bottom-0 h-12 rounded-b-[10px] bg-gradient-to-t from-surface-sunken to-transparent" aria-hidden />}
+          {!all && long && <span className="absolute inset-x-0 bottom-0 h-12 rounded-b-control bg-gradient-to-t from-surface-sunken to-transparent" aria-hidden />}
         </blockquote>
         {long && <button type="button" onClick={() => setAll((v) => !v)} className="hit mt-2 text-footnote font-semibold text-ink hover:underline">{all ? "Show less" : "Show all"}</button>}
         <p className="tnum mt-3 text-callout text-ink-mute">{count} words · about {Math.round(target)} seconds at a normal pace.</p>
@@ -242,7 +242,7 @@ function VoiceoverStudio({ item, vo }) {
           ) : file ? (
             <motion.div key="file" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card space-y-3 p-4" data-testid="vo-file">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fill text-ink-soft"><FileAudio className="h-5 w-5" strokeWidth={1.75} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-control bg-fill text-ink-soft"><FileAudio className="h-5 w-5" strokeWidth={1.75} /></span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-callout font-semibold">{file.name}</div>
                   <div className="tnum text-footnote text-ink-mute">{dur ? `${dur.toFixed(1)} seconds` : "Length unknown"} · {bytes(file.size)}</div>
@@ -268,16 +268,16 @@ function VoiceoverStudio({ item, vo }) {
           ) : (
             <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-2">
               {vo.state === "failed" && (
-                <div className="flex items-start gap-2.5 rounded-xl bg-warn-tint px-4 py-3 text-callout text-ink-soft" role="alert">
+                <div className="flex items-start gap-2.5 rounded-control bg-warn-tint px-4 py-3 text-callout text-ink-soft" role="alert">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
                   <div><span className="font-semibold text-ink">Adding your voice didn't work. </span>{vo.job.error || "Add the recording again."}</div>
                 </div>
               )}
-              <button type="button" onClick={() => input.current?.click()} className="hidden w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-ink/[0.16] py-5 text-callout font-semibold text-ink-soft transition-colors hover:border-ink/30 hover:text-ink lg:flex" data-testid="vo-dropzone">
+              <button type="button" onClick={() => input.current?.click()} className="hidden w-full items-center justify-center gap-2 rounded-control border-[1.5px] border-dashed border-ink/[0.16] py-5 text-callout font-semibold text-ink-soft transition-colors hover:border-ink/30 hover:text-ink lg:flex" data-testid="vo-dropzone">
                 <Mic className="h-5 w-5" strokeWidth={1.75} /> Drop the recording here, or choose it
               </button>
               {takes.length > 0 && (
-                <button type="button" onClick={() => setPicking(true)} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl text-callout font-semibold text-ink-soft transition-colors hover:bg-fill hover:text-ink">
+                <button type="button" onClick={() => setPicking(true)} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-control text-callout font-semibold text-ink-soft transition-colors hover:bg-fill hover:text-ink">
                   <Library className="h-4 w-4" /> Or use a recording from your library ({takes.length})
                 </button>
               )}
@@ -285,7 +285,7 @@ function VoiceoverStudio({ item, vo }) {
           )}
         </AnimatePresence>
         {err && (
-          <div className="flex flex-col gap-2 rounded-xl bg-warn-tint px-4 py-3 sm:flex-row sm:items-center" role="alert" data-testid="vo-error">
+          <div className="flex flex-col gap-2 rounded-control bg-warn-tint px-4 py-3 sm:flex-row sm:items-center" role="alert" data-testid="vo-error">
             <p className="flex min-w-0 flex-1 items-start gap-2 text-callout text-ink-soft"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" />{err}</p>
             <Button size="sm" variant="secondary" onClick={() => input.current?.click()}>Choose another</Button>
           </div>
@@ -295,7 +295,7 @@ function VoiceoverStudio({ item, vo }) {
       <Sheet open={picking} onClose={() => setPicking(false)} title="Pick a recording" description="The reel is timed to the recording you pick." width={560}>
         <div className="space-y-3">
           {takes.map((t) => (
-            <div key={t.id} className="rounded-2xl bg-fill p-3">
+            <div key={t.id} className="rounded-control bg-fill p-3">
               <div className="mb-2.5 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-callout font-semibold">{t.title || "Untitled"}</div>
@@ -358,8 +358,8 @@ export function VideoMeta({ item, baseName }) {
           </summary>
           <ol className="mt-2 space-y-2">
             {b.scenes.map((s, i) => (
-              <li key={i} className="flex gap-3 rounded-xl p-2 -mx-2 transition-colors hover:bg-ink/[0.03]">
-                <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.06] text-caption font-bold text-ink-mute">{i + 1}</span>
+              <li key={i} className="flex gap-3 rounded-control p-2 -mx-2 transition-colors hover:bg-ink/[0.03]">
+                <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-tag bg-ink/[0.06] text-caption font-bold text-ink-mute">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <div className="text-footnote font-semibold leading-[18px] text-ink">{s.on_screen_text}</div>
                   {s.vo_line && <div className="mt-0.5 text-caption italic leading-[17px] text-ink-mute">“{s.vo_line}”</div>}
@@ -391,7 +391,7 @@ function VoiceoverStatus({ item }) {
       : "Waiting for your voice. Read the script and add it.";
   return (
     <MetaSection title="Your voice">
-      <div className={cx("flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-footnote font-medium", vo.state === "failed" ? "bg-warn-tint text-warn" : "bg-fill text-ink-soft")}>
+      <div className={cx("flex items-start gap-2.5 rounded-control px-3 py-2.5 text-footnote font-medium", vo.state === "failed" ? "bg-warn-tint text-warn" : "bg-fill text-ink-soft")}>
         <Mic className="mt-px h-4 w-4 shrink-0" /> {text}
       </div>
     </MetaSection>

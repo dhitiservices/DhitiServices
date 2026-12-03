@@ -115,9 +115,9 @@ export function LiveCard({ backend, onHelp }) {
           <div className="flex items-center justify-between"><Skeleton className="h-5 w-28" /><Skeleton className="h-5 w-24" /></div>
           <div className="mt-5 grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div><Skeleton className="h-16 w-24" /><Skeleton className="mt-2 h-4 w-40" /></div>
-            <Skeleton className="h-[96px] rounded-xl" />
+            <Skeleton className="h-[96px] rounded-control" />
           </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-control" />)}</div>
         </div>
       </section>
     );
@@ -177,7 +177,7 @@ export function LiveCard({ backend, onHelp }) {
           <div className="mt-4 grid items-end gap-x-8 gap-y-5 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
             <div data-testid="live-active">
               <div className="flex items-baseline gap-2">
-                <CountUp value={rt.active} className="text-[64px] font-bold leading-[64px] tracking-[-0.03em] text-ink sm:text-[76px] sm:leading-[76px]" />
+                <CountUp value={rt.active} className="num text-[64px] leading-[64px] tracking-[-0.03em] text-ink sm:text-[72px] sm:leading-[72px]" />
               </div>
               <p className="mt-1.5 text-callout text-ink-mute">
                 <span className="sr-only">{int(rt.active)} </span>
@@ -281,7 +281,7 @@ function MinuteBars({ minutes }) {
                 <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-fill-strong" />
                 <span className="relative h-full w-full overflow-hidden">
                   <span
-                    className={cx("live-bar absolute inset-0 rounded-t-[4px]", m.ago === 0 ? "bg-info" : "bg-info/60", hover === i && "!bg-info")}
+                    className={cx("live-bar absolute inset-0 rounded-t-[4px]", m.ago === 0 ? "bg-chart-highlight" : "bg-chart-1/70", hover === i && m.ago !== 0 && "!bg-chart-1")}
                     style={{ transform: `translateY(${(1 - f) * 100}%)` }}
                   />
                 </span>
@@ -291,7 +291,7 @@ function MinuteBars({ minutes }) {
         </div>
         {h && (
           <span
-            className="tnum pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-surface-3 px-2 py-1 text-footnote text-ink shadow-pop"
+            className="tnum pointer-events-none absolute z-10 whitespace-nowrap rounded-tag bg-surface-raised px-2 py-1 text-footnote text-ink shadow-md"
             data-testid="live-minute-tip"
             style={{
               // just above the hovered bar
@@ -369,7 +369,7 @@ function TodayRow({ today }) {
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stats.map(([label, v]) => (
-          <div key={label} className="rounded-xl bg-fill px-3.5 py-3" data-testid="today-stat" data-kind={v == null ? "unavailable" : "measured"}>
+          <div key={label} className="rounded-control bg-fill px-3.5 py-3" data-testid="today-stat" data-kind={v == null ? "unavailable" : "measured"}>
             <dt className="text-footnote font-semibold text-ink-mute">{label}</dt>
             <dd className={cx("mt-0.5 text-title-2 font-bold", v == null ? "text-ink-mute" : "text-ink")}>{v == null ? "–" : <CountUp value={v} />}{v != null && <span className="sr-only">{int(v)}</span>}</dd>
           </div>

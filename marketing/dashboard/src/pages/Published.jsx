@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Globe2, ChevronRight, HardDrive } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
@@ -58,11 +58,11 @@ export default function Published() {
         </button>
       </div>
       {s && s.level !== "calm" && (
-        <p className="mb-5 rounded-2xl bg-warn-tint px-4 py-3 text-callout text-ink" data-testid="storage-hint">Storage is filling up. Open an older post with big files, save a copy, then delete its files.</p>
+        <p className="mb-5 rounded-control bg-warn-tint px-4 py-3 text-callout text-ink" data-testid="storage-hint">Storage is filling up. Open an older post with big files, save a copy, then delete its files.</p>
       )}
       {withFiles && <p className="mb-3 text-footnote text-ink-mute">Posts that still keep files, biggest first. Sizes are measured from storage.</p>}
       {loading ? (
-        <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px] rounded-2xl" />)}</div>
+        <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px] rounded-control" />)}</div>
       ) : !rows.length ? (
         <Card><EmptyState icon={Globe2} title={withFiles ? "No files to delete" : tab === "blog" ? "No blogs live yet" : "Nothing posted yet"}>{withFiles ? "Every live post here has had its files deleted." : tab === "blog" ? "Approved blogs go live by themselves at the time you picked." : "Tap I posted it in To post."}</EmptyState></Card>
       ) : (

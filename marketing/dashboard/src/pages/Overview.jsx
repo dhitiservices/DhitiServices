@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, Bot, Radar, Lightbulb } from "lucide-react";
 import { StorageMeter, Scorecard, weekWords } from "../components/Health.jsx";
 import { useNeeds, plural } from "../lib/needs.js";
@@ -71,7 +71,7 @@ export default function Overview() {
       {/* With nothing else to do, a failure still gets its own notice; otherwise it is the card's first row. */}
       {!loading && needs.failed && !needs.rows.length && <ProblemNotice failed={needs.failed} />}
       {loading ? (
-        <Skeleton className="h-[280px] rounded-3xl" />
+        <Skeleton className="h-[280px] rounded-card" />
       ) : (
         <NeedsYou needs={needs} nextLive={nextLive} weeklyActive={weeklyActive} comingBlogs={comingBlogs} onRunWeekly={() => d.actions.runWeekly()} />
       )}
@@ -127,7 +127,7 @@ export default function Overview() {
       </div>
 
       <div className="mt-6 lg:mt-10">
-        <Link to="/settings#runs" className="hit inline-flex items-center gap-1 rounded-lg py-2 text-callout font-semibold text-ink hover:underline">
+        <Link to="/settings#runs" className="hit inline-flex items-center gap-1 rounded-tag py-2 text-callout font-semibold text-ink hover:underline">
           See what Studio did lately <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
@@ -150,7 +150,7 @@ function ProblemNotice({ failed }) {
     <button
       type="button"
       onClick={() => navigate(failed.to)}
-      className="mb-3 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-danger-tint px-4 py-3 text-left transition-opacity hover:opacity-90"
+      className="mb-3 flex min-h-[56px] w-full items-center gap-3 rounded-control bg-danger-tint px-4 py-3 text-left transition-opacity hover:opacity-90"
       data-testid="needs-failed"
     >
       <AlertCircle className="h-5 w-5 shrink-0 text-danger" strokeWidth={1.75} aria-hidden />
@@ -223,7 +223,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="card p-5 lg:p-7" data-testid="next-step" data-state="caught-up">
         <div className="flex items-start gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ok-tint text-ok"><CheckCircle2 className="h-6 w-6" strokeWidth={1.75} /></span>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-control bg-ok-tint text-ok"><CheckCircle2 className="h-6 w-6" strokeWidth={1.75} /></span>
           <div className="min-w-0 flex-1">
             <h2 className="text-title-2 font-bold text-ink">You're done for today</h2>
             <p className="mt-1 text-callout text-ink-mute">{weeklyActive ? "Studio is making new blogs now. They show up here when they're ready." : nextWords(nextLive)}</p>
@@ -250,7 +250,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
-      className={cx("mesh-ink relative overflow-hidden rounded-3xl p-5 text-white shadow-lift lg:p-7", failed && "mesh-plain")}
+      className={cx("mesh-ink relative overflow-hidden rounded-card p-5 text-white shadow-lift lg:p-7", failed && "mesh-plain")}
       data-testid="next-step"
       data-state={first.key}
       aria-labelledby="needs-title"
@@ -263,8 +263,8 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
       </Button>
       {/* A failure is the first row, named for the exact problem, but not part of the headline count (critique 2 #13). */}
       {failed && (
-        <button type="button" onClick={() => navigate(failed.to)} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white/[0.1] px-3 text-left transition-colors hover:bg-white/[0.14]" data-testid="needs-failed">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-danger-fill"><AlertCircle className="h-5 w-5" strokeWidth={2} aria-hidden /></span>
+        <button type="button" onClick={() => navigate(failed.to)} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-control bg-white/[0.1] px-3 text-left transition-colors hover:bg-white/[0.14]" data-testid="needs-failed">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-white text-danger-fill"><AlertCircle className="h-5 w-5" strokeWidth={2} aria-hidden /></span>
           <span className="min-w-0 flex-1 py-2">
             <span className="block text-headline font-semibold">{failed.label}</span>
             <span className="block text-footnote font-medium text-white/75">{failed.action}</span>
@@ -276,7 +276,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
         {rows.map((r) => (
           <li key={r.key}>
             <button type="button" onClick={() => navigate(r.to)} className="flex min-h-[56px] w-full items-center gap-3 border-t border-white/[0.12] text-left transition-colors hover:bg-white/[0.04]" data-testid={`needs-${r.key}`}>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.12] text-white"><r.icon className="h-5 w-5" strokeWidth={1.75} /></span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-white/[0.12] text-white"><r.icon className="h-5 w-5" strokeWidth={1.75} /></span>
               <span className="min-w-0 flex-1 text-headline font-medium">{r.label}</span>
               <ChevronRight className="h-5 w-5 shrink-0 text-white/60" aria-hidden />
             </button>
@@ -309,7 +309,7 @@ function WeekRow({ row, first }) {
         className={cx("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-fill active:bg-fill-strong lg:min-h-[60px]", !first && "hairline-t")}
         data-testid="week-row"
       >
-        <span className={cx("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl", blog?.status === "approved" ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>
+        <span className={cx("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-control", blog?.status === "approved" ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>
           <span className="text-caption font-semibold leading-3">{formatDate(when, { weekday: "short" })}</span>
           <span className="tnum text-headline font-bold leading-5">{formatDate(when, { day: "numeric" })}</span>
         </span>

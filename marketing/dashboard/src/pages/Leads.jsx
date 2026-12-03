@@ -214,7 +214,7 @@ function LeadList({ leads, idx }) {
             value={f.q}
             onChange={(e) => set({ q: e.target.value })}
             placeholder="Search company, person or place"
-            className="h-11 w-full rounded-xl bg-fill pl-10 pr-3 text-body text-ink placeholder:text-ink-mute lg:h-10"
+            className="h-11 w-full rounded-control bg-fill pl-10 pr-3 text-body text-ink placeholder:text-ink-mute lg:h-10"
             data-testid="leads-search"
           />
         </label>
@@ -255,7 +255,7 @@ function LeadList({ leads, idx }) {
         )}
 
         {loading ? (
-          <div className="space-y-px overflow-hidden rounded-2xl">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px] rounded-none" />)}</div>
+          <div className="space-y-px overflow-hidden rounded-control">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px] rounded-none" />)}</div>
         ) : !companies.length ? (
           <Card data-testid="leads-empty">
             <EmptyState icon={UsersRound} title="No leads yet">
@@ -502,7 +502,7 @@ function LeadDetail({ id, leads, idx, backend }) {
   if (leads.status === "loading") {
     return (
       <div className="page page-read" data-testid="leads-page" data-lead={id}>
-        <Skeleton className="h-11 w-24" /><Skeleton className="mt-3 h-10 w-72" /><Skeleton className="mt-6 h-40 rounded-2xl" /><Skeleton className="mt-6 h-64 rounded-2xl" />
+        <Skeleton className="h-11 w-24" /><Skeleton className="mt-3 h-10 w-72" /><Skeleton className="mt-6 h-40 rounded-control" /><Skeleton className="mt-6 h-64 rounded-control" />
       </div>
     );
   }
@@ -557,7 +557,7 @@ function LeadDetail({ id, leads, idx, backend }) {
         )}
         <p className="mt-3 text-callout text-ink-mute">{NEXT_WORDS[c.status]}</p>
         {c.status_reason && (
-          <p className="mt-2 rounded-xl bg-fill px-3 py-2.5 text-callout text-ink" data-testid="lead-reason">
+          <p className="mt-2 rounded-control bg-fill px-3 py-2.5 text-callout text-ink" data-testid="lead-reason">
             <span className="font-semibold">Reason: </span>{c.status_reason}
           </p>
         )}
@@ -582,7 +582,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       </section>
 
       {warnings.length > 0 && (
-        <section className="mb-8 rounded-2xl bg-warn-tint p-4" data-testid="lead-warnings" aria-labelledby="lead-warn-h">
+        <section className="mb-8 rounded-control bg-warn-tint p-4" data-testid="lead-warnings" aria-labelledby="lead-warn-h">
           <h2 id="lead-warn-h" className="flex items-center gap-2 text-callout font-semibold text-warn">
             <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden /> Check before you use this
           </h2>
@@ -661,7 +661,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       <section className="mb-8" data-testid="lead-evidence" aria-labelledby="lead-ev-h">
         <h2 id="lead-ev-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Facts found ({evidence.length})</h2>
         {evidence.length ? (
-          <ol className="overflow-hidden rounded-2xl bg-surface">
+          <ol className="overflow-hidden rounded-control bg-surface">
             {evidence.map((e, i) => {
               const qc = QUOTE_CHECK[e.quote_check || c.checks?.quote_checks?.[e.idx] || "not_checked"] || QUOTE_CHECK.not_checked;
               const dom = domainOf(e.source_url);
@@ -799,7 +799,7 @@ function LeadDetail({ id, leads, idx, backend }) {
 
 function BackToLeads() {
   return (
-    <button type="button" onClick={() => navigate("/leads")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-body text-tint active:opacity-60" data-testid="lead-back">
+    <button type="button" onClick={() => navigate("/leads")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body text-tint active:opacity-60" data-testid="lead-back">
       <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> Leads
     </button>
   );
@@ -820,7 +820,7 @@ function Choice({ value, onChange, options, label }) {
     requestAnimationFrame(() => e.currentTarget?.querySelector('[aria-checked="true"]')?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="overflow-hidden rounded-2xl bg-fill">
+    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="overflow-hidden rounded-control bg-fill">
       {options.map((o, i) => {
         const on = o.value === value;
         return (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, CalendarDays, MoreHorizontal, SkipForward, FileText, Undo2 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate } from "../lib/router.jsx";
@@ -52,7 +52,7 @@ export default function Calendar() {
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             {ws !== thisWeek && <Button variant="secondary" onClick={() => { setDir(0); setWeek(thisWeek); }}>Go to this week</Button>}
-            <div className="flex items-center rounded-xl bg-fill">
+            <div className="flex items-center rounded-control bg-fill">
               <IconButton icon={ChevronLeft} label="Previous week" onClick={() => move(-1)} className="h-11 w-11 lg:h-10 lg:w-10" />
               {/* The range says which week it is in words (critique 1 #6): "Next week · 7–13 Dec". */}
               <span className="tnum min-w-[150px] text-center text-footnote font-semibold" data-testid="cal-range">{weekLabel(ws, thisWeek)}</span>
@@ -78,7 +78,7 @@ export default function Calendar() {
             const isPublish = publishDays.includes(day.name);
             const past = day.ymd < today;
             return (
-              <div key={day.ymd} className={cx("flex flex-col rounded-2xl p-2", !emptyWeek && "md:min-h-[220px]", isPublish ? "bg-surface-sunken" : "bg-fill/50", !loading && !topics.length && !isPublish && !isToday && "max-md:hidden")}>
+              <div key={day.ymd} className={cx("flex flex-col rounded-control p-2", !emptyWeek && "md:min-h-[220px]", isPublish ? "bg-surface-sunken" : "bg-fill/50", !loading && !topics.length && !isPublish && !isToday && "max-md:hidden")}>
                 <div className="flex items-center gap-2 px-1.5 pb-2 pt-1">
                   <span className={cx("text-footnote font-semibold", isToday ? "text-ink" : "text-ink-mute")}>{day.name.slice(0, 3)}</span>
                   <span className={cx("tnum flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-callout font-bold", isToday ? "bg-accent text-on-accent" : past ? "text-ink-mute" : "text-ink")}>
@@ -89,7 +89,7 @@ export default function Calendar() {
                 </div>
                 <div className={cx("flex flex-1 flex-col gap-2", emptyWeek && "hidden")}>
                   {loading ? (
-                    isPublish && <Skeleton className="h-32 rounded-xl" />
+                    isPublish && <Skeleton className="h-32 rounded-control" />
                   ) : topics.length ? (
                     topics.map((t) => <TopicCard key={t.id} topic={t} onSkip={() => setSkip(t)} />)
                   ) : (
@@ -120,7 +120,7 @@ export default function Calendar() {
               const blog = d.items.find((i) => i.topic_id === t.id && i.type === "blog");
               return (
                 <button key={t.id} type="button" onClick={() => (blog ? navigate(`/review/${blog.id}`) : move(1))} className="card flex items-center gap-3 p-3 text-left transition-shadow hover:card-lift">
-                  <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-fill text-ink">
+                  <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-control bg-fill text-ink">
                     <span className="text-caption font-semibold leading-3">{t.planned_publish_date ? formatDate(dateOnly(t.planned_publish_date), { weekday: "short" }) : "TBD"}</span>
                     <span className="tnum text-callout font-bold leading-5">{t.planned_publish_date ? Number(t.planned_publish_date.slice(8)) : "–"}</span>
                   </span>
@@ -152,7 +152,7 @@ export default function Calendar() {
         confirmLabel="Skip it"
         onConfirm={() => d.actions.skipTopic(skip)}
       >
-        <div className="rounded-xl bg-fill p-3 text-callout font-semibold">{skip?.title}</div>
+        <div className="rounded-control bg-fill p-3 text-callout font-semibold">{skip?.title}</div>
       </Confirm>
     </div>
   );

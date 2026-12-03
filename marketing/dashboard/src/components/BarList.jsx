@@ -1,5 +1,5 @@
 // Ranked rows with a soft bar behind each one (UI-SPEC "V6.12 Website: Live now + where visitors come from"): top
-// countries, pages and channels. One series, so one colour (the info blue, at a low alpha behind the text; it slides
+// countries, pages and channels. One series, so one colour (chart-1, at a low alpha behind the text; it slides
 // in with transform only); the numbers are text in the ink colours, never the bar colour. The number is always printed.
 import { cx } from "./ui.jsx";
 
@@ -14,9 +14,9 @@ export function BarList({ rows, total, share = false, unit, className, testid, d
   return (
     <ol className={cx(columns ? "grid gap-1 md:grid-cols-2 md:gap-x-3" : "space-y-1", className)} data-testid={testid} aria-label={label}>
       {rows.map((r) => (
-        <li key={r.key} className={cx("relative flex items-center gap-2.5 overflow-hidden rounded-[10px] px-3", dense ? "min-h-[36px] py-1.5" : "min-h-[44px] py-2")} data-testid="bar-row">
+        <li key={r.key} className={cx("relative flex items-center gap-2.5 overflow-hidden rounded-control px-3", dense ? "min-h-[36px] py-1.5" : "min-h-[44px] py-2")} data-testid="bar-row">
           <span
-            className="live-bar pointer-events-none absolute inset-y-0 left-0 w-full rounded-[10px] bg-info/[0.12] dark:bg-info/[0.2]"
+            className="live-bar pointer-events-none absolute inset-y-0 left-0 w-full rounded-control bg-chart-1/[0.14] dark:bg-chart-1/[0.22]"
             style={{ transform: `translateX(${-(1 - Math.max(0.03, r.value / max)) * 100}%)` }}
             aria-hidden
           />

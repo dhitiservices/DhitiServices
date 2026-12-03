@@ -77,7 +77,7 @@ export function NumbersTable({ numbers, testid = "numbers", footer }) {
 
 /** A few key counts as tiles (Today and the live card). keys: [[key, label], ...] from TODAY_KEYS. */
 export function NumberTiles({ numbers, loading, failed, keys = TODAY_KEYS, className, testid = "number-tiles" }) {
-  if (loading) return <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)}>{keys.map(([k]) => <Skeleton key={k} className="h-[92px] rounded-2xl" />)}</div>;
+  if (loading) return <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)}>{keys.map(([k]) => <Skeleton key={k} className="h-[112px] rounded-card" />)}</div>;
   const m = numbers?.measured && typeof numbers.measured === "object" ? numbers.measured : {};
   return (
     <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)} data-testid={testid}>
@@ -86,10 +86,10 @@ export function NumberTiles({ numbers, loading, failed, keys = TODAY_KEYS, class
         const kind = typeof v === "number" ? "measured" : "unavailable";
         const unit = NUMBER_LABEL[k]?.unit || "count";
         return (
-          <div key={k} className="card flex min-w-0 flex-col p-3.5" data-testid="number-tile" data-key={k} data-kind={kind}>
-            <div className="text-footnote font-semibold text-ink-mute">{label}</div>
-            <div className={cx("tnum mt-1 text-title-1 font-bold", kind === "measured" ? "text-ink" : "text-ink-mute")}>{kind === "measured" ? formatNumber(v, unit) : "–"}</div>
-            <div className="mt-auto pt-2"><KindChip kind={kind} /></div>
+          <div key={k} className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="number-tile" data-key={k} data-kind={kind}>
+            <div className="text-footnote font-medium text-ink-mute">{label}</div>
+            <div className={cx("num mt-1.5 text-num-l", kind === "measured" ? "text-ink" : "text-ink-mute")}>{kind === "measured" ? formatNumber(v, unit) : "–"}</div>
+            <div className="mt-auto pt-2.5"><KindChip kind={kind} /></div>
           </div>
         );
       })}

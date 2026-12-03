@@ -68,7 +68,7 @@ function TeamList({ ctx, failed, onRetry }) {
           </div>
         )}
         {failed && (
-          <div className="mb-6 flex items-center gap-3 rounded-2xl bg-warn-tint px-4 py-3 text-callout text-ink" role="status">
+          <div className="mb-6 flex items-center gap-3 rounded-control bg-warn-tint px-4 py-3 text-callout text-ink" role="status">
             <AlertTriangle className="h-5 w-5 shrink-0 text-warn" aria-hidden />
             <span className="flex-1">Couldn't load leads, website checks, market, reports and the clean-up log. Their numbers show as UNAVAILABLE.</span>
             <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onRetry}>Try again</Button>
@@ -76,7 +76,7 @@ function TeamList({ ctx, failed, onRetry }) {
         )}
 
         {loading ? (
-          <div className="space-y-px overflow-hidden rounded-2xl">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[76px] rounded-none" />)}</div>
+          <div className="space-y-px overflow-hidden rounded-control">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[76px] rounded-none" />)}</div>
         ) : (
           <List footer="Helpers are listed in the order they were added. Open one to see what it did lately." data-testid="team-list">
             {views.map(({ a, v }) => (
@@ -150,7 +150,7 @@ function AgentDetail({ agent, ctx, onRetry }) {
         </div>
       </header>
       <p className="mb-6 text-body text-ink-soft">{agent.does}</p>
-      {v.note && <p className={cx("mb-6 rounded-2xl px-4 py-3 text-callout", v.state === "attention" ? "bg-danger-tint text-ink" : "bg-fill text-ink")} data-testid="agent-note">{v.note}</p>}
+      {v.note && <p className={cx("mb-6 rounded-control px-4 py-3 text-callout", v.state === "attention" ? "bg-danger-tint text-ink" : "bg-fill text-ink")} data-testid="agent-note">{v.note}</p>}
 
       {v.waiting?.count > 0 && (
         <List>
@@ -158,7 +158,7 @@ function AgentDetail({ agent, ctx, onRetry }) {
         </List>
       )}
 
-      {v.loading ? <Skeleton className="mb-8 h-40 rounded-2xl" /> : v.facts.length > 0 && (
+      {v.loading ? <Skeleton className="mb-8 h-40 rounded-control" /> : v.facts.length > 0 && (
         <List header="Now" data-testid="agent-facts" footer={v.facts.some((f) => f.kind === "unavailable") ? <button type="button" onClick={onRetry} className="hit text-tint">Try loading again</button> : null}>
           {v.facts.map((f) => (
             <ListRow
@@ -204,7 +204,7 @@ function AgentDetail({ agent, ctx, onRetry }) {
 
 function Back() {
   return (
-    <button type="button" onClick={() => navigate("/team")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-body text-tint active:opacity-60" data-testid="team-back">
+    <button type="button" onClick={() => navigate("/team")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body text-tint active:opacity-60" data-testid="team-back">
       <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> AI Team
     </button>
   );

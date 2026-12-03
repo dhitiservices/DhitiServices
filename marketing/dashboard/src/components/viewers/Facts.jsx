@@ -20,7 +20,7 @@ export function FactsBanner({ body }) {
   const s = claimSummary(body);
   if (!s) {
     return (
-      <div className="mb-6 flex items-start gap-3 rounded-2xl bg-warn-tint p-4" role="note" data-testid="facts-banner">
+      <div className="mb-6 flex items-start gap-3 rounded-control bg-warn-tint p-4" role="note" data-testid="facts-banner">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
         <div className="min-w-0 text-callout text-ink-soft"><span className="font-semibold text-ink">No fact list for this blog. </span>Check the sources at the end before you approve.</div>
       </div>
@@ -30,7 +30,7 @@ export function FactsBanner({ body }) {
   const n = s.unchecked.length;
   const title = good ? `${s.facts} ${s.facts === 1 ? "fact" : "facts"} checked against their sources` : `${n} ${n === 1 ? "fact needs" : "facts need"} your eye`;
   return (
-    <div className={cx("mb-6 overflow-hidden rounded-2xl", good ? "bg-ok-tint" : "bg-warn-tint")} data-testid="facts-banner" data-state={good ? "ok" : "warn"}>
+    <div className={cx("mb-6 overflow-hidden rounded-control", good ? "bg-ok-tint" : "bg-warn-tint")} data-testid="facts-banner" data-state={good ? "ok" : "warn"}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left">
         {good ? <ShieldCheck className="h-5 w-5 shrink-0 text-ok" /> : <ShieldAlert className="h-5 w-5 shrink-0 text-warn" />}
         <span className="min-w-0 flex-1">
@@ -77,27 +77,27 @@ function Claim({ c, i }) {
         </p>
         {example || advice ? (
           <p className="mt-1 text-footnote text-ink-mute">
-            <span className="mr-1.5 inline-flex rounded-md bg-fill px-1.5 py-0.5 text-caption font-semibold text-ink-soft">{example ? "Example" : "Our advice"}</span>
+            <span className="mr-1.5 inline-flex rounded-tag bg-fill px-1.5 py-0.5 text-caption font-semibold text-ink-soft">{example ? "Example" : "Our advice"}</span>
             {example ? "Made-up example, labelled as one in the blog. Not a fact." : c.note || "Our own advice, not a fact."}
           </p>
         ) : dhiti ? (
           <p className="mt-1 text-footnote text-ink-mute">
-            {!ok && <span className="mr-1.5 inline-flex rounded-md bg-warn-tint px-1.5 py-0.5 text-caption font-semibold text-warn">{c.changed ? "Changed after the check" : "Not checked"}</span>}
+            {!ok && <span className="mr-1.5 inline-flex rounded-tag bg-warn-tint px-1.5 py-0.5 text-caption font-semibold text-warn">{c.changed ? "Changed after the check" : "Not checked"}</span>}
             About Dhiti{c.phrase ? `: matches your approved fact “${c.phrase}”` : ""}
           </p>
         ) : (
           <>
             <p className="mt-1 text-footnote text-ink-mute">
-              {c.changed && <span className="mr-1.5 inline-flex rounded-md bg-warn-tint px-1.5 py-0.5 text-caption font-semibold text-warn">Changed after the check</span>}
-              {!ok && !c.changed && <span className="mr-1.5 inline-flex rounded-md bg-warn-tint px-1.5 py-0.5 text-caption font-semibold text-warn">Not checked</span>}
+              {c.changed && <span className="mr-1.5 inline-flex rounded-tag bg-warn-tint px-1.5 py-0.5 text-caption font-semibold text-warn">Changed after the check</span>}
+              {!ok && !c.changed && <span className="mr-1.5 inline-flex rounded-tag bg-warn-tint px-1.5 py-0.5 text-caption font-semibold text-warn">Not checked</span>}
               {c.source_title || hostOf(c.source_url) || "No source"}{ok && when ? ` · source read ${when}` : ""}
             </p>
             {(c.quote || c.source_url || extra.length > 0) && (
               <details className="group mt-1.5 [&_summary::-webkit-details-marker]:hidden">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-footnote font-semibold text-ink-soft hover:text-ink">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-tag text-footnote font-semibold text-ink-soft hover:text-ink">
                   <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" /> {c.quote ? "Show the source's words" : "Show the source"}
                 </summary>
-                <div className="mt-2 rounded-xl bg-ink/[0.035] p-3">
+                <div className="mt-2 rounded-control bg-ink/[0.035] p-3">
                   <Quote q={c} />
                   {extra.map((q, k) => <Quote key={k} q={q} />)}
                   {c.derived?.arithmetic && <p className="mt-2 text-footnote text-ink-soft"><span className="font-semibold text-ink">How the number was worked out: </span>{c.derived.arithmetic}</p>}

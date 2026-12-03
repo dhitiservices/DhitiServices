@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import {
   Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
   Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge, Radar, Newspaper,
@@ -121,7 +121,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
       <div className="px-3">
         <button
           onClick={onSearch}
-          className="flex h-8 w-full items-center gap-2 rounded-[8px] bg-fill px-2.5 text-callout text-ink-mute transition-colors hover:bg-fill-strong"
+          className="flex h-8 w-full items-center gap-2 rounded-tag bg-fill px-2.5 text-callout text-ink-mute transition-colors hover:bg-fill-strong"
         >
           <Search className="h-4 w-4" strokeWidth={2} />
           <span className="flex-1 text-left">Search</span>
@@ -141,12 +141,12 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
                   to={n.to}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "group relative flex h-9 items-center gap-2.5 rounded-[8px] px-2 text-callout transition-colors",
+                    "group relative flex h-9 items-center gap-2.5 rounded-tag px-2 text-callout transition-colors",
                     active ? "text-on-accent" : "text-ink",
                   )}
                 >
-                  {active && <motion.span layoutId="nav-active" transition={spring} className="absolute inset-0 rounded-[8px] bg-accent" />}
-                  {!active && <span className="absolute inset-0 rounded-[8px] transition-colors group-hover:bg-fill" />}
+                  {active && <motion.span layoutId="nav-active" transition={spring} className="absolute inset-0 rounded-tag bg-accent" />}
+                  {!active && <span className="absolute inset-0 rounded-tag transition-colors group-hover:bg-fill" />}
                   <IconTile icon={n.icon} tile={n.tile} size={24} className={cx("relative", active && "shadow-[0_0_0_1px_rgb(255_255_255/0.35)]")} />
                   <span className="relative flex-1 truncate">{n.label}</span>
                   {count > 0 && (
@@ -172,7 +172,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
             <div className="truncate text-footnote font-semibold text-ink">{data.user?.email?.split("@")[0] || "Owner"}</div>
             <div className="truncate text-caption text-ink-mute">{demo ? "Sample data" : data.user?.email}</div>
           </div>
-          <button onClick={onSignOut} title={demo ? "Sign out of demo" : "Sign out"} aria-label="Sign out" className="hit rounded-lg p-2 text-ink-mute transition-colors hover:bg-fill hover:text-ink">
+          <button onClick={onSignOut} title={demo ? "Sign out of demo" : "Sign out"} aria-label="Sign out" className="hit rounded-tag p-2 text-ink-mute transition-colors hover:bg-fill hover:text-ink">
             <LogOut className="h-4 w-4" />
           </button>
         </div>

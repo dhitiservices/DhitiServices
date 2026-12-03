@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Send, Download, Eye, PackageOpen, Linkedin, Info } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate } from "../lib/router.jsx";
@@ -59,7 +59,7 @@ export default function Ready() {
         <p className="-mt-4 mb-6 flex items-start gap-2 text-callout text-ink-mute lg:-mt-6"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Approved LinkedIn posts go out by themselves after the blog is live.</p>
       )}
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-[420px] rounded-2xl" />)}</div>
+        <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-[420px] rounded-control" />)}</div>
       ) : !byHand.length ? (
         <Card><EmptyState icon={PackageOpen} title="Nothing to post by hand">
           Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <span className="mt-1 block" data-testid="ready-paused">{pausedText(d.paused)}</span>}
@@ -125,7 +125,7 @@ function HandSection({ title, note, list, onPosted, testid, optional }) {
             return (
               <motion.div key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className="card flex flex-col overflow-hidden" data-testid="topost-card">
                 <button onClick={() => navigate(`/review/${item.id}?filter=done`)} aria-label={`Open ${name.toLowerCase()} for ${topic?.title || "this blog"}`} className="block bg-surface-sunken p-4">
-                  <ItemThumb item={item} className={cx("mx-auto rounded-2xl", item.type === "graphic" ? "aspect-square w-[64%]" : "aspect-[4/5] w-[56%]")} />
+                  <ItemThumb item={item} className={cx("mx-auto rounded-control", item.type === "graphic" ? "aspect-square w-[64%]" : "aspect-[4/5] w-[56%]")} />
                 </button>
                 <div className="flex flex-1 flex-col p-4">
                   <div className="text-headline font-semibold text-ink">{name}</div>

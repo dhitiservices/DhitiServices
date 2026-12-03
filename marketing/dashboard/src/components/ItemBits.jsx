@@ -9,7 +9,7 @@ export const statusDot = (status) => DOT[ITEM_STATUS[status]?.tone || "neutral"]
 export function TypeIcon({ type, className = "h-7 w-7", iconClass = "h-3.5 w-3.5" }) {
   const Icon = TYPE_META[type]?.icon;
   return (
-    <span className={cx("inline-flex shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] text-ink-soft", className)}>
+    <span className={cx("inline-flex shrink-0 items-center justify-center rounded-tag bg-ink/[0.05] text-ink-soft", className)}>
       {Icon && <Icon className={iconClass} strokeWidth={2} />}
     </span>
   );
@@ -24,7 +24,7 @@ export function ItemThumb({ item, className }) {
   const a = thumbOf(assets, item);
   const Icon = TYPE_META[item.type]?.icon;
   return (
-    <div className={cx("relative shrink-0 overflow-hidden rounded-[10px] bg-fill", className)}>
+    <div className={cx("relative shrink-0 overflow-hidden rounded-control bg-fill", className)}>
       {a ? <SignedImage path={a.storage_path} className="h-full w-full" /> : (
         <div className="absolute inset-0 flex items-center justify-center text-ink-faint">{Icon && <Icon className="h-4 w-4" />}</div>
       )}

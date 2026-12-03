@@ -103,9 +103,9 @@ export default function Website() {
 
         {loading ? (
           <div className="space-y-4" aria-busy>
-            <Skeleton className="h-28 rounded-2xl" />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
-            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-28 rounded-control" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-control" />)}</div>
+            <Skeleton className="h-64 rounded-control" />
           </div>
         ) : nothingYet ? (
           <NothingYet onHelp={() => setHelp("gsc")} />
@@ -394,7 +394,7 @@ function HelpSheet({ source, run, onClose }) {
     >
       <div className="pt-1" data-testid="website-help" data-source={source}>
         {st?.status === "error" && (
-          <p className="mb-6 rounded-2xl bg-danger-tint px-4 py-3 text-callout text-ink"><span className="font-semibold text-danger">Last check: </span>{st.detail || "It didn't work."}</p>
+          <p className="mb-6 rounded-control bg-danger-tint px-4 py-3 text-callout text-ink"><span className="font-semibold text-danger">Last check: </span>{st.detail || "It didn't work."}</p>
         )}
         {google ? (
           <>
@@ -513,7 +513,7 @@ function IssueRow({ x, busy, disabled, onFix, onIgnore, onReopen }) {
         First seen {formatDate(x.first_seen, { day: "numeric", month: "short" })}
         {x.status === "fixed" && x.resolved_at ? ` · Fixed ${formatDate(x.resolved_at, { day: "numeric", month: "short" })}, the check passed again` : x.last_seen ? ` · Last seen ${relative(x.last_seen)}` : ""}
       </p>
-      {x.owner_note && <p className="mt-2 rounded-xl bg-fill px-3 py-2 text-callout text-ink" data-testid="issue-note"><span className="font-semibold">{x.status === "ignored" ? "Why ignored: " : "Your note: "}</span>{x.owner_note}</p>}
+      {x.owner_note && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="issue-note"><span className="font-semibold">{x.status === "ignored" ? "Why ignored: " : "Your note: "}</span>{x.owner_note}</p>}
       {pr && (
         <a href={pr} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-callout font-semibold text-tint hover:underline" data-testid="issue-pr">
           <GitPullRequest className="h-4 w-4" aria-hidden /> See the pull request <ArrowUpRight className="h-4 w-4" aria-hidden />
@@ -564,7 +564,7 @@ function FixSheet({ issue, onClose, onSubmit }) {
       }
     >
       {issue && (
-        <div className="mb-4 rounded-2xl bg-fill px-4 py-3">
+        <div className="mb-4 rounded-control bg-fill px-4 py-3">
           <div className="text-callout font-semibold text-ink">{checkWords(issue.check_key).title}</div>
           <div className="break-all text-footnote text-ink-mute">{pathOf(issue.url)}</div>
         </div>
@@ -595,7 +595,7 @@ function IgnoreSheet({ issue, onClose, onSubmit }) {
       }
     >
       {issue && (
-        <div className="mb-4 rounded-2xl bg-fill px-4 py-3">
+        <div className="mb-4 rounded-control bg-fill px-4 py-3">
           <div className="text-callout font-semibold text-ink">{checkWords(issue.check_key).title}</div>
           <div className="break-all text-footnote text-ink-mute">{pathOf(issue.url)}</div>
         </div>

@@ -93,7 +93,7 @@ export default function Reports() {
         </div>
 
         {loading ? (
-          <div className="space-y-4" aria-busy><Skeleton className="h-28 rounded-2xl" /><Skeleton className="h-64 rounded-2xl" /></div>
+          <div className="space-y-4" aria-busy><Skeleton className="h-28 rounded-control" /><Skeleton className="h-64 rounded-control" /></div>
         ) : !list.length ? (
           <Card data-testid="reports-empty" data-kind={kind}>
             <EmptyState icon={Newspaper} title={kind === "weekly" ? "No weekly digest yet" : "No monthly report yet"}>
@@ -147,7 +147,7 @@ function LiveCard({ live, week }) {
           <p className="mt-1.5 px-4 text-footnote text-ink-mute">This week so far, Monday to Sunday (India time). Leads are found, not pipeline.</p>
           {live.status === "ready" && (
             <>
-              <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-1 flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 text-callout font-semibold text-tint" data-testid="live-all">
+              <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-1 flex min-h-[44px] items-center gap-1.5 rounded-tag px-4 text-callout font-semibold text-tint" data-testid="live-all">
                 <ChevronRight className={cx("h-4 w-4 transition-transform", all && "rotate-90")} aria-hidden />
                 {all ? "Hide the other numbers" : "Show every number"}
               </button>
@@ -171,7 +171,7 @@ function DigestView({ digest }) {
         <span className="text-footnote text-ink-mute">Written {relative(digest.created_at)}</span>
       </div>
 
-      <section className="mb-4 rounded-2xl bg-info-tint p-4 lg:p-5" data-testid="digest-marathi" aria-labelledby="mr-h">
+      <section className="mb-4 rounded-control bg-info-tint p-4 lg:p-5" data-testid="digest-marathi" aria-labelledby="mr-h">
         <h3 id="mr-h" className="text-footnote font-semibold text-info">Marathi summary</h3>
         <div lang="mr-Latn" className="mt-1.5 space-y-1">
           {mr.lines.map((l, i) => <p key={i} className="text-body text-ink" data-testid="marathi-line">{l}</p>)}

@@ -1,13 +1,30 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
+// v7 (DESIGN-V7 5.2): preload the three latin font files (Jakarta, Space Grotesk, Fraunces Display) so the first
+// screen paints in the right faces. Build only; the hashed names come from the bundle. latin-ext is never preloaded.
+function preloadFonts() {
+  const want = /^(plus-jakarta-sans-latin-wght-normal|space-grotesk-latin-wght-normal|fraunces-display-latin)-.+\.woff2$/;
+  return {
+    name: "dhiti-preload-fonts",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        const files = Object.keys(ctx.bundle || {}).filter((f) => want.test(f.split("/").pop()));
+        return files.map((f) => ({ tag: "link", attrs: { rel: "preload", as: "font", type: "font/woff2", href: `/${f}`, crossorigin: "" }, injectTo: "head" }));
+      },
+    },
+  };
+}
+
 // Demo mode (fixture data, no Supabase) is compiled in ONLY for `vite dev` or when VITE_DEMO=1.
 // In a normal production build __DEMO__ is the literal `false`, so the fixtures chunk is never emitted.
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const demo = command === "serve" || env.VITE_DEMO === "1" || process.env.VITE_DEMO === "1";
   return {
-    plugins: [react()],
+    plugins: [react(), preloadFonts()],
     define: { __DEMO__: JSON.stringify(demo) },
     build: {
       target: "es2020",
@@ -16,10 +33,14 @@ export default defineConfig(({ mode, command }) => {
       chunkSizeWarningLimit: 900,
       rollupOptions: {
         output: {
-          manualChunks: {
-            react: ["react", "react-dom"],
-            motion: ["framer-motion"],
-            supabase: ["@supabase/supabase-js"],
+          // Icons in one chunk: split per lazy page they became dozens of tiny chunks that each cost gzip overhead.
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react";
+            if (id.includes("node_modules/framer-motion") || id.includes("node_modules/motion-")) return "motion";
+            if (id.includes("node_modules/@supabase")) return "supabase";
+            if (id.includes("node_modules/lucide-react")) return "icons";
+            return undefined;
           },
         },
       },

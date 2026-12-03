@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Download, Square, RectangleHorizontal } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
 import { assetsFor, captionOf, graphicKind } from "../../lib/model.js";
@@ -36,7 +36,7 @@ export function GraphicStage({ item, variant, setVariant }) {
             <SignedImage
               path={asset.storage_path}
               eager
-              className={`w-full rounded-2xl ${variant === "landscape" ? "aspect-[1200/627]" : "aspect-square"}`}
+              className={`w-full rounded-control ${variant === "landscape" ? "aspect-[1200/627]" : "aspect-square"}`}
             />
           </motion.div>
         </AnimatePresence>

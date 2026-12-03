@@ -1,14 +1,15 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle, Info, XCircle, MinusCircle, X } from "lucide-react";
-import { spring } from "../lib/motion.js";
+import { gentleSpring } from "../lib/motion.js";
 
 const cx = (...a) => a.filter(Boolean).join(" ");
 
 const ToastContext = createContext(() => {});
 export const useToast = () => useContext(ToastContext);
 
-// UI-SPEC D.8: raised surface, icon in the tone colour, one line title, optional description and action.
+// DESIGN-V7 3.8: an inverted card (warm ink in light, cream in dark), icon in the tone colour, one line title,
+// optional description and action. Live region semantics unchanged.
 const TONE = {
   ok: { icon: CheckCircle2, cls: "text-ok" },
   warn: { icon: AlertTriangle, cls: "text-warn" },
@@ -92,12 +93,11 @@ export function ToastProvider({ children }) {
             return (
               <motion.div
                 key={t.id}
-                layout
-                initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 12, scale: 0.97, transition: { duration: 0.16 } }}
-                transition={spring}
-                className="raised pointer-events-auto flex w-full max-w-[420px] items-start gap-3 rounded-xl px-4 py-3 text-ink max-lg:py-2.5 lg:w-[420px]"
+                exit={{ opacity: 0, transition: { duration: 0.16 } }}
+                transition={gentleSpring}
+                className="toast-invert pointer-events-auto flex w-full min-w-[280px] max-w-[420px] items-start gap-3 rounded-card px-4 py-3 shadow-md lg:w-[420px]"
                 role={t.tone === "danger" ? "alert" : "status"}
                 onPointerEnter={() => pause(t.id)}
                 onPointerLeave={() => resume(t.id)}
@@ -117,12 +117,12 @@ export function ToastProvider({ children }) {
                 {t.action && (
                   <button
                     onClick={() => { dismiss(t.id); t.action.onClick(); }}
-                    className="hit -my-1 shrink-0 rounded-lg bg-fill px-3 py-1.5 text-footnote font-semibold text-ink transition-colors hover:bg-fill-strong"
+                    className="hit -my-1 shrink-0 rounded-tag bg-[rgb(var(--toast-ink)/0.12)] px-3 py-1.5 text-footnote font-semibold transition-colors hover:bg-[rgb(var(--toast-ink)/0.2)]"
                   >
                     {t.action.label}
                   </button>
                 )}
-                <button onClick={() => dismiss(t.id)} aria-label="Dismiss" className="hit -my-0.5 -mr-1 shrink-0 rounded-md p-1 text-ink-mute transition-colors hover:text-ink">
+                <button onClick={() => dismiss(t.id)} aria-label="Dismiss" className="hit -my-0.5 -mr-1 shrink-0 rounded-tag p-1 text-ink-mute transition-colors hover:text-[rgb(var(--toast-ink))]">
                   <X className="h-4 w-4" />
                 </button>
               </motion.div>

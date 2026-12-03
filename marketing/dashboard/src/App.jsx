@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MotionConfig, motion } from "framer-motion";
+import { LazyMotion, MotionConfig, domAnimation, m as motion } from "framer-motion";
 import { ToastProvider, useToast } from "./components/Toast.jsx";
 import { IdleLock } from "./components/IdleLock.jsx";
 import { Sidebar, TabBar, TopBar, OfflineBanner, NAV, isActive } from "./components/Shell.jsx";
-import { CommandPalette } from "./components/CommandPalette.jsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { CloudOff, RotateCw, LogOut } from "lucide-react";
 import { AppMark, Button, cx } from "./components/ui.jsx";
@@ -20,7 +19,14 @@ import {
   staleReason, markActive, lastActive, clearActivity, clearPending, REASON_TEXT, urlErrorText,
 } from "./lib/session.js";
 import Overview from "./pages/Overview.jsx";
-import Review from "./pages/Review.jsx";
+
+// v7 (DESIGN-V7 5.3): Review carries marked, dompurify and the viewers, and the palette is only needed on demand, so
+// both load lazily. They are prefetched once the app is idle, and Review again the moment a pointer or focus reaches a
+// link to it, so "Review now" still opens at once.
+const loadReview = () => import("./pages/Review.jsx");
+const loadPalette = () => import("./components/CommandPalette.jsx");
+const Review = lazy(loadReview);
+const CommandPalette = lazy(() => loadPalette().then((x) => ({ default: x.CommandPalette })));
 
 const Calendar = lazy(() => import("./pages/Calendar.jsx"));
 const Research = lazy(() => import("./pages/Research.jsx"));
@@ -46,11 +52,15 @@ async function makeBackend() {
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <ToastProvider>
-        <Root />
-      </ToastProvider>
-    </MotionConfig>
+    // LazyMotion + m (imported as `motion` in every file) instead of the full motion component; strict throws if a
+    // full `motion.*` component ever slips back in. domMax: layoutId, layout and drag are used.
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <Root />
+        </ToastProvider>
+      </MotionConfig>
+    </LazyMotion>
   );
 }
 
@@ -211,7 +221,7 @@ function PageFallback() {
     <div className="page">
       <div className="skeleton mb-3 h-4 w-24" />
       <div className="skeleton mb-8 h-9 w-64" />
-      <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-40 rounded-2xl" />)}</div>
+      <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-40 rounded-control" />)}</div>
     </div>
   );
 }
@@ -227,7 +237,7 @@ function LoadError({ error, onRetry, onSignOut }) {
   return (
     <div className="flex min-h-[calc(100dvh-140px)] items-center justify-center px-4 py-10 lg:min-h-dvh" role="alert" aria-live="assertive" data-testid="load-error">
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }} className="card w-full max-w-[440px] p-7 text-center sm:p-8">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-warn-tint text-warn">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-warn-tint text-warn">
           <CloudOff className="h-6 w-6" strokeWidth={1.75} />
         </span>
         <h1 className="mt-5 text-title-2 font-bold text-ink">Couldn't load your work</h1>
@@ -235,7 +245,7 @@ function LoadError({ error, onRetry, onSignOut }) {
           {offline ? "You're offline. Connect to the internet, then try again." : "Nothing came through, so we show nothing instead of an empty page. Your work is safe."}
         </p>
         {error?.message && (
-          <p className="tnum mx-auto mt-4 max-w-full break-words rounded-xl bg-fill px-3.5 py-2.5 text-left text-footnote text-ink-soft">
+          <p className="tnum mx-auto mt-4 max-w-full break-words rounded-control bg-fill px-3.5 py-2.5 text-left text-footnote text-ink-soft">
             <span className="font-semibold text-ink">Details: </span>{error.message}
           </p>
         )}
@@ -268,7 +278,20 @@ function DemoStrip() {
 function Shell({ onSignOut, demo }) {
   const { pathname } = useLocation();
   const [palette, setPalette] = useState(false);
+  // The palette module mounts on first open and stays mounted (its close animation needs it).
+  const [paletteUsed, setPaletteUsed] = useState(false);
+  useEffect(() => { if (palette) setPaletteUsed(true); }, [palette]);
   const data = useData();
+
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1200));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    const id = idle(() => { loadReview().catch(() => {}); loadPalette().catch(() => {}); });
+    const warm = (e) => { if (e.target?.closest?.('a[href^="/review"]')) loadReview().catch(() => {}); };
+    document.addEventListener("pointerover", warm, { passive: true });
+    document.addEventListener("focusin", warm);
+    return () => { cancel(id); document.removeEventListener("pointerover", warm); document.removeEventListener("focusin", warm); };
+  }, []);
 
   useHotkeys({
     "mod+k": () => setPalette((v) => !v),
@@ -323,7 +346,7 @@ function Shell({ onSignOut, demo }) {
         </main>
       </div>
       <TabBar onSignOut={onSignOut} demo={demo} />
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      {paletteUsed && <Suspense fallback={null}><CommandPalette open={palette} onClose={() => setPalette(false)} /></Suspense>}
     </div>
   );
 }

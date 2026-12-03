@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import {
   ChevronRight, ChevronLeft, Lock, Check, X, Sun, Moon, Monitor, Plus, LogOut, MonitorSmartphone, Mail, Timer, CalendarDays, Users, Linkedin,
   HardDrive, ShieldCheck, History as HistoryIcon, Palette,
@@ -68,9 +68,9 @@ function TokenInput({ value, onChange, placeholder }) {
     <div className="input flex min-h-[44px] flex-wrap items-center gap-1.5 !py-1.5">
       <AnimatePresence initial={false}>
         {value.map((v) => (
-          <motion.span key={v} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="inline-flex h-7 items-center gap-1 rounded-lg bg-ink/[0.06] pl-2.5 pr-1 text-footnote font-medium text-ink">
+          <motion.span key={v} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="inline-flex h-7 items-center gap-1 rounded-tag bg-ink/[0.06] pl-2.5 pr-1 text-footnote font-medium text-ink">
             {v}
-            <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="hit rounded-md p-0.5 text-ink-mute hover:bg-ink/10 hover:text-ink" aria-label={`Remove ${v}`}><X className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="hit rounded-tag p-0.5 text-ink-mute hover:bg-ink/10 hover:text-ink" aria-label={`Remove ${v}`}><X className="h-3.5 w-3.5" /></button>
           </motion.span>
         ))}
       </AnimatePresence>
@@ -85,7 +85,7 @@ function TokenInput({ value, onChange, placeholder }) {
         placeholder={value.length ? "Add another…" : placeholder}
         className="min-h-[44px] min-w-[160px] flex-1 bg-transparent py-1 text-body lg:min-h-[32px] outline-none placeholder:text-ink-faint"
       />
-      {text.trim() && <button type="button" onClick={add} className="hit rounded-md p-1 text-ink-mute hover:text-ink" aria-label="Add"><Plus className="h-4 w-4" /></button>}
+      {text.trim() && <button type="button" onClick={add} className="hit rounded-tag p-1 text-ink-mute hover:text-ink" aria-label="Add"><Plus className="h-4 w-4" /></button>}
     </div>
   );
 }
@@ -176,7 +176,7 @@ export default function Settings() {
                           key={dd}
                           type="button"
                           onClick={() => set("publish_days")(on ? form.publish_days.filter((x) => x !== dd) : DAYS.filter((x) => x === dd || form.publish_days.includes(x)))}
-                          className={cx("flex h-12 min-w-[44px] flex-col items-center justify-center rounded-xl text-footnote font-semibold transition-colors", on ? "bg-accent text-on-accent" : "bg-fill text-ink-mute hover:bg-fill-strong")}
+                          className={cx("flex h-12 min-w-[44px] flex-col items-center justify-center rounded-control text-footnote font-semibold transition-colors", on ? "bg-accent text-on-accent" : "bg-fill text-ink-mute hover:bg-fill-strong")}
                           aria-pressed={on}
                           aria-label={dd}
                         >
@@ -220,7 +220,7 @@ export default function Settings() {
                   ["Nothing goes out without you", "Nothing goes live or gets posted until you approve it."],
                 ].map(([t, h]) => (
                   <div key={t} className="flex items-start gap-3 px-4 py-4 lg:px-6">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-ink-soft"><Lock className="h-4 w-4" /></span>
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><Lock className="h-4 w-4" /></span>
                     <div className="flex-1"><div className="text-headline font-semibold">{t}</div><div className="text-footnote text-ink-mute">{h}</div></div>
                   </div>
                 ))}
@@ -245,7 +245,7 @@ export default function Settings() {
     <div className="page">
       {pageId ? (
         <div className="mb-6">
-          <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-body text-tint active:opacity-60" data-testid="settings-back">
+          <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body text-tint active:opacity-60" data-testid="settings-back">
             <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> Settings
           </button>
           <h1 className="mt-2 text-title-l font-bold text-ink">{sections.find(([id]) => id === pageId)?.[1]}</h1>
@@ -255,7 +255,7 @@ export default function Settings() {
       )}
 
       {loading ? (
-        <div className="page-read space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>
+        <div className="page-read space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 rounded-control" />)}</div>
       ) : !desktop ? (
         pageId ? (
           <div className="settings-page" data-testid={`settings-page-${pageId}`}>{blocks[pageId]}</div>
@@ -275,7 +275,7 @@ export default function Settings() {
           <nav className="sticky top-10 hidden self-start lg:block" aria-label="Settings sections">
             <ul className="space-y-0.5">
               {sections.map(([id, label]) => (
-                <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ block: "start" }); history.replaceState(history.state, "", `#${id}`); }} className="flex h-9 items-center gap-2.5 rounded-[8px] px-2 text-callout text-ink hover:bg-fill"><IconTile icon={SECTION_ICON[id]} tile={SECTION_TILE[id]} size={22} />{label}</a></li>
+                <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ block: "start" }); history.replaceState(history.state, "", `#${id}`); }} className="flex h-9 items-center gap-2.5 rounded-tag px-2 text-callout text-ink hover:bg-fill"><IconTile icon={SECTION_ICON[id]} tile={SECTION_TILE[id]} size={22} />{label}</a></li>
               ))}
             </ul>
           </nav>
@@ -292,7 +292,7 @@ export default function Settings() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             transition={spring}
-            className="raised fixed inset-x-3 bottom-[calc(84px+var(--safe-bottom))] z-40 mx-auto flex max-w-[560px] items-center gap-2 rounded-2xl p-2 pl-4 lg:bottom-6 lg:left-[256px]"
+            className="raised fixed inset-x-3 bottom-[calc(84px+var(--safe-bottom))] z-40 mx-auto flex max-w-[560px] items-center gap-2 rounded-control p-2 pl-4 lg:bottom-6 lg:left-[256px]"
           >
             <span className="flex-1 text-callout font-medium text-ink-soft">Not saved yet</span>
             <Button variant="secondary" onClick={() => setForm(saved)}>Discard</Button>
@@ -396,7 +396,7 @@ function RunsLog() {
                 {isOpen && (
                   <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }} className="overflow-hidden">
                     <div className="px-5 pb-4">
-                      <p className={cx("mb-2 rounded-xl px-3 py-2 text-footnote font-medium", r.status === "failed" ? "bg-danger-tint text-danger" : "bg-ink/[0.04] text-ink-soft")}>
+                      <p className={cx("mb-2 rounded-control px-3 py-2 text-footnote font-medium", r.status === "failed" ? "bg-danger-tint text-danger" : "bg-ink/[0.04] text-ink-soft")}>
                         {r.status === "failed" ? (r.kind === "publish" ? "This didn't work. It tries again on its own, every 30 minutes." : "This didn't work. Your approved work is safe.") : r.status === "running" ? "Still working on it." : "Finished without problems."}
                       </p>
                       <details className="group [&_summary::-webkit-details-marker]:hidden">
@@ -404,11 +404,11 @@ function RunsLog() {
                           <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" /> Technical details (for your developer)
                         </summary>
                         <div className="mt-2">
-                          {r.error && <div className="mb-2 rounded-xl bg-ink/[0.04] px-3 py-2 text-caption text-ink-soft">{r.error}</div>}
+                          {r.error && <div className="mb-2 rounded-control bg-ink/[0.04] px-3 py-2 text-caption text-ink-soft">{r.error}</div>}
                           {logs[r.id] == null ? (
-                            <div className="space-y-1.5 rounded-xl bg-ink/[0.035] p-3"><Skeleton className="h-3 w-3/4" /><Skeleton className="h-3 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>
+                            <div className="space-y-1.5 rounded-control bg-ink/[0.035] p-3"><Skeleton className="h-3 w-3/4" /><Skeleton className="h-3 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>
                           ) : (
-                            <pre className="tnum max-h-[360px] overflow-auto whitespace-pre-wrap rounded-xl bg-[#161110] p-4 font-sans text-caption leading-[19px] text-white/80 dark:bg-black/40">{logs[r.id]}</pre>
+                            <pre className="tnum max-h-[360px] overflow-auto whitespace-pre-wrap rounded-control bg-[#161110] p-4 font-sans text-caption leading-[19px] text-white/80 dark:bg-black/40">{logs[r.id]}</pre>
                           )}
                         </div>
                       </details>
@@ -447,7 +447,7 @@ function SecuritySection() {
           [Timer, "Signs out by itself", "After 30 minutes without use (with a 60-second warning), and when Studio has been in the background for more than 12 hours."],
         ].map(([I, t, h]) => (
           <div key={t} className="flex items-start gap-3 px-4 py-4 lg:px-6">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-ink-soft"><I className="h-4 w-4" /></span>
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><I className="h-4 w-4" /></span>
             <div className="flex-1"><div className="text-headline font-semibold">{t}</div><div className="text-footnote text-ink-mute">{h}</div></div>
           </div>
         ))}
@@ -516,7 +516,7 @@ function ChangePassword() {
     <Row label="Password" hint={msg || "Change the password you use to sign in."} stack>
       {open ? (
         <form onSubmit={save} className="flex gap-2">
-          <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" className="input h-11 rounded-xl px-3 lg:h-10" aria-label="New password" />
+          <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" className="input h-11 rounded-control px-3 lg:h-10" aria-label="New password" />
           <Button type="submit" variant="primary" loading={busy}>Save</Button>
         </form>
       ) : (

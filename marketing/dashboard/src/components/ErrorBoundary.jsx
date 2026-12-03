@@ -34,10 +34,10 @@ export class ErrorBoundary extends Component {
         <p className="mt-2 text-body text-ink-mute">Your work is safe. Try again, or reload if it keeps happening.</p>
         <p className="mt-2 max-w-full truncate text-caption text-ink-faint">{String(this.state.error?.message || this.state.error)}</p>
         <div className="mt-6 flex gap-2">
-          <button type="button" onClick={() => this.setState({ error: null })} className="h-11 rounded-xl bg-fill px-4 text-callout font-semibold text-ink hover:bg-fill-strong">
+          <button type="button" onClick={() => this.setState({ error: null })} className="h-11 rounded-control bg-fill px-4 text-callout font-semibold text-ink hover:bg-fill-strong">
             Try again
           </button>
-          <button type="button" onClick={() => window.location.reload()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-callout font-semibold text-on-accent">
+          <button type="button" onClick={() => window.location.reload()} className="inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-callout font-semibold text-on-accent">
             <RotateCw className="h-4 w-4" /> Reload
           </button>
         </div>

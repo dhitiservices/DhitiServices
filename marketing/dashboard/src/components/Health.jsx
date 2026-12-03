@@ -30,7 +30,7 @@ export function StorageMeter({ loading, usage, failed, live, onRetry, compact })
   if (!s) {
     return (
       <Card className="flex items-start gap-3 p-4 lg:p-6" data-testid="storage-meter" data-level="unknown">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-ink-soft"><HardDrive className="h-5 w-5" strokeWidth={1.75} /></span>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><HardDrive className="h-5 w-5" strokeWidth={1.75} /></span>
         <div className="min-w-0 flex-1">
           <div className="text-headline font-semibold text-ink">Couldn't check storage</div>
           <p className="mt-0.5 text-footnote text-ink-mute">{failed ? "Studio tries again in 30 seconds. Your work is safe." : "Checking…"}</p>
@@ -73,7 +73,7 @@ export function StorageMeter({ loading, usage, failed, live, onRetry, compact })
       )}
       {!compact && s.parts.length > 0 && (
         <div className="mt-3">
-          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="hit -ml-1 inline-flex items-center gap-1 rounded-lg px-1 py-1 text-footnote font-semibold text-ink-soft hover:text-ink">
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="hit -ml-1 inline-flex items-center gap-1 rounded-tag px-1 py-1 text-footnote font-semibold text-ink-soft hover:text-ink">
             <ChevronDown className={cx("h-4 w-4 transition-transform", open && "rotate-180")} /> What uses the space
           </button>
           {open && (
@@ -132,7 +132,7 @@ function Tile({ r, open, onToggle }) {
 export function Scorecard({ loading, cards, failed }) {
   const [open, setOpen] = useState(null);
   if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers">Studio tries again in 30 seconds.</EmptyState></Card>;
-  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[120px] rounded-2xl" />)}</div>;
+  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[120px] rounded-control" />)}</div>;
   const rows = scorecardRows(cards);
   if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive every Monday, with the new blogs.</EmptyState></Card>;
   const week = rows.filter((r) => !r.window);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Lightbulb, Lock, Check, X, ChevronRight, RotateCcw, ChevronDown, AlertTriangle, Info } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation, Link } from "../lib/router.jsx";
@@ -45,7 +45,7 @@ export default function Lessons() {
         {d.learningFailed && d.lessons === null && d.proposals === null ? (
           <Card><EmptyState icon={AlertTriangle} title="Couldn't load guides and lessons">Check your internet. Studio tries again every 30 seconds.</EmptyState></Card>
         ) : loading ? (
-          <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}</div>
+          <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-control" />)}</div>
         ) : (
           <div className="space-y-10">
             <section data-testid="suggestions">
@@ -74,7 +74,7 @@ export default function Lessons() {
               <section className="space-y-2">
                 {decided.length > 0 && (
                   <div>
-                    <button type="button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone} className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-1 text-callout font-semibold text-ink-soft hover:text-ink">
+                    <button type="button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone} className="flex min-h-[44px] items-center gap-1.5 rounded-tag px-1 text-callout font-semibold text-ink-soft hover:text-ink">
                       <ChevronDown className={cx("h-4 w-4 transition-transform", showDone && "rotate-180")} /> Earlier guide changes ({decided.length})
                     </button>
                     {showDone && <ol className="mt-3 space-y-4">{decided.map((p) => <ProposalCard key={p.id} p={p} lessons={lessons} />)}</ol>}
@@ -82,7 +82,7 @@ export default function Lessons() {
                 )}
                 {retired.length > 0 && (
                   <div>
-                    <button type="button" onClick={() => setShowRetired((v) => !v)} aria-expanded={showRetired} className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-1 text-callout font-semibold text-ink-soft hover:text-ink">
+                    <button type="button" onClick={() => setShowRetired((v) => !v)} aria-expanded={showRetired} className="flex min-h-[44px] items-center gap-1.5 rounded-tag px-1 text-callout font-semibold text-ink-soft hover:text-ink">
                       <ChevronDown className={cx("h-4 w-4 transition-transform", showRetired && "rotate-180")} /> Lessons not used ({retired.length})
                     </button>
                     {showRetired && <ol className="mt-3 space-y-3">{retired.map((l) => <LessonCard key={l.id} l={l} />)}</ol>}
@@ -134,7 +134,7 @@ function Diff({ before, after, decided }) {
   const parts = useMemo(() => diffWords(before, after), [before, after]);
   const most = useMemo(() => changedShare(before, after, parts) > 0.5, [before, after, parts]);
   const plain = decided || most;
-  const box = cx("min-w-0 whitespace-pre-wrap break-words rounded-[10px] bg-surface-sunken px-4 py-3 text-callout", decided ? "text-ink-mute" : "text-ink-soft");
+  const box = cx("min-w-0 whitespace-pre-wrap break-words rounded-control bg-surface-sunken px-4 py-3 text-callout", decided ? "text-ink-mute" : "text-ink-soft");
   const side = (keep, mark) => parts.filter((x) => x.type !== keep && x.side !== keep).map((x, i) => (x.type === mark
     ? (mark === "del"
       ? <del key={i} className="diff-del"><span className="sr-only">[removed: </span>{x.text}<span className="sr-only">]</span></del>

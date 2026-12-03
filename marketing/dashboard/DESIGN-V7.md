@@ -157,7 +157,7 @@ reads as "danger" and is the brand accent. The one exception is the Website "Liv
 3:1), so re-run `validate_palette.js` with the new value at the start of part 2 and record the result here.
 `chart-2` and `chart-3` (3.51:1 on white) are for marks only, never for text.
 
-| Slot | Hue | Light (on `#FFFFFF`) | Dark (on `#1C1819`) |
+| Slot | Hue | Light (on `#FFFFFF`) | Dark (validated on `#1C1819`; re-check on the new `#1F1A1A` with `chart-5`) |
 |---|---|---|---|
 | `chart-1` | blue | `#2F6BE0` | `#4A82EC` |
 | `chart-2` | orange | `#D9690B` | `#E0701C` |
@@ -431,7 +431,7 @@ Nothing else gets `shadow-lg` (sheets use `shadow-xl`).
 
 ### 3.3 Chip and badge
 
-Chip: h 24 (26 phone), px 10, `r-full`, `footnote` 600 Jakarta, optional 6 px dot.
+Chip: h 24 (26 phone), px 10, `rounded-full`, `footnote` 600 Jakarta, optional 6 px dot.
 
 | Tone | Light | Dark |
 |---|---|---|
@@ -600,7 +600,7 @@ Width 264, `position: sticky; top: 0; height: 100dvh`. Background `sidebar` (tra
 fixed ambient layer is the only thing behind it, so it reads as glass for free). Right border: hairline.
 
 - Brand row, 64 high, px 20: `Logo` 22 px + "Studio" in 12/16 600 `ink-mute`.
-- Search: 36 high, `r-sm`, `surface` + hairline + `shadow-xs`, icon 16 `ink-faint`, "Search" 14/20 `ink-mute`,
+- Search: 36 high, `rounded-control`, `surface` + hairline + `shadow-xs`, icon 16 `ink-faint`, "Search" 14/20 `ink-mute`,
   `Kbd` right. Unchanged behaviour (opens the palette).
 - Nav in the same four `NAV` groups, now **labelled**: "Daily" (Today, AI Team, Review, Calendar, Guides & lessons),
   "Publishing" (To post, Live), "Insights" (Leads, Research, Website, Market, Reports), "Workspace" (Library,
@@ -761,7 +761,7 @@ visibly jump from SF Mono). Metric fallbacks (2.8) cover the timeout case.
 4. `Login` stays eager (signed-out first paint), it is small (~3 KB gzip).
 
 No new runtime dependency. AnimatedNumber, Sparkline, MiniBars, AgentAvatar, AmbientShapes and the pointer-light /
-tilt hook are hand-written (~6 KB raw total).
+tilt hook (`usePointerLight`) are hand-written (~6 KB raw total).
 
 ### 5.4 Motion and paint plan
 
@@ -802,7 +802,8 @@ to Studio." with the red full stop; subtitle `body` `ink-mute`; a visible "Email
 real `<label for>`, replacing the `aria-label` so the accessible name stays exactly "Email" and
 `getByLabel("Email")` still finds one field); email input `lg` (52), placeholder unchanged; primary `lg` full width;
 demo `secondary` `lg`; sample-data line; lock line below the card in 13/18 `ink-mute`. Allowed reds: AppMark,
-eyebrow, full stop, the primary button (the screen mirrors the website hero, which has the same four). Code step: same card, six Space Grotesk boxes (3.5), the middle dash, busy row, resend and "Use a
+eyebrow, full stop, the primary button (the screen mirrors the website hero, which has the same four).
+Code step: same card, six Space Grotesk boxes (3.5), the middle dash, busy row, resend and "Use a
 different email" as `plain` buttons, link-paste disclosure.
 Striking: the floating scene and the glass card at first sight; this is the first screen the company head sees.
 Must not change: states (`signed_out`, `verifying`), labels, notices, `data-testid="login-email"`, autofill
@@ -810,46 +811,69 @@ Must not change: states (`signed_out`, `verifying`), labels, notices, `data-test
 
 ### 6.2 Today / Overview (part 2)
 
-Hero concept: "the morning brief". Eyebrow = the long date ("THURSDAY, 3 DECEMBER"), Fraunces `display-xl` greeting
-with the red full stop. Then the **ink hero** (`hero-ink`, `r-3xl`, cursor tilt + highlight, two drifting orbs inside):
-left column (desktop 40%) Space Grotesk `num-hero` count ("4") over Fraunces `display-s` "things need you", "About 8
-minutes" 15/22 `rgb(246 241 236 / .7)`, the `inverse` CTA ("Start with the blog"). Right column (60%): the rows as
-glass rows (`rgb(255 255 255 / .06)`, hairline `/.08`, `r-lg`, hover `/.1`), the failure row keeps its white icon
-square and `hero-ink-plain`. Phone: single column, rows below the CTA. Caught-up state: `hero-cream` with an `ok`
-token and the existing copy.
-Below, a 12-column bento (desktop) / single column (phone), gap 20: Coming up (7 cols, date tiles 44 x 48 with Space
-Grotesk day number, status chip), Storage (5 cols, `num-xl` "412 MB" + segmented meter with `scaleX` fill once and
-Warning / Almost full ticks), This week so far (StatTiles 3 x 2 with AnimatedNumber + KindChip), Scorecard
-(StatTiles 2 x 2 with delta lines), Last 30 days (StatTiles with Sparkline), Latest research (`hero-cream` card,
-Fraunces `display-s` excerpt title), Market (list rows), AI Team (presence stack + counts, lazy card).
-Striking: the hero number and tilt; numbers settling into the bento. Must not change: needs-you computation and copy,
-`today-week` test id, the order of what needs the owner, the problem-first rule, the skeleton heights (update to the
-new geometry).
+Hero concept: "the morning brief". Eyebrow = the long date ("THURSDAY, 3 DECEMBER", `ink-mute`; on phones the
+search button sits at the right of this row, 4.2), Fraunces greeting `display-l` 44 desktop / `display-m` 34 phone
+with the red full stop: the page's one Fraunces element. Then the **ink hero** (`hero-ink` with the ember glow,
+`rounded-hero` desktop / `rounded-sheet` phone, padding 32 / 20, pointer light only, **no tilt, no shapes inside**),
+in every state including a failure row:
+
+- Left column (desktop 40%): the count and its sentence inside the **same** `<h2 id="needs-title"
+  data-testid="needs-count" data-count>` as now: `<span class="num-hero">4</span> <span class="hero-line">things need
+  you</span>`. Desktop: number 72/72 above the sentence (Jakarta `hero-line` 22/28 600). Phone: number 48/48 on the
+  **same line** as the sentence, baseline-aligned. `textContent` stays "4 things need you"; the one test reads
+  `data-count`, which is unchanged. Then "About 8 minutes" 15/22 `rgb(246 241 236 / .78)` and the `inverse` CTA
+  ("Start with the blog"). "Something needs a look" (count 0 with a failure) is `hero-line` alone.
+- Right column (60%): the rows as glass rows (`rgb(255 255 255 / .06)`, hairline `/.08`, `rounded-card`, hover
+  `/.1`). The failure row's icon is the one red thing in the hero: `red-400` glyph (4.61:1) on a
+  `rgb(255 51 34 / .16)` square.
+- Phone: single column, rows below the CTA. **Above the fold on an iPhone 13** (about 600 px left after the demo
+  strip and the floating tab bar): eyebrow row, greeting, hero with the number line, minutes, CTA and the first row
+  all visible without scrolling. Checked by a Playwright assertion in the after shots.
+- Caught-up state: `hero-cream` with an `ok` token and the existing copy in Jakarta `hero-line` (the greeting is
+  already the Fraunces moment on this screen).
+
+Below, a 12-column bento (desktop) / single column (phone), gap 20: Coming up (7 cols, date tiles 44 x 48 with the
+day number in Space Grotesk 22, status chip), Storage (5 cols, `num-xl` "412 MB" + segmented meter with `scaleX`
+fill once and Warning / Almost full ticks), This week so far (StatTiles 3 x 2 with AnimatedNumber + KindChip),
+Scorecard (StatTiles 2 x 2 with delta lines), Last 30 days (StatTiles with Sparkline), Latest research (`plain` card,
+title Jakarta `title-3`, not Fraunces, and not a second hero), Market (list rows), AI Team (presence stack + counts,
+lazy card). First-sight choreography as 2.9.
+Allowed reds: logo, needs-you badge, red full stop, and the failure icon when there is a failure.
+Striking: the ember hero and its number; numbers settling into the bento. Must not change: needs-you computation and
+copy, `needs-count` / `needs-*` / `today-week` test ids, the order of what needs the owner, the problem-first rule,
+the skeleton heights (update to the new geometry).
 
 ### 6.3 AI Team (part 2)
 
-Hero concept: "the team at work". A `glass` hero (desktop) / `plain` card (phone): the nine `AgentAvatar`s at 56 px
-in a row (phone: 3 x 3 grid at 48), each with its `StatusDot`; working ones pulse. Beside it (desktop) three
-`num-xl` figures: Active, Waiting for you (red only when > 0 and only the number), Need attention.
+Hero concept: "the team at work". A fake-`glass` hero (no blur; desktop) / `plain` card (phone): the nine
+`AgentAvatar`s at 56 px in a row (phone: 3 x 3 grid at 48), each with its `StatusDot`; working ones pulse. Beside it
+(desktop) three `num-xl` figures: Active, Waiting for you (the number in `tint` only when > 0), Need attention.
 Layout: phone keeps "Waiting for you" list first; then helper cards in a 2-column grid on desktop (`plain`
-interactive cards, `r-lg`, padding 20): avatar 40, name `title-3` + nickname in `footnote` `ink-mute` ("Scout"),
-what it does (2 lines), status chip + note, "Waiting for you: N" badge link, last run in Space Grotesk 13.
-Detail (`/team/:id`): `ink-soft` back link, header with avatar 64 + Fraunces `display-m` name + status chip, eyebrow
-= module ("MODULE 3") when present; facts as StatTiles with KindChip; How it works list; activity as a vertical
-timeline (8 px dots in tone colours on a 1 px `border` line, time in Space Grotesk); What it costs card.
+interactive cards, `rounded-card`, padding 20): avatar 40, name `title-3` + nickname in `footnote` `ink-mute`
+("Scout"), what it does (2 lines), status chip + note, "Waiting for you: N" as the neutral chip with a red dot (3.3),
+last run in Jakarta 13/18 `tnum`.
+Detail (`/team/:id`): `ink-soft` back link, header with avatar 64 + Jakarta `title-1` name (the page's Fraunces is
+not used here: the name is a label, not a headline) + status chip, eyebrow = module ("Module 3", `ink-mute`) when
+present; facts as StatTiles with KindChip; How it works list; activity as a vertical timeline (8 px dots in tone
+colours on a 1 px `border` line, time in Jakarta `tnum`); What it costs card.
+Allowed reds: logo, needs-you badge, the "Waiting for you" summary number and the 6 px waiting dots.
 Must not change: status rules, the stretched-link rows, badge targets, "no button starts a helper".
 
 ### 6.4 Review (part 2, with the lazy split in part 1)
 
 Hero concept: none; this is the work surface, so the craft is in calm and fidelity. Queue column (desktop 320): `Tabs`
-look stays `Segmented` (4 short options), date group labels 13/18 600, rows with 48 px `r-sm` thumbnails, title
-15/22 600, selected = `surface-raised` + `shadow-sm` + 3 px `red-500` left bar (the one red thing in the queue).
+look stays `Segmented` (4 short options), date group labels 13/18 600, rows with 48 px `rounded-tag` thumbnails,
+title 15/22 600, selected = `surface-raised` + `shadow-sm` + 3 px **`ink`** left bar (not red: Approve is the red
+thing on this screen).
 Viewer toolbar: sticky `glass-bar` + `blur-bar` (content scrolls under it), title 15/22 600 + "1 of 1 · Travel
-operations" in Space Grotesk for the counter; `secondary` "Ask for changes" + `primary` "Approve" with `kbd`.
-Article: the blog preview uses the website's faces (Fraunces 400 title `display-l`, Fraunces h2, Jakarta body
-18/30) so the owner sees what readers will see; facts banner `ok-tint` card `r-lg`. Phone: bottom action bar as a
-floating glass capsule like the tab bar. Done screen: `hero-cream` card, Fraunces "All done for today." (existing
-copy, with the red full stop only if the copy already ends with a period), a check that scales in.
+operations" all in Jakarta (`tnum` on the counter); `secondary` "Ask for changes" + `primary` "Approve" with `kbd`.
+Article: the blog preview uses the website's faces (Fraunces 500 title `display-l`, Fraunces h2, Jakarta body
+18/30) so the owner sees what readers will see (a reading view, so several Fraunces elements are fine); facts banner
+`ok-tint` card `rounded-card`. Phone: bottom action bar as a floating capsule like the tab bar but **solid**
+(`glass-bar` at .97, no blur; the toolbar already blurs, and a phone screen gets at most 2). Done screen:
+`hero-cream` card, Fraunces `display-s` "All done for today." (existing copy; no red full stop: that detail is only
+on Today and sign-in), a check that scales in, `AmbientShapes variant="still"`.
+Allowed reds: logo, needs-you badge, the Approve button.
 Must not change: J/K/A/R/E keys, `/review/:id` auto-select, sheets and their flows, voice upload, full-height layout
 with `--strip-h`, every test id.
 
@@ -862,34 +886,38 @@ posted actions). Empty state (the common case now) uses the 3.10 token with the 
 ### 6.6 Calendar (part 2)
 
 Desktop: 7 equal columns in one `plain` card with 1 px column separators; header row day name 12/16 600 `ink-mute` +
-Space Grotesk date 22; today's column has a `red-500` 2 px top bar and the date in a red-50 circle; go-live days get
-a soft `cream` column background (light) / `rgb(255 255 255 / .03)` (dark). Blog cards inside are `raised` mini
-cards (category eyebrow 12/16, title 14/20 600, status chip, time). Week stepper: `secondary` group with chevrons and
+Space Grotesk date 22 (`num-m`); today's column has a `red-500` 2 px top bar and the date in `red-700 #C20600` inside
+a `red-50` circle (5.75:1; `red-500` text there would be 4.09); go-live days get a soft `cream` column background
+(light) / `rgb(255 255 255 / .03)` (dark). Blog cards inside are `raised` mini cards (`rounded-card`, category label
+12/16 600 `ink-mute`, title 14/20 600, status chip, time in Jakarta `tnum`).
+Allowed reds: logo, needs-you badge, the today marker (bar + date count as one). Week stepper: `secondary` group with chevrons and
 "Next week · 7–13 Dec". Phone: vertical agenda (one row per day with date tile). Must not change: moving blogs,
 menu actions, navigation to `/review/:id`.
 
 ### 6.7 Live / Published (part 2)
 
-List rows with 56 px thumbnails, a working `StatusDot` (live pulse) and "Live since" in Space Grotesk. Detail is the
+List rows with 56 px thumbnails, a working `StatusDot` (live pulse) and "Live since" in Jakarta `tnum`. Detail is the
 Review viewer in live mode (6.4 styling). Must not change: `live-row` test id, removal flow.
 
 ### 6.8 Library (part 2)
 
-Drop zone as a dashed (`1.5px dashed var(--separator)`) `r-xl` card with the 3.10 token and an `ink` "Choose files"
-`secondary` button; on drag-over it turns `red-50` with a `red-500` dashed border. Filters `Segmented` + search input.
-Media grid: 4 / 3 / 2 columns, cards `r-lg`, image 4:3 `r-lg` top, hover lift + 1.02 image scale (transform), meta in
-13/18, "Used 3x" in Space Grotesk `ok`. Voice card waveform in `ink` with progress in `red-500`. Must not change:
+Drop zone as a dashed (`1.5px dashed` `input-border`) `rounded-card` card with the 3.10 token and an `ink` "Choose
+files" `secondary` button; on drag-over (a passing state) it turns `red-50` with a `red-700` dashed border. Filters
+`Segmented` + search input. Media grid: 4 / 3 / 2 columns, cards `rounded-card`, image 4:3 with the card's top
+radius, hover lift + 1.02 image scale (transform), meta in 13/18, "Used 3x" in Jakarta `tnum` `ok`. Voice card
+waveform: played part `ink`, the rest `fill-strong` (no red). Must not change:
 upload rules, tags, delete flow.
 
 ### 6.9 Research (part 2)
 
-Reading page (`page-read` 680): eyebrow "FOR BLOGS GOING LIVE 7–13 DEC", Fraunces `display-m` brief title, Jakarta
-body, sources as a numbered list with Space Grotesk indices and domain chips; the brief switcher as a `secondary`
+Reading page (`page-read` 680): eyebrow "For blogs going live 7–13 Dec" (existing string; `ink-mute`), Fraunces
+`display-m` brief title, Jakarta body, a `hero-cream` summary card at the top (the page's one hero), sources as a
+numbered list with Jakarta `tnum` indices and domain chips; the brief switcher as a `secondary`
 button opening the existing sheet. Must not change: auto-redirect to the latest brief.
 
 ### 6.10 Guides & lessons (part 2)
 
-Header; "How this works" disclosure card; suggestion cards (`plain`, `r-lg`, padding 24): title `title-3`, meta
+Header; "How this works" disclosure card; suggestion cards (`plain`, `rounded-card`, padding 24): title `title-3`, meta
 13/18, why, the before/after diff in two `surface-sunken` wells with the existing diff marks, actions right: `secondary`
 "No thanks" + `primary` "Approve". Only the first pending card's Approve is `primary`; the rest are `secondary` (one
 red per screen). Must not change: approval semantics, locked-rules line, copy.
@@ -899,16 +927,17 @@ red per screen). Must not change: approval semantics, locked-rules line, copy.
 Hero concept: "this week's pipeline of attention". A stats strip (`plain` card, 7 cells, Space Grotesk `num-m` with
 AnimatedNumber, labels 12/16) under the header with the `MEASURED` chip. `Tabs` for New / Reviewed / With Sales /
 Feedback / All (desktop), `Segmented` scroller on phones. Rows: a 36 px score ring (SVG, 3 px `chart-1` arc for the
-score, static) with Space Grotesk score, company `title-3`, service · country 13/18, status chip. Detail: company
-header (Fraunces `display-m` name), score breakdown as five `MiniBars`-style horizontal bars (`scaleX` once), facts
+score, static) with the score in Jakarta 13/18 700 `tnum`, company `title-3`, service · country 13/18, status chip.
+Detail: company header (Jakarta `title-1` name), score breakdown as five `MiniBars`-style horizontal bars (`scaleX` once), facts
 timeline with dates and sources, contacts list, actions. Must not change: scoring display rules, export CSV, filters,
 sort, every lead action and its sheet.
 
 ### 6.12 Website (part 2)
 
-Hero concept: "the site is alive". The Live now card is the page hero (`glass` on desktop): `StatusDot` live +
-"Live now", `num-hero` visitor count with AnimatedNumber, MiniBars for the last 30 minutes (6 px bars, `chart-1`, the
-current bar `chart-highlight`), "30 min ago / now" axis in Space Grotesk 12. The three breakdown columns as bar
+Hero concept: "the site is alive". The Live now card is the page hero (fake `glass`, no blur, on desktop; `plain`
+on phones): `StatusDot` live + "Live now", `num-hero` visitor count with AnimatedNumber, MiniBars for the last 30
+minutes (6 px bars, `chart-1`, the current bar `chart-highlight`: the one place a data mark is red), "30 min ago /
+now" axis in Jakarta 12/16 `tnum`. Allowed reds: logo, needs-you badge, the "now" bar. The three breakdown columns as bar
 lists with `chart-1` at 14% fills behind text. Today so far: StatTiles. Weekly report: summary card + 8 StatTiles
 with Sparklines and KindChips; trends with the validated palette; Sources list; Issues with `Tabs` (radiogroup "Issue
 status" kept). Must not change: report readers, UNAVAILABLE reasons, issue moves and sheets, help sheet copy, demo
@@ -916,8 +945,10 @@ switches (`&site=...`).
 
 ### 6.13 Market (part 2)
 
-Hero concept: "this week's brief". A `hero-cream` card: eyebrow "THIS WEEK'S BRIEF · 30 NOV – 6 DEC" (use an en dash),
-Fraunces `display-s` brief headline, "5 items · 3 competitor changes read" in Space Grotesk, Scout's 40 px avatar.
+Hero concept: "this week's brief". A `hero-cream` card: eyebrow = the existing card title string "This week's brief
+· 30 Nov – 6 Dec" (en dash, `ink-soft` on cream, top left out of the glow corner), brief headline in Jakarta
+`title-1` (the page title is this screen's Fraunces), "5 items · 3 competitor changes read" in Jakarta 13/18 `tnum`
+`ink-soft`, Scout's 40 px avatar.
 Items: `plain` cards with a category chip (Competitor `warn`, Market `info`, Rules `neutral`), title `title-3`, "Why
 it matters" paragraph, the quote as a `surface-sunken` well with a 2 px `border-strong` left rule, the source link in
 `ink` with an arrow (not red), dates in 13/18. Opportunities and competitors as lists with actions. Must not change:
@@ -927,15 +958,19 @@ week switcher, confirm/reject flows, the "nothing is published or sent" rule.
 
 Live numbers: StatTile grid (3 x 2) with AnimatedNumber and KindChips, "Live, counted now" chip with a live
 StatusDot. `Tabs` Weekly / Monthly, digest list, then the digest as a reading view: Fraunces `display-s` title,
-Jakarta body, the Marathi summary card in `hero-cream` with eyebrow "MARATHI SUMMARY". Strategist avatar in the
-header. Must not change: digest selection, "Show every number" disclosure, counting rules.
+Jakarta body, the Marathi summary card in `hero-cream` (the page's one hero) whose existing heading "Marathi
+summary" (`h3#mr-h`, now `text-info`) is styled as the eyebrow in `ink-soft`. Strategist avatar in the header. "Live,
+counted now" is the existing chip, restyled only. Must not change: digest selection, "Show every number" disclosure, counting rules.
 
 ### 6.15 Settings (part 2)
 
 Desktop: sticky index (240) left with soft-tile rows, content right in `plain` grouped cards; phone: index list then
-subpages with `ink-soft` back. Controls: Stepper (`fill` track, Space Grotesk value), Switch (green), go-live days as
-7 toggle chips where chosen = `ink` fill + white text (light) / `#F6F1EC` + ink (dark), not red; tag inputs; storage
-meter as on Today; Look section shows three theme preview tiles (mini canvas swatches) as the radiogroup. Danger
+subpages with `ink-soft` back. Controls: Stepper (`fill` track, Jakarta 15/22 600 `tnum` value), Switch
+(`switch-on` `#248A3D` light / `#30D158` dark), go-live days as 7 toggle chips where chosen = `ink` fill + white
+text (light) / `#F6F1EC` + ink (dark), not red; tag inputs; storage meter as on Today; Look section shows three theme
+preview tiles (mini canvas swatches) as the radiogroup, each tile's accessible name staying exactly "Light", "Dark"
+and "Auto" as now (the swatch is `aria-hidden`). Allowed reds: logo, needs-you badge, Save when there are unsaved
+changes, the danger-zone button text. Danger
 zone keeps the `danger` quiet button and destructive final step. Must not change: every setting, its persistence,
 section anchors (`#runs` etc.), the security flows.
 
@@ -943,52 +978,159 @@ section anchors (`#runs` etc.), the security flows.
 
 As 3.7 and 4.5.
 
-### 6.17 Copy fixes found in the audit (house rules: plain English, no em dash, no "!", no hype)
+### 6.17 Copy: fixes and every new or changed string (house rules: plain English, no em dash, no "!", no hype)
+
+Fixes found in the audit:
 
 - Missing-number placeholder "—" (em dash glyph) on Today "Last 30 days" and any tile: replace with the words already
   beside it ("Not connected") and no glyph, or an en dash "–" where a glyph is needed.
 - UI-SPEC copy examples contain "—" in prose; new copy written for v7 uses commas, colons or a middle dot instead.
-- No other copy changes in v7. Eyebrows reuse existing strings (dates, module names), uppercased by CSS only
-  (`text-transform`), so the DOM text and tests are unchanged.
+
+New visible strings (the complete list; nothing else in v7 adds or changes words):
+
+| String | Where | Note |
+|---|---|---|
+| "Daily", "Publishing", "Insights", "Workspace" | sidebar group labels, More sheet list headers | `aria-hidden` in the sidebar |
+| "1 helper working now" / "N helpers working now" | sidebar presence card | plain English; not "run" (jargon) |
+| "See what each helper did" | sidebar presence card when nothing is running | |
+| "+4" | presence stack overflow chip | `aria-hidden` |
+| "DHITI STUDIO" | sign-in eyebrow | literal uppercase text |
+| "Email" | visible label on the sign-in email field | replaces the `aria-label` of the same name |
+| "." after the greeting and after "Sign in to Studio" | red full stop | `aria-hidden` span; the visible headings gain a full stop |
+
+Existing strings that v7 only restyles (no word changes): the long date on Today, "Module 3" / "Module 4", "This
+week's brief · …", "Marathi summary", "Live, counted now", "For blogs going live …", "Next week · 7–13 Dec",
+"4 things need you" (split into two spans inside the same heading, `textContent` unchanged).
+
+Uppercase by CSS is **not** invisible to every test: Chromium's `innerText()` applies `text-transform`, and
+`flows4.cjs` uses `innerText()` 32 times with case-sensitive regexes (`textContent` and `getByText` are unaffected).
+Rule: before an eyebrow gets `text-transform: uppercase`, grep `qa.cjs`, `flows4.cjs`, `shoot.cjs` and
+`v6/ui-v6/*.cjs` for its string; if any `innerText` assertion can see it, that eyebrow stays sentence case (same
+style otherwise). `KindChip` keeps its literal "MEASURED" / "ESTIMATE" / "UNAVAILABLE" text with no transform. The grep
+result is recorded in `scratchpad/v7/eyebrow-grep.txt`.
 
 ---
 
 ## 7. Scope split
 
-**Part 1: foundation** (this is what the owner sees first, and everything else inherits it)
+**Part 1: foundation** (this is what the owner sees first, and everything else inherits it). Every step ends with
+the 5.1 measurement under its gate and is recorded in `scratchpad/v7/budget.log`.
 
-1. Tokens: `src/index.css` (variables, light + dark, ambient, glass, shadows, focus, motion variables, reduced
-   motion), `tailwind.config.js` (colours, radii, shadows, font families, type scale, timing functions), `index.html`
-   and `applyTheme()` theme-color values.
-2. Fonts: `src/styles/fonts.css`, three packages, preload plugin, `fontsReady()` update, SF Pro removed from CSS.
+0. Performance groundwork, no visual change: `LazyMotion` + `m` + `domMax` (strict), Review lazy + prefetch,
+   palette lazy, registry split (`lib/agents-registry.js`), `scripts/measure.cjs`. `qa.cjs` and `flows4.cjs` green.
+1. Tokens: `src/index.css` (variables, light + dark, ambient, fake glass, shadows, focus, motion variables, reduced
+   motion, hairline media query), `tailwind.config.js` (colours, the new radius names, shadows, font families, type
+   scale, timing functions; `semibold` remap removed), the radius codemod (2.4) in this same step, `index.html` and
+   `applyTheme()` theme-color values. Radius diff and weight before/after (8) right after this step.
+2. Fonts: committed Fraunces instance + licence + build script, `src/styles/fonts.css`, two packages, preload of three
+   files, `fontsReady()` with four checks, metric fallbacks, SF Pro removed from CSS.
 3. Components: `ui.jsx` (Button, IconButton, Chip, KindChip, CountBadge, Skeleton, EmptyState, Segmented + Tabs,
    Card variants, Field/Input, Switch, Stepper, Avatar), `List.jsx` (soft tiles), `Sheet.jsx`, `Toast.jsx`, new
    `Agent.jsx` (AgentAvatar, StatusDot, PresenceStack), new `Figures.jsx` (AnimatedNumber, StatTile, Sparkline,
-   MiniBars), `AmbientShapes`, `useTilt`, `lib/agents-registry.js` + hues.
-4. Shell: Sidebar, TopBar, floating TabBar, More sheet, PageHeader (+ hero slot), DemoStrip, Splash, ambient layer,
-   command palette styling.
+   MiniBars), `AmbientShapes`, `usePointerLight` (light + optional tilt), agent hues in the registry.
+4. Shell: Sidebar, TopBar (including the phone Today eyebrow-row search), floating TabBar, More sheet, PageHeader (+
+   hero slot), DemoStrip, Splash, ambient layer, command palette styling.
 5. Auth page (6.1) in full.
-6. Performance: Review lazy + prefetch, palette lazy, registry split; budget table re-measured.
-7. QA: `qa.cjs`, `flows4.cjs` (139 flows) and `shoot.cjs` green; after shots into `scratchpad/v7/after/` with the same
-   names as `before/`.
+6. QA: `qa.cjs`, `flows4.cjs` (139 flows) and `shoot.cjs` green; contrast script green; after shots into
+   `scratchpad/v7/after/` with the same names as `before/`.
 
 Pages get the new look "for free" from tokens and components in part 1 (cards, chips, lists, buttons, headers), with
 no page-specific work yet.
 
 **Part 2: pages** in this order (owner-visible first): Today, AI Team (+ detail), Review (+ viewers, done screen),
 Website, Leads (+ detail), Market, Reports, Calendar, Library, Research, Guides & lessons, To post, Live, Settings;
-then the `LazyMotion` swap and a final perf and QA pass.
+re-run the chart palette validator for `chart-5`; then a final perf and QA pass against the part 2 targets.
 
 ---
 
 ## 8. Acceptance checks (every part)
 
-- `npm run build` and `npm run build:demo` succeed; budget table (5.1) met and recorded.
+- `npm run build` and `npm run build:demo` succeed; the 5.1 gates hold after every step (total JS <= 363,913 bytes
+  gzip -9 at the end of part 1 and of every step in it, not only at the end of part 2); CSS raw and gzip recorded.
 - `qa.cjs`: 0 console errors, 0 horizontal scroll at 375 and 393 px, axe serious/critical 0, no phone tap target
   < 44 px, focus ring visible and unclipped on the first 25 tab stops, light and dark.
 - `flows4.cjs`: 139 / 139. `shoot.cjs`: website live states render.
-- Fonts: Network panel on first load shows exactly three `.woff2` requests, all from `self`; no `.otf`.
+- Fonts: on first load the network shows **exactly three** `.woff2` requests, all from `self`, one of them the
+  committed `fraunces-display-latin` file (Fraunces at opsz 72, checked by its hash against the committed file); no
+  `.otf`, no other Fraunces file.
 - Netlify CSP unchanged; served with the CSP header in the scratchpad server, no CSP violations in the console.
 - Reduced motion (Playwright `reducedMotion: "reduce"`): no transform animation runs (sample `getAnimations()`).
+- Contrast: `scripts/contrast-check.mjs` (dev only, no dependencies, the `cr.js` formula) checks every token pair
+  named in 2.1, 2.2, 2.7, 3.5 and 3.14, light and dark, and fails below 4.5:1 for text, 3:1 for large text and
+  non-text. Run as `npm run check:contrast` in every QA pass.
+- Radius: before/after diff of every element's computed `border-radius` on 5 sample routes (Today, Review, Website,
+  Settings, sign-in), desktop light. Every change must be one the spec intends (cards 12 to 16, heroes, sheets); any
+  other change is a codemod miss.
+- Weight: before/after crops of the same 5 routes after the `semibold` change; anything that reads heavy is moved to
+  `font-medium` individually.
+- iPhone 13 (390 x 844): on Today the CTA and the first needs-you row are inside the viewport without scrolling.
+- Blur count: at most 2 elements with a computed `backdrop-filter` other than `none` on any phone route, 3 on desktop.
 - Visual: before/after pairs for every route, both themes, both sizes, reviewed side by side; no text below 12 px; no
   two red fills on one screen except a destructive confirmation.
+
+### 8.1 Allowed reds per screen (acceptance check)
+
+Counted: any element whose computed `color`, `background-color`, `border-color` or SVG `fill`/`stroke` is in the red
+family (`#EE0800`, `#FF3322`, `#D3120B` to `#9A0500`, `#FF6A5C`, `#E0140A`, `#C9120B`), sampled by a Playwright
+script per route, light and dark, demo data. Not counted: the focus ring, the ember `#5C0A06` glow, `red-50` /
+`red-950` tint backgrounds when their text is in the list, and agent avatars (none of them is red after 3.14).
+
+| Screen | Allowed reds (everything else red is a bug) |
+|---|---|
+| Shell, every signed-in screen | the logo mark; the urgent needs-you `CountBadge` (sidebar or tab bar) |
+| Sign-in | AppMark, "DHITI STUDIO" eyebrow, red full stop, the primary button |
+| Today | shell + red full stop + the failure icon (only when a failure exists) |
+| AI Team | shell + the "Waiting for you" summary number + 6 px waiting dots |
+| AI Team detail | shell + at most one waiting dot |
+| Review / Live viewer | shell + Approve |
+| Review done | shell only |
+| Calendar | shell + today marker (top bar and date) |
+| Website | shell + the "now" bar |
+| Leads, Market, Research, Reports, To post, Live list, Guides & lessons | shell + at most one primary button (Guides: the first pending Approve only) |
+| Library | shell (+ the drop zone border while dragging) |
+| Settings | shell + Save when dirty + the danger-zone button text |
+| Empty states | shell + the EmptyState token glyph |
+| Any sheet | its one primary or its destructive final step, plus whatever is under the scrim |
+
+---
+
+## 9. Decisions on the principal designer review (revision 2)
+
+Accepted as proposed: P0 1 (opsz 72 instance, OFL licence, dev-time script), 2 (semantic radius names, explicit
+codemod, five steps + hero, raised cards at 16, weight check), 3 (one ember hero, `hero-ink-plain` deleted), 4 (all of
+a to e, plus the allowed-red list), 5 (every measured contrast fix), 6 (fake glass, real blur only where detail sits
+behind), 7 (no tilt on Today, sign-in tilt 1.5 deg and `none` at rest, no shapes in heroes), 8 (`LazyMotion` moved
+first, per-step gate, one pinned measurement, CSS gzip line), 9 (three preloads, Space Grotesk in `fontsReady()`,
+Fraunces metric fallback). P1 10, 12, 13, 14, 16, 17; P2 18 to 22; acceptance additions in 23.
+
+Accepted with a change:
+
+- **1, weight:** the instance is built at **wght 500**, not 400. The site's headings (`.dh-h1`, `.dh-h2s`, `.dh-cta
+  h2`) are all 500; I built both instances (18,216 / 18,320 bytes), so 500 costs nothing. The part 1 side-by-side
+  still decides, but 500 is the default.
+- **4a, Today's date eyebrow:** kept `ink-mute`, not red. The review's own allowed list for Today (logo, badge, full
+  stop, failure icon) has no red date, and a red date directly above the red full stop would make two red typographic
+  details compete. Red eyebrow only on sign-in.
+- **8, order:** `LazyMotion` moved further than proposed, to step **0** before tokens, not step 6. A per-step gate
+  is only passable if the saving comes before the code that spends it.
+- **11, blog writer:** not just darker. Any red avatar in the always-visible sidebar is one more red on every screen
+  (the review counted it), so the blog writer becomes warm ink with a coral pen (5.59:1). The other eight follow the
+  review's rule; I measured all nine midpoints (lowest 3.10, gold).
+- **12, dark seg thumb:** `#4A4142` is adopted, but it is still only 1.48:1 against its track, so the chosen label's
+  600 weight and `ink` colour are part of the spec as the second cue, not decoration.
+- **15, KindChip size:** Jakarta 600 with .04em, as proposed, but at **12/16, not 11/16**: the spec's floor is "nothing
+  below 12 px".
+- **15, eyebrow uppercase:** where a test reads an eyebrow with `innerText`, the eyebrow stays sentence case rather
+  than the test being edited (existing QA must pass unchanged).
+- **16, phone Today bar:** the search button moves to the eyebrow row, and only one search button exists at a time,
+  so tests and screen readers never find two.
+- **17, the split heading:** no test reads "4 things need you" as text (the only one reads `data-count`), and both
+  spans stay inside the same `h2`, so the heading's name is unchanged.
+- **21, toasts:** moved from `shadow-lg` to `shadow-md` so the "only heroes get `shadow-lg`" rule has no exception.
+- **23, contrast in CI:** the script is written and run in every QA pass (`npm run check:contrast`), but not wired
+  into CI or the Netlify build: the dashboard has no CI job today (the repo's workflows are for the engine), and a
+  token tweak should not be able to block a deploy. Adding CI is a separate decision for the owner.
+
+Rejected: none outright. Two measurements in the review were checked and slightly differ, without changing the
+decision: the `.48` input border is 3.23:1 on white and 3.15 on canvas (review: about 3.1), and `chart-5 #A67C00` is
+3.82:1 (review: about 3.6).
