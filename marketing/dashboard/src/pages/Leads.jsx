@@ -1,35 +1,921 @@
-// Leads (v6): a ready stub. Another agent builds the real page after the Apple redesign.
+// Leads (v6.4, Module 1 "Sales Intelligence"; UI-SPEC V6.4 Leads page).
 //
-// Build it with the v6 pieces (UI-SPEC V6.3), not new ones:
-// - PageHeader (components/Shell.jsx): the large title. The TopBar picks up "Leads" from NAV by itself.
-// - List + ListRow (components/List.jsx): one inset group per section, e.g. "To look at", "Saved", "Not a fit".
-//   A lead row: leading={<Avatar …/>} or icon + tile="purple", title = company, subtitle = why it may need Dhiti,
-//   detail = a short label, to={`/leads/${id}`}. The detail page is already routed here as `id`.
-// - Segmented (components/ui.jsx) for filters, Chip for status, EmptyState for empty groups, Sheet for a bottom sheet.
-// - Every number gets a MEASURED / ESTIMATE / UNAVAILABLE label. Real lead data comes from Supabase only, never from
-//   files in git; demo data must be obviously fictional (Example Tours Ltd, example.com).
-// - Nothing is ever sent to a lead from here without the owner's own tap and approval.
-import { UsersRound, Search, ShieldCheck, Hand } from "lucide-react";
+// /leads: a filterable, sortable list with a MEASURED weekly strip and a CSV export of the rows on screen.
+// /leads/:id: everything Studio found about one company, the status flow
+//   New -> Reviewed by me -> Handed to Sales -> Sales feedback (accepted / rejected + reason / meeting booked),
+//   notes, and "Delete on request" (a company or one contact) behind a confirm sheet.
+// Every button calls an RPC (lead_set_status, lead_add_note, lead_delete) and then reloads from the database.
+// Nothing is ever sent to a lead from here: the draft is copied by the owner and sent by hand.
+// Real lead data comes from Supabase only; demo data (src/demo/fixtures.js) is made up (example.com).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  UsersRound, Search, Download, SlidersHorizontal, X, Check, Send, Undo2, ArrowUpRight, Trash2, ChevronLeft,
+  CalendarCheck, ThumbsUp, ThumbsDown, RotateCcw, AlertTriangle, MessageSquarePlus, Building2, ShieldCheck,
+} from "lucide-react";
+import { useData } from "../lib/store.jsx";
+import { navigate } from "../lib/router.jsx";
+import { useToast } from "../components/Toast.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
-import { EmptyState } from "../components/ui.jsx";
+import { Sheet } from "../components/Sheet.jsx";
+import { Button, IconButton, Chip, StatusChip, Segmented, EmptyState, Skeleton, Card, CopyButton, Counter, cx } from "../components/ui.jsx";
+import { relative, weekStartIST, plural } from "../lib/format.js";
+import { safeHref } from "../lib/safe.js";
+import {
+  LEAD_STATUS, STATUS_TABS, FLOW_STEPS, SCORE_PARTS, SORTS, SERVICES, AUDIENCES, CONFIDENCE, NEEDS_REASON, REASON_MAX, NOTE_MAX,
+  canMove, flowStep, newestFact, indexLeads, leadsCsv, csvFilename, downloadText, partDetail, splitRefs, domainOf, leadDate,
+} from "../lib/leads.js";
+
+const FILTER_KEY = "dhiti.leads.filters";
+const DEFAULT_FILTERS = { tab: "new", q: "", service: "all", audience: "all", country: "all", confidence: "all", sort: "score" };
+function loadFilters() {
+  try { return { ...DEFAULT_FILTERS, ...JSON.parse(sessionStorage.getItem(FILTER_KEY) || "{}") }; } catch { return DEFAULT_FILTERS; }
+}
+function saveFilters(f) {
+  try { sessionStorage.setItem(FILTER_KEY, JSON.stringify(f)); } catch { /* private mode */ }
+}
+
+/* ------------------------------------------------------------------ data */
+function useLeads(backend) {
+  const [state, setState] = useState({ status: "loading", data: null, error: null });
+  const load = useCallback(async () => {
+    try {
+      const data = await backend.fetchLeads();
+      setState({ status: "ready", data, error: null });
+      return data;
+    } catch (error) {
+      setState((s) => ({ status: s.data ? "ready" : "error", data: s.data, error }));
+      throw error;
+    }
+  }, [backend]);
+  useEffect(() => { load().catch(() => {}); }, [load]);
+  return { ...state, load };
+}
 
 export default function Leads({ id }) {
-  return (
-    <div className="page page-read" data-testid="leads-page" data-lead={id || undefined}>
-      <PageHeader title="Leads" subtitle="Companies that may need Dhiti, with the reason why." />
+  const d = useData();
+  const leads = useLeads(d.backend);
+  const idx = useMemo(() => indexLeads(leads.data || {}), [leads.data]);
 
-      <div className="card mb-8" data-testid="leads-empty">
-        <EmptyState icon={UsersRound} title="No leads yet">
-          Leads will show up here once Studio starts finding them. You decide who to contact. Nothing is sent without you.
-        </EmptyState>
+  // Keep the list's scroll position while a lead is open, and start a lead at the top.
+  const listY = useRef(0);
+  useEffect(() => {
+    if (id) { window.scrollTo({ top: 0 }); return undefined; }
+    const y = listY.current;
+    if (y) requestAnimationFrame(() => window.scrollTo({ top: y }));
+    const onScroll = () => { listY.current = window.scrollY; };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [id]);
+
+  if (leads.status === "error") {
+    return (
+      <div className="page page-read" data-testid="leads-page">
+        <PageHeader title="Leads" />
+        <Card data-testid="leads-error">
+          <EmptyState icon={AlertTriangle} title="Couldn't load leads" action={<Button variant="primary" icon={RotateCcw} onClick={() => leads.load().catch(() => {})}>Try again</Button>}>
+            {leads.error?.message ? `Details: ${leads.error.message}` : "Check your internet and try again."}
+          </EmptyState>
+        </Card>
+      </div>
+    );
+  }
+  if (id) return <LeadDetail key={id} id={id} leads={leads} idx={idx} backend={d.backend} />;
+  return <LeadList leads={leads} idx={idx} />;
+}
+
+/* ------------------------------------------------------------------ small pieces */
+const clamp01 = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
+
+/** Five small bars, one per score part, filled by points / max. Decorative: the numbers are said in words. */
+function ScoreBars({ breakdown, wide }) {
+  return (
+    <span className={cx("flex", wide ? "gap-1" : "gap-[2px]")} aria-hidden>
+      {SCORE_PARTS.map((p) => {
+        const b = breakdown?.[p.key];
+        return (
+          <span key={p.key} className={cx("overflow-hidden rounded-full bg-fill-strong", wide ? "h-1.5 w-8" : "h-1 w-[7px]")}>
+            <span className="block h-full rounded-full bg-info" style={{ width: `${clamp01(b?.max ? b.points / b.max : 0) * 100}%` }} />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function ScoreLead({ c }) {
+  return (
+    <span className="flex w-[43px] flex-col items-center justify-center gap-1">
+      <span className="tnum text-headline font-semibold leading-none text-ink" aria-hidden>{c.score}</span>
+      <ScoreBars breakdown={c.score_breakdown} />
+      <span className="sr-only">Score {c.score} of 100.</span>
+    </span>
+  );
+}
+
+const leadChip = (status, size = "sm") => <StatusChip map={LEAD_STATUS} status={status} size={size} />;
+
+const CONF_TONE = { high: "ok", medium: "info", low: "warn" };
+const QUOTE_CHECK = {
+  match: { tone: "ok", label: "Quote found on the page" },
+  no_match: { tone: "warn", label: "Quote not found on the page" },
+  not_checked: { tone: "neutral", label: "Quote not checked" },
+};
+
+function ExtLink({ href, children, className, label }) {
+  const safe = safeHref(href);
+  if (!safe) return <span className={className}>{children}</span>;
+  return (
+    <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-tint hover:underline", className)}>
+      {children}
+    </a>
+  );
+}
+
+/* ------------------------------------------------------------------ list */
+function LeadList({ leads, idx }) {
+  const toast = useToast();
+  const [f, setF] = useState(loadFilters);
+  const set = (patch) => setF((cur) => { const next = { ...cur, ...patch }; saveFilters(next); return next; });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const companies = leads.data?.companies || [];
+  const loading = leads.status === "loading";
+
+  const countries = useMemo(() => [...new Set(companies.map((c) => c.hq_country).filter(Boolean))].sort(), [companies]);
+
+  // Everything but the status tab: the tab counts are counts of what each tab would show.
+  const filtered = useMemo(() => {
+    const q = f.q.trim().toLowerCase();
+    return companies.filter((c) => {
+      if (f.service !== "all" && c.service !== f.service) return false;
+      if (f.audience !== "all" && c.audience !== f.audience) return false;
+      if (f.country !== "all" && c.hq_country !== f.country) return false;
+      if (f.confidence !== "all" && c.confidence_level !== f.confidence) return false;
+      if (!q) return true;
+      const people = (idx.contacts.get(c.id) || []).map((p) => `${p.name} ${p.title}`).join(" ");
+      return `${c.name} ${c.domain || ""} ${c.category} ${c.hq_city || ""} ${c.hq_country || ""} ${c.service} ${c.audience} ${people}`.toLowerCase().includes(q);
+    });
+  }, [companies, idx, f.q, f.service, f.audience, f.country, f.confidence]);
+
+  const counts = useMemo(() => Object.fromEntries(STATUS_TABS.map((t) => [t.value, t.statuses ? filtered.filter((c) => t.statuses.includes(c.status)).length : filtered.length])), [filtered]);
+
+  const rows = useMemo(() => {
+    const tab = STATUS_TABS.find((t) => t.value === f.tab) || STATUS_TABS[0];
+    const list = tab.statuses ? filtered.filter((c) => tab.statuses.includes(c.status)) : [...filtered];
+    const newest = new Map(list.map((c) => [c.id, newestFact(c, idx.evidence.get(c.id)) || ""]));
+    const byName = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+    if (f.sort === "name") list.sort(byName);
+    else if (f.sort === "newest") list.sort((a, b) => newest.get(b.id).localeCompare(newest.get(a.id)) || b.score - a.score || byName(a, b));
+    else list.sort((a, b) => b.score - a.score || byName(a, b));
+    return list;
+  }, [filtered, idx, f.tab, f.sort]);
+
+  const active = [
+    f.service !== "all" && { key: "service", label: f.service },
+    f.audience !== "all" && { key: "audience", label: f.audience },
+    f.country !== "all" && { key: "country", label: f.country },
+    f.confidence !== "all" && { key: "confidence", label: `${CONFIDENCE[f.confidence]} confidence` },
+  ].filter(Boolean);
+
+  const exportCsv = () => {
+    if (!rows.length) return;
+    downloadText(leadsCsv(rows, idx), csvFilename());
+    toast({ tone: "ok", title: `${plural(rows.length, "lead")} exported`, description: "The file has exactly the rows on screen." });
+  };
+
+  const tab = STATUS_TABS.find((t) => t.value === f.tab) || STATUS_TABS[0];
+  return (
+    <div className="page" data-testid="leads-page">
+      <div className="mx-auto max-w-[880px]">
+        <PageHeader
+          title="Leads"
+          subtitle="Companies that may need Dhiti, with the reason why. You decide which ones Sales sees."
+          actions={<Button variant="secondary" icon={Download} onClick={exportCsv} disabled={loading || !rows.length} data-testid="leads-export">Export CSV</Button>}
+        />
+
+        <WeeklyStrip data={leads.data} loading={loading} />
+
+        <div className="mb-3 no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
+          <Segmented
+            value={f.tab}
+            onChange={(v) => set({ tab: v })}
+            label="Lead status"
+            layoutId="leads-tab"
+            className="min-w-max"
+            options={STATUS_TABS.map((t) => ({ value: t.value, label: t.label, count: loading ? null : counts[t.value] }))}
+          />
+        </div>
+
+        <label className="relative mb-3 block">
+          <span className="sr-only">Search leads</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-icon" strokeWidth={2} aria-hidden />
+          <input
+            type="search"
+            value={f.q}
+            onChange={(e) => set({ q: e.target.value })}
+            placeholder="Search company, person or place"
+            className="h-11 w-full rounded-xl bg-fill pl-10 pr-3 text-body text-ink placeholder:text-ink-mute lg:h-10"
+            data-testid="leads-search"
+          />
+        </label>
+
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant={active.length ? "primary" : "secondary"} size="sm" icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)} data-testid="leads-filters">
+            Filters{active.length ? ` (${active.length})` : ""}
+          </Button>
+          <div className="flex items-center gap-2">
+            <span className="text-footnote text-ink-mute" aria-hidden>Sort</span>
+            <Segmented
+              value={f.sort}
+              onChange={(v) => set({ sort: v })}
+              label="Sort leads by"
+              layoutId="leads-sort"
+              size="sm"
+              options={SORTS.map((s) => ({ value: s.value, label: s.value === "score" ? "Score" : s.value === "newest" ? "Newest fact" : "Name" }))}
+            />
+          </div>
+        </div>
+
+        {active.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="leads-active-filters">
+            {active.map((a) => (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => set({ [a.key]: "all" })}
+                className="inline-flex h-11 max-w-full items-center gap-1.5 rounded-full bg-fill pl-3.5 pr-2.5 text-footnote font-semibold text-ink hover:bg-fill-strong lg:h-8"
+                aria-label={`Remove filter: ${a.label}`}
+              >
+                <span className="truncate">{a.label}</span>
+                <X className="h-3.5 w-3.5 shrink-0 text-ink-mute" strokeWidth={2.5} aria-hidden />
+              </button>
+            ))}
+            <Button variant="plain" size="sm" onClick={() => set({ service: "all", audience: "all", country: "all", confidence: "all" })}>Clear all</Button>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="space-y-px overflow-hidden rounded-2xl">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[68px] rounded-none" />)}</div>
+        ) : !companies.length ? (
+          <Card data-testid="leads-empty">
+            <EmptyState icon={UsersRound} title="No leads yet">
+              Leads show up here once Studio finds companies that may need Dhiti. You decide who Sales sees. Nothing is sent to anyone from here.
+            </EmptyState>
+          </Card>
+        ) : !rows.length ? (
+          <Card data-testid="leads-none">
+            <EmptyState
+              icon={Search}
+              title={f.q || active.length ? "No leads match" : `Nothing in ${tab.label}`}
+              action={(f.q || active.length > 0) && <Button variant="secondary" onClick={() => set({ q: "", service: "all", audience: "all", country: "all", confidence: "all" })}>Clear search and filters</Button>}
+            >
+              {f.q || active.length ? "Try another word, or clear the filters." : "Try another tab, or All to see every lead."}
+            </EmptyState>
+          </Card>
+        ) : (
+          <List
+            header={`${plural(rows.length, "lead")} · ${SORTS.find((s) => s.value === f.sort)?.label.toLowerCase()} first`}
+            footer="Score (computed by script) from 0 to 100, with five parts. Open a lead to see each part and the facts behind it."
+            data-testid="leads-list"
+          >
+            {rows.map((c) => (
+              <ListRow
+                key={c.id}
+                to={`/leads/${c.id}`}
+                testid="lead-row"
+                data-status={c.status}
+                leading={<ScoreLead c={c} />}
+                title={<span className="font-semibold">{c.name}</span>}
+                subtitle={
+                  <>
+                    <span className="block">{c.service} · {c.hq_country || "Country not known"}</span>
+                    <span className="mt-1.5 flex sm:hidden">{leadChip(c.status)}</span>
+                  </>
+                }
+                accessory={<span className="hidden sm:inline-flex">{leadChip(c.status)}</span>}
+                chevron
+              />
+            ))}
+          </List>
+        )}
       </div>
 
-      <List header="How it will work" footer="This page is being built. It has no buttons yet, so nothing here can change anything.">
-        <ListRow icon={Search} tile="indigo" title="Studio finds companies" subtitle="TMCs, hotels, OTAs, tour operators and agencies that may need our help, from public information." />
-        <ListRow icon={ShieldCheck} tile="green" title="Every fact is checked" subtitle="Each number says if it is measured, an estimate, or not available." />
-        <ListRow icon={Hand} tile="orange" title="You decide" subtitle="No email or message goes out unless you approve it." />
-      </List>
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} f={f} set={set} countries={countries} />
     </div>
+  );
+}
+
+/** This week's counts from the activity log (leads_weekly). MEASURED: each number is a logged action. */
+function WeeklyStrip({ data, loading }) {
+  const week = weekStartIST();
+  const row = (data?.weekly || []).find((w) => String(w.week).slice(0, 10) === week);
+  const failed = data?.weeklyFailed;
+  const cells = [
+    ["generated", "Found"], ["reviewed", "Reviewed"], ["handed_to_sales", "To Sales"], ["dismissed", "Dismissed"],
+    ["accepted", "Accepted"], ["meetings_booked", "Meetings"], ["rejected", "Rejected"],
+  ];
+  return (
+    <section className="mb-6" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
+      <div className="mb-1.5 flex items-center gap-2 px-4">
+        <h2 id="leads-weekly-h" className="text-footnote font-semibold text-ink-mute">This week</h2>
+        <Chip size="sm" tone={failed ? "neutral" : "info"} dot={false}>{failed ? "UNAVAILABLE" : "MEASURED"}</Chip>
+      </div>
+      <div className="card grid grid-cols-4 gap-y-3 px-2 py-3 sm:grid-cols-7">
+        {cells.map(([k, label]) => (
+          <div key={k} className="min-w-0 px-1 text-center">
+            <div className="tnum text-title-2 font-bold text-ink">{loading || failed ? "–" : Number(row?.[k] || 0)}</div>
+            <div className="text-caption text-ink-mute">{label}</div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-1.5 px-4 text-footnote text-ink-mute">
+        {failed ? "Couldn't load this week's counts. The list below is still up to date." : "Counted from the lead history since Monday. Leads are not sales: no money is shown here."}
+      </p>
+    </section>
+  );
+}
+
+function FilterSheet({ open, onClose, f, set, countries }) {
+  const group = (key, header, all, options) => (
+    <List header={header} key={key}>
+      {[{ value: "all", label: all }, ...options].map((o) => (
+        <ListRow
+          key={o.value}
+          title={o.label}
+          onClick={() => set({ [key]: o.value })}
+          accessory={f[key] === o.value ? <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
+          aria-pressed={f[key] === o.value}
+          testid={`filter-${key}-${o.value}`}
+        />
+      ))}
+    </List>
+  );
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Filters"
+      description="Show only the leads you want. Search and the status tabs still apply."
+      grouped
+      width={480}
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => set({ service: "all", audience: "all", country: "all", confidence: "all" })}>Clear all</Button>
+          <Button variant="primary" onClick={onClose} data-testid="filters-done" data-autofocus>Done</Button>
+        </>
+      }
+    >
+      <div className="pt-1">
+        {group("service", "Service", "All services", SERVICES.map((s) => ({ value: s, label: s })))}
+        {group("audience", "Audience", "All audiences", AUDIENCES.map((s) => ({ value: s, label: s })))}
+        {group("country", "Country", "All countries", countries.map((s) => ({ value: s, label: s })))}
+        {group("confidence", "Confidence", "Any confidence", Object.entries(CONFIDENCE).map(([value, label]) => ({ value, label })))}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ detail */
+const ACTIONS = {
+  new: [
+    { to: "reviewed", label: "Mark as reviewed", variant: "primary", icon: Check },
+    { to: "dismissed", label: "Dismiss", variant: "secondary", icon: X },
+  ],
+  reviewed: [
+    { to: "handed_to_sales", label: "Hand to Sales", variant: "primary", icon: Send },
+    { to: "dismissed", label: "Dismiss", variant: "secondary", icon: X },
+    { to: "new", label: "Move back to New", variant: "plain", icon: Undo2 },
+  ],
+  handed_to_sales: [
+    { to: "accepted", label: "Sales accepted", variant: "secondary", icon: ThumbsUp },
+    { to: "meeting_booked", label: "Meeting booked", variant: "secondary", icon: CalendarCheck },
+    { to: "rejected", label: "Sales rejected", variant: "secondary", icon: ThumbsDown },
+    { to: "reviewed", label: "Take back from Sales", variant: "plain", icon: Undo2 },
+  ],
+  accepted: [
+    { to: "meeting_booked", label: "Meeting booked", variant: "primary", icon: CalendarCheck },
+    { to: "rejected", label: "Sales rejected", variant: "secondary", icon: ThumbsDown },
+  ],
+  rejected: [{ to: "reviewed", label: "Look at it again", variant: "secondary", icon: RotateCcw }],
+  dismissed: [{ to: "reviewed", label: "Look at it again", variant: "secondary", icon: RotateCcw }],
+  meeting_booked: [],
+};
+
+const NEXT_WORDS = {
+  new: "Read the facts below. If it looks right, mark it as reviewed. If not, dismiss it with a reason.",
+  reviewed: "You checked this lead. Hand it to Sales when you want them to follow it up.",
+  handed_to_sales: "Sales has it. Record what Sales said when you hear back.",
+  accepted: "Sales wants to follow this up. Record it when a meeting is booked.",
+  meeting_booked: "A meeting is booked. Nothing more to do here. The lead is kept for 24 months.",
+  rejected: "Sales said no. You can look at it again later if something changes.",
+  dismissed: "You dismissed this lead. You can look at it again if something changes.",
+};
+
+const DONE_WORDS = {
+  reviewed: { title: "Marked as reviewed", description: "It's under Reviewed now." },
+  handed_to_sales: { title: "Handed to Sales", description: "It's under With Sales. Nothing was sent to the company." },
+  accepted: { title: "Saved: Sales accepted" },
+  meeting_booked: { title: "Saved: meeting booked" },
+  rejected: { title: "Saved: Sales rejected", description: "The reason is kept with the lead." },
+  dismissed: { title: "Lead dismissed", description: "It's under All. The reason is kept with the lead." },
+  new: { title: "Moved back to New" },
+};
+
+const ACTOR = { owner: "You", sales: "Sales", system: "Studio" };
+function activityWords(a) {
+  const st = (s) => LEAD_STATUS[s]?.label || s || "";
+  if (a.action === "status") {
+    return {
+      icon: a.actor === "sales" ? UsersRound : Check,
+      tile: a.actor === "sales" ? "teal" : "blue",
+      title: a.actor === "sales" ? `Sales feedback: ${st(a.to_status).replace(/^Sales /, "")}` : st(a.to_status),
+      sub: [`${ACTOR[a.actor] || a.actor}${a.from_status ? `, from ${st(a.from_status)}` : ""}`, a.reason].filter(Boolean).join(". "),
+    };
+  }
+  if (a.action === "note") return { icon: MessageSquarePlus, tile: "yellow", title: `Note from ${a.actor === "sales" ? "Sales" : "you"}`, sub: a.reason };
+  if (a.action === "loaded") return { icon: Building2, tile: "purple", title: "Found by Studio", sub: "Added to the list as New." };
+  if (a.action === "contact_deleted") return { icon: Trash2, tile: "gray", title: "A contact was deleted", sub: a.reason === "subject_request" ? "They asked us to delete it." : "Deleted on your request." };
+  return { icon: Check, tile: "gray", title: a.action, sub: a.reason };
+}
+
+function FactRow({ label, children, accessory, testid }) {
+  return (
+    <div className="relative flex min-h-[52px] items-center gap-3 px-4 py-2.5" data-testid={testid}>
+      <span className="row-sep pointer-events-none absolute inset-x-4 top-0 hidden h-px bg-[var(--hairline)] [transform:scaleY(0.5)] [transform-origin:top]" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="text-footnote text-ink-mute">{label}</div>
+        <div className="mt-0.5 break-words text-body text-ink">{children}</div>
+      </div>
+      {accessory}
+    </div>
+  );
+}
+
+/** Text with [n] turned into links to evidence n. */
+function WithRefs({ text, evidence }) {
+  const have = new Set(evidence.map((e) => e.idx));
+  return splitRefs(text).map((p, i) => (p.ref == null ? <span key={i}>{p.text}</span> : have.has(p.ref) ? (
+    <a key={i} href={`#ev-${p.ref}`} onClick={(e) => { e.preventDefault(); jumpTo(p.ref); }} className="font-semibold text-tint hover:underline" aria-label={`Evidence ${p.ref}`}>[{p.ref}]</a>
+  ) : <span key={i}>[{p.ref}]</span>));
+}
+function jumpTo(n) {
+  const el = document.getElementById(`ev-${n}`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "start" });
+  el.classList.add("bg-fill");
+  setTimeout(() => el.classList.remove("bg-fill"), 1400);
+}
+
+function LeadDetail({ id, leads, idx, backend }) {
+  const toast = useToast();
+  const c = leads.data?.companies.find((x) => x.id === id);
+  const evidence = idx.evidence.get(id) || [];
+  const contacts = idx.contacts.get(id) || [];
+  const [activity, setActivity] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const [reasonFor, setReasonFor] = useState(null); // 'rejected' | 'dismissed'
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [del, setDel] = useState(null); // {kind:'company'} | {kind:'contact', contact}
+
+  const loadActivity = useCallback(async () => {
+    try { setActivity(await backend.fetchLeadActivity(id)); } catch { setActivity((a) => a || []); }
+  }, [backend, id]);
+  useEffect(() => { loadActivity(); }, [loadActivity]);
+
+  const refresh = () => Promise.all([leads.load().catch(() => {}), loadActivity()]);
+
+  const move = async (to, reason = null) => {
+    if (!c || !canMove(c.status, to)) return false;
+    setBusy(to);
+    try {
+      await backend.leadSetStatus(c.id, to, reason);
+      await refresh();
+      toast({ tone: "ok", ...(DONE_WORDS[to] || { title: "Saved" }) });
+      return true;
+    } catch (e) {
+      toast({ tone: "danger", title: "Couldn't save that", description: e.message });
+      await refresh();
+      return false;
+    } finally { setBusy(null); }
+  };
+
+  if (leads.status === "loading") {
+    return (
+      <div className="page page-read" data-testid="leads-page" data-lead={id}>
+        <Skeleton className="h-11 w-24" /><Skeleton className="mt-3 h-10 w-72" /><Skeleton className="mt-6 h-40 rounded-2xl" /><Skeleton className="mt-6 h-64 rounded-2xl" />
+      </div>
+    );
+  }
+  if (!c) {
+    return (
+      <div className="page page-read" data-testid="leads-page" data-lead={id}>
+        <BackToLeads />
+        <Card data-testid="lead-missing">
+          <EmptyState icon={UsersRound} title="This lead isn't here" action={<Button variant="secondary" onClick={() => navigate("/leads")}>Back to Leads</Button>}>
+            It may have been deleted on request or after 12 months.
+          </EmptyState>
+        </Card>
+      </div>
+    );
+  }
+
+  const actions = (ACTIONS[c.status] || []).filter((a) => canMove(c.status, a.to));
+  const warnings = (c.checks?.warnings || []).map((w) => (typeof w === "string" ? w : w?.message || JSON.stringify(w)));
+  const step = flowStep(c.status);
+  const painRefs = (c.pain_evidence_refs || []).filter((n) => evidence.some((e) => e.idx === n));
+  const site = c.website_status !== "unavailable" ? safeHref(c.website) : null;
+  const sb = c.score_breakdown || {};
+
+  return (
+    <div className="page page-read" data-testid="leads-page" data-lead={id}>
+      <BackToLeads />
+
+      <header className="mb-6">
+        <div className="text-footnote font-semibold text-ink-mute">{c.category}</div>
+        <h1 className="mt-0.5 break-words text-title-l font-bold text-ink" data-testid="lead-name">{c.name}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span data-testid="lead-status">{leadChip(c.status, "md")}</span>
+          <span className="text-footnote text-ink-mute">Found {relative(c.created_at)}</span>
+        </div>
+        {c.summary && <p className="mt-3 text-body text-ink-soft">{c.summary}</p>}
+      </header>
+
+      {/* Next step: only the moves the database allows from here. */}
+      <section className="card mb-8 p-4 lg:p-5" data-testid="lead-actions" aria-labelledby="lead-next-h">
+        <h2 id="lead-next-h" className="text-headline font-semibold text-ink">{c.status === "handed_to_sales" ? "What did Sales say?" : "Next step"}</h2>
+        {step >= 0 && (
+          <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label="Where this lead is">
+            {FLOW_STEPS.map((s, i) => (
+              <li key={s.key} className="min-w-0">
+                <span className={cx("block h-1 rounded-full", i <= step ? "bg-info" : "bg-fill-strong")} aria-hidden />
+                <span className={cx("mt-1.5 block text-caption", i === step ? "font-semibold text-ink" : "text-ink-mute")}>
+                  {s.label}{i === step && <span className="sr-only"> (now)</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="mt-3 text-callout text-ink-mute">{NEXT_WORDS[c.status]}</p>
+        {c.status_reason && (
+          <p className="mt-2 rounded-xl bg-fill px-3 py-2.5 text-callout text-ink" data-testid="lead-reason">
+            <span className="font-semibold">Reason: </span>{c.status_reason}
+          </p>
+        )}
+        {actions.length > 0 && (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {actions.map((a) => (
+              <Button
+                key={a.to}
+                variant={a.variant}
+                icon={a.icon}
+                loading={busy === a.to}
+                disabled={!!busy}
+                onClick={() => (NEEDS_REASON.has(a.to) ? setReasonFor(a.to) : move(a.to))}
+                data-testid={`lead-action-${a.to}`}
+                className="w-full sm:w-auto"
+              >
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {warnings.length > 0 && (
+        <section className="mb-8 rounded-2xl bg-warn-tint p-4" data-testid="lead-warnings" aria-labelledby="lead-warn-h">
+          <h2 id="lead-warn-h" className="flex items-center gap-2 text-callout font-semibold text-warn">
+            <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden /> Check before you use this
+          </h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-callout text-ink">
+            {warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        </section>
+      )}
+
+      <List header="About the company">
+        <FactRow label="Website" testid="lead-website">
+          {c.website_status === "unavailable" || !site ? (
+            <span className="text-ink-mute">Website not found</span>
+          ) : (
+            <>
+              <ExtLink href={site} className="inline-flex min-h-[44px] items-center gap-1 break-all py-1" label={`${domainOf(site)} (opens in a new tab)`}>
+                {c.domain || domainOf(site)} <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+              </ExtLink>
+              {c.website_status === "search_result" && <span className="block text-footnote text-warn">From search result, not opened</span>}
+            </>
+          )}
+        </FactRow>
+        <FactRow label="Head office">{[c.hq_city, c.hq_country].filter(Boolean).join(", ") || "Not available"}</FactRow>
+        {c.regions_served?.length > 0 && <FactRow label="Regions served">{c.regions_served.join(", ")}</FactRow>}
+        <FactRow label="Category">{c.category}</FactRow>
+        <FactRow label="Size">
+          {c.size_band && c.size_band !== "unknown" ? (
+            <>
+              {c.size_band} staff
+              {safeHref(c.size_source_url) && <> · <ExtLink href={c.size_source_url} label={`Size source: ${domainOf(c.size_source_url)}`}>source</ExtLink></>}
+            </>
+          ) : <span className="text-ink-mute">Size: not available</span>}
+        </FactRow>
+      </List>
+
+      <List
+        header="Score (computed by script)"
+        footer={`A script adds these parts up from the facts below (${c.score_version || "version not recorded"}). It is not AI and not a forecast.`}
+        data-testid="lead-score"
+      >
+        <div className="flex items-center gap-4 px-4 py-3.5">
+          <div className="tnum text-[40px] font-bold leading-none text-ink">{c.score}<span className="text-title-3 font-semibold text-ink-mute">/100</span></div>
+          <ScoreBars breakdown={sb} wide />
+        </div>
+        {SCORE_PARTS.map((p) => {
+          const b = sb[p.key];
+          return (
+            <FactRow key={p.key} label={p.label} accessory={<span className="tnum shrink-0 self-start pt-0.5 text-callout font-semibold text-ink">{b ? `${b.points}/${b.max}` : "–"}</span>}>
+              <span className="text-callout text-ink-soft">{b ? partDetail(p.key, b.detail) || "No reason recorded." : "Not available."}</span>
+            </FactRow>
+          );
+        })}
+      </List>
+
+      <section className="mb-8" data-testid="lead-pain" aria-labelledby="lead-pain-h">
+        <h2 id="lead-pain-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Why they may need Dhiti</h2>
+        <div className="card p-4">
+          <Chip size="sm" tone={c.pain_label === "EVIDENCED" ? "ok" : "warn"}>{c.pain_label === "EVIDENCED" ? "EVIDENCED" : "HYPOTHESIS"}</Chip>
+          <p className="mt-2 text-body text-ink">{c.pain_hypothesis}</p>
+          <p className="mt-2 text-footnote text-ink-mute">
+            {c.pain_label === "EVIDENCED" ? "Backed by the facts below. " : "A guess from the facts, not something they said. "}
+            {painRefs.length ? <>Based on {painRefs.map((n, i) => <span key={n}>{i ? " " : ""}<WithRefs text={`[${n}]`} evidence={evidence} /></span>)}.</> : "No fact is linked."}
+          </p>
+        </div>
+      </section>
+
+      <section className="mb-8" data-testid="lead-service" aria-labelledby="lead-svc-h">
+        <h2 id="lead-svc-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">What to offer</h2>
+        <div className="card p-4">
+          <div className="text-headline font-semibold text-ink">{c.service}</div>
+          <div className="mt-0.5 text-footnote text-ink-mute">For {c.audience}</div>
+          <p className="mt-3 text-body text-ink"><WithRefs text={c.service_why} evidence={evidence} /></p>
+        </div>
+      </section>
+
+      <section className="mb-8" data-testid="lead-evidence" aria-labelledby="lead-ev-h">
+        <h2 id="lead-ev-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Facts found ({evidence.length})</h2>
+        {evidence.length ? (
+          <ol className="overflow-hidden rounded-2xl bg-surface">
+            {evidence.map((e, i) => {
+              const qc = QUOTE_CHECK[e.quote_check || c.checks?.quote_checks?.[e.idx] || "not_checked"] || QUOTE_CHECK.not_checked;
+              const dom = domainOf(e.source_url);
+              return (
+                <li key={e.id} id={`ev-${e.idx}`} className={cx("scroll-mt-24 px-4 py-3.5 transition-colors duration-500", i > 0 && "border-t border-[color:var(--hairline)]")}>
+                  <div className="flex items-start gap-3">
+                    <span className="tnum mt-px flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded-full bg-fill px-1.5 text-footnote font-semibold text-ink">{e.idx}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-body text-ink">{e.claim}</p>
+                      <blockquote className="mt-2 border-l-[3px] border-[color:var(--separator)] pl-3 text-callout text-ink-soft">“{e.quote}”</blockquote>
+                      <ExtLink href={e.source_url} className="mt-1 inline-flex min-h-[44px] max-w-full items-center gap-1 py-1 text-callout" label={`${e.source_title || dom}, ${dom} (opens in a new tab)`}>
+                        <span className="min-w-0 break-words">{e.source_title || dom}</span>
+                        {e.source_title && <span className="shrink-0 text-ink-mute">· {dom}</span>}
+                        <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+                      </ExtLink>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-footnote text-ink-mute">
+                        <span>{e.published_date ? `Published ${leadDate(e.published_date)}` : "Date not given"}</span>
+                        <span>Checked on {leadDate(e.verified_on)}</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <Chip size="sm" tone={qc.tone}>{qc.label}</Chip>
+                        {e.is_hypothesis && <Chip size="sm" tone="warn">HYPOTHESIS</Chip>}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        ) : <div className="card p-4 text-callout text-ink-mute">No facts were saved for this lead.</div>}
+      </section>
+
+      <List
+        header="Who to talk to"
+        footer="No email or phone is stored. Find the right route on their website, and never guess an address."
+        data-testid="lead-contacts"
+      >
+        {contacts.length ? contacts.map((p) => (
+          <ListRow
+            key={p.id}
+            testid="lead-contact"
+            title={<span className="font-semibold">{p.name}</span>}
+            subtitle={`${p.title} · Checked on ${leadDate(p.verified_on)}`}
+            accessory={
+              <span className="flex shrink-0 items-center gap-1">
+                <ExtLink href={p.source_url} className="inline-flex h-11 items-center gap-0.5 px-1 text-callout" label={`Source for ${p.name}: ${domainOf(p.source_url)} (opens in a new tab)`}>
+                  Source <ArrowUpRight className="h-4 w-4" aria-hidden />
+                </ExtLink>
+                <IconButton icon={Trash2} label={`Delete ${p.name} on request`} onClick={() => setDel({ kind: "contact", contact: p })} className="h-11 w-11 text-danger hover:text-danger" data-testid="contact-delete" />
+              </span>
+            }
+          />
+        )) : <ListRow title={<span className="text-ink-mute">No decision-maker found in a public source.</span>} />}
+      </List>
+
+      <List header="How to approach">
+        <FactRow label="Angle">{c.approach_angle}</FactRow>
+        <FactRow label="Channel">{c.channel_suggestion || <span className="text-ink-mute">No suggestion</span>}</FactRow>
+      </List>
+
+      <section className="mb-8" data-testid="lead-draft" aria-labelledby="lead-draft-h">
+        <h2 id="lead-draft-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">First message (draft)</h2>
+        <div className="card p-4">
+          <p className="whitespace-pre-wrap break-words text-body text-ink">{c.outreach_draft}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <CopyButton text={c.outreach_draft} label="Copy draft" size="md" />
+          </div>
+        </div>
+        <p className="mt-1.5 px-4 text-footnote text-ink-mute">Never sent from here. Copy it, check it, and send it yourself.</p>
+      </section>
+
+      <List header="How sure we are" data-testid="lead-confidence">
+        <FactRow label={<Chip size="sm" tone={CONF_TONE[c.confidence_level] || "neutral"}>{CONFIDENCE[c.confidence_level] || "Unknown"} confidence</Chip>}>
+          <span className="text-callout text-ink-soft">{c.confidence_reason}</span>
+        </FactRow>
+      </List>
+
+      <List header="History" footer="Every change on this page is saved with who made it and when." data-testid="lead-history">
+        <ListRow icon={MessageSquarePlus} tile="yellow" title={<span className="text-tint">Add a note</span>} onClick={() => setNoteOpen(true)} testid="lead-add-note" chevron={false} />
+        {activity === null ? (
+          <div className="px-4 py-3"><Skeleton className="h-10" /></div>
+        ) : activity.map((a) => {
+          const w = activityWords(a);
+          return <ListRow key={a.id} icon={w.icon} tile={w.tile} title={w.title} subtitle={w.sub} detail={relative(a.created_at)} testid="lead-activity" />;
+        })}
+      </List>
+
+      <List header="Delete on request" footer="For a data-protection request, or if you don't want this company kept. Deleting can't be undone.">
+        <ListRow icon={Trash2} tile="red" title="Delete this company and its data" destructive onClick={() => setDel({ kind: "company" })} testid="lead-delete-company" chevron={false} />
+        <ListRow icon={ShieldCheck} tile="gray" title="Kept for 12 months" subtitle={`Then deleted by itself, unless a meeting is booked. Until ${leadDate(c.retain_until)}.`} />
+      </List>
+
+      <ReasonSheet
+        to={reasonFor}
+        onClose={() => setReasonFor(null)}
+        onSubmit={async (reason) => { const ok = await move(reasonFor, reason); if (ok) setReasonFor(null); }}
+        busy={!!busy}
+      />
+      <NoteSheet
+        open={noteOpen}
+        onClose={() => setNoteOpen(false)}
+        onSubmit={async (note, actor) => {
+          try {
+            await backend.leadAddNote(c.id, note, actor);
+            await loadActivity();
+            toast({ tone: "ok", title: "Note saved" });
+            setNoteOpen(false);
+          } catch (e) { toast({ tone: "danger", title: "Couldn't save the note", description: e.message }); }
+        }}
+      />
+      <DeleteSheet
+        target={del}
+        company={c}
+        onClose={() => setDel(null)}
+        onConfirm={async (reason) => {
+          try {
+            if (del.kind === "contact") {
+              await backend.leadDelete(c.id, del.contact.id, reason);
+              setDel(null);
+              await refresh();
+              toast({ tone: "ok", title: `${del.contact.name} deleted`, description: "The rest of the lead stays." });
+            } else {
+              await backend.leadDelete(c.id, null, reason);
+              setDel(null);
+              navigate("/leads", { replace: true });
+              await leads.load().catch(() => {});
+              toast({ tone: "ok", title: `${c.name} deleted`, description: "The company, its contacts, facts and history are gone." });
+            }
+          } catch (e) { toast({ tone: "danger", title: "Couldn't delete", description: e.message }); }
+        }}
+      />
+    </div>
+  );
+}
+
+function BackToLeads() {
+  return (
+    <button type="button" onClick={() => navigate("/leads")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-body text-tint active:opacity-60" data-testid="lead-back">
+      <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> Leads
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ sheets */
+function ReasonSheet({ to, onClose, onSubmit, busy }) {
+  const [text, setText] = useState("");
+  useEffect(() => { if (to) setText(""); }, [to]);
+  const v = text.trim();
+  const ok = v.length >= 2 && v.length <= REASON_MAX;
+  const rejected = to === "rejected";
+  return (
+    <Sheet
+      open={!!to}
+      onClose={onClose}
+      title={rejected ? "Why did Sales say no?" : "Why dismiss this lead?"}
+      description={rejected ? "Saved as Sales feedback. It helps Studio find better leads." : "Saved with the lead. It helps Studio find better leads."}
+      width={480}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!ok || busy} loading={busy} onClick={() => onSubmit(v)} data-testid="reason-submit">{rejected ? "Save" : "Dismiss lead"}</Button>
+        </>
+      }
+    >
+      <label className="block">
+        <span className="mb-1.5 flex items-baseline justify-between gap-2">
+          <span className="text-footnote font-semibold text-ink-soft">Reason (needed)</span>
+          <Counter value={text} max={REASON_MAX} />
+        </span>
+        <textarea
+          rows={4}
+          value={text}
+          maxLength={REASON_MAX + 50}
+          onChange={(e) => setText(e.target.value)}
+          aria-invalid={v.length > REASON_MAX || undefined}
+          placeholder={rejected ? "For example: too small for us right now." : "For example: not a travel company."}
+          className="input resize-y"
+          data-testid="reason-input"
+        />
+      </label>
+    </Sheet>
+  );
+}
+
+function NoteSheet({ open, onClose, onSubmit }) {
+  const [text, setText] = useState("");
+  const [actor, setActor] = useState("owner");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setText(""); setActor("owner"); } }, [open]);
+  const v = text.trim();
+  const ok = v.length >= 2 && v.length <= NOTE_MAX;
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Add a note"
+      description="Saved in the lead's history. Nothing is sent to anyone."
+      width={480}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!ok || busy} loading={busy} onClick={async () => { setBusy(true); try { await onSubmit(v, actor); } finally { setBusy(false); } }} data-testid="note-submit">Save note</Button>
+        </>
+      }
+    >
+      <div className="mb-4">
+        <div className="mb-1.5 text-footnote font-semibold text-ink-soft">Who is it from?</div>
+        <Segmented value={actor} onChange={setActor} label="Note from" options={[{ value: "owner", label: "Me" }, { value: "sales", label: "Sales" }]} className="w-full" />
+      </div>
+      <label className="block">
+        <span className="mb-1.5 flex items-baseline justify-between gap-2">
+          <span className="text-footnote font-semibold text-ink-soft">Note</span>
+          <Counter value={text} max={NOTE_MAX} />
+        </span>
+        <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} className="input resize-y" placeholder="For example: Sales will call on Monday." data-testid="note-input" />
+      </label>
+    </Sheet>
+  );
+}
+
+function DeleteSheet({ target, company, onClose, onConfirm }) {
+  const [reason, setReason] = useState("owner_request");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (target) setReason("owner_request"); }, [target]);
+  const contact = target?.kind === "contact" ? target.contact : null;
+  return (
+    <Sheet
+      open={!!target}
+      onClose={onClose}
+      tone="danger"
+      icon={Trash2}
+      title={contact ? `Delete ${contact.name}?` : `Delete ${company?.name}?`}
+      description={contact
+        ? "This person's name, job title and source are deleted for good. The company stays."
+        : "The company, its contacts, facts and history are deleted for good. Only a note that a deletion happened is kept."}
+      width={480}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="destructive" disabled={busy} loading={busy} onClick={async () => { setBusy(true); try { await onConfirm(reason); } finally { setBusy(false); } }} data-testid="delete-confirm">Delete for good</Button>
+        </>
+      }
+    >
+      <div className="mb-1.5 text-footnote font-semibold text-ink-soft">Why?</div>
+      <Segmented
+        value={reason}
+        onChange={setReason}
+        label="Why delete"
+        className="w-full"
+        options={[{ value: "owner_request", label: "My decision" }, { value: "subject_request", label: "They asked us" }]}
+      />
+      <p className="mt-2 text-footnote text-ink-mute">
+        {reason === "subject_request" ? "Use this when the person or company asked us to delete their data." : "Use this when you don't want it kept."}
+      </p>
+    </Sheet>
   );
 }
