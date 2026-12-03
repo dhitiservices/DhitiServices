@@ -23,7 +23,7 @@ export function MetaRow({ label, children }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1 text-footnote">
       <span className="shrink-0 text-ink-mute">{label}</span>
-      <span className="min-w-0 truncate text-right font-medium text-ink">{children || <span className="text-ink-faint">—</span>}</span>
+      <span className="min-w-0 truncate text-right font-medium text-ink">{children || <span className="text-ink-mute">–</span>}</span>
     </div>
   );
 }
@@ -31,7 +31,7 @@ export function MetaRow({ label, children }) {
 export function CaptionBox({ text, className }) {
   return (
     <div className={cx("max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-control bg-surface-sunken p-3 text-callout text-ink-soft", className)}>
-      {text || <span className="text-ink-faint">No caption</span>}
+      {text || <span className="text-ink-mute">No caption</span>}
     </div>
   );
 }

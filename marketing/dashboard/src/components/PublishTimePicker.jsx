@@ -56,18 +56,19 @@ export function PublishTimePicker({ value, onChange, publishDays = [], plannedDa
                 data-autofocus={autoFocus && active ? "" : undefined}
                 onClick={() => set(d, time)}
                 className={cx(
-                  "relative flex flex-col items-center rounded-control pb-1.5 pt-1 transition-colors",
+                  "relative flex flex-col items-center rounded-control pb-1.5 pt-1 transition-colors duration-quick",
                   compact ? "min-h-[50px]" : "min-h-[56px]",
-                  active ? "bg-ink text-canvas" : "text-ink hover:bg-fill",
-                  isPlanned && !active && "shadow-[inset_0_0_0_1.5px_rgb(var(--accent)/0.5)]",
+                  active ? "bg-ink text-canvas shadow-sm" : "text-ink hover:bg-fill",
+                  // The planned day: an ink outline, not red (one red per sheet: its Approve).
+                  isPlanned && !active && "shadow-[inset_0_0_0_1.5px_rgb(var(--ink)/0.35)]",
                 )}
               >
-                <span className={cx("text-caption font-semibold", active ? "text-on-accent/80" : d === today ? "text-ink" : "text-ink-mute")}>
+                <span className={cx("text-caption font-semibold", active ? "text-canvas/80" : d === today ? "text-ink" : "text-ink-mute")}>
                   {d === today ? "Today" : showMonth ? formatDate(date, { month: "short" }) : formatDate(date, { weekday: "short" }).slice(0, 2)}
                 </span>
-                <span className={cx("tnum font-bold leading-6", compact ? "text-callout" : "text-title-3")}>{Number(d.slice(8))}</span>
+                <span className={cx("tnum font-semibold leading-6", compact ? "text-callout" : "text-title-3")}>{Number(d.slice(8))}</span>
                 <span className="flex h-3 items-center gap-0.5" aria-hidden>
-                  {isPublish && <span className={cx("h-1.5 w-1.5 rounded-full", active ? "bg-on-accent" : "bg-ok")} />}
+                  {isPublish && <span className={cx("h-1.5 w-1.5 rounded-full", active ? "bg-canvas" : "bg-ok")} />}
                 </span>
               </button>
             );

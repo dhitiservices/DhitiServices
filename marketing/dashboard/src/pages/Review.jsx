@@ -147,6 +147,8 @@ export default function Review({ id, live: liveMode = false }) {
   // Desktop: always show something in the viewer.
   useEffect(() => {
     if (d.status !== "ready" || !desktop) return;
+    const wanted = ALIAS[urlFilter] || urlFilter;
+    if (wanted && FILTERS[wanted] && wanted !== filter) return; // the filter from the link applies first, then this runs again
     if (!id && flat[0] && !done) navigate(`/review/${flat[0].id}${search.toString() ? `?${search}` : ""}`, { replace: true });
   }, [id, flat, desktop, d.status]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (id) setDone(false); }, [id]);
@@ -453,7 +455,8 @@ function DoneScreen({ nextLive, onOther }) {
   // here (8.1: "Review done" is the shell only), so the way on is a quiet secondary button.
   return (
     <div className="relative flex min-h-full w-full items-center justify-center overflow-hidden px-4 py-12 lg:px-8" data-testid="done-screen" data-left={left}>
-      <AmbientShapes variant="still" />
+      {/* Orbs on desktop only: in the phone list they would be cut by the column edges. */}
+      <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden><AmbientShapes variant="still" /></div>
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -509,11 +512,15 @@ function defaultBlogSlot(item, topic) {
 const canChange = (i) => ["pending_review", "awaiting_voiceover", "changes_requested", "failed", "approved"].includes(i.status);
 
 /** The item's status chip; a reel getting the owner's voice shows that state instead of "Needs your voice". */
-function ItemStatus({ item, jobs, size = "sm" }) {
+function ItemStatus({ item, jobs, size = "sm", calm }) {
   // v6: a paused format that is still waiting on the owner says "Paused", not "Needs your voice" or "Ready for you".
   const { paused } = useData();
   if (paused?.has(item.type) && ["pending_review", "awaiting_voiceover", "changes_requested", "failed", "generating"].includes(item.status)) return <Chip tone="neutral" size={size}>Paused</Chip>;
   const vo = voiceoverChip(item, jobs);
+  // `calm` (queue rows): a "needs you" chip keeps its words with an ink dot, so the list never adds a red next to the
+  // viewer's Approve (DESIGN-V7 8.1: Review is the shell plus Approve).
+  const m = vo || ITEM_STATUS[item.status] || { label: item.status || "Unknown", tone: "neutral" };
+  if (calm && m.tone === "brand") return <Chip tone="neutral" dot size={size}>{m.label}</Chip>;
   return vo ? <Chip tone={vo.tone} pulse={vo.pulse} size={size}>{vo.label}</Chip> : <StatusChip map={ITEM_STATUS} status={item.status} size={size} />;
 }
 
@@ -565,7 +572,7 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
         <div className="line-clamp-2 text-body font-medium text-ink lg:text-headline lg:font-semibold">{rowTitle(item, topic, assets)}</div>
         {showMeta && (
           <div className="mt-1 flex items-center gap-2">
-            <ItemStatus item={item} jobs={jobs} />
+            <ItemStatus item={item} jobs={jobs} calm />
             {!quiet && <span className="tnum ml-auto whitespace-nowrap text-footnote text-ink-mute" title={item.updated_at ? `Updated ${new Date(item.updated_at).toLocaleString("en-IN")}` : undefined}>{shortAgo(item.updated_at || item.created_at)}</span>}
           </div>
         )}
@@ -743,7 +750,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
             <div className="flex items-center gap-2">
               <span className="truncate text-headline font-semibold text-ink" title={topic?.title || itemTitle(parentBlog) || undefined}>{rowTitle(item, topic, d.assets)}</span>
               {/* Only states worth noticing get a chip here; "Ready for you" is implied, and the title gets the room. */}
-              {item.status !== "pending_review" && <span className="shrink-0"><ItemStatus item={item} jobs={d.jobs} /></span>}
+              {item.status !== "pending_review" && <span className="shrink-0"><ItemStatus item={item} jobs={d.jobs} calm /></span>}
             </div>
             <div className="tnum truncate text-footnote text-ink-mute">{[total > 0 && index >= 0 ? `${index + 1} of ${total}` : "", item.type === "blog" ? topic?.category : topic?.title || itemTitle(parentBlog)].filter(Boolean).join(" · ")}</div>
           </div>
@@ -774,7 +781,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
           >
             {!desktop && item.status !== "pending_review" && (
               <div className="mx-auto mb-4 flex max-w-[680px] items-center gap-2">
-                <ItemStatus item={item} jobs={d.jobs} size="md" />
+                <ItemStatus item={item} jobs={d.jobs} size="md" calm />
                 {item.status === "published" && item.published_at && <span className="text-footnote text-ink-mute">Live since {formatDate(item.published_at, { weekday: "short", day: "numeric", month: "short" })}</span>}
               </div>
             )}
@@ -933,8 +940,9 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
     />
   );
 
-  // Phone: one floating capsule like the tab bar, solid (DESIGN-V7 6.4); a state line floats above it as its own pill.
-  const capsule = "glass-solid rounded-full p-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-hair-lg";
+  // Phone: one floating capsule like the tab bar, but solid and opaque (DESIGN-V7 6.4: no blur, the toolbar already
+  // blurs; fully opaque so article text never ghosts through it). A state line floats above it as its own pill.
+  const capsule = "rounded-full bg-surface p-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:bg-surface-raised dark:shadow-hair-lg";
   if (compact && !secondary && !primary) {
     // Nothing to do here (sent back, posts by itself): the state on the left, More on the right.
     return (
@@ -950,7 +958,7 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
       <>
         {state && (
           <div className="mb-2 flex justify-center" data-testid="bar-state">
-            <span className={cx("inline-flex min-h-[32px] max-w-full items-center rounded-full glass-solid p-1 shadow-md dark:shadow-hair-lg", typeof state.type === "string" && "px-3")}>{state}</span>
+            <span className={cx("inline-flex min-h-[32px] max-w-full items-center rounded-full bg-surface p-1 shadow-md dark:bg-surface-raised dark:shadow-hair-lg", typeof state.type === "string" && "px-3")}>{state}</span>
           </div>
         )}
         <div className={cx(capsule, "grid items-center gap-1.5 [&>button]:w-full [&>button]:!rounded-full")} style={{ gridTemplateColumns: cols }}>

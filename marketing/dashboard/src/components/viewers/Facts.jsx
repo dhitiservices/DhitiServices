@@ -20,7 +20,7 @@ export function FactsBanner({ body }) {
   const s = claimSummary(body);
   if (!s) {
     return (
-      <div className="mb-6 flex items-start gap-3 rounded-control bg-warn-tint p-4" role="note" data-testid="facts-banner">
+      <div className="mb-6 flex items-start gap-3 rounded-card bg-warn-tint p-4" role="note" data-testid="facts-banner">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
         <div className="min-w-0 text-callout text-ink-soft"><span className="font-semibold text-ink">No fact list for this blog. </span>Check the sources at the end before you approve.</div>
       </div>
@@ -30,14 +30,14 @@ export function FactsBanner({ body }) {
   const n = s.unchecked.length;
   const title = good ? `${s.facts} ${s.facts === 1 ? "fact" : "facts"} checked against their sources` : `${n} ${n === 1 ? "fact needs" : "facts need"} your eye`;
   return (
-    <div className={cx("mb-6 overflow-hidden rounded-control", good ? "bg-ok-tint" : "bg-warn-tint")} data-testid="facts-banner" data-state={good ? "ok" : "warn"}>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left">
+    <div className={cx("mb-6 overflow-hidden rounded-card", good ? "bg-ok-tint" : "bg-warn-tint")} data-testid="facts-banner" data-state={good ? "ok" : "warn"}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left lg:px-5">
         {good ? <ShieldCheck className="h-5 w-5 shrink-0 text-ok" /> : <ShieldAlert className="h-5 w-5 shrink-0 text-warn" />}
         <span className="min-w-0 flex-1">
           <span className={cx("block text-callout font-semibold", good ? "text-ok" : "text-warn")}>{title}</span>
           {!good && <span className="block text-footnote text-ink-soft">{summaryLine(s)}</span>}
         </span>
-        <ChevronDown className={cx("h-5 w-5 shrink-0 text-ink-mute transition-transform", open && "rotate-180")} />
+        <ChevronDown className={cx("h-5 w-5 shrink-0 text-ink-mute transition-transform duration-standard", open && "rotate-180")} aria-hidden />
       </button>
       {open && <div className="bg-surface"><FactsPanel body={body} inline /></div>}
     </div>
@@ -51,7 +51,7 @@ function Quote({ q }) {
       {q.quote ? <blockquote className="border-l-2 border-ok/50 pl-3 text-footnote italic leading-[20px] text-ink-soft">“{q.quote}”</blockquote> : <p className="text-footnote text-warn">No quote from the source yet.</p>}
       {href && (
         <a href={href} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-footnote font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
-          Open the source <span className="text-ink-faint">({hostOf(href)})</span> <ExternalLink className="h-3 w-3" />
+          Open the source <span className="font-medium text-ink-mute">({hostOf(href)})</span> <ExternalLink className="h-3 w-3" />
         </a>
       )}
     </div>
@@ -73,7 +73,7 @@ function Claim({ c, i }) {
       <div className="min-w-0 flex-1">
         <p className="text-callout leading-[22px] text-ink">
           <span className="sr-only">{example ? "Example. " : advice ? "Our advice. " : ok ? "Has a quote. " : c.changed ? "Changed after the check. " : "Not checked. "}</span>
-          {c.claim_text || <span className="text-ink-faint">No sentence given</span>}
+          {c.claim_text || <span className="text-ink-mute">No sentence given</span>}
         </p>
         {example || advice ? (
           <p className="mt-1 text-footnote text-ink-mute">
@@ -97,7 +97,7 @@ function Claim({ c, i }) {
                 <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-tag text-footnote font-semibold text-ink-soft hover:text-ink">
                   <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" /> {c.quote ? "Show the source's words" : "Show the source"}
                 </summary>
-                <div className="mt-2 rounded-control bg-fill p-3">
+                <div className="mt-2 rounded-control bg-surface-sunken p-3">
                   <Quote q={c} />
                   {extra.map((q, k) => <Quote key={k} q={q} />)}
                   {c.derived?.arithmetic && <p className="mt-2 text-footnote text-ink-soft"><span className="font-semibold text-ink">How the number was worked out: </span>{c.derived.arithmetic}</p>}
@@ -107,7 +107,7 @@ function Claim({ c, i }) {
           </>
         )}
       </div>
-      <span className="tnum shrink-0 pt-0.5 text-caption text-ink-faint" aria-hidden>{i + 1}</span>
+      <span className="tnum shrink-0 pt-0.5 text-caption text-ink-mute" aria-hidden>{i + 1}</span>
     </li>
   );
 }

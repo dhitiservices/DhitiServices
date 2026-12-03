@@ -92,12 +92,12 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
           idPrefix="approve"
           autoFocus
         />
-        <div className={cx("mt-4 rounded-control px-4 py-3 text-callout", past ? "bg-warn-tint text-warn" : "bg-surface-sunken text-ink-soft")} data-testid="approve-summary">
+        <div className={cx("mt-4 rounded-card px-4 py-3 text-callout", past ? "bg-warn-tint text-warn" : "bg-surface-sunken text-ink-soft")} data-testid="approve-summary">
           {iso ? (past ? "That time has passed, so it goes live in about 30 minutes." : <>Goes live <span className="font-semibold text-ink">{formatDateTime(iso)}</span> (India time).</>) : "Pick a day and time."}
         </div>
 
         {askLi && (
-          <div className="mt-4 rounded-control bg-surface p-4 shadow-hair-strong" data-testid="approve-linkedin">
+          <div className="card mt-4 p-4" data-testid="approve-linkedin">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <div id="approve-li-q" className="text-callout font-semibold text-ink">Also post on LinkedIn after it goes live</div>
@@ -135,7 +135,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
         )}
 
         {factsBad && (
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-control bg-warn-tint p-4" data-testid="approve-facts">
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-card bg-warn-tint p-4" data-testid="approve-facts">
             <input type="checkbox" checked={factsOk} onChange={(e) => setFactsOk(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0 accent-[#161110] dark:accent-[#F6F1EC]" />
             <span className="min-w-0 text-callout text-ink-soft">
               <span className="block font-semibold text-warn">{!facts ? "This blog has no fact list" : facts.unchecked.length === 1 ? "1 fact is not checked" : `${facts.unchecked.length} facts are not checked`}</span>
@@ -196,7 +196,7 @@ export function ChangesSheet({ open, onClose, item, onSubmit, initialText }) {
           <button
             key={s}
             onClick={() => setText((t) => (t.trim() ? `${t.trim()}\n${s}.` : `${s}.`))}
-            className="hit h-8 rounded-full bg-fill px-3 text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong hover:text-ink"
+            className="hit h-8 rounded-full bg-fill px-3 text-footnote font-medium text-ink-soft transition-colors duration-quick hover:bg-fill-strong hover:text-ink"
           >
             + {s}
           </button>
