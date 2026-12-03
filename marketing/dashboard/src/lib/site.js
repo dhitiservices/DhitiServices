@@ -411,3 +411,115 @@ export function psiSeries(rows, days, metric, strategy = "mobile") {
 
 export const hasData = (series) => series.some((p) => p.value != null);
 export const shortDay = (ymd) => formatDate(dateOnly(ymd), { day: "numeric", month: "short" });
+
+/* ------------------------------------------------------------------ where visitors come from (GA4, 7 days) */
+// The collector (marketing/engine/src/site/google.js collectGa4) writes these once a day, for the 7 days to yesterday,
+// with day = the last of the 7 days and dimension = the country, channel or landing page. MEASURED, never estimated.
+export const GA4_BREAKDOWN_METRICS = ["country_sessions_7d", "channel_sessions_7d", "landing_sessions_7d", "landing_engaged_sessions_7d", "landing_key_events_7d"];
+
+/** The latest day's rows of one 7-day breakdown: {day, start, rows: [{name, value}] (largest first, top n)} or null. */
+export function breakdown(rows, metric, n = 8, source = "ga4") {
+  let day = null;
+  for (const r of rows || []) if (r.source === source && r.metric === metric && r.dimension && (!day || String(r.day).slice(0, 10) > day)) day = String(r.day).slice(0, 10);
+  if (!day) return null;
+  const out = (rows || [])
+    .filter((r) => r.source === source && r.metric === metric && r.dimension && String(r.day).slice(0, 10) === day && Number.isFinite(Number(r.value)))
+    .map((r) => ({ name: String(r.dimension), value: Number(r.value) }))
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  return out.length ? { day, start: addDays(day, -6), total: out.reduce((t, r) => t + r.value, 0), rows: out.slice(0, n) } : null;
+}
+
+/** Top landing pages for the latest day: {day, start, rows: [{name, sessions, engaged, key_events}]} or null. */
+export function landingPages(rows, n = 8) {
+  const s = breakdown(rows, "landing_sessions_7d", n);
+  if (!s) return null;
+  const pick = (metric, page) => {
+    const r = (rows || []).find((x) => x.source === "ga4" && x.metric === metric && x.dimension === page && String(x.day).slice(0, 10) === s.day);
+    return r && Number.isFinite(Number(r.value)) ? Number(r.value) : null;
+  };
+  return { ...s, rows: s.rows.map((r) => ({ name: r.name, sessions: r.value, engaged: pick("landing_engaged_sessions_7d", r.name), key_events: pick("landing_key_events_7d", r.name) })) };
+}
+
+/** GA4's default channel groups in plain words (the GA4 name stays the title; unknown ones show as they are). */
+export const CHANNEL_WORDS = {
+  "organic search": "Found the site in Google or another search engine",
+  direct: "Typed the address, or used a bookmark or a link in an app",
+  referral: "Clicked a link on another website",
+  "organic social": "Came from LinkedIn, Facebook, Instagram or another social site",
+  "paid search": "Clicked a search ad",
+  "paid social": "Clicked a social media ad",
+  email: "Clicked a link in an email",
+  "organic video": "Came from YouTube or another video site",
+  "cross-network": "Came from an ad shown on several networks",
+  display: "Clicked a display ad",
+  affiliates: "Came from a partner link",
+  "organic shopping": "Came from a shopping listing",
+  sms: "Clicked a link in a text message",
+  unassigned: "Google could not tell where they came from",
+};
+export const channelWords = (name) => CHANNEL_WORDS[String(name || "").toLowerCase()] || "";
+
+/* ------------------------------------------------------------------ countries */
+// GA4 country names -> ISO 3166 codes, for the flag. A name not in the list just shows without a flag.
+const ISO = {
+  india: "IN", "united states": "US", "united kingdom": "GB", "united arab emirates": "AE", australia: "AU", canada: "CA",
+  singapore: "SG", germany: "DE", france: "FR", netherlands: "NL", ireland: "IE", "saudi arabia": "SA", qatar: "QA",
+  oman: "OM", kuwait: "KW", bahrain: "BH", nepal: "NP", "sri lanka": "LK", bangladesh: "BD", pakistan: "PK",
+  japan: "JP", china: "CN", "hong kong": "HK", "south korea": "KR", malaysia: "MY", indonesia: "ID", philippines: "PH",
+  thailand: "TH", vietnam: "VN", "new zealand": "NZ", "south africa": "ZA", nigeria: "NG", kenya: "KE", egypt: "EG",
+  brazil: "BR", mexico: "MX", spain: "ES", italy: "IT", portugal: "PT", switzerland: "CH", sweden: "SE", norway: "NO",
+  denmark: "DK", finland: "FI", poland: "PL", belgium: "BE", austria: "AT", russia: "RU", turkey: "TR", "türkiye": "TR",
+  israel: "IL", taiwan: "TW", greece: "GR", "czechia": "CZ", romania: "RO", ukraine: "UA", argentina: "AR", chile: "CL",
+  colombia: "CO", mauritius: "MU", maldives: "MV", bhutan: "BT", myanmar: "MM",
+};
+/** "India" -> the Indian flag emoji, or "" when the country is not known. */
+export function flagOf(country) {
+  const code = ISO[String(country || "").trim().toLowerCase()];
+  if (!code || !/^[A-Z]{2}$/.test(code)) return "";
+  return String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+}
+
+/* ------------------------------------------------------------------ live now (site-live Edge Function) */
+const liveRows = (arr, k) => (Array.isArray(arr) ? arr : [])
+  .filter((r) => isObj(r) && num(r[k]) != null)
+  .map((r) => ({ ...r, [k]: num(r[k]) }));
+
+/**
+ * The site-live answer in a safe form: {status: ok|not_connected|error, detail, fetchedAt, realtime|null, today|null}.
+ * by_minute always has 30 entries, oldest first (minutes_ago 29 -> 0), a missing minute counted as 0 (GA4 leaves out
+ * minutes with nobody on the site).
+ */
+export function readLive(data) {
+  if (!isObj(data)) return { status: "error", detail: "The live numbers came back empty.", fetchedAt: null, realtime: null, today: null };
+  const status = ["ok", "not_connected", "error"].includes(data.status) ? data.status : "error";
+  const out = { status, detail: typeof data.detail === "string" ? data.detail : "", fetchedAt: typeof data.fetched_at === "string" ? data.fetched_at : null, cached: data.cached === true, realtime: null, today: null };
+  const rt = data.realtime;
+  if (isObj(rt) && num(rt.active_users) != null) {
+    const byMin = new Map();
+    for (const r of liveRows(rt.by_minute, "users")) { const m = num(r.minutes_ago); if (m != null && m >= 0 && m < 30) byMin.set(m, r.users); }
+    out.realtime = {
+      active: num(rt.active_users),
+      minutes: Array.from({ length: 30 }, (_, i) => ({ ago: 29 - i, users: byMin.get(29 - i) ?? 0 })),
+      countries: liveRows(rt.by_country, "users").filter((r) => r.country).slice(0, 8),
+      pages: liveRows(rt.by_page, "users").filter((r) => r.page).slice(0, 6),
+      devices: liveRows(rt.by_device, "users").filter((r) => r.device),
+    };
+  }
+  const t = data.today;
+  if (isObj(t)) {
+    out.today = {
+      date: typeof t.date === "string" ? t.date.slice(0, 10) : null,
+      sessions: num(t.sessions), users: num(t.users), engaged: num(t.engaged_sessions), keyEvents: num(t.key_events),
+      countries: liveRows(t.by_country, "sessions").filter((r) => r.country).slice(0, 8),
+      channels: liveRows(t.by_channel, "sessions").filter((r) => r.channel).slice(0, 6),
+    };
+  }
+  return out;
+}
+
+/** GA4 devices as Computer / Phone / Tablet, in a fixed order (colour follows the device, never its rank). */
+export const DEVICES = [
+  { key: "desktop", label: "Computer" },
+  { key: "mobile", label: "Phone" },
+  { key: "tablet", label: "Tablet" },
+];

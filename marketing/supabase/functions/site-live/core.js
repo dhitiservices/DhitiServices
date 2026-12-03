@@ -10,7 +10,7 @@
 // Never logged or returned: the service-account key, the signed JWT, the access token, the property id, Google's raw
 // response bodies and the analytics numbers. Logs carry only a status word, a short error code and timings.
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 export const SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
 export const TOKEN_URI = "https://oauth2.googleapis.com/token";
 export const GA4_API = "https://analyticsdata.googleapis.com/v1beta/properties";
@@ -488,7 +488,7 @@ export function corsHeaders(req, allowed) {
 }
 
 /**
- * deps: {env(k), fetch, now(), subtle, authTeam(jwt) -> "team" | "not_team" | null, log(line)}.
+ * deps: {env(k), fetch, now(), subtle, authTeam(jwt) -> "team" | "not_team" | null, authEngine?(token) -> boolean, log(line)}.
  * authTeam must do what the linkedin function does: auth.getUser(jwt), then rpc('is_team') as that user.
  */
 export function createHandler(deps) {
@@ -526,6 +526,16 @@ export function createHandler(deps) {
             who = await deps.authTeam(m[1]);
           } catch {
             who = null;
+          }
+        } else if (deps.authEngine) {
+          // Studio's own checks (the daily session) use an engine session token instead of a sign-in.
+          const et = (req.headers.get("x-engine-token") ?? "").trim();
+          if (/^[A-Za-z0-9_-]{16,256}$/.test(et)) {
+            try {
+              who = (await deps.authEngine(et)) ? "team" : null;
+            } catch {
+              who = null;
+            }
           }
         }
         if (who !== "team") {

@@ -1,8 +1,9 @@
 // Website (v6.5, Module 2 "Website & SEO weekly report"; UI-SPEC "V6.5 Website page").
 //
-// /website: the latest Monday report (week picker when there are several), the five sources with their status from
-// the latest daily check, the issues the checks found (Open / Fix requested / Ignored / Fixed, grouped by severity),
-// small daily trend charts and "what we cannot measure yet".
+// /website: "Live now" from Google Analytics (v6.12, components/LiveNow.jsx), the latest Monday report (week picker
+// when there are several), where visitors came from in the last 7 days (country, channel, landing page; v6.12), the
+// five sources with their status from the latest daily check, the issues the checks found (Open / Fix requested /
+// Ignored / Fixed, grouped by severity), small daily trend charts and "what we cannot measure yet".
 // Data: backend.fetchSite (site_runs, site_issues, site_reports, metrics_daily) is loaded by this page only. The one
 // write is backend.siteIssueSet (RPC site_issue_set), after which the page reloads from the database.
 // Every number is MEASURED (from the collector) or UNAVAILABLE with the reason; nothing is estimated here, and
@@ -18,6 +19,8 @@ import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
 import { Sheet } from "../components/Sheet.jsx";
 import { TrendChart } from "../components/TrendChart.jsx";
+import { LiveCard } from "../components/LiveNow.jsx";
+import { BarList } from "../components/BarList.jsx";
 import { Button, Chip, Segmented, EmptyState, Skeleton, Card, Counter, KindChip, cx } from "../components/ui.jsx";
 import { relative, formatDateTime, formatDate, plural, addDays } from "../lib/format.js";
 import { safeHref } from "../lib/safe.js";
@@ -25,6 +28,7 @@ import {
   SOURCES, SOURCE_BY_KEY, SOURCE_STATUS, sourceState, connectedCount, ISSUE_TABS, SEVERITIES, canSetIssue, ISSUE_NOTE_MAX,
   FIX_WORDS, checkWords, pathOf, reportTiles, formatValue, changeOf, reportSummary, cannotMeasure, reportIssueCounts,
   reportTopIssues, reportPsi, reportPsiStatus, reportSearch, fmtOfUnit, mentionsSource, shortDay, weekLabel, lastDays, dailySeries, psiSeries, hasData,
+  breakdown, landingPages, flagOf, channelWords,
 } from "../lib/site.js";
 
 const SOURCE_ICON = { gsc: { icon: Search, tile: "blue" }, ga4: { icon: BarChart3, tile: "orange" }, psi: { icon: Gauge, tile: "green" }, crawl: { icon: Radar, tile: "indigo" }, uptime: { icon: Activity, tile: "teal" } };
@@ -87,13 +91,15 @@ export default function Website() {
       <div className="mx-auto max-w-[880px]">
         <PageHeader
           title="Website"
-          subtitle="How the Dhiti website did last week, what is broken, and what we can't measure yet. Nothing on the site changes from here."
+          subtitle="Who is on the Dhiti website now, how it did last week, what is broken, and what we can't measure yet. Nothing on the site changes from here."
           actions={reports.length > 1 ? (
             <Button variant="secondary" icon={CalendarDays} iconRight={ChevronDown} onClick={() => setWeekOpen(true)} data-testid="website-week">
               {weekLabel(report?.week_start)}
             </Button>
           ) : null}
         />
+
+        <LiveCard backend={d.backend} onHelp={setHelp} />
 
         {loading ? (
           <div className="space-y-4" aria-busy>
@@ -106,6 +112,7 @@ export default function Website() {
         ) : (
           <>
             <ReportSection report={report} prev={reports.find((r) => r.week_start === addDays(String(report?.week_start || "").slice(0, 10), -7)) || null} runs={runs} latestRun={latestRun} failed={data?.reportsFailed} />
+            <VisitorSources metrics={data?.metrics || []} run={latestRun} failed={data?.metricsFailed} />
             <SourcesList run={latestRun} onHelp={setHelp} />
             <IssuesSection issues={data?.issues || []} backend={d.backend} reload={site.load} />
             <Trends metrics={data?.metrics || []} run={latestRun} failed={data?.metricsFailed} />
@@ -391,18 +398,19 @@ function HelpSheet({ source, run, onClose }) {
         )}
         {google ? (
           <>
-            <List header="Steps" footer={<>The full steps are in <span className="font-semibold">marketing/GOOGLE-ACCESS.md</span> in the repository.</>}>
+            <List header="Steps" footer={<>The full steps are in <span className="font-semibold">marketing/GOOGLE-ACCESS.md</span> in the repository{source === "ga4" ? <>. Live now is part D</> : null}.</>}>
               {[
                 ["Create a service account", "In Google Cloud, make a service account for Studio and download its key (a JSON file)."],
                 ["Add it to Search Console as a Restricted user", "Settings, Users and permissions, Add user, with the service account's email."],
                 ["Add it to Google Analytics as a Viewer", "Admin, Property access management, Add, role Viewer."],
                 ["Save the key as a GitHub secret", "In the repository's settings, add a secret named GOOGLE_SA_JSON and paste the key there."],
+                ...(source === "ga4" ? [["For Live now, save it in Supabase too", "Edge Functions, Secrets: GOOGLE_SA_JSON (the same key) and GA4_PROPERTY_ID (the property number, digits only)."]] : []),
               ].map(([title, sub], i) => (
                 <ListRow key={i} leading={<span className="tnum flex h-7 w-7 items-center justify-center rounded-full bg-fill text-footnote font-bold text-ink">{i + 1}</span>} title={title} subtitle={sub} />
               ))}
             </List>
             <List>
-              <ListRow icon={ShieldCheck} tile="red" title="Never paste the key in a chat or an email" subtitle="Only in the GitHub secret. If it was shared by mistake, delete the key in Google Cloud and make a new one." />
+              <ListRow icon={ShieldCheck} tile="red" title="Never paste the key in a chat or an email" subtitle={`Only in the GitHub secret${source === "ga4" ? " and the Supabase secret" : ""}. If it was shared by mistake, delete the key in Google Cloud and make a new one.`} />
             </List>
           </>
         ) : (
@@ -594,6 +602,63 @@ function IgnoreSheet({ issue, onClose, onSubmit }) {
       )}
       <NoteField value={text} onChange={setText} label="Reason (needed)" placeholder="For example: this page is going away next month." testid="ignore-note" />
     </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ where visitors come from (GA4, 7 days) */
+function VisitorSources({ metrics, run, failed }) {
+  const countries = useMemo(() => breakdown(metrics, "country_sessions_7d", 8), [metrics]);
+  const channels = useMemo(() => breakdown(metrics, "channel_sessions_7d", 6), [metrics]);
+  const landing = useMemo(() => landingPages(metrics, 8), [metrics]);
+  const connected = sourceState(run, "ga4").status === "ok";
+  // Not connected: "What we cannot measure yet" already says so. A failed load: the trends say so.
+  if (failed || (!countries && !channels && !landing && !connected)) return null;
+  const any = countries || channels || landing;
+  const ref = countries || channels || landing;
+  const when = ref ? `${shortDay(ref.start)} – ${shortDay(ref.day)}` : "";
+  return (
+    <section className="mb-8" data-testid="website-visitors" aria-labelledby="vis-h">
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
+        <h2 id="vis-h" className="text-footnote font-semibold text-ink-mute">Where visitors come from{when ? ` · ${when}` : ""}</h2>
+        {any && <KindChip kind="measured" />}
+      </div>
+      {!any ? (
+        <div className="card p-4 text-callout text-ink-mute" data-testid="visitors-none">Countries, channels and landing pages come with the next daily check.</div>
+      ) : (
+        <>
+          {(countries || channels) && (
+            <div className={cx("grid gap-3", countries && channels && "md:grid-cols-2")}>
+              {countries && (
+                <div className="card min-w-0 p-3" data-testid="visitors-countries">
+                  <h3 className="mb-1.5 px-1.5 pt-1 text-callout font-semibold text-ink">Top countries <span className="font-normal text-ink-mute">(last 7 days)</span></h3>
+                  <BarList share total={countries.total} rows={countries.rows.map((r) => ({ key: r.name, label: r.name, lead: flagOf(r.name) || null, value: r.value }))} unit="visits" label="Visits by country, last 7 days" />
+                </div>
+              )}
+              {channels && (
+                <div className="card min-w-0 p-3" data-testid="visitors-channels">
+                  <h3 className="mb-1.5 px-1.5 pt-1 text-callout font-semibold text-ink">How people found the site</h3>
+                  <BarList share total={channels.total} rows={channels.rows.map((r) => ({ key: r.name, label: r.name, sub: channelWords(r.name) || null, value: r.value }))} unit="visits" label="Visits by channel, last 7 days" />
+                </div>
+              )}
+            </div>
+          )}
+          {landing && (
+            <List header="Top landing pages" className="!mb-0 mt-6" data-testid="visitors-landing">
+              {landing.rows.map((r) => (
+                <ListRow
+                  key={r.name}
+                  title={<span className="break-all">{r.name}</span>}
+                  subtitle={[r.engaged != null ? `${formatValue(r.engaged)} engaged` : null, r.key_events ? `${formatValue(r.key_events)} ${r.key_events === 1 ? "key event" : "key events"}` : null].filter(Boolean).join(" · ") || null}
+                  accessory={<span className="tnum shrink-0 text-body text-ink-mute">{`${formatValue(r.sessions)} ${r.sessions === 1 ? "visit" : "visits"}`}</span>}
+                  testid="landing-row"
+                />
+              ))}
+            </List>
+          )}
+          <p className="mt-1.5 px-4 text-footnote text-ink-mute">From Google Analytics: visits (sessions) in the 7 days to {shortDay(ref.day)}. The page where a visit started counts as its landing page.</p>
+        </>
+      )}
+    </section>
   );
 }
 

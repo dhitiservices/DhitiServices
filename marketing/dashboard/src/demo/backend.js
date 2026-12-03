@@ -1,6 +1,6 @@
 // In-memory backend with the same interface as lib/backend.js. Bundled only for demo builds.
-import { buildFixtures } from "./fixtures.js";
-import { uuid, weekStartIST } from "../lib/format.js";
+import { buildFixtures, buildSite, DEMO_COUNTRIES, DEMO_CHANNELS, splitWhole } from "./fixtures.js";
+import { uuid, weekStartIST, todayIST } from "../lib/format.js";
 import { freshSignIn } from "../lib/session.js";
 import { canMove, NEEDS_REASON, SALES_FEEDBACK, REASON_MAX, NOTE_MAX } from "../lib/leads.js";
 import { ISSUE_NOTE_MAX } from "../lib/site.js";
@@ -63,14 +63,73 @@ function usageOf(by, freed = 0) {
 /** Demo sizes for a stored file (sample numbers; the real list comes from storage). */
 const demoBytes = (a) => ({ blog_cover: 412_318, carousel_slide: 186_204, carousel_pdf: 2_904_113, graphic: 241_872, video: 18_402_911, video_poster: 164_030 }[a.kind] || 120_000);
 
-/* ---------- Website (demo): ?site=none shows the page before the first daily check (kept for this tab). ---------- */
+/* ---------- Website (demo). Pick a state with ?site= (kept for this tab):
+     ?site=data    (the default) every source connected, Google Analytics included: the weekly report with GA4
+                   measured, "Where visitors come from", and Live now with made-up, gently moving visitors.
+     ?site=ga4off  Google Analytics not connected: the GA4 tiles and trend are UNAVAILABLE, no breakdowns, and Live
+                   now says "not connected yet" (the path before the owner adds the GA4 access).
+     ?site=none    the page before the first daily check (no runs, reports or issues; Live now not connected).
+   ?live= picks the Live now answer on its own, for checks (kept for this tab, ?live=auto goes back to following
+   ?site): ok | not_connected | error | unavailable (the Edge Function is not deployed) | slow (answers after 4 s). ---------- */
 const SITE_KEY = "dhiti.demo.site";
+const LIVE_KEY = "dhiti.demo.live";
 function sitePreset() {
   try {
     const q = new URLSearchParams(window.location.search).get("site");
-    if (q === "none" || q === "data") { sessionStorage.setItem(SITE_KEY, q); return q; }
+    if (q === "none" || q === "data" || q === "ga4off") { sessionStorage.setItem(SITE_KEY, q); return q; }
     return sessionStorage.getItem(SITE_KEY) || "data";
   } catch { return "data"; }
+}
+function livePreset() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("live");
+    if (q === "auto") { sessionStorage.removeItem(LIVE_KEY); return null; }
+    if (["ok", "not_connected", "error", "unavailable", "slow", "partial", "down"].includes(q)) { sessionStorage.setItem(LIVE_KEY, q); return q; }
+    return sessionStorage.getItem(LIVE_KEY) || null;
+  } catch { return null; }
+}
+
+/** A number from 0 to 1 that is the same for the same seed (the demo live numbers are stable within a minute). */
+const hash01 = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+/** How busy the made-up site is in a given minute (since 1970): a slow wave plus a little noise, about 6 to 16. */
+const busy = (m) => Math.max(6, 11 + 2.8 * Math.sin(m / 41) + 1.6 * Math.sin(m / 13 + 1.3) + (hash01(m) - 0.5) * 1.4);
+const DEMO_PAGES = ["Home | Example Services", "Sample guide to back office support | Example", "Sample service | Example Services", "Services | Example Services", "Contact us | Example Services", "About us | Example Services", "Blog | Example Services"];
+
+/**
+ * The demo answer of site-live, made up and stable within a minute: the minute series moves on by one minute every
+ * real minute, the totals for today grow through the day (IST), and the countries and channels follow the same
+ * made-up mix as the daily rows. `dailyAvg` is the average daily sessions of the demo rows, so the numbers agree.
+ */
+function demoLive(dailyAvg, now = Date.now()) {
+  const nowMin = Math.floor(now / 60000);
+  const by_minute = Array.from({ length: 30 }, (_, ago) => {
+    const m = nowMin - ago;
+    // The last three minutes always have someone, so "now" is never an empty bar in the demo.
+    return { minutes_ago: ago, users: Math.max(ago <= 2 ? 1 : 0, Math.round((busy(m) / 3.4) * (0.15 + hash01(m * 7) * 1.35))) };
+  });
+  const peak = Math.max(...by_minute.map((r) => r.users));
+  const active_users = Math.min(16, Math.max(6, peak, Math.round(busy(nowMin) + (hash01(nowMin * 3) - 0.5) * 2)));
+  const shuffle = (pairs, salt) => pairs.map(([k, w], i) => [k, w * (0.75 + hash01(nowMin * 13 + i * 31 + salt) * 0.5)]);
+  const by_country = splitWhole(active_users, shuffle(DEMO_COUNTRIES, 1)).filter(([, n]) => n > 0).map(([country, users]) => ({ country, users })).sort((a, b) => b.users - a.users);
+  const by_page = splitWhole(active_users, shuffle(DEMO_PAGES.map((p, i) => [p, [0.3, 0.2, 0.14, 0.12, 0.1, 0.08, 0.06][i]]), 2)).filter(([, n]) => n > 0).map(([page, users]) => ({ page, users })).sort((a, b) => b.users - a.users).slice(0, 6);
+  const by_device = splitWhole(active_users, shuffle([["mobile", 0.56], ["desktop", 0.39], ["tablet", 0.05]], 3)).filter(([, n]) => n > 0).map(([device, users]) => ({ device, users })).sort((a, b) => b.users - a.users);
+  // Today (IST): the share of the day gone so far, weighted to daytime, times a normal day.
+  const ist = new Date(now + 330 * 60000);
+  const minOfDay = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const curve = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x - Math.sin(2 * Math.PI * x) / (2 * Math.PI));
+  const sessions = Math.max(active_users, Math.round(dailyAvg * 1.05 * curve(minOfDay / 1440)));
+  return {
+    status: "ok",
+    detail: "Sample numbers for the demo (made up)",
+    fetched_at: new Date(now).toISOString(),
+    cached: false,
+    realtime: { active_users, by_minute, by_country, by_page, by_device },
+    today: {
+      date: todayIST(new Date(now)), sessions, users: Math.round(sessions * 0.83), engaged_sessions: Math.round(sessions * 0.59), key_events: Math.max(sessions > 10 ? 1 : 0, Math.round(sessions * 0.035)),
+      by_country: splitWhole(sessions, DEMO_COUNTRIES).filter(([, n]) => n > 0).map(([country, s]) => ({ country, sessions: s })),
+      by_channel: splitWhole(sessions, DEMO_CHANNELS).filter(([, n]) => n > 0).map(([channel, s]) => ({ channel, sessions: s })),
+    },
+  };
 }
 
 /* ---------- Market and Reports (demo): ?market=none shows the pages before Scout and Strategist ever ran (no briefs,
@@ -165,6 +224,9 @@ export function createDemoBackend() {
   const touch = (row) => ({ ...row, updated_at: new Date().toISOString() });
   const storageMode = storagePreset();
   const siteMode = sitePreset();
+  const liveMode = livePreset();
+  let liveDownCalls = 0;
+  if (siteMode === "ga4off") db.site = buildSite({ ga4: false });
   const marketMode = marketPreset();
   if (marketMode === "none") {
     db.market = { competitors: [], pages: [], changes: [], items: [], briefs: [], opportunities: [], reviews: [] };
@@ -191,6 +253,8 @@ export function createDemoBackend() {
     const issues = siteMode === "none" ? [] : db.site.issues;
     const M = db.market;
     const clicks = (siteMode === "none" ? [] : db.site.metrics).filter((m) => m.source === "gsc" && m.metric === "clicks" && m.dimension === "" && m.day >= start && m.day <= end);
+    // Like digest_numbers(): the sum of GA4's daily sessions in the period, MEASURED only when there are rows.
+    const sessions = (siteMode === "none" ? [] : db.site.metrics).filter((m) => m.source === "ga4" && m.metric === "sessions" && m.dimension === "" && m.day >= start && m.day <= end);
     const st = STORAGE[storageMode] ? usageOf(STORAGE[storageMode], freed) : null;
     return {
       period: { start, end, timezone: "Asia/Kolkata" },
@@ -218,7 +282,7 @@ export function createDemoBackend() {
         storage_pct: st ? st.pct : null,
       },
       search_clicks: clicks.length ? { label: "MEASURED", value: clicks.reduce((t, r) => t + r.value, 0) } : { label: "UNAVAILABLE", reason: "Search Console not connected or no data" },
-      website_sessions: { label: "UNAVAILABLE", reason: "GA4 not connected or no data" },
+      website_sessions: sessions.length ? { label: "MEASURED", value: sessions.reduce((t, r) => t + r.value, 0) } : { label: "UNAVAILABLE", reason: "GA4 not connected or no data" },
       estimates: {},
       rules: ["Generated leads are not pipeline.", "No revenue or potential revenue is reported.", "MEASURED = counted from our own records; UNAVAILABLE = not connected or no data."],
     };
@@ -476,6 +540,23 @@ export function createDemoBackend() {
       await wait(300);
       const S = siteMode === "none" ? { runs: [], issues: [], reports: [], metrics: [] } : db.site;
       return clone({ runs: S.runs, issues: S.issues, reports: S.reports, reportsFailed: false, metrics: S.metrics, metricsFailed: false });
+    },
+    /** site-live (demo): ?site=data answers with made-up live numbers; ga4off and none say "not connected". */
+    async siteLive() {
+      const mode = liveMode || (siteMode === "data" ? "ok" : "not_connected");
+      await wait(mode === "slow" ? 4000 : 450);
+      const base = { fetched_at: new Date().toISOString(), cached: false, realtime: null, today: null };
+      if (mode === "unavailable") throw Object.assign(new Error("Live analytics is not switched on yet on the server."), { code: "UNAVAILABLE", status: 404 });
+      if (mode === "not_connected") return { ...base, status: "not_connected", detail: "The GA4_PROPERTY_ID secret is not set in Supabase yet." };
+      // down: the first request fails (as a network blip would) and later ones answer; the card keeps trying every minute.
+      if (mode === "down" && liveDownCalls++ === 0) throw Object.assign(new Error("Couldn't reach the live numbers. Check your connection and try again."), { code: "NETWORK" });
+      if (mode === "error") return { ...base, status: "error", detail: "Google said no (403): the service account is not a Viewer on this Google Analytics property yet. Add it in GA4, Admin, Property access management." };
+      const days = db.site.metrics.filter((m) => m.source === "ga4" && m.metric === "sessions" && m.dimension === "").sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7);
+      const avg = days.length ? days.reduce((t, r) => t + r.value, 0) / days.length : 60;
+      const out = demoLive(avg);
+      // partial: Google answered for today but not for the live calls (the function still says ok, with the reason).
+      if (mode === "partial") return { ...out, realtime: null, detail: "Live visitors could not be read: Google took too long to answer (sample for the demo, made up)." };
+      return out;
     },
     async siteIssueSet(issueId, status, note = null) {
       await wait(280);

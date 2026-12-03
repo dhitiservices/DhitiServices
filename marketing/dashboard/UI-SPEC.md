@@ -1358,8 +1358,8 @@ when the page opens, never in the shared load. `backend.siteIssueSet(id, status,
   a read-only GitHub Action; the first report comes on the Monday after) and "Give Google read-only access" (opens the
   help sheet).
 - **Never.** Nothing is published, sent or changed on the site from this page; no number is estimated.
-- **Demo.** A made-up site on example.com (`?demo=1`), 45 days of made-up rows, Google Analytics not connected, one
-  PageSpeed error, two reports in the collector's shape, 10 issues (one with a made-up check key to show the fallback,
+- **Demo.** A made-up site on example.com (`?demo=1`), 45 days of made-up rows, Google Analytics connected since v6.12
+  (`&site=ga4off` shows it not connected), one PageSpeed error, two reports in the collector's shape, 10 issues (one with a made-up check key to show the fallback,
   one with a pull request on github.com/example). `&site=none` shows the empty state; `&site=data` brings it back.
 
 ### V6.6 AI Team (v6.6 build: every AI helper in one place)
@@ -1525,6 +1525,66 @@ function, which recomputes the numbers itself. The table and tiles are `componen
 - **Empty.** Weekly: "No weekly digest yet. Strategist writes the first one on Monday, from last week's numbers."
   Monthly: "... on the 1st of the month, from last month's numbers."
 - **Words.** Leads are "found", never pipeline; no money, revenue or potential revenue anywhere.
+
+### V6.12 Website: Live now + where visitors come from (v6.12 build)
+
+The Website page opens with who is on the site now, then the weekly report. Files: `components/LiveNow.jsx` (the card
+and `useLive`), `components/BarList.jsx` (ranked rows with a soft bar), `lib/site.js` (`readLive`, `breakdown`,
+`landingPages`, `flagOf`, `channelWords`, `DEVICES`, `GA4_BREAKDOWN_METRICS`).
+
+- **Data.** `backend.siteLive()` POSTs `{}` to the Edge Function `site-live` (owner JWT + anon key, like
+  `backend.linkedin`; a 404 "function not found" becomes `UNAVAILABLE`, "Live analytics is not switched on yet on the
+  server."). It returns `{status: ok | not_connected | error, detail, fetched_at, cached, realtime, today}`:
+  `realtime` = GA4 realtime `active_users` (last 30 minutes), `by_minute` (30 entries, minutes_ago 0..29), `by_country`
+  (top 8), `by_page` (top 6, page title), `by_device`; `today` = `date`, `sessions`, `users`, `engaged_sessions`,
+  `key_events`, `by_country`, `by_channel` (top 6). The function holds the service-account key (`GOOGLE_SA_JSON`,
+  `GA4_PROPERTY_ID` as Supabase secrets) and caches 45 s; the dashboard never sees a Google key.
+- **Live now card** (status ok). A pulsing green dot (iOS green, a soft ring every 2 s) and "Live now"; on the right
+  "Updated just now" and a refresh icon button. The count of people on the site in the last 30 minutes, 64 px bold,
+  counting up in 0.7 s; "people on the site in the last 30 minutes". 30 bars, one per minute, oldest left ("30 min
+  ago") to newest right ("now"), one series in the info blue (the current minute full, the others at 60%), 2 px gaps,
+  4 px rounded tops, a faint base for a minute with nobody, a tooltip just above the bar on hover or tap ("3 people,
+  3 min ago", "1 person this minute"; on touch it stays until a tap outside the bars), a screen-reader table (inside
+  a `div.sr-only`, as a table ignores the 1 px width and would widen the page on a phone). Then
+  three panels (one column on a phone): **Where they are** (country with its flag, from a small name-to-ISO list; no
+  flag for a name not on it), **Pages they are on** (page titles), **Devices** (a thin segmented bar, Computer / Phone /
+  Tablet in a fixed order and fixed colours, dataviz categorical slots 1-3, legend with count and share). Then
+  **Today so far** (from midnight in the property's time zone): Visits, Visitors, Engaged visits, Key events, and "How
+  they found the site today" (GA4 channel names, each with a plain line: "Organic Search: Found the site in Google or
+  another search engine"). Under the card: **MEASURED** and the function's detail ("Live from Google Analytics") plus
+  "It refreshes every minute while this page is open."
+- **Refresh.** Every 60 s while `document.visibilityState` is visible; paused when hidden; refreshed on coming back
+  when the last load is a minute old; the refresh button loads now. A failed refresh keeps the numbers on screen and
+  says "Couldn't refresh. Numbers from 2 minutes ago" (warn colour, grey dot). A failed first load keeps trying every
+  minute too (a network blip or a server error can come right on its own). Polling stops only for not connected,
+  `UNAVAILABLE`, `UNAUTHORIZED` and `FORBIDDEN`.
+- **Not connected** (a secret is missing, or the function is not deployed): a compact card, grey tile, "Live
+  visitors: not connected yet", the reason, and **How to connect**, which opens the Google help sheet for GA4 (it now
+  has a fifth step, "For Live now, save it in Supabase too": `GOOGLE_SA_JSON` and `GA4_PROPERTY_ID` under Edge
+  Functions, Secrets; part D of `marketing/GOOGLE-ACCESS.md`). **Error** (Google said no): a compact card, orange tile,
+  "Live visitors: couldn't load", Google's reason in plain words, **Try again**. **Partial** (status ok, `realtime`
+  null: only the live calls failed): the same compact card with the function's detail as the reason, and **Today so
+  far** under it when `today` came back, with **MEASURED**. **Loading**: a skeleton. A number is
+  never shown unless Google sent it.
+- **Where visitors come from** (after the weekly report). From the collector's 7-day rows in `metrics_daily` (source
+  `ga4`, day = the last of the 7 days, latest day only; `fetchSite` reads them for the last 10 days): "Top countries
+  (last 7 days)" (`country_sessions_7d`, top 8, flag, visits, share), "How people found the site"
+  (`channel_sessions_7d`, top 6, with the plain line), and "Top landing pages" (`landing_sessions_7d` with
+  `landing_engaged_sessions_7d` and `landing_key_events_7d`, top 8). Header "Where visitors come from · 26 Nov – 2 Dec"
+  with **MEASURED**. A block with no rows is left out; GA4 connected but no rows yet: "Countries, channels and landing
+  pages come with the next daily check."; GA4 not connected: the section is left out ("What we cannot measure yet"
+  says why).
+- **Motion.** Transform and opacity only: the bars slide up (translateY) and the row bars slide in (translateX) with
+  the spring curve; the ring and the count-up stop with reduced motion.
+- **Demo.** `?site=data` (default): Google Analytics connected, 45 days of made-up GA4 rows, the weekly GA4 tiles
+  MEASURED with a change, the 7-day breakdowns (India, United States, United Kingdom, United Arab Emirates, Australia,
+  Canada, Singapore, Germany; example.com paths), and Live now with 6 to 16 made-up people that move gently each minute
+  (stable within a minute), labelled "Sample numbers for the demo (made up)". Today's totals grow through the IST day
+  from the same daily average (Key events at least 1 once there are more than 10 visits). `?site=ga4off`: GA4 not connected (tiles UNAVAILABLE, no breakdowns, Live now not
+  connected). `?site=none`: before the first check. `?live=ok|not_connected|error|unavailable|slow|partial|down` (down: the first request fails, as a
+  network blip would, and later ones answer) forces the Live now
+  answer for checks (`?live=auto` goes back). The demo "This week so far" Website visits is MEASURED from the demo GA4
+  rows when GA4 is connected.
 
 ### V6.10/V6.11 on Today and the AI Team
 

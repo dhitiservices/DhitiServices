@@ -68,6 +68,8 @@
     --warn: 134 78 0;          --warn-tint: 252 242 226;
     --info: 0 98 204;          --info-tint: 230 240 252;
     --violet: 98 64 196;
+    /* Chart series (dataviz categorical slots 1-3, validated for light): the device split on the Website page. */
+    --series-1: 37 125 224;    --series-2: 244 114 48;    --series-3: 0 184 148;
 
     --glass: 249 249 251;
     --glass-alpha: 0.8;
@@ -120,6 +122,7 @@
     --warn: 255 179 64;        --warn-tint: 58 42 16;
     --info: 100 170 255;       --info-tint: 18 36 64;
     --violet: 172 150 255;
+    --series-1: 51 140 237;    --series-2: 231 102 36;    --series-3: 0 168 136;
 
     --glass: 22 22 24;
     --glass-alpha: 0.8;
@@ -258,6 +261,10 @@
   /* The "Making it" dot: the one pulse in the app (1.6 s). */
   .pulse-dot { animation: pulsedot 1.6s ease-in-out infinite; }
   @keyframes pulsedot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  /* Website "Live now" (v6.12): a soft ring that grows out of the green dot every 2 s; bars slide up from the base. */
+  .live-ping { animation: liveping 2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+  @keyframes liveping { 0% { transform: scale(1); opacity: 0.55; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+  .live-bar { transition: transform 0.6s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s; }
 
   /* Login code boxes */
   .code-box { box-shadow: 0 0 0 1px var(--separator); }
@@ -342,6 +349,8 @@
 .article img { border-radius: 14px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton::after, .pulse-dot, .vo-bar, .progress-indeterminate { animation: none; }
+  .skeleton::after, .pulse-dot, .vo-bar, .progress-indeterminate, .live-ping { animation: none; }
+  .live-ping { opacity: 0; }
+  .live-bar { transition: none; }
   *, *::before, *::after { scroll-behavior: auto !important; }
 }

@@ -10,6 +10,7 @@
 //     that carries the user's JWT;
 //   - Edge Function secrets (set by the owner, never in git): GOOGLE_SA_JSON (service-account key JSON, read-only
 //     Analytics scope) and GA4_PROPERTY_ID (digits). DASHBOARD_ORIGIN is the only origin CORS allows.
+//   - Studio's own checks may send x-engine-token (a SESSION engine token) instead of a sign-in.
 //
 // Deployed with verify_jwt = false: the function authenticates every POST itself (above). GET answers only
 // {service, version} and OPTIONS answers CORS, neither carries data.
@@ -41,12 +42,25 @@ async function authTeam(jwt: string): Promise<"team" | "not_team" | null> {
   return r.data === true ? "team" : "not_team";
 }
 
+async function sha256Hex(s: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** true for a valid, unrevoked, unexpired engine SESSION token (sha256 in public.engine_tokens), like intel/site. */
+async function authEngine(token: string): Promise<boolean> {
+  const { data } = await admin.from("engine_tokens").select("id, kind").eq("token_hash", await sha256Hex(token))
+    .eq("revoked", false).gt("expires_at", new Date().toISOString()).maybeSingle();
+  return data?.kind === "session";
+}
+
 const handler: (req: Request) => Promise<Response> = createHandler({
   env: (k: string) => Deno.env.get(k),
   fetch: (input: string, init: RequestInit) => fetch(input, init),
   now: () => Date.now(),
   subtle: crypto.subtle,
   authTeam,
+  authEngine,
   // One JSON line per request: {fn, status, result, cached, code, ms}. No numbers, tokens, ids or keys.
   log: (line: string) => console.log(line),
 });

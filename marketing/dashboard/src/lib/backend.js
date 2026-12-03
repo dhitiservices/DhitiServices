@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET } from "./config.js";
 import { slugifyFile, uuid } from "./format.js";
 import { freshSignIn } from "./session.js";
+import { GA4_BREAKDOWN_METRICS } from "./site.js";
 
 /** What an emailed sign-in link put in the URL (implicit flow: `#access_token=...` or `#error=...`). */
 function readLanding() {
@@ -222,11 +223,13 @@ export function createSupabaseBackend() {
 
     /**
      * Runs, issues and reports (must load), plus the last `days` of daily metrics for the trend charts (site totals
-     * and PageSpeed scores; a failure there only empties the charts: metricsFailed). metrics_daily can hold more rows
+     * and PageSpeed scores; a failure there only empties the charts: metricsFailed), and the GA4 7-day breakdowns of
+     * the last 10 days (country, channel, landing page: "Where visitors come from"). metrics_daily can hold more rows
      * than one request returns, so it is read in pages of 1000.
      */
     async fetchSite({ days = 63 } = {}) {
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+      const recent = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
       const MCOLS = "day,source,metric,dimension,value,kind";
       const paged = async (make, max = 10) => {
         const out = [];
@@ -243,7 +246,10 @@ export function createSupabaseBackend() {
             paged(() => sb.from("metrics_daily").select(MCOLS).eq("dimension", "").gte("day", since).order("day", { ascending: false })),
             paged(() => sb.from("metrics_daily").select(MCOLS).eq("source", "psi").in("metric", ["performance", "accessibility", "best_practices", "seo"]).gte("day", since).order("day", { ascending: false })),
           ]);
-          return { rows: [...totals, ...psi.filter((r) => r.dimension !== "")], failed: false };
+          // GA4 7-day breakdowns (country, channel, landing page) are written once a day for the 7 days to yesterday;
+          // the page shows the latest day only, so the last 10 days are plenty. Their own failure only hides them.
+          const breakdowns = await paged(() => sb.from("metrics_daily").select(MCOLS).eq("source", "ga4").in("metric", GA4_BREAKDOWN_METRICS).gte("day", recent).order("day", { ascending: false }), 5).catch(() => []);
+          return { rows: [...totals, ...psi.filter((r) => r.dimension !== ""), ...breakdowns.filter((r) => r.dimension !== "")], failed: false };
         } catch { return { rows: [], failed: true }; }
       };
       const [runs, issues, reports, m] = await Promise.all([
@@ -253,6 +259,36 @@ export function createSupabaseBackend() {
         metrics(),
       ]);
       return { runs, issues, reports: reports.data || [], reportsFailed: reports.failed, metrics: m.rows, metricsFailed: m.failed };
+    },
+    /**
+     * Live visitors and today's totals from Google Analytics, through the `site-live` Edge Function (UI-SPEC "V6.12
+     * Website: Live now"). The function reads GA4 with the service account; nothing here holds a Google key.
+     * Returns {status: ok|not_connected|error, detail, fetched_at, cached, realtime, today}. Throws Error with `.code`
+     * (the function's code, UNAVAILABLE while the function is not deployed, or NETWORK).
+     */
+    async siteLive() {
+      const token = (await sb.auth.getSession()).data.session?.access_token;
+      if (!token) throw Object.assign(new Error("Your sign-in has ended. Sign in again."), { code: "UNAUTHORIZED" });
+      let res;
+      try {
+        res = await fetch(`${SUPABASE_URL}/functions/v1/site-live`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, "content-type": "application/json" },
+          body: "{}",
+          cache: "no-store",
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+        });
+      } catch {
+        throw Object.assign(new Error("Couldn't reach the live numbers. Check your connection and try again."), { code: "NETWORK" });
+      }
+      let j = null;
+      try { j = await res.json(); } catch { /* not JSON */ }
+      if (res.status === 404 && (!j || j.code === "NOT_FOUND" || /function was not found/i.test(j?.message || ""))) {
+        throw Object.assign(new Error("Live analytics is not switched on yet on the server."), { code: "UNAVAILABLE", status: 404 });
+      }
+      if (!res.ok || !j?.ok) throw Object.assign(new Error(j?.error || j?.detail || `Request failed (${res.status})`), { code: j?.code, status: res.status });
+      return j.data;
     },
     /** site_issue_set: 'fix_requested' | 'ignored' (reason needed) | 'open'. Fixed is set only by the collector. */
     async siteIssueSet(issueId, status, note = null) {

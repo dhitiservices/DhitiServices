@@ -5,8 +5,9 @@ report.
 
 ## 1. What collects the data (not the session)
 
-The read-only GitHub Action `.github/workflows/site-report.yml` runs `marketing/engine/src/site/collect.js` every day
-at 08:07 IST (`permissions: contents: read`). Deterministic scripts, no AI:
+The read-only GitHub Action `.github/workflows/site-report.yml` runs `marketing/engine/src/site/collect.js` every
+Monday at 08:07 IST (weekly since 3 Dec 2026, owner: keep usage low; it reads 16 days of Google data, so the daily
+charts stay complete) (`permissions: contents: read`). Deterministic scripts, no AI:
 
 - **Crawl checks** (`src/site/crawl.js`): robots.txt, the sitemap, every sitemap page (status, response time,
   title, meta description, one h1, canonical, noindex, Open Graph, image alt, lang, text in the HTML), internal links
@@ -69,7 +70,7 @@ The owner can press "Ask for a fix" on an issue (status `fix_requested`). Once p
    ```bash
    source ~/dhiti-work/env.sh && PK=sb_publishable_eggopcLFltAS1Q3nTmGecQ_dUMTCIhR && curl -sS --max-time 30 -X POST https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/site -H 'content-type: application/json' -H "apikey: $PK" -H "Authorization: Bearer $PK" -H "x-engine-token: $ENGINE_TOKEN" -d '{"action":"set_fix_pr","id":"<issue id>","pr_url":"<https://github.com/dhitiservices/DhitiServices/pull/N>"}'
    ```
-6. The owner reviews and merges the PR. Render deploys `main`. The next daily collector run checks the live site
+6. The owner reviews and merges the PR. Render deploys `main`. The next Monday collector run (or one started by hand) checks the live site
    and marks the issue fixed when the check passes; the session never marks an issue fixed.
 
 One issue per branch and PR. Delete `~/dhiti-work/site-fix` at the end of the run.
