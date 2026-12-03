@@ -522,7 +522,7 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
       data-testid="queue-row"
     >
       <span className="qsep pointer-events-none absolute left-[84px] right-0 top-0 h-px bg-[var(--hairline)] lg:hidden" aria-hidden />
-      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
+      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-ink" aria-hidden />}
       <ItemThumb item={item} className="h-14 w-14" />
       <div className="min-w-0 flex-1">
         <div className="line-clamp-2 text-headline font-medium text-ink lg:text-callout">{rowTitle(item, topic, assets)}</div>

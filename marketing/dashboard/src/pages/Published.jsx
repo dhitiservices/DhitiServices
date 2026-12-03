@@ -53,7 +53,7 @@ export default function Published() {
       <PageHeader title="Live" subtitle="Everything that is live on dhitiservices.com or posted on social media." />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <Segmented className="w-full [&>button]:flex-1 sm:w-auto" value={tab} onChange={setTab} layoutId="pub-tab" label="Show" options={[{ value: "blog", label: "Blogs", count: counts.blog }, { value: "social", label: "Social posts", count: counts.social }]} />
-        <button type="button" onClick={() => setWithFiles((v) => !v)} aria-pressed={withFiles} className={cx("hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-footnote font-semibold transition-colors", withFiles ? "bg-accent text-on-accent" : "bg-fill text-ink-soft hover:bg-fill-strong")} data-testid="free-space-filter">
+        <button type="button" onClick={() => setWithFiles((v) => !v)} aria-pressed={withFiles} className={cx("hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-footnote font-semibold transition-colors", withFiles ? "bg-ink text-canvas" : "bg-fill text-ink-soft hover:bg-fill-strong")} data-testid="free-space-filter">
           <HardDrive className="h-4 w-4" aria-hidden /> Free up space
         </button>
       </div>

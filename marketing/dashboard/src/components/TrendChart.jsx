@@ -45,16 +45,21 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
     });
     return s;
   }, [points, scale, H]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The soft area under each unbroken run of days (gaps stay gaps).
+  // The soft area under each unbroken run of days (gaps stay gaps): one <polygon> per run, so the line stays the
+  // chart's only <path> (the Website flows count it).
   const area = useMemo(() => {
-    let s = "", run = [];
+    const out = [];
+    let run = [];
     const flush = () => {
-      if (run.length > 1) s += `M${x(run[0]).toFixed(1)},${H - PAD.b}` + run.map((i) => `L${x(i).toFixed(1)},${y(points[i].value).toFixed(1)}`).join("") + `L${x(run[run.length - 1]).toFixed(1)},${H - PAD.b}Z`;
+      if (run.length > 1) {
+        const base = (H - PAD.b).toFixed(1);
+        out.push(`${x(run[0]).toFixed(1)},${base} ` + run.map((i) => `${x(i).toFixed(1)},${y(points[i].value).toFixed(1)}`).join(" ") + ` ${x(run[run.length - 1]).toFixed(1)},${base}`);
+      }
       run = [];
     };
     points.forEach((p, i) => { if (p.value == null) flush(); else run.push(i); });
     flush();
-    return s;
+    return out;
   }, [points, scale, H]); // eslint-disable-line react-hooks/exhaustive-deps
   // A single day between gaps has no line: give it a dot so it is not lost.
   const lone = points.map((p, i) => ({ p, i })).filter(({ p, i }) => p.value != null && points[i - 1]?.value == null && points[i + 1]?.value == null);
@@ -104,7 +109,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
                   <stop offset="1" stopColor="rgb(var(--chart-1))" stopOpacity="0" />
                 </linearGradient>
               </defs>
-              {area && <path d={area} fill={`url(#${id}-a)`} stroke="none" />}
+              {area.map((pts, k) => <polygon key={k} points={pts} fill={`url(#${id}-a)`} stroke="none" />)}
               <path d={d} fill="none" stroke="rgb(var(--chart-1))" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               {hp && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="rgb(var(--ink-icon))" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
             </svg>

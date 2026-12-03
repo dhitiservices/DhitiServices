@@ -58,7 +58,7 @@ export function PublishTimePicker({ value, onChange, publishDays = [], plannedDa
                 className={cx(
                   "relative flex flex-col items-center rounded-control pb-1.5 pt-1 transition-colors",
                   compact ? "min-h-[50px]" : "min-h-[56px]",
-                  active ? "bg-accent text-on-accent" : "text-ink hover:bg-fill",
+                  active ? "bg-ink text-canvas" : "text-ink hover:bg-fill",
                   isPlanned && !active && "shadow-[inset_0_0_0_1.5px_rgb(var(--accent)/0.5)]",
                 )}
               >

@@ -176,7 +176,7 @@ export default function Settings() {
                           key={dd}
                           type="button"
                           onClick={() => set("publish_days")(on ? form.publish_days.filter((x) => x !== dd) : DAYS.filter((x) => x === dd || form.publish_days.includes(x)))}
-                          className={cx("flex h-12 min-w-[44px] flex-col items-center justify-center rounded-control text-footnote font-semibold transition-colors", on ? "bg-accent text-on-accent" : "bg-fill text-ink-mute hover:bg-fill-strong")}
+                          className={cx("flex h-12 min-w-[44px] flex-col items-center justify-center rounded-control text-footnote font-semibold transition-colors", on ? "bg-ink text-canvas" : "bg-fill text-ink-mute hover:bg-fill-strong")}
                           aria-pressed={on}
                           aria-label={dd}
                         >

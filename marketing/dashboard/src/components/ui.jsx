@@ -233,7 +233,7 @@ export function Segmented({ value, onChange, options, className, size = "md", la
               "relative flex flex-auto items-center justify-center gap-1.5 whitespace-nowrap transition-colors duration-quick",
               tabs
                 ? "h-11 px-3 text-[15px] lg:h-10"
-                : cx("rounded-[9px]", small ? "hit h-8 px-2.5 text-footnote" : "h-11 px-3.5 text-callout lg:h-[34px]"),
+                : cx("rounded-[9px]", small ? "hit h-8 px-2.5 text-footnote" : "h-11 px-3 text-callout lg:h-[34px] lg:px-2.5"),
               active ? "font-semibold text-ink" : cx("font-medium hover:text-ink", tabs ? "text-ink-mute" : "text-ink-soft"),
             )}
           >
@@ -245,7 +245,7 @@ export function Segmented({ value, onChange, options, className, size = "md", la
                   : "absolute inset-0 rounded-[9px] bg-seg-thumb shadow-[var(--seg-thumb-shadow)]"}
               />
             )}
-            <span className="relative z-[1] flex items-center gap-1.5">
+            <span className="relative z-[1] flex items-center gap-1">
               {o.icon && <o.icon className="h-4 w-4" strokeWidth={2} />}
               {o.label}
               {o.count != null && o.count > 0 && <span className="tnum font-medium text-ink-mute">{o.count}</span>}

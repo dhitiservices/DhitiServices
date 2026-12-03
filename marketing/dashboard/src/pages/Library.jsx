@@ -36,7 +36,7 @@ function VideoThumb({ path }) {
   return (
     <div className="relative h-full w-full bg-black">
       {url ? <video src={`${url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <div className="skeleton absolute inset-0 rounded-none" />}
-      <span className="absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur"><Film className="h-3 w-3" /></span>
+      <span className="absolute bottom-2 left-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white"><Film className="h-3 w-3" /></span>
     </div>
   );
 }

@@ -63,7 +63,7 @@ export function PresenceStack({ max = 5, size = 20, ring = "rgb(var(--surface))"
       ))}
       {more > 0 && (
         <span
-          className="tnum relative ml-[-6px] inline-flex items-center justify-center rounded-full bg-fill-strong px-1 text-caption font-bold text-ink-soft"
+          className="tnum relative ml-[-6px] inline-flex items-center justify-center rounded-full bg-fill-strong pl-[9px] pr-1.5 text-caption font-bold text-ink-soft"
           style={{ minWidth: size + 4, height: size, boxShadow: `0 0 0 2px ${ring}` }}
         >
           +{more}

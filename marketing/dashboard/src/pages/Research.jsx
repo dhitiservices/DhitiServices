@@ -74,9 +74,9 @@ export default function Research({ id }) {
                 <button
                   key={b.id}
                   onClick={() => navigate(`/research/${b.id}`, { replace: true })}
-                  className={cx("relative h-11 shrink-0 rounded-full px-3 lg:h-9 text-footnote font-semibold transition-colors", b.id === brief.id ? "text-on-accent" : "text-ink-soft hover:bg-ink/[0.05]")}
+                  className={cx("relative h-11 shrink-0 rounded-full px-3 lg:h-9 text-footnote font-semibold transition-colors", b.id === brief.id ? "text-ink" : "text-ink-soft hover:bg-ink/[0.05]")}
                 >
-                  {b.id === brief.id && <Glide id="brief-pill" className="absolute inset-0 rounded-full bg-accent" />}
+                  {b.id === brief.id && <Glide id="brief-pill" className="absolute inset-0 rounded-full bg-surface shadow-sm dark:bg-surface-raised" />}
                   <span className="relative">{formatDate(dateOnly(b.week_start), { day: "numeric", month: "short" })}</span>
                 </button>
               ))}
