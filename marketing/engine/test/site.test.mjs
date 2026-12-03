@@ -8,9 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { crawl, uptime, CHECKS, parseRobots, robotsAllowed, parseHtml, sameUrl, SOFT_404_PATH } from '../src/site/crawl.js';
 import { psi, psiMetrics } from '../src/site/psi.js';
-import { buildJwt, parseServiceAccount, collectGoogle, explainGoogleError, SCOPES } from '../src/site/google.js';
+import { buildJwt, parseServiceAccount, collectGoogle, explainGoogleError, SCOPES, gscPageDimension, mergeGscRows } from '../src/site/google.js';
 import { buildReport, lastWeekStart, THRESHOLDS } from '../src/site/report.js';
-import { collect, main, parseArgs } from '../src/site/collect.js';
+import { collect, main, parseArgs, dedupeMetrics } from '../src/site/collect.js';
 import { scrub, registerSecret, istDate, isMondayIST } from '../src/site/common.js';
 
 const CANON = 'https://www.example.test';
@@ -304,7 +304,7 @@ test('google: missing or broken configuration is not_connected/error with a plai
 });
 
 /** Fake Google: token endpoint, Search Console and GA4 Data API (keyEvents rejected, conversions accepted). */
-function fakeGoogle({ gscStatus = 200, ga4Status = 200, breakdownStatus = 200, channelStatus = 200 } = {}) {
+function fakeGoogle({ gscStatus = 200, ga4Status = 200, breakdownStatus = 200, channelStatus = 200, pageRows = null, queryRows = null, landingRows = null } = {}) {
   const calls = [];
   const days = Array.from({ length: 14 }, (_, i) => `2026-11-${String(16 + i).padStart(2, '0')}`); // 16..29 Nov
   const fetchImpl = async (url, init = {}) => {
@@ -315,6 +315,8 @@ function fakeGoogle({ gscStatus = 200, ga4Status = 200, breakdownStatus = 200, c
     if (url.startsWith('https://searchconsole.googleapis.com/')) {
       if (gscStatus !== 200) return json(gscStatus, { error: { message: 'User does not have sufficient permission for site' } });
       if (body.dimensions?.[0] === 'date') return json(200, { rows: days.map((d, i) => ({ keys: [d], clicks: i < 7 ? 2 : 4, impressions: 100, ctr: 0.03, position: 12.345 })) });
+      if (body.dimensions?.[0] === 'page' && pageRows) return json(200, { rows: pageRows });
+      if (body.dimensions?.[0] === 'query' && queryRows) return json(200, { rows: queryRows });
       if (body.dimensions?.[0] === 'page') return json(200, { rows: [['/a/', 10], ['/b/', 6], ['/c/', 4], ['/', 3]].map(([p, c]) => ({ keys: [`https://www.dhitiservices.com${p}`], clicks: c, impressions: 50, ctr: c / 50, position: 8 })) });
       if (body.dimensions?.[0] === 'query') return json(200, { rows: [{ keys: ['travel back office'], clicks: 5, impressions: 40, ctr: 0.125, position: 6.5 }] });
       // weekly totals (no dimensions)
@@ -326,6 +328,7 @@ function fakeGoogle({ gscStatus = 200, ga4Status = 200, breakdownStatus = 200, c
       if (names.includes('keyEvents')) return json(400, { error: { message: 'Did you mean conversions? Field keyEvents is not a valid metric.' } });
       const headers = names.map((name) => ({ name }));
       if (body.dimensions?.[0]?.name === 'date') return json(200, { metricHeaders: headers, rows: days.map((d) => ({ dimensionValues: [{ value: d.replace(/-/g, '') }], metricValues: names.map(() => ({ value: '5' })) })) });
+      if (body.dimensions?.[0]?.name === 'landingPage' && landingRows) return json(200, { metricHeaders: headers, rows: landingRows.map(([pg, v]) => ({ dimensionValues: [{ value: pg }], metricValues: names.map(() => ({ value: String(v) })) })) });
       if (body.dimensions?.[0]?.name === 'landingPage') return json(200, { metricHeaders: headers, rows: [{ dimensionValues: [{ value: '/services/' }], metricValues: names.map(() => ({ value: '9' })) }] });
       // made-up sample breakdowns (round numbers, not real traffic)
       if (body.dimensions?.[0]?.name === 'country') {
@@ -393,6 +396,95 @@ test('google: Search Console and GA4 metrics, top pages, weekly totals and the c
   const noGa = await collectGoogle({ env: { GOOGLE_SA_JSON: JSON.stringify(SA) }, today: '2026-11-30', fetchImpl });
   assert.equal(noGa.ga4.source.status, 'not_connected');
   assert.match(noGa.ga4.source.detail, /GA4_PROPERTY_ID/);
+});
+
+// Search Console lists fragment URLs (rich results), http and https, and long URLs that only differ past 500
+// characters as separate rows; metrics_daily is unique on (day, source, metric, dimension), so they must be merged.
+const SITE = 'https://www.dhitiservices.com';
+const LONG = '/' + 'p'.repeat(600);
+const COLLIDING_PAGES = [
+  { keys: [`${SITE}/blog/x/`], clicks: 6, impressions: 100, ctr: 0.06, position: 4 },
+  { keys: [`${SITE}/a/`], clicks: 5, impressions: 50, ctr: 0.1, position: 3 },
+  { keys: [`${SITE}/blog/x/#faq`], clicks: 2, impressions: 300, ctr: 0.0067, position: 8 },
+  { keys: ['http://www.dhitiservices.com/blog/x/'], clicks: 0, impressions: 0, ctr: 0, position: 20 },
+  { keys: ['https://dhitiservices.com/b/#top'], clicks: 1, impressions: 10, ctr: 0.1, position: 9 },
+  { keys: ['https://dhitiservices.com/b/'], clicks: 1, impressions: 10, ctr: 0.1, position: 5 },
+  { keys: [`${SITE}/z/`], clicks: 0, impressions: 0, ctr: 0, position: 3 },
+  { keys: [`${SITE}/z/#y`], clicks: 0, impressions: 0, ctr: 0, position: 6 },
+  { keys: [`${SITE}${LONG}?a=1`], clicks: 1, impressions: 20, ctr: 0.05, position: 2 },
+  { keys: [`${SITE}${LONG}?b=2`], clicks: 1, impressions: 60, ctr: 0.0167, position: 6 },
+];
+const COLLIDING_QUERIES = [
+  { keys: ['q'.repeat(500) + ' one'], clicks: 3, impressions: 30, ctr: 0.1, position: 2 },
+  { keys: ['q'.repeat(500) + ' two'], clicks: 1, impressions: 10, ctr: 0.1, position: 6 },
+  { keys: ['travel back office'], clicks: 5, impressions: 40, ctr: 0.125, position: 6.5 },
+];
+const keyOf = (m) => `${m.day}|${m.source}|${m.metric}|${m.dimension}`;
+const dupKeys = (metrics) => { const seen = new Set(); return metrics.map(keyOf).filter((k) => (seen.has(k) ? true : (seen.add(k), false))); };
+
+test('google: page dimensions drop the fragment and the scheme on the site host; other hosts keep the URL without #', () => {
+  assert.equal(gscPageDimension(`${SITE}/blog/x/#faq`), '/blog/x/');
+  assert.equal(gscPageDimension('http://www.dhitiservices.com/blog/x/?a=1#faq'), '/blog/x/?a=1');
+  assert.equal(gscPageDimension('https://dhitiservices.com/b/#top'), 'https://dhitiservices.com/b/');
+  assert.equal(gscPageDimension('not a url'), 'not a url');
+  assert.equal(gscPageDimension(`${SITE}${LONG}`).length, 500);
+  assert.equal(gscPageDimension(`${CANON}/x/#y`, 'www.example.test'), '/x/');
+});
+
+test('google: rows that share a dimension are merged (sums, weighted position, ctr from the sums)', () => {
+  const m = mergeGscRows([
+    { keys: ['a'], clicks: 6, impressions: 100, position: 4 },
+    { keys: ['a'], clicks: 2, impressions: 300, position: 8 },
+    { keys: ['a'], clicks: 0, impressions: 0, position: 20 }, // no impressions: no weight
+    { keys: ['b'], clicks: 9, impressions: 30, position: 1.234 },
+    { keys: ['z'], clicks: 0, impressions: 0, position: 3 },
+    { keys: ['z'], clicks: 0, impressions: 0, position: 6 },
+  ]);
+  assert.deepEqual(m, [
+    { dimension: 'b', clicks: 9, impressions: 30, ctr: 0.3, position: 1.23 },
+    { dimension: 'a', clicks: 8, impressions: 400, ctr: 0.02, position: 7 },
+    { dimension: 'z', clicks: 0, impressions: 0, ctr: 0, position: 4.5 },
+  ]);
+  assert.deepEqual(mergeGscRows([]), []);
+});
+
+test('google: colliding Search Console pages and queries and GA4 landing pages are merged, never sent twice', async () => {
+  const { fetchImpl } = fakeGoogle({ pageRows: COLLIDING_PAGES, queryRows: COLLIDING_QUERIES,
+    landingRows: [['/services/', 9], ['', 2], ['(not set)', 1], [`${LONG}a`, 4], [`${LONG}b`, 5]] });
+  const env = { GOOGLE_SA_JSON: JSON.stringify(SA), GA4_PROPERTY_ID: '123456789' };
+  const r = await collectGoogle({ env, today: '2026-11-30', fetchImpl, weekStart: '2026-11-23' });
+  assert.equal(r.gsc.source.status, 'ok');
+  assert.equal(r.ga4.source.status, 'ok');
+  assert.deepEqual(dupKeys(r.gsc.metrics), []);
+  assert.deepEqual(dupKeys(r.ga4.metrics), []);
+  const g = (metric, dim) => r.gsc.metrics.filter((m) => m.metric === metric && m.dimension === dim).map((m) => m.value);
+  // /blog/x/ = https + #faq + http: 8 clicks, 400 impressions, ctr 0.02, position (4*100 + 8*300) / 400 = 7
+  assert.deepEqual(g('page_clicks_7d', '/blog/x/'), [8]);
+  assert.deepEqual(g('page_impressions_7d', '/blog/x/'), [400]);
+  assert.deepEqual(g('page_ctr_7d', '/blog/x/'), [0.02]);
+  assert.deepEqual(g('page_position_7d', '/blog/x/'), [7]);
+  assert.deepEqual(g('page_position_7d', 'https://dhitiservices.com/b/'), [7]);
+  assert.deepEqual(g('page_clicks_7d', 'https://dhitiservices.com/b/'), [2]);
+  assert.deepEqual(g('page_ctr_7d', '/z/'), [0]);
+  assert.deepEqual(g('page_position_7d', '/z/'), [4.5], 'no impressions: plain mean');
+  const long = `${LONG}`.slice(0, 500);
+  assert.deepEqual(g('page_clicks_7d', long), [2]);
+  assert.deepEqual(g('page_position_7d', long), [5], '(2*20 + 6*60) / 80');
+  assert.deepEqual(g('page_ctr_7d', long), [0.025]);
+  assert.deepEqual(g('query_clicks_7d', 'q'.repeat(500)), [4]);
+  assert.deepEqual(g('query_position_7d', 'q'.repeat(500)), [3], '(2*30 + 6*10) / 40');
+  // topPages merged the same way, highest clicks first, one entry per page
+  assert.deepEqual(r.gsc.topPages.map((p) => [p.page, p.clicks, p.impressions]),
+    [['/blog/x/', 8, 400], ['/a/', 5, 50], ['https://dhitiservices.com/b/', 2, 20], [long, 2, 80], ['/z/', 0, 0]]);
+  assert.match(r.gsc.source.detail, /top 5 pages and 2 queries/);
+  // GA4 landing pages: an empty value is "(not set)" and is summed with it; values cut at 500 characters are summed
+  const a = (metric, dim) => r.ga4.metrics.filter((m) => m.metric === metric && m.dimension === dim).map((m) => m.value);
+  assert.deepEqual(a('landing_sessions_7d', '(not set)'), [3]);
+  assert.deepEqual(a('landing_sessions_7d', ''), []);
+  assert.deepEqual(a('landing_sessions_7d', long), [9]);
+  assert.deepEqual(a('landing_sessions_7d', '/services/'), [9]);
+  assert.match(r.ga4.source.detail, /3 landing pages/);
+  for (const m of [...r.gsc.metrics, ...r.ga4.metrics]) assert.ok(m.dimension.length <= 500 && Number.isFinite(m.value));
 });
 
 test('google: 403 from both APIs becomes an "no access" error per source', async () => {
@@ -581,6 +673,48 @@ test('collect: dry run builds a valid ingest body with every source, isolated fa
   const crashy = async (url, init) => { if (String(url).includes('/robots.txt')) throw Object.assign(new Error('boom'), { name: 'Weird' }); return fetchImpl(url, init); };
   const r3 = await collect({ ...parseArgs(['--base', BASE, '--canonical', CANON, '--dry-run']), today: '2026-12-03' }, { env: {}, fetchImpl: crashy });
   assert.equal(r3.body.run.sources.uptime.status, 'ok');
+});
+
+test('collect: dedupeMetrics keeps one row per stored key, last row wins in the place of the first', () => {
+  const rows = [
+    { day: '2026-12-03', source: 'gsc', metric: 'page_clicks_7d', dimension: '/a/', value: 1 },
+    { day: '2026-12-03', source: 'gsc', metric: 'page_clicks_7d', dimension: '/b/', value: 2 },
+    { day: '2026-12-03', source: 'gsc', metric: 'page_clicks_7d', dimension: '/a/', value: 3 },
+    { day: '2026-12-03', source: 'ga4', metric: 'page_clicks_7d', dimension: '/a/', value: 4 }, // another source
+    { day: '2026-12-02', source: 'gsc', metric: 'page_clicks_7d', dimension: '/a/', value: 5 }, // another day
+    { day: '2026-12-03', source: 'crawl', metric: 'pages_ok', value: 6 }, // no dimension = ''
+    { day: '2026-12-03', source: 'crawl', metric: 'pages_ok', dimension: '', value: 7 },
+    { day: '2026-12-03', source: 'gsc', metric: 'query_clicks_7d', dimension: 'x'.repeat(500) + 'a', value: 8 },
+    { day: '2026-12-03', source: 'gsc', metric: 'query_clicks_7d', dimension: 'x'.repeat(500) + 'b', value: 9 },
+  ];
+  const { metrics, dropped } = dedupeMetrics(rows);
+  assert.equal(dropped, 3);
+  assert.deepEqual(metrics.map((m) => [m.source, m.day, m.dimension.slice(0, 3), m.value]), [
+    ['gsc', '2026-12-03', '/a/', 3], ['gsc', '2026-12-03', '/b/', 2], ['ga4', '2026-12-03', '/a/', 4], ['gsc', '2026-12-02', '/a/', 5],
+    ['crawl', '2026-12-03', '', 7], ['gsc', '2026-12-03', 'xxx', 9]]);
+  assert.equal(metrics.at(-1).dimension.length, 500, 'dimension cut as the server stores it');
+  assert.deepEqual(dedupeMetrics([]), { metrics: [], dropped: 0 });
+  assert.deepEqual(dedupeMetrics(undefined), { metrics: [], dropped: 0 });
+  assert.equal(rows[5].dimension, undefined, 'the input rows are not changed');
+});
+
+test('collect: a run with colliding Google rows sends no duplicate metric keys and builds the report', async () => {
+  const site = fullSite();
+  const google = fakeGoogle({ pageRows: COLLIDING_PAGES, queryRows: COLLIDING_QUERIES, landingRows: [['/services/', 9], ['', 2], ['(not set)', 1]] });
+  const fetchImpl = async (url, init) => (/^https:\/\/(oauth2|searchconsole|analyticsdata)\.googleapis\.com\//.test(String(url)) ? google.fetchImpl(String(url), init) : site.fetchImpl(url, init));
+  const env = { GOOGLE_SA_JSON: JSON.stringify(SA), GA4_PROPERTY_ID: '123456789' };
+  const r = await collect({ ...parseArgs(['--base', BASE, '--canonical', CANON, '--report', '--dry-run']), today: '2026-11-30' }, { env, fetchImpl, now: new Date('2026-11-30T02:37:00Z') });
+  const b = r.body;
+  assert.equal(b.run.sources.gsc.status, 'ok');
+  assert.equal(b.run.sources.ga4.status, 'ok');
+  assert.ok(b.metrics.some((m) => m.source === 'gsc' && m.metric === 'page_clicks_7d'));
+  assert.deepEqual(dupKeys(b.metrics), []);
+  assert.deepEqual(dupKeys(b.metrics.map((m) => ({ ...m, dimension: String(m.dimension).slice(0, 500) }))), [], 'no duplicates after the server cuts dimensions');
+  assert.ok(!/duplicate metric rows dropped/.test(b.run.notes), 'Google rows were already merged at the source');
+  assert.equal(b.report.week_start, '2026-11-23');
+  const pages = b.report.data.search?.top_pages ?? [];
+  assert.ok(pages.length > 0);
+  assert.equal(new Set(pages.map((p) => p.page)).size, pages.length, 'each page once in the report');
 });
 
 test('collect: when the crawl fails nothing is claimed as checked', async () => {

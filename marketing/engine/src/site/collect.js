@@ -49,6 +49,23 @@ export function parseArgs(argv) {
   return o;
 }
 
+/**
+ * metrics_daily is unique on (day, source, metric, dimension) and the site function upserts in batches, so two rows
+ * with the same key in one body fail the whole ingest ("ON CONFLICT DO UPDATE command cannot affect row a second
+ * time"). This keeps one row per key exactly as the server will store it (dimension cut to 500 characters, as the
+ * site function does): the last row wins, in the position of the first. Returns {metrics, dropped}.
+ */
+export function dedupeMetrics(metrics) {
+  const byKey = new Map();
+  const list = Array.isArray(metrics) ? metrics : [];
+  for (const m of list) {
+    const dimension = String(m?.dimension ?? '').slice(0, 500);
+    byKey.set(`${m?.day}\u0000${m?.source}\u0000${m?.metric}\u0000${dimension}`, { ...m, dimension });
+  }
+  const out = [...byKey.values()];
+  return { metrics: out, dropped: list.length - out.length };
+}
+
 /** Runs fn; a throw becomes {source: error} so one collector can never stop the others. */
 async function isolated(name, fn, empty) {
   try {
@@ -83,7 +100,9 @@ export async function collect(opts, { env = process.env, fetchImpl = globalThis.
   const psiRes = await isolated('psi', () => psi({ base: opts.base, paths: psiPaths, apiKey: env.PSI_API_KEY, fetchImpl, day }), { metrics: [], results: [] });
 
   const sources = { gsc: gsc.source, ga4: ga4.source, psi: psiRes.source, crawl: crawlRes.source, uptime: uptimeRes.source };
-  const metrics = [...gsc.metrics, ...ga4.metrics, ...psiRes.metrics, ...crawlRes.metrics, ...uptimeRes.metrics];
+  // One row per (day, source, metric, dimension): a duplicate key would make the whole ingest fail.
+  const { metrics, dropped: duplicateMetrics } = dedupeMetrics([...(gsc.metrics || []), ...(ga4.metrics || []), ...(psiRes.metrics || []),
+    ...(crawlRes.metrics || []), ...(uptimeRes.metrics || [])]);
   // When the crawl did not complete, send no checked lists so the server marks nothing as fixed.
   const crawlOk = crawlRes.source?.status === 'ok';
   const issues = crawlOk ? crawlRes.issues : [];
@@ -108,7 +127,8 @@ export async function collect(opts, { env = process.env, fetchImpl = globalThis.
   }
   nextState = { ...(nextState || {}), last_run: { day, started_at: startedAt, ok, sources: Object.fromEntries(Object.entries(sources).map(([k, s]) => [k, s.status])) } };
 
-  const notes = [`base ${opts.base}`, reportDue ? `weekly report for ${weekStart}` : null, opts.dryRun ? 'dry run' : null].filter(Boolean).join('; ');
+  const notes = [`base ${opts.base}`, reportDue ? `weekly report for ${weekStart}` : null, opts.dryRun ? 'dry run' : null,
+    duplicateMetrics ? `${duplicateMetrics} duplicate metric rows dropped` : null].filter(Boolean).join('; ');
   const body = {
     action: 'ingest',
     run: { started_at: startedAt, ok, trigger, sources, pages_checked: crawlRes.pages_checked || 0, notes },
