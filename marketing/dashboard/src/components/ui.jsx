@@ -172,7 +172,7 @@ export function EmptyState({ icon: Icon, title, children, action, className, sha
       {Icon && (
         <div className="relative mb-5">
           {shapes && (
-            <span className="motion-shapes pointer-events-none absolute inset-0" aria-hidden>
+            <span className="pointer-events-none absolute inset-0" aria-hidden>
               <span className="orb -left-14 -top-6 h-16 w-16" style={{ "--orb": "#FFC2B8" }} />
               <span className="orb -right-12 top-8 h-10 w-10" style={{ "--orb": "#D8CBC1" }} />
             </span>

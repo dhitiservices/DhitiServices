@@ -414,6 +414,19 @@
   /* ---------- Floating shapes (2.7): CSS-only orbs and one glass squircle, no images, no filter. */
   .orb { position: absolute; border-radius: 9999px; pointer-events: none; background: radial-gradient(circle at 35% 30%, #fff 0, var(--orb) 38%, transparent 70%); }
   :root[data-theme="dark"] .orb { opacity: 0.22; }
+  .glass-token {
+    border-radius: 20px; background: var(--glass-card);
+    box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--shadow-md);
+  }
+  /* Cursor-led light (usePointerLight): a soft 480 px highlight that follows the pointer, opacity only when lit. */
+  .pointer-light {
+    position: absolute; left: 0; top: 0; width: 480px; height: 480px; margin: -240px 0 0 -240px; border-radius: 9999px;
+    pointer-events: none; z-index: 0; opacity: 0; transition: opacity var(--dur-emphasis) var(--ease-standard);
+    background: radial-gradient(closest-side, rgb(255 255 255 / 1), rgb(255 255 255 / 0));
+    transform: translate3d(var(--px, 50%), var(--py, 0), 0);
+  }
+  .lit > .pointer-light { opacity: 0.10; }
+  :root[data-theme="dark"] .lit > .pointer-light { opacity: 0.06; }
   .drift-a { animation: drift-a 18s ease-in-out infinite alternate; }
   .drift-b { animation: drift-b 22s ease-in-out infinite alternate; }
   .drift-c { animation: drift-c 26s ease-in-out infinite alternate; }
@@ -421,6 +434,22 @@
   @keyframes drift-b { to { transform: translate3d(18px, -24px, 0); } }
   @keyframes drift-c { to { transform: translate3d(-16px, -20px, 0) rotate(6deg); } }
   .shapes-paused .drift-a, .shapes-paused .drift-b, .shapes-paused .drift-c { animation-play-state: paused; }
+
+  /* AnimatedNumber (3.11): characters rise in once; changed digits roll (the old digit is ::before, never text). */
+  .anum { display: inline-flex; font-variant-numeric: tabular-nums; }
+  .anum-d { position: relative; display: inline-block; overflow: hidden; }
+  .anum-d > span { display: inline-block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .anum:not(.anum-in) .anum-d > span { opacity: 0; }
+    .anum-in .anum-d > span { animation: digit-in var(--dur-settle) var(--ease-decel) both; animation-delay: calc(var(--i) * 30ms); }
+    .anum-d[data-prev]::before { content: attr(data-prev); position: absolute; inset: 0; animation: digit-out 240ms var(--ease-standard) forwards; }
+    .anum-d[data-prev] > span { animation: digit-roll 240ms var(--ease-standard); }
+    .minibar { transform-origin: bottom; animation: bar-grow var(--dur-settle) var(--ease-decel) both; animation-delay: calc(var(--i) * 12ms); }
+  }
+  @keyframes digit-in { from { transform: translateY(40%); opacity: 0; } }
+  @keyframes digit-out { to { transform: translateY(-100%); } }
+  @keyframes digit-roll { from { transform: translateY(100%); } }
+  @keyframes bar-grow { from { transform: scaleY(0); } }
 
   /* Login code boxes (3.5): Space Grotesk digits, 3:1 edges. */
   .code-box { box-shadow: 0 0 0 1px var(--input-border); }
@@ -518,6 +547,6 @@
   .live-ping { opacity: 0; }
   .live-bar, .card-interactive, .card-interactive::after { transition: none; }
   .card-interactive:hover, .card-interactive:active { transform: none; }
-  .motion-shapes { display: none; }
+  .motion-shapes, .pointer-light { display: none; }
   *, *::before, *::after { scroll-behavior: auto !important; }
 }

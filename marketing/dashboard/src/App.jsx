@@ -53,9 +53,13 @@ async function makeBackend() {
 export default function App() {
   return (
     // LazyMotion + m (imported as `motion` in every file) instead of the full motion component; strict throws if a
-    // full `motion.*` component ever slips back in. domMax: layoutId, layout and drag are used.
+    // full `motion.*` component ever slips back in. domAnimation (no layout engine, no drag) is 12 KB gzip lighter
+    // than domMax: the gliding pills (components/Glide.jsx) and the sheet and carousel drags (lib/drag.js) are
+    // hand-written. A `layout` prop left on a page is inert (items reflow without the morph).
+    // The ambient backdrop is one fixed, static layer behind everything (DESIGN-V7 2.7).
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
+        <div className="ambient" aria-hidden />
         <ToastProvider>
           <Root />
         </ToastProvider>
@@ -64,10 +68,11 @@ export default function App() {
   );
 }
 
-/** Waits (briefly) for SF Pro Display so the first painted screen never swaps fonts. */
+/** Waits (max 900 ms) for the three preloaded faces so the first painted screen never swaps fonts (DESIGN-V7 5.2). */
 function fontsReady(timeout = 900) {
   if (!document.fonts?.load) return Promise.resolve();
-  const load = Promise.all(["400 15px", "500 15px", "700 15px"].map((w) => document.fonts.load(`${w} "SF Pro Display"`))).catch(() => {});
+  const faces = ['400 15px "Plus Jakarta Sans Variable"', '600 15px "Plus Jakarta Sans Variable"', '500 34px "Fraunces Display"', '500 72px "Space Grotesk Variable"'];
+  const load = Promise.all(faces.map((f) => document.fonts.load(f))).catch(() => {});
   return Promise.race([load, new Promise((r) => setTimeout(r, timeout))]);
 }
 
@@ -75,11 +80,11 @@ function Splash({ error, onRetry, onSignOut }) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6" aria-busy={!error} aria-live="polite">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.24 }} className="relative">
-        <AppMark size={64} className="relative" />
+        <AppMark size={64} className="relative" elevated />
       </motion.div>
       {error ? (
-        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="card relative mt-8 max-w-[340px] px-6 py-5 text-center">
-          <div className="text-headline font-semibold text-ink">Couldn't reach Studio</div>
+        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="card relative mt-8 max-w-[360px] px-6 py-6 text-center">
+          <div className="text-title-3 font-semibold text-ink">Couldn't reach Studio</div>
           <p className="mt-1 text-footnote text-ink-mute">Check your internet. Nothing shows until we know it's you.</p>
           <div className="mt-5 flex justify-center gap-2">
             <Button variant="secondary" onClick={onSignOut}>Sign out</Button>
@@ -219,9 +224,8 @@ const ROUTES = [
 function PageFallback() {
   return (
     <div className="page">
-      <div className="skeleton mb-3 h-4 w-24" />
-      <div className="skeleton mb-8 h-9 w-64" />
-      <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-40 rounded-control" />)}</div>
+      <div className="skeleton mb-10 h-10 w-64 lg:h-[50px]" />
+      <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-40 rounded-card" />)}</div>
     </div>
   );
 }
@@ -237,10 +241,10 @@ function LoadError({ error, onRetry, onSignOut }) {
   return (
     <div className="flex min-h-[calc(100dvh-140px)] items-center justify-center px-4 py-10 lg:min-h-dvh" role="alert" aria-live="assertive" data-testid="load-error">
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }} className="card w-full max-w-[440px] p-7 text-center sm:p-8">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-control bg-warn-tint text-warn">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-sheet bg-warn-tint text-warn">
           <CloudOff className="h-6 w-6" strokeWidth={1.75} />
         </span>
-        <h1 className="mt-5 text-title-2 font-bold text-ink">Couldn't load your work</h1>
+        <h1 className="mt-5 text-title-2 font-semibold text-ink">Couldn't load your work</h1>
         <p className="mt-2 text-body text-ink-mute">
           {offline ? "You're offline. Connect to the internet, then try again." : "Nothing came through, so we show nothing instead of an empty page. Your work is safe."}
         </p>
@@ -268,7 +272,7 @@ function DemoStrip() {
   return (
     // 28 px on every screen (UI-SPEC E.17), so Today's main button stays on the first phone screen; the link keeps a
     // 44 px hit area.
-    <div className="relative z-[31] flex h-7 items-center justify-center gap-2 bg-fill px-4 text-caption font-medium text-ink-soft">
+    <div className="glass-solid hairline-b relative z-[31] flex h-7 items-center justify-center gap-2 px-4 text-caption font-medium text-ink-soft">
       <span>Sample data. Nothing here is real.</span>
       <button type="button" onClick={() => { setDemo(false); window.location.assign("/?demo=0"); }} className="hit-below flex h-7 items-center px-1 font-semibold text-ink underline underline-offset-2">Leave demo</button>
     </div>
@@ -331,7 +335,7 @@ function Shell({ onSignOut, demo }) {
         {demo && <DemoStrip />}
         <TopBar title={title} onSearch={() => setPalette(true)} desktop={!fullHeight} />
         <OfflineBanner />
-        <main className={cx("pb-[calc(84px+var(--safe-bottom))]", fullHeight ? "lg:pb-0" : "lg:pb-12")}>
+        <main className={cx("pb-[var(--tabbar-space)]", fullHeight ? "lg:pb-0" : "lg:pb-14")}>
           {/* Enter-only page transition: a keyed remount fades/slides the new page in. No exit wait, so a
               slow or interrupted exit can never leave the screen blank. */}
           <motion.div key={section} variants={page} initial="initial" animate="animate">
