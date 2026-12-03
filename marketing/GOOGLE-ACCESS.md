@@ -4,13 +4,18 @@ The daily **Site report** GitHub Action reads Search Console and Google Analytic
 **service account**: a robot Google account that you give read-only access, the same way you would add a
 colleague. It can only read reports. It cannot change the website, Search Console or GA4 settings.
 
+The same service account also feeds the **Live now** and **Today so far** panels on the dashboard's Website page
+(section D).
+
 Until these steps are done the report still runs (site checks, uptime and PageSpeed Insights), and shows
-Search Console and GA4 as **UNAVAILABLE**. Nothing is estimated in the meantime.
+Search Console and GA4 as **UNAVAILABLE**. Until section D is done, the Live now and Today so far panels show
+**UNAVAILABLE** with the reason (for example, which Supabase secret is missing). Nothing is estimated in the
+meantime.
 
 Everything here is free. No billing account is needed.
 
 > Never paste the key file, or any part of it, into a chat, an e-mail, a document or the repository.
-> The only place it goes is GitHub's secret form (step 9).
+> The only places it goes are GitHub's secret form (step 9) and Supabase's secret form (step 13).
 
 ## A. Create the service account (Google Cloud, about 10 minutes)
 
@@ -62,12 +67,35 @@ Everything here is free. No billing account is needed.
 12. The secret `DHITI_ENGINE_TOKEN` already exists (it is the publisher token the blog publisher uses). The site
     report uses it to save its results. Nothing to do.
 
-## D. Run it by hand and check
+## D. Live visitors in the dashboard (Supabase, 3 minutes)
 
-13. Open https://github.com/dhitiservices/DhitiServices/actions, choose **Site report** on the left, click
+This uses the same service account and the same read-only **Viewer** access from step 8. No new permission and no
+cost: the GA4 realtime and daily reports are free.
+
+13. Open https://supabase.com/dashboard, choose the project `yexxrcgxhwsopssfyylo`, then **Edge Functions >
+    Secrets** (in some versions it is **Project Settings > Edge Functions**). Add two secrets:
+    - `GOOGLE_SA_JSON` = the whole contents of the same `.json` key file as step 9 (open it in a plain text editor,
+      select everything, copy, paste). If you already deleted the file, create a new key (step 6), put it in both
+      GitHub (step 9) and here, then delete the file again. Then delete the old key in Google Cloud (service
+      account > **Keys**) so only the new one works.
+    - `GA4_PROPERTY_ID` = the number from step 8 (digits only).
+    Click **Save**.
+14. Open the dashboard and go to the **Website** page. It now shows:
+    - **Live now**: visitors in the last 30 minutes, minute by minute, with their countries, the pages they are on
+      and their devices.
+    - **Today so far**: today's visits, visitors, engaged visits and key events, by country and by channel.
+    Both refresh every minute while the page is open. The numbers come straight from Google Analytics. If a panel
+    says UNAVAILABLE, it gives the reason: a missing secret (step 13), no access (step 8) or a wrong property ID
+    (step 8). If it says "Live analytics is not switched on yet on the server", the `site-live` function has not
+    been deployed yet. That is a step for whoever runs the deploys, not for you; the secrets you saved are used as
+    soon as it is.
+
+## E. Run it by hand and check
+
+15. Open https://github.com/dhitiservices/DhitiServices/actions, choose **Site report** on the left, click
     **Run workflow**, keep the branch `main`, tick **Also build the weekly report now** if you want the weekly
     report straight away, and click **Run workflow**.
-14. After a few minutes, open the run. The summary shows each source as `ok`, `not_connected` or `error`, with
+16. After a few minutes, open the run. The summary shows each source as `ok`, `not_connected` or `error`, with
     a plain reason. Typical reasons and fixes:
 
 | Shown | What to do |
@@ -87,5 +115,6 @@ only start from the `main` branch, so the workflow file must be on `main`.
 ## Taking access away
 
 Remove the service-account email from Search Console (Settings > Users and permissions) and GA4 (Property access
-management), or delete the key in Google Cloud (service account > Keys). The report then shows both sources as
-UNAVAILABLE again; nothing else breaks.
+management), or delete the key in Google Cloud (service account > Keys). The report and the Live now and Today so
+far panels then show UNAVAILABLE again; nothing else breaks. To remove the key from Supabase as well, delete the
+`GOOGLE_SA_JSON` secret there (step 13).

@@ -143,12 +143,15 @@ export async function collectGsc({ token, property = DEFAULT_GSC_PROPERTY, today
 }
 
 const GA4_DAILY = ['sessions', 'totalUsers', 'engagedSessions'];
+// 7-day sessions breakdowns: [metric name, GA4 dimension, row limit]. Same window as the landing-page report.
+export const GA4_BREAKDOWNS = [['country_sessions_7d', 'country', 25], ['channel_sessions_7d', 'sessionDefaultChannelGroup', 15]];
 const snake = { sessions: 'sessions', totalUsers: 'total_users', engagedSessions: 'engaged_sessions', keyEvents: 'key_events', conversions: 'key_events' };
 
 /**
  * GA4 Data API: daily sessions, users, engaged sessions and key events for the last DAILY_DAYS days (ending
- * yesterday), and the top landing pages for the last 7 days. GA4 renamed "conversions" to "keyEvents" in 2024;
- * keyEvents is tried first, then conversions. Both are stored as key_events.
+ * yesterday), and the top landing pages, countries and channels (sessionDefaultChannelGroup) for the last 7 days.
+ * GA4 renamed "conversions" to "keyEvents" in 2024; keyEvents is tried first, then conversions. Both are stored as
+ * key_events.
  */
 export async function collectGa4({ token, propertyId, today, fetchImpl = globalThis.fetch, weekStart = null }) {
   const url = `${GA4_API}/${propertyId}:runReport`;
@@ -205,11 +208,51 @@ export async function collectGa4({ token, propertyId, today, fetchImpl = globalT
       };
       weeks = { cur: await total(weekStart, addDays(weekStart, 6)), prev: await total(addDays(weekStart, -7), addDays(weekStart, -1)) };
     }
-    return { source: source('ok', `${days} days with data up to ${end}; ${pages} landing pages for the last 7 days; key events from "${eventMetric}"`), metrics, weeks };
+    // Sessions by country and by channel for the same 7 days (the dashboard's Website page reads these rows). These
+    // run last and on their own: a refused breakdown drops only its own rows, so the daily and weekly numbers above
+    // (complete measured numbers in their own right) are kept, and the detail says which breakdown is missing.
+    const done = [];
+    const missing = [];
+    for (const [metric, dimension, limit] of GA4_BREAKDOWNS) {
+      const label = metric.startsWith('country') ? 'country' : 'channel';
+      try {
+        const res = await run({ dateRanges: [{ startDate: addDays(end, -6), endDate: end }], dimensions: [{ name: dimension }],
+          metrics: [{ name: 'sessions' }], orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit });
+        const rows = [];
+        for (const r of res.rows || []) {
+          const dim = String(r.dimensionValues?.[0]?.value ?? '').slice(0, 500);
+          const v = Number(r.metricValues?.[0]?.value);
+          if (!dim || !Number.isFinite(v)) continue;
+          rows.push({ day: end, source: 'ga4', metric, dimension: dim, value: v });
+        }
+        metrics.push(...rows);
+        done.push(label);
+      } catch (e) {
+        missing.push(`${label} (${breakdownReason(e, propertyId)})`);
+      }
+    }
+    // The detail is printed in the public Action log, so the breakdowns are named without counts.
+    const extra = done.length ? `, plus sessions by ${done.join(' and by ')},` : '';
+    const gap = missing.length ? `; sessions by ${missing.join(' and by ')} unavailable` : '';
+    return { source: source('ok', `${days} days with data up to ${end}; ${pages} landing pages${extra} for the last 7 days; key events from "${eventMetric}"${gap}`), metrics, weeks };
   } catch (e) {
     if (e instanceof ApiError) return { source: source('error', explainGoogleError('ga4', e.status, e.body, propertyId)), metrics: [], weeks: null };
     return { source: source('error', `GA4 request failed: ${scrub(e?.message || e)}`), metrics: [], weeks: null };
   }
+}
+
+/**
+ * Plain reason for a refused breakdown report. The daily report already worked, so the property exists and the
+ * service account can read it; the property ID is masked because the detail is printed in the public Action log.
+ */
+function breakdownReason(e, propertyId) {
+  const mask = (t) => (propertyId ? String(t).split(String(propertyId)).join('<property>') : String(t));
+  if (!(e instanceof ApiError)) return mask(`request failed: ${scrub(e?.message || e)}`);
+  if (e.status === 403 || e.status === 404) {
+    const msg = scrub(e.body?.error?.message || '').slice(0, 200);
+    return mask(`Google answered ${e.status}${msg ? `: ${msg}` : ''}`);
+  }
+  return mask(explainGoogleError('ga4', e.status, e.body, '<property>'));
 }
 
 /** Both Google sources. Missing configuration -> not_connected with a plain reason; nothing else is attempted. */

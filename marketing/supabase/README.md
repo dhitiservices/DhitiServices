@@ -303,11 +303,32 @@ Console API (free) for the last 7, 30 and 90 days (ending 3 days ago, when the n
 impression-weighted position; a blog with no row in Search Console gets measured zeros). `POST {"action":"status"}`
 answers `{connected}`. The key never leaves the function and is never logged.
 
+## The `site-live` function (live website analytics)
+
+`functions/site-live/index.ts` (wiring) and `functions/site-live/core.js` (logic, plain JS, tested with Node in
+`marketing/engine/test/site-live.test.mjs`). Deployed with **verify_jwt = false**; it checks the caller itself, exactly
+like `linkedin` (`auth.getUser(jwt)`, then `is_team()` as that user): no sign-in is 401 `UNAUTHORIZED`, a user outside
+the team is 403 `FORBIDDEN`. CORS allows only `DASHBOARD_ORIGIN`.
+
+`POST /functions/v1/site-live` with `authorization: Bearer <user JWT>`, `apikey: <publishable key>` and body `{}`
+answers `{ok:true, data:{status, detail, fetched_at, cached, realtime, today}}`. `status` is `ok` (numbers read from
+the GA4 Data API just now, free), `not_connected` (a secret is missing; `detail` names it) or `error` (`detail` says
+in plain words what Google refused, for example the service account is not a Viewer in GA4). `realtime` is GA4
+realtime for the last 30 minutes (active users, per minute, top countries, pages and devices); `today` is GA4's
+`today` in the property time zone (sessions, users, engaged sessions, key events, top countries and channels). Both
+are `null` unless measured. The whole answer is cached for 45 seconds per instance, so one open dashboard costs at most
+one set of Google calls per 45 seconds.
+
+Secrets (Edge Functions, Secrets; never in git): `GOOGLE_SA_JSON` (the same service-account key file as the GitHub
+secret) and `GA4_PROPERTY_ID` (digits only). The key, the access token, the property id and the numbers are never
+logged; each request logs one line `{fn, status, result, cached, code, ms}`.
+
 ## Deploying
 
 Option 1: use the Supabase connector (`deploy_edge_function`). Set name `engine`, entrypoint `index.ts`,
 `verify_jwt: false`, and pass the content of `functions/engine/index.ts` (and `claims-core.js`). `metrics`:
 entrypoint `index.ts`, `verify_jwt: true`. `linkedin`: all four files, `verify_jwt: false`.
+`site-live`: `index.ts` and `core.js`, `verify_jwt: false`.
 
 Option 2: use the Supabase CLI, from `marketing/`:
 

@@ -304,7 +304,7 @@ test('google: missing or broken configuration is not_connected/error with a plai
 });
 
 /** Fake Google: token endpoint, Search Console and GA4 Data API (keyEvents rejected, conversions accepted). */
-function fakeGoogle({ gscStatus = 200, ga4Status = 200 } = {}) {
+function fakeGoogle({ gscStatus = 200, ga4Status = 200, breakdownStatus = 200, channelStatus = 200 } = {}) {
   const calls = [];
   const days = Array.from({ length: 14 }, (_, i) => `2026-11-${String(16 + i).padStart(2, '0')}`); // 16..29 Nov
   const fetchImpl = async (url, init = {}) => {
@@ -327,6 +327,14 @@ function fakeGoogle({ gscStatus = 200, ga4Status = 200 } = {}) {
       const headers = names.map((name) => ({ name }));
       if (body.dimensions?.[0]?.name === 'date') return json(200, { metricHeaders: headers, rows: days.map((d) => ({ dimensionValues: [{ value: d.replace(/-/g, '') }], metricValues: names.map(() => ({ value: '5' })) })) });
       if (body.dimensions?.[0]?.name === 'landingPage') return json(200, { metricHeaders: headers, rows: [{ dimensionValues: [{ value: '/services/' }], metricValues: names.map(() => ({ value: '9' })) }] });
+      // made-up sample breakdowns (round numbers, not real traffic)
+      if (body.dimensions?.[0]?.name === 'country') {
+        if (breakdownStatus !== 200) return json(breakdownStatus, { error: { message: `Field country is not valid for ${url.split('/').pop().split(':')[0]}.` } });
+        return json(200, { metricHeaders: headers, rows: [['Country A', '40'], ['Country B', '20'], ['(not set)', '10'], ['', '5']].map(([c, v]) => ({ dimensionValues: [{ value: c }], metricValues: [{ value: v }] })) });
+      }
+      if (body.dimensions?.[0]?.name === 'sessionDefaultChannelGroup' && channelStatus === 'timeout') throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      if (body.dimensions?.[0]?.name === 'sessionDefaultChannelGroup' && channelStatus !== 200) return json(channelStatus, { error: { message: 'Exhausted property tokens per day.' } });
+      if (body.dimensions?.[0]?.name === 'sessionDefaultChannelGroup') return json(200, { metricHeaders: headers, rows: [['Organic Search', '30'], ['Direct', '20'], ['Referral', '10']].map(([c, v]) => ({ dimensionValues: [{ value: c }], metricValues: [{ value: v }] })) });
       const cur = body.dateRanges[0].startDate === '2026-11-23';
       return json(200, { metricHeaders: headers, rows: [{ metricValues: names.map((n) => ({ value: String(cur ? (n === 'conversions' ? 3 : 100) : (n === 'conversions' ? 1 : 70)) })) }] });
     }
@@ -358,6 +366,24 @@ test('google: Search Console and GA4 metrics, top pages, weekly totals and the c
   assert.equal(a('key_events').value, 5, 'conversions stored as key_events');
   assert.match(r.ga4.source.detail, /"conversions"/);
   assert.equal(a('landing_sessions_7d', '/services/').value, 9);
+  // 7-day country and channel breakdowns: same window as the landing pages, day = window end, empty names dropped
+  assert.deepEqual(r.ga4.metrics.filter((m) => m.metric === 'country_sessions_7d').map((m) => [m.dimension, m.value, m.day]),
+    [['Country A', 40, '2026-11-29'], ['Country B', 20, '2026-11-29'], ['(not set)', 10, '2026-11-29']]);
+  assert.deepEqual(r.ga4.metrics.filter((m) => m.metric === 'channel_sessions_7d').map((m) => [m.dimension, m.value]),
+    [['Organic Search', 30], ['Direct', 20], ['Referral', 10]]);
+  const ga4Calls = calls.filter((c) => c.url.startsWith('https://analyticsdata.googleapis.com/'));
+  const landingCall = ga4Calls.find((c) => c.body.dimensions?.[0]?.name === 'landingPage');
+  for (const [dim, limit] of [['country', 25], ['sessionDefaultChannelGroup', 15]]) {
+    const c = ga4Calls.find((x) => x.body.dimensions?.[0]?.name === dim);
+    assert.ok(c, `${dim} report requested`);
+    assert.ok(c.url.endsWith('/123456789:runReport'));
+    assert.deepEqual(c.body.dateRanges, landingCall.body.dateRanges, `${dim} uses the landing-page window`);
+    assert.deepEqual(c.body.metrics, [{ name: 'sessions' }]);
+    assert.equal(c.body.limit, limit);
+    assert.deepEqual(c.body.orderBys, [{ metric: { metricName: 'sessions' }, desc: true }]);
+  }
+  assert.match(r.ga4.source.detail, /1 landing pages, plus sessions by country and by channel, for the last 7 days/);
+  assert.ok(!/Country A|Organic Search|\b40\b/.test(r.ga4.source.detail), 'the detail names no breakdown values');
   assert.equal(r.ga4.weeks.cur.total_users, 100);
   assert.equal(r.ga4.weeks.prev.key_events, 1);
   for (const m of [...r.gsc.metrics, ...r.ga4.metrics]) {
@@ -377,6 +403,38 @@ test('google: 403 from both APIs becomes an "no access" error per source', async
   assert.equal(r.ga4.source.status, 'error');
   assert.match(r.ga4.source.detail, /no access to GA4 property 4242424/);
   assert.deepEqual(r.gsc.metrics, []);
+});
+
+test('google: a refused breakdown report drops only its own rows; daily, landing and weekly numbers are kept', async () => {
+  const { fetchImpl } = fakeGoogle({ breakdownStatus: 404 });
+  const r = await collectGoogle({ env: { GOOGLE_SA_JSON: JSON.stringify(SA), GA4_PROPERTY_ID: '4242424' }, today: '2026-11-30', fetchImpl, weekStart: '2026-11-23' });
+  assert.equal(r.gsc.source.status, 'ok');
+  assert.equal(r.ga4.source.status, 'ok');
+  assert.equal(r.ga4.metrics.filter((m) => m.metric === 'sessions' && m.dimension === '').length, 14, 'daily rows kept');
+  assert.ok(r.ga4.metrics.some((m) => m.metric === 'landing_sessions_7d'), 'landing rows kept');
+  assert.ok(r.ga4.metrics.some((m) => m.metric === 'sessions_7d'), 'weekly rows kept');
+  assert.equal(r.ga4.weeks.cur.total_users, 100);
+  assert.equal(r.ga4.metrics.filter((m) => m.metric === 'country_sessions_7d').length, 0, 'no country rows');
+  assert.equal(r.ga4.metrics.filter((m) => m.metric === 'channel_sessions_7d').length, 3, 'channel rows kept');
+  assert.match(r.ga4.source.detail, /plus sessions by channel, for the last 7 days/);
+  assert.match(r.ga4.source.detail, /; sessions by country \(Google answered 404: Field country is not valid for <property>\.\) unavailable$/);
+  assert.ok(!r.ga4.source.detail.includes('4242424'), 'the property ID is not printed');
+  assert.ok(!JSON.stringify(r).includes('ya29.'));
+});
+
+test('google: quota and timeout on both breakdowns keep GA4 ok with a plain note and no breakdown rows', async () => {
+  const { fetchImpl } = fakeGoogle({ breakdownStatus: 429, channelStatus: 'timeout' });
+  const r = await collectGoogle({ env: { GOOGLE_SA_JSON: JSON.stringify(SA), GA4_PROPERTY_ID: '4242424' }, today: '2026-11-30', fetchImpl });
+  assert.equal(r.ga4.source.status, 'ok');
+  assert.equal(r.ga4.metrics.filter((m) => /^(country|channel)_sessions_7d$/.test(m.metric)).length, 0);
+  assert.ok(r.ga4.metrics.some((m) => m.metric === 'key_events'), 'daily rows kept');
+  assert.match(r.ga4.source.detail, /1 landing pages for the last 7 days/);
+  assert.match(r.ga4.source.detail, /sessions by country \(the Google Analytics Data API quota was exceeded\) and by channel \(request failed: The operation was aborted due to timeout\) unavailable$/);
+  const { fetchImpl: f2 } = fakeGoogle({ channelStatus: 503 });
+  const r2 = await collectGoogle({ env: { GOOGLE_SA_JSON: JSON.stringify(SA), GA4_PROPERTY_ID: '4242424' }, today: '2026-11-30', fetchImpl: f2 });
+  assert.equal(r2.ga4.source.status, 'ok');
+  assert.match(r2.ga4.source.detail, /plus sessions by country, for the last 7 days/);
+  assert.match(r2.ga4.source.detail, /sessions by channel \(the Google Analytics Data API answered 503: Exhausted property tokens per day\.\) unavailable$/);
 });
 
 // ---------------------------------------------------------------- report

@@ -22,6 +22,14 @@ Results go to the `site` edge function: `site_runs`, `metrics_daily`, `site_issu
 Every number is MEASURED. A source that is not set up or failed is `not_connected` or `error` and the dashboard
 shows it as UNAVAILABLE. Never fill a gap with an estimate, in the report, the dashboard or a reply to the owner.
 An issue is marked fixed only by the collector, when the check passes again on the live site.
+GA4 rows also include sessions by country (`country_sessions_7d`) and by channel (`channel_sessions_7d`) for the
+same 7 days as the landing pages; the dashboard's Website page reads them from `metrics_daily`. These two reports
+run last and on their own: if Google refuses one (quota, timeout), only its rows are missing, GA4 stays `ok` and its
+detail ends with "sessions by country (reason) unavailable". The daily, landing-page and weekly numbers are kept.
+
+**Live panel**: the Website page also shows "Live now" (visitors in the last 30 minutes) and "Today so far", read
+straight from GA4 by the `site-live` edge function every minute while the page is open (owner setup: section D of
+`marketing/GOOGLE-ACCESS.md`). It is MEASURED or UNAVAILABLE with the reason, never estimated, and nothing is stored.
 
 Run it locally (no Supabase write): `cd marketing/engine && node src/site/collect.js --dry-run --base <url>`
 (`--report` builds the weekly report, `--out body.json` saves the ingest body).
