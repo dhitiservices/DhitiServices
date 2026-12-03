@@ -281,7 +281,7 @@ export function checkDigest(digest, numbers, { today } = {}) {
   const all = `${english}\n${marathi}`;
   if (VALUE_WORDS.test(all)) e(`no lead or deal value of any kind ("${all.match(VALUE_WORDS)[0]}"): leads are generated, reviewed or handed to sales`);
   for (const s of sentences(all)) {
-    if (/\d[\d,]*\s+(?:new\s+)?leads?\b/i.test(s) && !/generated|reviewed|handed to sales|accepted|rejected|meeting|waiting|dismissed/i.test(s)) {
+    if (/\d[\d,]*\s+(?:new\s+)?leads?\b/i.test(s) && !/generat|review|handed|sales|accept|reject|meeting|waiting|dismiss/i.test(s)) {
       e(`say which lead count this is (generated, reviewed, handed to sales, accepted, rejected, meetings booked, waiting): "${s.trim().slice(0, 120)}"`);
     }
     if (ESTIMATE_WORDS.test(s) && !NEGATED.test(s) && !Object.keys(numbers?.estimates || {}).length) {

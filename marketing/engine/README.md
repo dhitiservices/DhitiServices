@@ -161,6 +161,15 @@ with the "Record your voice first" trigger rule) and `dry_set_settings` (the Set
 the commit with git in `REPO_ROOT`; `insert_proposal` reads the playbook file from `REPO_ROOT` (the server reads
 GitHub `main`).
 
+## Module scripts (separate CLIs, no AI)
+
+| script | what it does |
+|---|---|
+| `src/leads/cli.js check\|payload\|sql` | Module 1 lead checks, score and load body (`playbook/leads.md`) |
+| `src/site/collect.js [--dry-run] [--report]` | Module 2 read-only website collector, run daily by `.github/workflows/site-report.yml` (`playbook/site-report.md`) |
+| `src/intel/watch.js [--dry-run --url U] [--out F]` | Module 3 read-only competitor page watcher, run every Sunday by `.github/workflows/competitor-watch.yml`: gets the watch list (confirmed competitors only) from the `intel` function, fetches each page politely (robots.txt, one request at a time, 2 s per host, 30 s, 2 MB, https only, never LinkedIn, UA `DhitiStudioWatch/1.0`) and sends the visible text as `snapshots` (60 per request). Prints counts only. Without `ENGINE_TOKEN` it exits 0 with a warning (`playbook/market.md`) |
+| `src/intel/brief.js check-brief\|check-competitors\|check-review\|check-digest` | Module 3 and 4 checks the session runs before `save_brief`, `propose_competitors`, `save_review` and `save_digest`: quotes found on the fetched source pages, dates, 30-day freshness, no repeats, exact service and audience names; digest numbers only from `digest_numbers` MEASURED values, no money, no pipeline, Roman Marathi of 5 lines or fewer. Exit 1 on any failure (`playbook/market.md`, `playbook/digest.md`) |
+
 ## Publishing
 
 `.github/workflows/marketing-publish.yml` runs every 30 minutes and can also be started by hand. First, a quick

@@ -21,6 +21,8 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 | `playbook/planning.md` | Before step 3 |
 | `playbook/leads.md` | Lead research, checks, score and load (Module 1); planning also reads `lead_feedback_signals` (counts only) |
 | `playbook/site-report.md` | Website & SEO report (Module 2): what the read-only Action collects, and website fix requests (branch + PR only, never `main`) |
+| `playbook/market.md` | Market & Competitor Intelligence (Module 3, "Scout"): competitor proposals (the owner confirms), the Monday market brief from the Sunday watch Action's changes, queued opportunities (planning and lead research use them), the monthly competitor review on the 1st |
+| `playbook/digest.md` | Weekly digest on Mondays and the leadership report on the 1st (Module 4, "Strategist"): numbers only from `digest_numbers`, English report plus a 5-line Roman Marathi summary, `check-digest` before saving |
 | `playbook/blog-writing.md`, `playbook/blog-editing.md` | Before step 4 |
 | `playbook/stock-selection.md` | Before buying any photo or clip |
 | `playbook/carousel.md`, `playbook/graphics.md`, `playbook/video.md` | Before step 5 |
