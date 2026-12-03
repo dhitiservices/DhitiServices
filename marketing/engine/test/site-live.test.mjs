@@ -213,13 +213,14 @@ function setup({ env = { GOOGLE_SA_JSON: SA_JSON, GA4_PROPERTY_ID: PID, DASHBOAR
     now: () => clock.t,
     subtle: globalThis.crypto.subtle,
     authTeam: async (jwt) => (jwt === JWT_USER ? 'team' : jwt === JWT_OTHER ? 'not_team' : null),
+    authEngine: async (t) => t === 'engine_session_token_example_1234',
     log: (line) => logs.push(line),
   };
   const handler = createHandler(deps);
   const call = async (opts = {}) => {
     const res = await handler(new Request('https://fn.example.test/functions/v1/site-live', {
       method: opts.method || 'POST',
-      headers: { ...(opts.auth === false ? {} : { authorization: `Bearer ${opts.jwt || JWT_USER}` }), apikey: 'sb_publishable_example', origin: opts.origin || ORIGIN, 'content-type': 'application/json' },
+      headers: { ...(opts.auth === false ? {} : { authorization: `Bearer ${opts.jwt || JWT_USER}` }), ...(opts.engine ? { 'x-engine-token': opts.engine } : {}), apikey: 'sb_publishable_example', origin: opts.origin || ORIGIN, 'content-type': 'application/json' },
       body: (opts.method || 'POST') === 'POST' ? (opts.body ?? '{}') : undefined,
     }));
     const text = await res.text();
@@ -257,6 +258,24 @@ test('auth: 401 without or with a bad sign-in, 403 for a user outside the team; 
   r = await s.call();
   assert.equal(r.status, 401);
   assert.equal(s.calls.length, 0);
+});
+
+test('auth: an engine session token works without a sign-in; a wrong or malformed one is 401', async () => {
+  const s = setup();
+  let r = await s.call({ auth: false, engine: 'engine_session_token_example_1234' });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.data.status, 'ok');
+  for (const bad of ['engine_wrong_token_example_9999', 'short', 'bad token with spaces!!']) {
+    r = await s.call({ auth: false, engine: bad });
+    assert.equal(r.status, 401);
+  }
+  s.deps.authEngine = async () => { throw new Error('boom'); };
+  r = await s.call({ auth: false, engine: 'engine_session_token_example_1234' });
+  assert.equal(r.status, 401);
+  // a Bearer sign-in still decides on its own when both are sent
+  s.deps.authEngine = async () => true;
+  r = await s.call({ jwt: JWT_OTHER, engine: 'engine_session_token_example_1234' });
+  assert.equal(r.status, 403);
 });
 
 test('ok: full contract shape from fake Google, total from the no-dimension request', async () => {
@@ -470,7 +489,7 @@ test('CORS, methods, body limit', async () => {
   r = await s.call({ origin: 'https://evil.example.test' });
   assert.equal(r.res.headers.get('access-control-allow-origin'), null);
   r = await s.call({ method: 'GET' });
-  assert.deepEqual(r.json, { ok: true, data: { service: 'dhiti-site-live', version: '1.0.0' } });
+  assert.deepEqual(r.json, { ok: true, data: { service: 'dhiti-site-live', version: '1.1.0' } });
   r = await s.call({ method: 'PUT', body: '{}' });
   assert.equal(r.status, 405);
   r = await s.call({ body: 'x'.repeat(10_001) });
