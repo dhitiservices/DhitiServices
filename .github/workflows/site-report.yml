@@ -1,9 +1,10 @@
 # Website & SEO weekly report (Module 2, marketing/playbook/site-report.md).
 #
-# Every day a READ-ONLY collector (marketing/engine/src/site/collect.js) checks https://www.dhitiservices.com
+# Every Monday (owner, 3 Dec 2026: weekly to keep it light) a READ-ONLY collector (marketing/engine/src/site/collect.js) checks https://www.dhitiservices.com
 # (robots.txt, sitemap, every sitemap page, internal links, metadata, canonicals, uptime), runs PageSpeed Insights,
 # and reads Search Console and GA4 through a read-only Google service account. It sends what it MEASURED to the
-# `site` edge function. On Mondays (IST), or when run by hand with "report" ticked, it also builds the weekly report.
+# `site` edge function and builds the weekly report (a run by hand builds it only when "report" is ticked).
+# Each run reads the last 16 days of Search Console and GA4, so the daily trend charts stay complete.
 # It never changes the website and never commits: this workflow only has `contents: read`.
 #
 # Secrets: DHITI_ENGINE_TOKEN (publisher engine token; without it every run ends green with a warning),
@@ -15,7 +16,7 @@ name: Site report
 
 on:
   schedule:
-    - cron: '37 2 * * *' # 02:37 UTC = 08:07 IST, every day; the Monday run also builds the weekly report
+    - cron: '37 2 * * 1' # 02:37 UTC = 08:07 IST, every Monday; builds the weekly report
   workflow_dispatch:
     inputs:
       report:
