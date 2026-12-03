@@ -113,3 +113,14 @@ test('SQL: values are quoted, one statement per lead, no email columns', () => {
   assert.match(sql, /insert into public\.lead_activity/);
   assert.doesNotMatch(sql, /email/i);
 });
+
+test('payload: function body has checks and 1-based evidence, no email fields', async () => {
+  const { leadPayload } = await import('../src/leads/cli.js');
+  const l = normaliseLead(raw());
+  const r = checkLead(l, { today: TODAY, pageText });
+  const p = leadPayload(l, r, scoreLead(l, { today: TODAY, quoteChecks: r.quote_checks }));
+  assert.equal(p.checks.ok, true);
+  assert.deepEqual(p.evidence.map((e) => e.idx), [1, 2]);
+  assert.equal(p.company.score, 83);
+  assert.doesNotMatch(JSON.stringify(p), /email|phone/i);
+});

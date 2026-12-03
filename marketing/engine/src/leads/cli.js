@@ -4,9 +4,10 @@
 // SQL is run against Supabase (RLS team-only) by the session; nothing of it is committed, logged or printed.
 //
 //   node src/leads/cli.js check --dir <lead files> --pages <page cache> [--existing <existing.json>] [--today YYYY-MM-DD]
+//   node src/leads/cli.js payload --dir <lead files> --pages <page cache> --batch <name> --out <body.json>  (POST to the leads function)
 //   node src/leads/cli.js sql   --dir <lead files> --pages <page cache> --batch <name> --out <file.sql> [--existing ...]
 //
-// existing.json = {"slugs":[...],"names":[...],"domains":[...]} from the companies table (dedupe against the database).
+// existing.json = the leads function's {"action":"existing"} answer: {"slugs":[...],"names":[...],"domains":[...]} from the companies table (dedupe against the database).
 // Pages are cached as <md5(url)[:12]>.txt; a missing page is fetched once (plain text, scripts and styles removed).
 // Prints ONE JSON value to stdout: per lead {slug, ok, score, errors, warnings} (no contact data).
 import fs from 'node:fs';
@@ -86,10 +87,30 @@ insert into public.lead_activity (company_id, actor, action, reason) select co.i
 `;
 }
 
+/** JSON body for the `leads` edge function (action load). */
+export function leadPayload(lead, result, score) {
+  const c = lead.company;
+  return {
+    company: { slug: lead.slug, name: c.name, website: c.website, domain: c.domain, website_status: c.website_status,
+      website_source_url: c.website_source_url, hq_city: c.hq_city, hq_country: c.hq_country, regions_served: c.regions_served,
+      category: c.category, size_band: c.size_band, size_source_url: c.size_source_url, summary: c.summary,
+      pain_hypothesis: lead.pain.text, pain_label: lead.pain.label, pain_evidence_refs: lead.pain.refs, service: lead.service,
+      audience: lead.audience, service_why: lead.service_why, approach_angle: lead.approach.angle,
+      channel_suggestion: lead.approach.channel_suggestion || null, outreach_draft: lead.approach.outreach_draft,
+      confidence_level: lead.confidence.level, confidence_reason: lead.confidence.reason, score: score.score,
+      score_breakdown: score.parts, score_version: score.version },
+    checks: { ok: result.ok, warnings: result.warnings, quote_checks: result.quote_checks },
+    evidence: lead.evidence.map((x) => ({ idx: x.idx, kind: x.kind, claim: x.claim, quote: x.quote, source_url: x.source_url,
+      source_title: x.source_title || null, published_date: x.published_date || null, verified_on: x.verified_on,
+      quote_check: result.quote_checks[x.idx] || 'not_checked', is_hypothesis: !!x.is_hypothesis })),
+    contacts: lead.contacts.map((x) => ({ name: x.name, title: x.title, source_url: x.source_url, source_type: x.source_type, verified_on: x.verified_on })),
+  };
+}
+
 export async function run(argv, { stdout = process.stdout } = {}) {
   const a = args(argv);
   const cmd = a._[0];
-  if (!['check', 'sql'].includes(cmd)) throw new Error('usage: check|sql --dir <lead files> --pages <page cache> [--existing f] [--batch b --out f]');
+  if (!['check', 'sql', 'payload'].includes(cmd)) throw new Error('usage: check|sql|payload --dir <lead files> --pages <page cache> [--existing f] [--batch b --out f]');
   if (!a.dir || !a.pages) throw new Error('--dir and --pages are required');
   const today = a.today || new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const existing = a.existing ? JSON.parse(fs.readFileSync(a.existing, 'utf8')) : {};
@@ -100,16 +121,18 @@ export async function run(argv, { stdout = process.stdout } = {}) {
   await pages.prefetch([...new Set(leads.flatMap((l) => [...l.evidence.map((x) => x.source_url), ...l.contacts.map((x) => x.source_url)]).filter(Boolean))]);
   const out = [];
   const sql = [];
+  const payload = [];
   for (const lead of leads) {
     const result = checkLead(lead, { today, pageText: pages.get, knownSlugs: known.slugs, knownNames: known.names, knownDomains: known.domains });
     const score = scoreLead(lead, { today, quoteChecks: result.quote_checks });
     known.slugs.push(lead.slug); known.names.push(normName(lead.company.name)); if (lead.company.domain) known.domains.push(lead.company.domain);
     out.push({ slug: lead.slug, ok: result.ok, score: score.score, parts: Object.fromEntries(Object.entries(score.parts).map(([k, v]) => [k, v.points])), errors: result.errors, warnings: result.warnings });
-    if (result.ok) sql.push(leadSql(lead, result, score, a.batch || 'manual'));
+    if (result.ok) { sql.push(leadSql(lead, result, score, a.batch || 'manual')); payload.push(leadPayload(lead, result, score)); }
   }
-  if (cmd === 'sql') {
-    if (!a.out) throw new Error('--out is required for sql');
-    fs.writeFileSync(a.out, sql.join('\n'), { mode: 0o600 });
+  if (cmd === 'sql' || cmd === 'payload') {
+    if (!a.out) throw new Error(`--out is required for ${cmd}`);
+    const body = cmd === 'sql' ? sql.join('\n') : JSON.stringify({ action: 'load', batch: a.batch || 'manual', leads: payload });
+    fs.writeFileSync(a.out, body, { mode: 0o600 });
   }
   const summary = { ok: out.every((x) => x.ok), today, total: out.length, passed: out.filter((x) => x.ok).length, leads: out };
   stdout.write(JSON.stringify(summary, null, 1) + '\n');
