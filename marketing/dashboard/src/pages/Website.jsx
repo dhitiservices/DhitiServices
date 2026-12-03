@@ -54,7 +54,7 @@ function useSite(backend) {
 function ExtLink({ href, children, className, label }) {
   const safe = safeHref(href);
   if (!safe) return <span className={className}>{children}</span>;
-  return <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-tint hover:underline", className)}>{children}</a>;
+  return <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink", className)}>{children}</a>;
 }
 
 export default function Website() {
@@ -88,7 +88,7 @@ export default function Website() {
 
   return (
     <div className="page" data-testid="website-page">
-      <div className="mx-auto max-w-[880px]">
+      <div>
         <PageHeader
           title="Website"
           subtitle="Who is on the Dhiti website now, how it did last week, what is broken, and what we can't measure yet. Nothing on the site changes from here."
@@ -233,7 +233,7 @@ function ReportSection({ report, prev, runs, latestRun, failed }) {
               accessory={
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   {x.severity && <SeverityChip s={x.severity} />}
-                  {x.isNew && <Chip size="sm" tone="info">New</Chip>}
+                  {x.isNew && <Chip size="sm" tone="brand">New</Chip>}
                 </span>
               }
             />
@@ -331,7 +331,7 @@ function WeekSheet({ open, onClose, reports, value, onChange }) {
             subtitle={reportSummary(r.data).text || null}
             onClick={() => onChange(i)}
             aria-pressed={i === value}
-            accessory={i === value ? <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
+            accessory={i === value ? <Check className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
             testid="week-option"
           />
         ))}
@@ -462,7 +462,7 @@ function IssuesSection({ issues, backend, reload }) {
   return (
     <section className="mb-8" data-testid="website-issues" aria-labelledby="iss-h">
       <h2 id="iss-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Issues the checks found</h2>
-      <div className="no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
+      <div className="edge-fade no-scrollbar -mx-4 mb-3 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
         <Segmented
           value={tab}
           onChange={setTab}
@@ -515,7 +515,7 @@ function IssueRow({ x, busy, disabled, onFix, onIgnore, onReopen }) {
       </p>
       {x.owner_note && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="issue-note"><span className="font-semibold">{x.status === "ignored" ? "Why ignored: " : "Your note: "}</span>{x.owner_note}</p>}
       {pr && (
-        <a href={pr} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-callout font-semibold text-tint hover:underline" data-testid="issue-pr">
+        <a href={pr} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-callout font-semibold text-ink hover:underline" data-testid="issue-pr">
           <GitPullRequest className="h-4 w-4" aria-hidden /> See the pull request <ArrowUpRight className="h-4 w-4" aria-hidden />
         </a>
       )}
@@ -729,7 +729,7 @@ function CannotMeasure({ report, run }) {
     >
       {items.length ? items.map((x, i) => (
         <ListRow key={i} icon={EyeOff} tile="gray" title={x.what} subtitle={x.why || null} accessory={<KindChip kind="unavailable" />} />
-      )) : <ListRow icon={Check} tile="green" title="Everything in the report is measured" subtitle="Nothing is missing right now." />}
+      )) : <ListRow icon={Check} tile="ok" title="Everything in the report is measured" subtitle="Nothing is missing right now." />}
     </List>
   );
 }

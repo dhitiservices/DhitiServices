@@ -119,7 +119,7 @@ export default function Calendar() {
             {nextTopics.slice(0, 6).map((t) => {
               const blog = d.items.find((i) => i.topic_id === t.id && i.type === "blog");
               return (
-                <button key={t.id} type="button" onClick={() => (blog ? navigate(`/review/${blog.id}`) : move(1))} className="card flex items-center gap-3 p-3 text-left transition-shadow hover:card-lift">
+                <button key={t.id} type="button" onClick={() => (blog ? navigate(`/review/${blog.id}`) : move(1))} className="card flex items-center gap-3 p-3 text-left card-interactive">
                   <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-control bg-fill text-ink">
                     <span className="text-caption font-semibold leading-3">{t.planned_publish_date ? formatDate(dateOnly(t.planned_publish_date), { weekday: "short" }) : "TBD"}</span>
                     <span className="tnum text-callout font-bold leading-5">{t.planned_publish_date ? Number(t.planned_publish_date.slice(8)) : "–"}</span>
@@ -184,7 +184,7 @@ function TopicCard({ topic, onSkip }) {
     <motion.div
       layout
       transition={spring}
-      className={cx("card group relative p-3 transition-shadow hover:card-lift", skipped && "opacity-55")}
+      className={cx("card group relative p-3 card-interactive", skipped && "opacity-55")}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">

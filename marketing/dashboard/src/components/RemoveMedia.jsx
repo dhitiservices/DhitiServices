@@ -221,7 +221,7 @@ export function SaveDeleteSheet({ open, onClose, item }) {
               </div>
             )}
             {step === "save" && !desktopSaveAll && files.length > 1 && <p className="-mt-1 mb-3 text-footnote text-ink-mute">On iPhone, save each file.</p>}
-            <ul className="overflow-hidden rounded-control bg-surface shadow-[0_0_0_1px_var(--hairline)] dark:bg-surface-raised" aria-label="Stored files">
+            <ul className="overflow-hidden rounded-control bg-surface shadow-hair dark:bg-surface-raised" aria-label="Stored files">
               {files.map((f, i) => {
                 const I = iconFor(f.path);
                 const isSaved = saved.has(f.path);

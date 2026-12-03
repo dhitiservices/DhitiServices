@@ -49,7 +49,7 @@ export default function Lessons() {
         ) : (
           <div className="space-y-10">
             <section data-testid="suggestions">
-              <h2 className="text-title-2 font-bold text-ink">Suggestions from your reviews{suggestions.length ? ` (${suggestions.length})` : ""}</h2>
+              <h2 className="text-title-2 font-bold text-ink">Suggestions from your reviews{suggestions.length ? <>{" "}<span className="tnum ml-1 font-semibold text-ink-mute">{suggestions.length}</span></> : null}</h2>
               <p className="mt-1 text-callout text-ink-mute">Studio noticed these in your reviews. Nothing is used until you approve it.</p>
               {suggestions.length ? (
                 <motion.ol variants={list} initial="initial" animate="animate" className="mt-4 space-y-4">
@@ -63,7 +63,7 @@ export default function Lessons() {
             </section>
 
             <section data-testid="lessons-following">
-              <h2 className="text-title-2 font-bold text-ink">Studio follows these ({following.length})</h2>
+              <h2 className="text-title-2 font-bold text-ink">Studio follows these{" "}<span className="tnum ml-1 font-semibold text-ink-mute">{following.length}</span></h2>
               <p className="mt-1 text-callout text-ink-mute">Lessons you approved.</p>
               {following.length ? (
                 <ol className="mt-4 space-y-3">{following.map((l) => <LessonCard key={l.id} l={l} />)}</ol>

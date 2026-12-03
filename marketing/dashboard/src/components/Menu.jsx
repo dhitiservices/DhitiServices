@@ -53,7 +53,7 @@ export function Menu({ trigger, items, align = "right", side = "bottom", classNa
           >
             {items.filter(Boolean).map((it, i) =>
               it === "divider" ? (
-                <div key={i} className="mx-2 my-1 h-px bg-ink/[0.07]" />
+                <div key={i} className="mx-2 my-1 h-px bg-fill-strong" />
               ) : (
                 <button
                   key={it.label}

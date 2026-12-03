@@ -154,7 +154,7 @@ export function CommandPalette({ open, onClose }) {
                       data-index={i}
                       onMouseMove={() => !touch && setIndex(i)}
                       onClick={() => run(r)}
-                      className={cx("relative flex w-full items-center gap-3 rounded-control px-3 text-left transition-colors duration-100", r.sub ? (touch ? "min-h-[60px] py-2" : "min-h-[52px] py-1.5") : touch ? "h-[52px]" : "h-11", active && !touch ? "bg-ink/[0.06]" : "bg-transparent", touch && "active:bg-fill")}
+                      className={cx("relative flex w-full items-center gap-3 rounded-control px-3 text-left transition-colors duration-100", r.sub ? (touch ? "min-h-[60px] py-2" : "min-h-[52px] py-1.5") : touch ? "h-[52px]" : "h-11", active && !touch ? "bg-fill" : "bg-transparent", touch && "active:bg-fill")}
                     >
                       <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-tag", active && !touch ? "bg-ink text-canvas" : "bg-fill text-ink-soft")}>
                         <Icon className="h-[15px] w-[15px]" strokeWidth={2.1} />

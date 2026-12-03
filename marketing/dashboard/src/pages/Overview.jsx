@@ -63,19 +63,19 @@ export default function Overview() {
   const { team, failed: teamFailed } = useTeam(d.backend);
 
   return (
-    <div className="page">
+    <div className="page -mt-11 lg:mt-0">
       <div className="mb-4 lg:mb-6">
         <div className="flex min-h-[20px] items-center justify-between gap-2">
           <span className="text-footnote font-medium text-ink-mute">{formatLongDay(now)}</span>
           <TodaySearch className="-my-3" />
         </div>
-        <h1 className="text-title-l font-bold text-ink lg:text-display">{greeting(now)}</h1>
+        <h1 className="font-display text-display-m text-ink lg:text-display-l">{greeting(now)}</h1>
       </div>
 
       {/* With nothing else to do, a failure still gets its own notice; otherwise it is the card's first row. */}
       {!loading && needs.failed && !needs.rows.length && <ProblemNotice failed={needs.failed} />}
       {loading ? (
-        <Skeleton className="h-[280px] rounded-card" />
+        <Skeleton className="h-[376px] rounded-card lg:h-[370px]" />
       ) : (
         <NeedsYou needs={needs} nextLive={nextLive} weeklyActive={weeklyActive} comingBlogs={comingBlogs} onRunWeekly={() => d.actions.runWeekly()} />
       )}
@@ -267,7 +267,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
       </Button>
       {/* A failure is the first row, named for the exact problem, but not part of the headline count (critique 2 #13). */}
       {failed && (
-        <button type="button" onClick={() => navigate(failed.to)} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-control bg-white/[0.1] px-3 text-left transition-colors hover:bg-white/[0.14]" data-testid="needs-failed">
+        <button type="button" onClick={() => navigate(failed.to)} className="-mx-3 mt-4 flex min-h-[56px] w-[calc(100%+24px)] items-center gap-3 rounded-control bg-white/[0.1] px-3 text-left transition-colors hover:bg-white/[0.14]" data-testid="needs-failed">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-white text-danger-fill"><AlertCircle className="h-5 w-5" strokeWidth={2} aria-hidden /></span>
           <span className="min-w-0 flex-1 py-2">
             <span className="block text-headline font-semibold">{failed.label}</span>
@@ -291,7 +291,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
   );
 }
 
-const TONE_TEXT = { brand: "text-ink", ok: "text-ok", warn: "text-warn", danger: "text-danger", info: "text-info", neutral: "text-ink-mute", active: "text-ink-soft" };
+const TONE_TEXT = { brand: "text-ink", ok: "text-ok", warn: "text-warn", danger: "text-danger", info: "text-ink-soft", neutral: "text-ink-mute", active: "text-ink-soft" };
 
 /**
  * "Ready for you · 1 of 5 approved": counts pieces in words. No chip at the end (UI-SPEC E.2, critique 2 #5): the
@@ -331,7 +331,7 @@ function ResearchCard({ loading, brief }) {
   if (loading) return <Card className="p-5"><Skeleton className="h-4 w-32" /><Skeleton className="mt-4 h-16" /></Card>;
   if (!brief) return <Card><EmptyState icon={Telescope} title="No research yet">Every Monday Studio reads the news and forums, then writes a short report here.</EmptyState></Card>;
   return (
-    <Card as="button" onClick={() => navigate(`/research/${brief.id}`)} className="group flex w-full flex-col p-4 text-left transition-shadow hover:card-lift lg:p-6">
+    <Card as="button" onClick={() => navigate(`/research/${brief.id}`)} className="group flex w-full flex-col p-4 text-left card-interactive lg:p-6">
       <span className="tnum text-footnote font-semibold text-ink-mute">For blogs going live {weekRange(brief.week_start)}</span>
       <span className="mt-2 line-clamp-2 text-callout text-ink-soft">{brief.summary}</span>
       <span className="mt-3 inline-flex items-center gap-1 text-callout font-semibold text-ink">Read it <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>

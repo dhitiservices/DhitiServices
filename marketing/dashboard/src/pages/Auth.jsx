@@ -81,7 +81,7 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
               fill(i, v.length === 2 && d ? v.replace(d, "") || v[1] : v);
             }}
             className={cx(
-              "code-box num h-14 w-full min-w-0 max-w-[46px] rounded-control bg-surface text-center text-[28px] leading-8 text-ink caret-ink outline-none transition-[box-shadow,background-color] duration-150 dark:bg-white/[0.04] lg:h-[60px] lg:max-w-[52px]",
+              "code-box num h-14 w-full min-w-0 max-w-[46px] rounded-control bg-surface text-center text-[28px] leading-8 text-ink caret-ink outline-none transition-colors duration-150 dark:bg-fill lg:h-[60px] lg:max-w-[52px]",
               invalid ? "code-box-invalid" : d ? "code-box-filled" : "",
               disabled && "opacity-60",
             )}
@@ -219,7 +219,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
       <main className="relative flex flex-1 flex-col items-center px-4 pb-8 pt-[calc(40px+env(safe-area-inset-top))] lg:justify-center lg:py-12">
         <div
           ref={card}
-          className="relative w-full max-w-[440px] rounded-sheet bg-surface p-6 shadow-[0_0_0_var(--hair-w)_var(--hairline),var(--shadow-lg)] lg:glass-blur lg:rounded-hero lg:p-10"
+          className="relative w-full max-w-[440px] rounded-sheet bg-surface p-6 shadow-hair-lg glass-blur-lg lg:rounded-hero lg:p-10"
         >
           <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden><span className="pointer-light" /></span>
           <div className="relative">
@@ -321,7 +321,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                     onClick={() => send(email, { resend: true })}
                     disabled={left > 0 || busy || verifying}
                     aria-live="polite"
-                    className="-ml-3"
+                    className={cx("-ml-3", left > 0 && !busy && !verifying && "disabled:!opacity-100 disabled:text-ink-mute")}
                   >
                     {left > 0 ? <span>Resend in <span className="tnum">{mmss}</span></span> : "Resend code"}
                   </Button>

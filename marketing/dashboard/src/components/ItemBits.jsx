@@ -9,7 +9,7 @@ export const statusDot = (status) => DOT[ITEM_STATUS[status]?.tone || "neutral"]
 export function TypeIcon({ type, className = "h-7 w-7", iconClass = "h-3.5 w-3.5" }) {
   const Icon = TYPE_META[type]?.icon;
   return (
-    <span className={cx("inline-flex shrink-0 items-center justify-center rounded-tag bg-ink/[0.05] text-ink-soft", className)}>
+    <span className={cx("inline-flex shrink-0 items-center justify-center rounded-tag bg-fill text-ink-soft", className)}>
       {Icon && <Icon className={iconClass} strokeWidth={2} />}
     </span>
   );
@@ -28,7 +28,7 @@ export function ItemThumb({ item, className }) {
       {a ? <SignedImage path={a.storage_path} className="h-full w-full" /> : (
         <div className="absolute inset-0 flex items-center justify-center text-ink-faint">{Icon && <Icon className="h-4 w-4" />}</div>
       )}
-      <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_var(--separator)]" aria-hidden />
+      <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-hair-in" aria-hidden />
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function ContentChips({ items, onOpen, size = "md", compact = false }) {
             title={`${label}: ${ITEM_STATUS[i.status]?.label || i.status}`}
             aria-label={`${label}: ${ITEM_STATUS[i.status]?.label || i.status}`}
             className={cx(
-              "inline-flex items-center gap-1.5 rounded-full bg-surface font-medium text-ink-soft shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:bg-surface-sunken",
+              "inline-flex items-center gap-1.5 rounded-full bg-surface font-medium text-ink-soft shadow-hair transition-colors hover:bg-surface-sunken",
               size === "sm" ? "h-6 px-2 text-caption" : "h-7 px-2.5 text-footnote",
             )}
           >

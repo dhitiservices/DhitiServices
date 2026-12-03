@@ -10,12 +10,16 @@ export function usePointerLight(ref, { tilt = 0 } = {}) {
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!fine || reduce) return undefined;
-    let raf = 0, x = 0, y = 0, rest = 0;
+    // The variables go on the light itself (custom properties inherit: set on the card they would restyle its whole
+    // subtree every frame), and the card's box is measured once per hover, not after each write.
+    const light = el.querySelector(".pointer-light") || el;
+    let raf = 0, x = 0, y = 0, rest = 0, box = null;
+    const drop = () => { box = null; };
     const paint = () => {
       raf = 0;
-      const r = el.getBoundingClientRect();
-      el.style.setProperty("--px", `${x - r.left}px`);
-      el.style.setProperty("--py", `${y - r.top}px`);
+      const r = box || (box = el.getBoundingClientRect());
+      light.style.setProperty("--px", `${x - r.left}px`);
+      light.style.setProperty("--py", `${y - r.top}px`);
       if (tilt) {
         const nx = (x - r.left) / r.width - 0.5, ny = (y - r.top) / r.height - 0.5;
         el.style.transform = `perspective(1200px) rotateX(${(-ny * tilt * 2).toFixed(2)}deg) rotateY(${(nx * tilt * 2).toFixed(2)}deg)`;
@@ -24,11 +28,14 @@ export function usePointerLight(ref, { tilt = 0 } = {}) {
     const move = (e) => { x = e.clientX; y = e.clientY; if (!raf) raf = requestAnimationFrame(paint); };
     const enter = () => {
       clearTimeout(rest);
+      box = null;
+      window.addEventListener("scroll", drop, { passive: true });
       el.classList.add("lit");
       if (tilt) { el.style.transition = "transform 120ms linear"; el.style.willChange = "transform"; }
     };
     const leave = () => {
       el.classList.remove("lit");
+      window.removeEventListener("scroll", drop);
       cancelAnimationFrame(raf); raf = 0;
       if (!tilt) return;
       el.style.transition = "transform 420ms cubic-bezier(.32, .72, 0, 1)";
@@ -42,6 +49,7 @@ export function usePointerLight(ref, { tilt = 0 } = {}) {
       el.removeEventListener("pointerenter", enter);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerleave", leave);
+      window.removeEventListener("scroll", drop);
       cancelAnimationFrame(raf); clearTimeout(rest);
     };
   }, [ref, tilt]);

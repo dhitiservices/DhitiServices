@@ -48,7 +48,7 @@ function useMarket(backend) {
 function ExtLink({ href, children, className, label, testid }) {
   const safe = safeHref(href);
   if (!safe) return <span className={className}>{children}</span>;
-  return <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-tint hover:underline", className)} data-testid={testid}>{children}</a>;
+  return <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink", className)} data-testid={testid}>{children}</a>;
 }
 
 function SectionHead({ id, title, aside }) {
@@ -116,7 +116,7 @@ export default function Market() {
 
   return (
     <div className="page" data-testid="market-page">
-      <div className="mx-auto max-w-[880px]">
+      <div>
         <PageHeader
           title="Market"
           subtitle="What changed in the travel market and at competitors, and what Scout suggests doing about it. Nothing is published or sent from here."
@@ -235,7 +235,7 @@ function WeekSheet({ open, onClose, weeks, briefs, thisMon, value, onChange }) {
               subtitle={!b ? "No brief yet" : b.nothing_material ? "Nothing material" : `${b.item_count} ${b.item_count === 1 ? "item" : "items"}`}
               onClick={() => onChange(w)}
               aria-pressed={w === value}
-              accessory={w === value ? <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
+              accessory={w === value ? <Check className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
               testid="week-option"
             />
           );
@@ -630,7 +630,7 @@ function ReviewSection({ reviews, failed }) {
               subtitle={`${readReview(x.data).competitors.length} competitors`}
               onClick={() => { setIdx(i); setPick(false); }}
               aria-pressed={i === idx}
-              accessory={i === idx ? <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
+              accessory={i === idx ? <Check className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
               testid="month-option"
             />
           ))}
@@ -659,7 +659,7 @@ function Cited({ text, sources }) {
     const href = s ? safeHref(s.url) : undefined;
     if (!href) return <span key={i} className="align-super text-caption text-ink-mute">[{p.ref}]</span>;
     return (
-      <a key={i} href={href} target="_blank" rel="noopener noreferrer" className="ml-0.5 align-super text-caption font-semibold text-tint hover:underline" aria-label={`Source ${p.ref}: ${s.title || domainLabel(s.url)} (opens in a new tab)`} data-testid="review-ref">[{p.ref}]</a>
+      <a key={i} href={href} target="_blank" rel="noopener noreferrer" className="ml-0.5 align-super text-caption font-semibold text-ink-soft hover:underline" aria-label={`Source ${p.ref}: ${s.title || domainLabel(s.url)} (opens in a new tab)`} data-testid="review-ref">[{p.ref}]</a>
     );
   });
 }

@@ -90,7 +90,7 @@ export function Kbd({ children, className, inverted }) {
     <kbd
       className={cx(
         "inline-flex h-5 min-w-[20px] items-center justify-center rounded-[6px] px-1 text-caption font-medium leading-none tracking-normal",
-        inverted ? "bg-white/20 text-white" : "bg-fill text-ink-soft shadow-[inset_0_-1px_0_var(--hairline)]",
+        inverted ? "bg-black/20 text-white" : "bg-fill text-ink-soft shadow-hair-b",
         className,
       )}
     >
@@ -100,13 +100,14 @@ export function Kbd({ children, className, inverted }) {
 }
 
 /* ---------------------------------------------------------------- Status chip (DESIGN-V7 3.3) */
-// "brand" = needs you: blush with deep red text and a red dot. Everything else is a calm tint with its tone dot.
+// Status chips are neutral with a small tone dot for "brand" (needs you: a red dot) and "info" (a blue dot), so red and
+// blue stay accents; ok, warn and danger keep a calm tint because the tint itself carries the meaning (critique v7 #5, #7).
 const TONES = {
-  brand: "bg-brand-tint text-tint dark:text-coral",
+  brand: "bg-fill text-ink-soft",
   ok: "bg-ok-tint text-ok",
   warn: "bg-warn-tint text-warn",
   danger: "bg-danger-tint text-danger",
-  info: "bg-info-tint text-info",
+  info: "bg-fill text-ink-soft",
   active: "bg-fill text-ink-soft",
   neutral: "bg-fill text-ink-soft",
 };
@@ -131,9 +132,10 @@ export function StatusChip({ map, status, size }) {
   return <Chip tone={m.tone} pulse={m.pulse} size={size}>{m.label}</Chip>;
 }
 
-/** The label every number carries (v6.5): MEASURED, ESTIMATE or UNAVAILABLE. The uppercase is literal text (tests). */
+/** The label every number carries (v6.5): MEASURED, ESTIMATE or UNAVAILABLE. The uppercase is literal text (tests).
+ *  MEASURED is the normal case, so it is the quietest (an outline); only ESTIMATE gets a tint. */
 export function KindChip({ kind, className }) {
-  const k = kind === "measured" ? { cls: "bg-info-tint text-info", label: "MEASURED" } : kind === "estimate" ? { cls: "bg-warn-tint text-warn", label: "ESTIMATE" } : { cls: "bg-fill text-ink-mute", label: "UNAVAILABLE" };
+  const k = kind === "measured" ? { cls: "hairline text-ink-mute", label: "MEASURED" } : kind === "estimate" ? { cls: "bg-warn-tint text-warn", label: "ESTIMATE" } : { cls: "bg-fill text-ink-mute", label: "UNAVAILABLE" };
   return <span className={cx("inline-flex h-[22px] shrink-0 items-center whitespace-nowrap rounded-tag px-2 text-kind font-semibold", k.cls, className)}>{k.label}</span>;
 }
 
@@ -183,7 +185,7 @@ export function EmptyState({ icon: Icon, title, children, action, className, sha
         </div>
       )}
       <div className="text-title-2 font-semibold text-ink">{title}</div>
-      {children && <div className="mt-2 max-w-[360px] text-balance text-[15px] leading-[22px] text-ink-mute">{children}</div>}
+      {children && <div className="mt-2 max-w-[44ch] text-pretty text-body text-ink-mute">{children}</div>}
       {action && <div className="mt-6">{action}</div>}
     </motion.div>
   );
@@ -212,7 +214,7 @@ export function Segmented({ value, onChange, options, className, size = "md", la
   return (
     <div
       data-glide
-      className={cx("relative inline-flex", tabs ? "gap-1 shadow-[inset_0_-1px_0_var(--hairline)]" : "rounded-control bg-fill p-[3px]", className)}
+      className={cx("relative inline-flex", tabs ? "gap-1 shadow-hair-b" : "rounded-control bg-surface-sunken p-[3px]", className)}
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
@@ -242,13 +244,13 @@ export function Segmented({ value, onChange, options, className, size = "md", la
                 id={glide}
                 className={tabs
                   ? "absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ink"
-                  : "absolute inset-0 rounded-[9px] bg-seg-thumb shadow-[var(--seg-thumb-shadow)]"}
+                  : "absolute inset-0 rounded-[9px] bg-seg-thumb shadow-seg"}
               />
             )}
             <span className="relative z-[1] flex items-center gap-1">
               {o.icon && <o.icon className="h-4 w-4" strokeWidth={2} />}
               {o.label}
-              {o.count != null && o.count > 0 && <span className="tnum font-medium text-ink-mute">{o.count}</span>}
+              {o.count != null && o.count > 0 && <span className={cx("tnum font-medium", active ? "text-ink-soft" : "text-ink-mute")}>{o.count}</span>}
             </span>
           </button>
         );
@@ -391,7 +393,7 @@ export function Logo({ className = "h-6" }) {
 export function AppMark({ size = 32, className, elevated }) {
   return (
     <span
-      className={cx("relative inline-flex shrink-0 overflow-hidden bg-white", elevated ? "shadow-[0_0_0_1px_rgb(21_22_26/0.08),0_2px_4px_rgb(40_24_20/0.08),0_12px_24px_-10px_rgb(40_24_20/0.32)]" : "shadow-[0_0_0_1px_rgb(21_22_26/0.06),0_1px_2px_rgb(40_24_20/0.08)]", className)}
+      className={cx("relative inline-flex shrink-0 overflow-hidden bg-white", elevated ? "shadow-mark-lg" : "shadow-mark", className)}
       style={{ width: size, height: size, borderRadius: size * 0.28 }}
     >
       <img src="/brand/dhiti-mark.webp" alt="" className="h-full w-full scale-[1.12] object-cover" draggable={false} />

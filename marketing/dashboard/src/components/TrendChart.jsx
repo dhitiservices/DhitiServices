@@ -117,7 +117,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
             {lone.map(({ p, i }) => <span key={p.day} className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-1" style={{ left: `${(x(i) / W) * 100}%`, top: y(p.value) }} />)}
             {hp && (
               <>
-                <span className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-1 ring-2 ring-[rgb(var(--surface))]" style={{ left: `${(x(hover) / W) * 100}%`, top: y(hp.value) }} />
+                <span className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-1 shadow-[0_0_0_2px_rgb(var(--surface))]" style={{ left: `${(x(hover) / W) * 100}%`, top: y(hp.value) }} />
                 <span
                   className="tnum pointer-events-none absolute -top-1 z-10 whitespace-nowrap rounded-tag bg-surface-raised px-2 py-1 text-footnote text-ink shadow-md"
                   style={{ left: `${(x(hover) / W) * 100}%`, transform: `translate(${hover / Math.max(1, points.length - 1) > 0.6 ? "-100%" : hover / Math.max(1, points.length - 1) < 0.4 ? "0" : "-50%"}, -100%)` }}

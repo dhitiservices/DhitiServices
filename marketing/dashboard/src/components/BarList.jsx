@@ -16,7 +16,7 @@ export function BarList({ rows, total, share = false, unit, className, testid, d
       {rows.map((r) => (
         <li key={r.key} className={cx("relative flex items-center gap-2.5 overflow-hidden rounded-control px-3", dense ? "min-h-[36px] py-1.5" : "min-h-[44px] py-2")} data-testid="bar-row">
           <span
-            className="live-bar pointer-events-none absolute inset-y-0 left-0 w-full rounded-control bg-chart-1/[0.14] dark:bg-chart-1/[0.22]"
+            className="live-bar pointer-events-none absolute inset-y-0 left-0 w-full rounded-control bg-chart-1/[0.12] dark:bg-chart-1/[0.14]"
             style={{ transform: `translateX(${-(1 - Math.max(0.03, r.value / max)) * 100}%)` }}
             aria-hidden
           />

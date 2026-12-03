@@ -36,8 +36,9 @@
     --ok: 11 122 75;           --ok-tint: 233 245 238;
     --warn: 138 83 0;          --warn-tint: 253 241 222;
     --info: 31 95 209;         --info-tint: 234 240 252;
-    /* Chart palette (2.3, validated). The v6 series-1..3 are now chart-1..3. */
-    --chart-1: 47 107 224;  --chart-2: 217 105 11;  --chart-3: 15 154 133;  --chart-4: 123 91 214;  --chart-5: 166 124 0;
+    /* Chart palette (2.3, validated). chart-1 is a warm slate (one-series charts are ink, red is the single highlight);
+       the v6 series-1..3 are now chart-1..3. */
+    --chart-1: 82 86 99;    --chart-2: 217 105 11;  --chart-3: 15 154 133;  --chart-4: 123 91 214;  --chart-5: 166 124 0;
     --chart-highlight: 238 8 0;
     --chart-grid: rgb(21 22 26 / 0.07);
 
@@ -52,7 +53,8 @@
     --separator: rgb(21 22 26 / 0.14);
     --input-border: rgb(21 22 26 / 0.48);
     --input-border-hover: rgb(21 22 26 / 0.62);
-    --input-ring: rgb(238 8 0 / 0.14);
+    --input-ring: rgb(21 22 26 / 0.08);
+    --input-focus: rgb(21 22 26 / 0.62);
     --fill: rgb(21 22 26 / 0.05);
     --fill-strong: rgb(21 22 26 / 0.09);
     --hover: rgb(21 22 26 / 0.03);
@@ -124,7 +126,7 @@
     --ok: 61 214 140;          --ok-tint: 18 41 29;
     --warn: 255 181 71;        --warn-tint: 51 37 15;
     --info: 122 174 255;       --info-tint: 20 34 61;
-    --chart-1: 74 130 236;  --chart-2: 224 112 28;  --chart-3: 16 160 136;  --chart-4: 142 114 230;  --chart-5: 196 148 8;
+    --chart-1: 176 168 162; --chart-2: 224 112 28;  --chart-3: 16 160 136;  --chart-4: 142 114 230;  --chart-5: 196 148 8;
     --chart-highlight: 255 51 34;
     --chart-grid: rgb(255 255 255 / 0.07);
 
@@ -139,11 +141,12 @@
     --separator: rgb(255 255 255 / 0.14);
     --input-border: rgb(255 255 255 / 0.34);
     --input-border-hover: rgb(255 255 255 / 0.46);
-    --input-ring: rgb(255 106 92 / 0.18);
+    --input-ring: rgb(255 255 255 / 0.10);
+    --input-focus: rgb(255 255 255 / 0.56);
     --fill: rgb(255 255 255 / 0.06);
     --fill-strong: rgb(255 255 255 / 0.11);
     --hover: rgb(255 255 255 / 0.035);
-    --seg-thumb: 74 65 66;     /* #4A4142 */
+    --seg-thumb: 62 54 55;     /* #3E3637; ink-soft count on it 7.4:1 */
 
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.04);
@@ -229,8 +232,8 @@
   }
   :root[data-theme="dark"] .ambient {
     background-image:
-      radial-gradient(1000px 600px at 90% -15%, rgb(92 10 6 / 0.35) 0, rgb(92 10 6 / 0.22) 25%, rgb(92 10 6 / 0.10) 45%, rgb(92 10 6 / 0.03) 62%, transparent 75%),
-      radial-gradient(800px 520px at -10% 110%, rgb(255 138 124 / 0.06) 0, rgb(255 138 124 / 0.035) 35%, transparent 70%);
+      radial-gradient(1000px 600px at 90% -15%, rgb(92 10 6 / 0.35), rgb(92 10 6 / 0.08) 50%, transparent 75%),
+      radial-gradient(800px 520px at -10% 110%, rgb(255 138 124 / 0.06), transparent 70%);
   }
 
   /* ---------- Materials (2.6). Bar glass: real blur, only on bars over scrolling content, solid fallback. */
@@ -248,17 +251,8 @@
     box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--shadow-lg);
     isolation: isolate;
   }
-  /* Real glass: the sign-in card on desktop only (orbs drift behind it). */
-  .glass-blur {
-    background: var(--glass-blur-bg);
-    box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--shadow-lg);
-    -webkit-backdrop-filter: saturate(160%) blur(24px);
-    backdrop-filter: saturate(160%) blur(24px);
-    isolation: isolate;
-  }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .glass { --glass-alpha: 0.97; }
-    .glass-blur { background: rgb(var(--surface) / 0.96); }
   }
 
   /* ---------- Cards (3.2). Plain: surface + hairline + xs shadow (dark: hairline + top highlight). */
@@ -292,12 +286,14 @@
     box-shadow: var(--shadow-lg);
     isolation: isolate;
   }
+  /* Dark: the hero is raised above the cards (lighter warm charcoal, a brighter glass edge), so it never merges with
+     the page (critique v7 #27). */
   :root[data-theme="dark"] :is(.hero-ink, .mesh-ink) {
     background-image:
-      radial-gradient(560px 340px at 100% 0%, rgb(92 10 6 / 0.9) 0, rgb(92 10 6 / 0.57) 25%, rgb(92 10 6 / 0.26) 45%, rgb(92 10 6 / 0.08) 62%, transparent 75%),
+      radial-gradient(560px 340px at 100% 0%, rgb(92 10 6 / 0.9), rgb(92 10 6 / 0.26) 45%, transparent 75%),
       radial-gradient(420px 300px at 8% 120%, rgb(255 138 124 / 0.12), transparent 60%),
-      linear-gradient(180deg, #241D1D, #1A1515);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.10), inset 0 1px 0 rgb(255 255 255 / 0.08), var(--shadow-lg);
+      linear-gradient(180deg, #2E2625, #221C1B);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.12), var(--shadow-lg);
   }
   .hero-cream {
     background-image:
@@ -308,7 +304,7 @@
   }
   :root[data-theme="dark"] .hero-cream {
     background-image:
-      radial-gradient(360px 220px at 100% 0%, rgb(92 10 6 / 0.35) 0, rgb(92 10 6 / 0.22) 25%, rgb(92 10 6 / 0.10) 45%, rgb(92 10 6 / 0.03) 62%, transparent 75%),
+      radial-gradient(360px 220px at 100% 0%, rgb(92 10 6 / 0.35), rgb(92 10 6 / 0.08) 50%, transparent 75%),
       linear-gradient(160deg, #221B1A, #1A1516);
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.06), var(--shadow-lg);
   }
@@ -357,25 +353,31 @@
   .btn-secondary:not(:disabled):active::before { opacity: 1; background: var(--fill-strong); }
   .btn-secondary:disabled { box-shadow: 0 0 0 var(--hair-w) var(--hairline); }
 
-  /* ---------- Inputs (3.5): a 3:1 edge (WCAG 1.4.11), red focus halo. */
+  /* ---------- Inputs (3.5): a 3:1 edge (WCAG 1.4.11) and a neutral ink focus halo: a red edge on a field reads as an
+     error (critique v7 #8). Red stays for invalid fields; keyboard focus on other controls keeps the --focus ring. */
   .input {
-    @apply w-full rounded-control bg-surface px-3.5 py-2.5 text-body text-ink transition-[box-shadow,background-color] duration-150;
+    @apply w-full rounded-control bg-surface px-3.5 py-2.5 text-body text-ink;
     box-shadow: 0 0 0 1px var(--input-border);
   }
   :root[data-theme="dark"] .input { background-color: rgb(255 255 255 / 0.04); }
   .input:hover { box-shadow: 0 0 0 1px var(--input-border-hover); }
-  .input:focus { box-shadow: 0 0 0 1px rgb(var(--focus)), 0 0 0 4px var(--input-ring); outline: none; }
+  .input:focus { box-shadow: 0 0 0 1px var(--input-focus), 0 0 0 4px var(--input-ring); outline: none; }
   .input[aria-invalid="true"] { box-shadow: 0 0 0 1px rgb(var(--danger)); }
   .input[aria-invalid="true"]:focus { box-shadow: 0 0 0 1px rgb(var(--danger)), 0 0 0 4px rgb(var(--danger) / 0.14); }
+  /* One search field everywhere (critique v7 #14): filled, no edge; the icon and placeholder name it. */
+  .search-field { @apply h-11 w-full rounded-control pl-10 pr-3 text-body text-ink lg:h-10; background: var(--fill); }
+  .search-field:focus { background: rgb(var(--surface)); box-shadow: 0 0 0 1px var(--input-focus), 0 0 0 4px var(--input-ring); outline: none; }
   /* iOS zooms into fields under 16 px: inputs stay at 16 px or more on phones. */
   @media (max-width: 1023px) { .input, input, textarea, select { font-size: max(16px, 1em); } }
 
-  /* One page frame on every page (2.5): gutters 16 / 24 / 48, max content 1120 px. */
-  .page { margin-left: auto; margin-right: auto; max-width: 1216px; padding: 8px 16px 40px; }
+  /* One page frame on every page (2.5): gutters 16 / 24 / 48, max content 1080 px. Every route, list or detail, uses
+     this frame, so the title's left edge never moves between pages (critique v7 #2). */
+  .page { margin-left: auto; margin-right: auto; max-width: 1176px; padding: 8px 16px 40px; }
   @media (min-width: 768px) { .page { padding: 16px 24px 48px; } }
-  @media (min-width: 1024px) { .page { padding: 48px 48px 48px; } }
-  /* Reading pages (Guides, Settings content) keep the same left edge, 680 px wide, never re-centred. */
-  .page-read { max-width: 680px; }
+  @media (min-width: 1024px) { .page { padding: 48px; } }
+  /* Reading measure (Guides, Settings content, detail pages): 680 px, on the frame's left edge, never re-centred. */
+  .page-read, .page.page-read > * { max-width: 680px; }
+  .page.page-read { max-width: 1176px; }
   /* v6 sign-in wash: the ambient layer does this now. */
   .signin-wash { background: transparent; }
 
@@ -403,10 +405,6 @@
   .orb { position: absolute; border-radius: 9999px; pointer-events: none; opacity: 0.7; background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.9) 0, var(--orb) 44%, rgb(255 255 255 / 0) 72%); }
   /* Dark: embers, not grey balls. A coral core cooling to the deep brand red, no white highlight. */
   :root[data-theme="dark"] .orb { opacity: 0.55; background: radial-gradient(circle at 36% 30%, rgb(255 138 124 / 0.45) 0, rgb(92 10 6 / 0.55) 46%, rgb(92 10 6 / 0) 72%); }
-  .glass-token {
-    border-radius: 20px; background: var(--glass-card);
-    box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--shadow-md);
-  }
   /* Cursor-led light (usePointerLight): a soft 480 px highlight that follows the pointer, opacity only when lit. */
   .pointer-light {
     position: absolute; left: 0; top: 0; width: 480px; height: 480px; margin: -240px 0 0 -240px; border-radius: 9999px;
@@ -443,7 +441,7 @@
   /* Login code boxes (3.5): Space Grotesk digits, 3:1 edges. */
   .code-box { box-shadow: 0 0 0 1px var(--input-border); }
   .code-box:hover { box-shadow: 0 0 0 1px var(--input-border-hover); }
-  .code-box:focus { box-shadow: 0 0 0 1px rgb(var(--focus)), 0 0 0 4px var(--input-ring); }
+  .code-box:focus { box-shadow: 0 0 0 1px var(--input-focus), 0 0 0 4px var(--input-ring); outline: none; }
   .code-box-filled { box-shadow: 0 0 0 1px rgb(var(--ink) / 0.55); }
   .code-box-invalid, .code-box-invalid:focus { box-shadow: 0 0 0 1.5px rgb(var(--danger)), 0 0 0 4px rgb(var(--danger) / 0.12); }
 
@@ -531,6 +529,21 @@
 .article th, .article td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
 .article th { color: rgb(var(--ink)); font-weight: 600; background: rgb(var(--ink) / 0.03); }
 .article img { border-radius: 16px; }
+
+/* Real glass: the sign-in card from 1024 px only (orbs behind it, still while a field has focus). Unlayered, so it wins
+   over the card's own phone background; one rule instead of an lg: copy of a component class (CSS budget). */
+@media (min-width: 1024px) {
+  .glass-blur-lg {
+    background: var(--glass-blur-bg);
+    box-shadow: 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--shadow-lg);
+    -webkit-backdrop-filter: saturate(160%) blur(24px);
+    backdrop-filter: saturate(160%) blur(24px);
+    isolation: isolate;
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-blur-lg { background: rgb(var(--surface) / 0.96); }
+  }
+}
 
 /* Reduced motion (2.9): no shapes, tilt, shimmer, pulses or drifting; live dots stay solid. */
 @media (prefers-reduced-motion: reduce) {

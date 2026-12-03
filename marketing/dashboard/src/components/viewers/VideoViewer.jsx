@@ -212,7 +212,7 @@ function VoiceoverStudio({ item, vo }) {
   const long = script.split(/\s+/).length > 70;
 
   return (
-    <section aria-labelledby="vo-title" data-testid="vo-studio" className={cx(drag && "rounded-card shadow-[0_0_0_2px_rgb(var(--accent))]")}>
+    <section aria-labelledby="vo-title" data-testid="vo-studio" className={cx(drag && "rounded-card shadow-ring-accent")}>
       <div className="mb-3 text-footnote font-semibold text-ink-mute" id="vo-title">Step 2 of 2 · Read it aloud and add your voice</div>
       <div className="card p-4 lg:p-6">
         <blockquote className={cx("relative whitespace-pre-wrap rounded-control bg-surface-sunken p-4 text-[20px] leading-[30px] text-ink lg:text-[21px] lg:leading-[32px]", !all && long && "max-h-[192px] overflow-hidden lg:max-h-[204px]")} data-testid="vo-script">
@@ -253,7 +253,7 @@ function VoiceoverStudio({ item, vo }) {
               {busy && (
                 <div className="flex items-center gap-3">
                   <div className="h-1 flex-1 overflow-hidden rounded-full bg-fill" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Uploading your voice">
-                    <motion.div className="h-full rounded-full bg-ink" initial={false} animate={{ width: `${Math.max(3, progress * 100)}%` }} transition={{ ease: "linear", duration: 0.2 }} />
+                    <motion.div className="h-full origin-left rounded-full bg-ink" initial={false} animate={{ scaleX: Math.max(0.03, progress) }} transition={{ ease: "linear", duration: 0.2 }} />
                   </div>
                   <span className="tnum text-footnote font-semibold text-ink-soft">{Math.round(progress * 100)}%</span>
                 </div>
@@ -358,8 +358,8 @@ export function VideoMeta({ item, baseName }) {
           </summary>
           <ol className="mt-2 space-y-2">
             {b.scenes.map((s, i) => (
-              <li key={i} className="flex gap-3 rounded-control p-2 -mx-2 transition-colors hover:bg-ink/[0.03]">
-                <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-tag bg-ink/[0.06] text-caption font-bold text-ink-mute">{i + 1}</span>
+              <li key={i} className="flex gap-3 rounded-control p-2 -mx-2 transition-colors hover:bg-fill">
+                <span className="tnum mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-tag bg-fill text-caption font-bold text-ink-mute">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <div className="text-footnote font-semibold leading-[18px] text-ink">{s.on_screen_text}</div>
                   {s.vo_line && <div className="mt-0.5 text-caption italic leading-[17px] text-ink-mute">“{s.vo_line}”</div>}

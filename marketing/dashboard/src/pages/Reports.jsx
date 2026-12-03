@@ -74,7 +74,7 @@ export default function Reports() {
 
   return (
     <div className="page" data-testid="reports-page">
-      <div className="mx-auto max-w-[880px]">
+      <div>
         <PageHeader
           title="Reports"
           subtitle="The weekly digest and the monthly report for leadership, written by Strategist from Studio's own records. Numbers are counted, never guessed."
@@ -112,12 +112,12 @@ export default function Reports() {
                   subtitle={`Written ${relative(x.created_at)}`}
                   onClick={() => setSel(x.id)}
                   aria-pressed={x.id === digest?.id}
-                  accessory={x.id === digest?.id ? <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
+                  accessory={x.id === digest?.id ? <Check className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
                   testid="report-period"
                   data-id={x.id}
                 />
               ))}
-              {list.length > SHOWN && !more && <ListRow title={<span className="text-tint">Show {list.length - SHOWN} older</span>} onClick={() => setMore(true)} chevron={false} testid="report-more" />}
+              {list.length > SHOWN && !more && <ListRow title={<span className="font-semibold text-ink">Show {list.length - SHOWN} older</span>} onClick={() => setMore(true)} chevron={false} testid="report-more" />}
             </List>
             {digest && <DigestView key={digest.id} digest={digest} />}
           </>
@@ -134,7 +134,7 @@ function LiveCard({ live, week }) {
     <section className="mb-8" data-testid="reports-live" aria-labelledby="live-h">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4">
         <h2 id="live-h" className="text-footnote font-semibold text-ink-mute">Live numbers · {briefWeekLabel(week.start)}</h2>
-        <Chip size="sm" tone="info" dot className="!font-semibold">Live, counted now</Chip>
+        <Chip size="sm" tone="ok" dot className="!bg-fill !font-semibold !text-ink-soft">Live, counted now</Chip>
       </div>
       {live.status === "error" ? (
         <div className="card flex flex-wrap items-center gap-3 p-4 text-callout text-ink-mute" data-testid="live-error">
@@ -147,7 +147,7 @@ function LiveCard({ live, week }) {
           <p className="mt-1.5 px-4 text-footnote text-ink-mute">This week so far, Monday to Sunday (India time). Leads are found, not pipeline.</p>
           {live.status === "ready" && (
             <>
-              <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-1 flex min-h-[44px] items-center gap-1.5 rounded-tag px-4 text-callout font-semibold text-tint" data-testid="live-all">
+              <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-1 flex min-h-[44px] items-center gap-1.5 rounded-tag px-4 text-callout font-semibold text-ink" data-testid="live-all">
                 <ChevronRight className={cx("h-4 w-4 transition-transform", all && "rotate-90")} aria-hidden />
                 {all ? "Hide the other numbers" : "Show every number"}
               </button>
@@ -171,8 +171,8 @@ function DigestView({ digest }) {
         <span className="text-footnote text-ink-mute">Written {relative(digest.created_at)}</span>
       </div>
 
-      <section className="mb-4 rounded-control bg-info-tint p-4 lg:p-5" data-testid="digest-marathi" aria-labelledby="mr-h">
-        <h3 id="mr-h" className="text-footnote font-semibold text-info">Marathi summary</h3>
+      <section className="mb-4 rounded-control bg-fill p-4 lg:p-5" data-testid="digest-marathi" aria-labelledby="mr-h">
+        <h3 id="mr-h" className="text-footnote font-semibold text-ink-soft">Marathi summary</h3>
         <div lang="mr-Latn" className="mt-1.5 space-y-1">
           {mr.lines.map((l, i) => <p key={i} className="text-body text-ink" data-testid="marathi-line">{l}</p>)}
         </div>
@@ -210,7 +210,7 @@ function ReportText({ blocks }) {
 function Inline({ text }) {
   return inlineParts(text).map((p, i) => (
     p.t === "b" ? <strong key={i} className="font-semibold text-ink">{p.text}</strong>
-      : p.t === "a" ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer nofollow" className="text-tint underline underline-offset-2">{p.text}</a>
+      : p.t === "a" ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer nofollow" className="text-ink underline underline-offset-2">{p.text}</a>
         : <span key={i}>{p.text}</span>
   ));
 }

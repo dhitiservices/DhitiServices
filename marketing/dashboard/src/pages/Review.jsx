@@ -114,6 +114,24 @@ export default function Review({ id, live: liveMode = false }) {
       .sort((a, b) => String(a.when || "9").localeCompare(String(b.when || "9")));
   }, [d.items, d.jobs, d.topicById, d.paused, filter]);
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  // Phone: a date header is see-through over the ambient wash until it sticks under the bar, then it takes the bar's
+  // glass, so no opaque band cuts the background (critique v7 #15). One rAF-throttled read per scroll frame.
+  useEffect(() => {
+    if (desktop) return undefined;
+    let raf = 0;
+    const run = () => {
+      raf = 0;
+      const bar = document.querySelector("[data-topbar]")?.getBoundingClientRect().bottom ?? 44;
+      const hs = [...document.querySelectorAll("[data-testid=group-header]")];
+      const stuck = hs.map((h) => { const r = h.getBoundingClientRect(); return window.scrollY > 0 && r.top <= bar + 1 && r.bottom > bar; });
+      // The bar's own classes (glass material + hairline), so this costs no CSS of its own.
+      hs.forEach((h, i) => { h.classList.toggle("glass", stuck[i]); h.classList.toggle("shadow-bar", stuck[i]); });
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(run); };
+    run();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
+  }, [desktop, groups]);
   // The viewer counts from where this visit started ("2 of 6"), so the number moves forward as pieces are done
   // (critique 1 #9). Pieces that leave the list keep their place; new ones are added at the end.
   const session = useRef({ filter: null, ids: [] });
@@ -275,7 +293,7 @@ export default function Review({ id, live: liveMode = false }) {
     <div className="flex h-full flex-col">
       <div className="px-4 pb-2 pt-2 md:px-6 lg:px-4 lg:pt-8">
         <div className="flex items-end justify-between">
-          <h1 className="text-title-l font-bold">Review</h1>
+          <h1 className="font-display text-display-m lg:text-display-l">Review</h1>
           <span className="hidden items-center gap-1 pb-2 text-caption text-ink-mute lg:flex"><Kbd>J</Kbd><Kbd>K</Kbd> move</span>
         </div>
         <Segmented
@@ -300,8 +318,9 @@ export default function Review({ id, live: liveMode = false }) {
         ) : (
           groups.map((g) => (
             <div key={g.key} className="mb-2">
-              {/* Opaque on every breakpoint, with a hairline: a sticky header never paints over a row (B1). */}
-              <div className="sticky top-[calc(44px+env(safe-area-inset-top))] z-[2] flex min-h-[36px] items-center bg-canvas px-8 md:px-10 lg:hairline-b lg:top-0 lg:px-4" data-testid="group-header">
+              {/* Desktop: opaque with a hairline, so a sticky header never paints over a row (B1). Phone: clear until
+                  stuck, then the bar's glass (set above). */}
+              <div className="sticky top-[calc(44px+env(safe-area-inset-top))] z-[2] flex min-h-[36px] items-center lg:bg-canvas px-8 md:px-10 lg:hairline-b lg:top-0 lg:px-4" data-testid="group-header">
                 <span className="tnum min-w-0 flex-1 truncate text-footnote font-semibold text-ink-soft" title={g.topic?.title || undefined}>
                   {/* a group of only the blog already shows its title in the row, so the header is just the date */}
                   {[g.when ? formatDate(g.when, { weekday: "short", day: "numeric", month: "short" }) : null, g.items.every((i) => i.type === "blog") && g.when ? null : g.topic?.title].filter(Boolean).join(" · ") || "Other"}
@@ -683,7 +702,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
       {desktop ? (
         <div className="hairline-b z-20 flex h-[60px] shrink-0 items-center gap-2 bg-canvas px-4 xl:px-6">
           {liveView && (
-            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-control pl-1 pr-3 text-callout font-semibold text-tint transition-colors hover:bg-fill" data-testid="back-to-live">
+            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-control pl-1 pr-3 text-callout font-semibold text-ink transition-colors hover:bg-fill" data-testid="back-to-live">
               <ChevronLeft className="h-5 w-5" strokeWidth={2} /> Live
             </button>
           )}
@@ -702,8 +721,8 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
           <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} onChangeTime={changeTime} liProblem={liProblem} />
         </div>
       ) : (
-        <div className="glass shadow-[0_0.5px_0_var(--separator)] z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
-          <button onClick={onBack} aria-label={liveView ? "Back to Live" : "Back"} className="flex h-11 w-11 items-center justify-center rounded-full text-tint active:opacity-60"><ChevronLeft className="h-7 w-7" strokeWidth={2} /></button>
+        <div className="glass shadow-bar z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
+          <button onClick={onBack} aria-label={liveView ? "Back to Live" : "Back"} className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:opacity-60"><ChevronLeft className="h-7 w-7" strokeWidth={2} /></button>
           <div className="tnum min-w-0 flex-1 truncate text-center text-headline font-semibold" data-testid="viewer-title">{label}</div>
           <span className="w-11 shrink-0" aria-hidden />
         </div>

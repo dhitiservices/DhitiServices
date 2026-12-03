@@ -114,7 +114,7 @@ export function DocumentPages({ item, title }) {
   useEffect(() => setI(0), [item.id]);
   const n = Math.min(i, Math.max(0, slides.length - 1));
   useEffect(() => { if (slides.length) markPageSeen(item.id, n); }, [item.id, n, slides.length]);
-  if (!slides.length) return <div className="flex aspect-[4/5] items-center justify-center bg-ink/[0.04] text-footnote text-ink-mute">No pages yet</div>;
+  if (!slides.length) return <div className="flex aspect-[4/5] items-center justify-center bg-fill text-footnote text-ink-mute">No pages yet</div>;
   return (
     <div className="relative bg-[#1d2226]">
       <div className="flex items-center gap-2 bg-black/80 px-3 py-2 text-caption font-semibold text-white">
@@ -185,10 +185,10 @@ export function LinkedInPreview({ caption, comment, link, format, item, title, o
       <div className="mx-4 border-b border-[color:var(--hairline)] py-2 text-caption text-ink-mute">First comment</div>
       <div className="flex gap-2 px-4 pb-4 pt-3" data-testid="li-comment-preview">
         <PageLogo url={logoUrl} size={32} />
-        <div className="min-w-0 flex-1 rounded-control rounded-tl-none bg-ink/[0.045] px-3 py-2 dark:bg-white/[0.06]">
+        <div className="min-w-0 flex-1 rounded-control rounded-tl-none bg-fill px-3 py-2 dark:bg-fill">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-footnote font-semibold text-ink">{orgName}</span>
-            <span className="rounded-[4px] bg-ink/[0.07] px-1 text-caption font-semibold text-ink-soft">Author</span>
+            <span className="rounded-[4px] bg-fill-strong px-1 text-caption font-semibold text-ink-soft">Author</span>
           </div>
           <p className="mt-0.5 whitespace-pre-wrap break-words text-footnote leading-[18px] text-ink-soft">
             {comment?.trim() || <span className="text-ink-faint">No comment text yet</span>}
@@ -321,16 +321,16 @@ function Card({ post, blog }) {
           <div className="relative mt-3 flex items-start gap-2 rounded-control bg-warn/[0.1] px-3.5 py-2.5 text-footnote font-medium text-warn" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{post.last_error || "The comment with the blog link did not go out."} Tap Try again to send it.</div>
         )}
         {notConnected && !["published", "cancelled"].includes(post.status) && (
-          <button type="button" onClick={() => navigate("/settings#linkedin")} className="relative mt-3 flex w-full items-center gap-2.5 rounded-control bg-ink/[0.045] px-3.5 py-2.5 text-left text-footnote font-medium text-ink-soft transition-colors hover:bg-ink/[0.07]">
+          <button type="button" onClick={() => navigate("/settings#linkedin")} className="relative mt-3 flex w-full items-center gap-2.5 rounded-control bg-fill px-3.5 py-2.5 text-left text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong">
             <Unplug className="h-4 w-4 shrink-0" /><span className="flex-1">LinkedIn is not connected yet. Approved posts wait until you connect.</span><span className="font-semibold text-ink">Connect →</span>
           </button>
         )}
         {!notConnected && conn?.paused && post.status === "approved" && (
-          <div className="relative mt-3 flex items-center gap-2.5 rounded-control bg-ink/[0.045] px-3.5 py-2.5 text-footnote font-medium text-ink-soft"><Pause className="h-4 w-4 shrink-0" />LinkedIn posting is paused in Settings. This waits until you turn it back on.</div>
+          <div className="relative mt-3 flex items-center gap-2.5 rounded-control bg-fill px-3.5 py-2.5 text-footnote font-medium text-ink-soft"><Pause className="h-4 w-4 shrink-0" />LinkedIn posting is paused in Settings. This waits until you turn it back on.</div>
         )}
       </div>
 
-      <div className="bg-ink/[0.025] px-3 py-6 sm:px-6">
+      <div className="bg-fill px-3 py-6 sm:px-6">
         <LinkedInPreview caption={view.caption} comment={view.first_comment} link={link} format={view.format} item={opt?.item} title={blog.body?.frontmatter?.title || blog.title} orgName={orgName} logoUrl={conn?.org_logo_url} />
       </div>
 
@@ -351,9 +351,9 @@ function Card({ post, blog }) {
                   disabled={!canEdit || !o.ok}
                   onClick={() => setDraft((x) => ({ ...x, format: o.format }))}
                   className={cx(
-                    "relative flex min-h-[56px] flex-col items-start justify-center rounded-control px-3.5 py-2.5 text-left transition-[box-shadow,background-color]",
-                    on ? "bg-surface shadow-[0_0_0_2px_rgb(var(--accent))] dark:bg-surface-raised" : "bg-fill hover:bg-fill-strong",
-                    (!canEdit || !o.ok) && !on && "cursor-not-allowed opacity-60 hover:bg-ink/[0.04]",
+                    "relative flex min-h-[56px] flex-col items-start justify-center rounded-control px-3.5 py-2.5 text-left transition-colors",
+                    on ? "bg-surface shadow-ring-accent dark:bg-surface-raised" : "bg-fill hover:bg-fill-strong",
+                    (!canEdit || !o.ok) && !on && "cursor-not-allowed opacity-60 hover:bg-fill",
                   )}
                 >
                   <span className="flex w-full items-center gap-1.5">

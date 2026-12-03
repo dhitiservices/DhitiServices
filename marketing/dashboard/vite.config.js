@@ -18,13 +18,33 @@ function preloadFonts() {
   };
 }
 
+// The Supabase backend is a dynamic import (App.jsx makeBackend), so the demo never loads it. A normal build adds
+// <link rel=modulepreload> for that chunk and the chunks it imports, so it downloads alongside index as before.
+function preloadBackend(demo) {
+  return {
+    name: "dhiti-preload-backend",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        if (demo || !ctx.bundle) return [];
+        const chunks = Object.values(ctx.bundle).filter((c) => c.type === "chunk");
+        const entry = chunks.find((c) => c.facadeModuleId?.endsWith("/src/lib/backend.js"));
+        if (!entry) return [];
+        const files = [entry.fileName, ...entry.imports].filter((f) => !html.includes(`/${f}"`));
+        return files.map((f) => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: "", href: `/${f}` }, injectTo: "head" }));
+      },
+    },
+  };
+}
+
 // Demo mode (fixture data, no Supabase) is compiled in ONLY for `vite dev` or when VITE_DEMO=1.
 // In a normal production build __DEMO__ is the literal `false`, so the fixtures chunk is never emitted.
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const demo = command === "serve" || env.VITE_DEMO === "1" || process.env.VITE_DEMO === "1";
   return {
-    plugins: [react(), preloadFonts()],
+    plugins: [react(), preloadFonts(), preloadBackend(demo)],
     define: { __DEMO__: JSON.stringify(demo) },
     build: {
       target: "es2020",

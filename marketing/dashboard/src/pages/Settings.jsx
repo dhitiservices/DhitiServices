@@ -68,7 +68,7 @@ function TokenInput({ value, onChange, placeholder }) {
     <div className="input flex min-h-[44px] flex-wrap items-center gap-1.5 !py-1.5">
       <AnimatePresence initial={false}>
         {value.map((v) => (
-          <motion.span key={v} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="inline-flex h-7 items-center gap-1 rounded-tag bg-ink/[0.06] pl-2.5 pr-1 text-footnote font-medium text-ink">
+          <motion.span key={v} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} className="inline-flex h-7 items-center gap-1 rounded-tag bg-fill pl-2.5 pr-1 text-footnote font-medium text-ink">
             {v}
             <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="hit rounded-tag p-0.5 text-ink-mute hover:bg-ink/10 hover:text-ink" aria-label={`Remove ${v}`}><X className="h-3.5 w-3.5" /></button>
           </motion.span>
@@ -162,10 +162,7 @@ export default function Settings() {
                     <span className="text-body text-ink-mute" data-testid="formats-paused">{paused.size === 3 ? "Blogs only" : `${paused.size} paused`}</span>
                   </Row>
                 )}
-                <div className="flex items-center justify-between px-4 py-3 text-callout lg:px-6">
-                  <span className="text-ink-mute">Every week you review</span>
-                  <span className="tnum font-semibold text-ink">{perWeek} pieces</span>
-                </div>
+                <Row label="Every week you review"><span className="tnum text-body text-ink-soft">{perWeek} pieces</span></Row>
                 <div className="px-4 py-4 lg:px-6">
                   <div className="mb-3 text-headline font-semibold text-ink">Go-live days</div>
                   <div className="grid grid-cols-7 gap-1.5">
@@ -176,10 +173,11 @@ export default function Settings() {
                           key={dd}
                           type="button"
                           onClick={() => set("publish_days")(on ? form.publish_days.filter((x) => x !== dd) : DAYS.filter((x) => x === dd || form.publish_days.includes(x)))}
-                          className={cx("flex h-12 min-w-[44px] flex-col items-center justify-center rounded-control text-footnote font-semibold transition-colors", on ? "bg-ink text-canvas" : "bg-fill text-ink-mute hover:bg-fill-strong")}
+                          className={cx("flex h-12 min-w-[44px] flex-col items-center justify-center rounded-control text-footnote font-semibold transition-colors", on ? "bg-seg-thumb text-ink shadow-seg" : "bg-fill text-ink-mute hover:bg-fill-strong")}
                           aria-pressed={on}
                           aria-label={dd}
                         >
+                          {on && <Check className="mb-0.5 h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />}
                           {dd.slice(0, 3)}
                         </button>
                       );
@@ -245,10 +243,10 @@ export default function Settings() {
     <div className="page">
       {pageId ? (
         <div className="mb-6">
-          <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body text-tint active:opacity-60" data-testid="settings-back">
+          <button type="button" onClick={() => navigate("/settings")} className="-ml-2 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body font-medium text-ink-soft hover:text-ink active:opacity-60" data-testid="settings-back">
             <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> Settings
           </button>
-          <h1 className="mt-2 text-title-l font-bold text-ink">{sections.find(([id]) => id === pageId)?.[1]}</h1>
+          <h1 className="mt-2 font-display text-display-m text-ink">{sections.find(([id]) => id === pageId)?.[1]}</h1>
         </div>
       ) : (
         <PageHeader title="Settings" subtitle="What Studio makes each week, who it's for, LinkedIn, storage and your account." />
@@ -394,9 +392,9 @@ function RunsLog() {
               </button>
               <AnimatePresence initial={false}>
                 {isOpen && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }} className="overflow-hidden">
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}>
                     <div className="px-5 pb-4">
-                      <p className={cx("mb-2 rounded-control px-3 py-2 text-footnote font-medium", r.status === "failed" ? "bg-danger-tint text-danger" : "bg-ink/[0.04] text-ink-soft")}>
+                      <p className={cx("mb-2 rounded-control px-3 py-2 text-footnote font-medium", r.status === "failed" ? "bg-danger-tint text-danger" : "bg-fill text-ink-soft")}>
                         {r.status === "failed" ? (r.kind === "publish" ? "This didn't work. It tries again on its own, every 30 minutes." : "This didn't work. Your approved work is safe.") : r.status === "running" ? "Still working on it." : "Finished without problems."}
                       </p>
                       <details className="group [&_summary::-webkit-details-marker]:hidden">
@@ -404,9 +402,9 @@ function RunsLog() {
                           <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" /> Technical details (for your developer)
                         </summary>
                         <div className="mt-2">
-                          {r.error && <div className="mb-2 rounded-control bg-ink/[0.04] px-3 py-2 text-caption text-ink-soft">{r.error}</div>}
+                          {r.error && <div className="mb-2 rounded-control bg-fill px-3 py-2 text-caption text-ink-soft">{r.error}</div>}
                           {logs[r.id] == null ? (
-                            <div className="space-y-1.5 rounded-control bg-ink/[0.035] p-3"><Skeleton className="h-3 w-3/4" /><Skeleton className="h-3 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>
+                            <div className="space-y-1.5 rounded-control bg-fill p-3"><Skeleton className="h-3 w-3/4" /><Skeleton className="h-3 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>
                           ) : (
                             <pre className="tnum max-h-[360px] overflow-auto whitespace-pre-wrap rounded-control bg-[#161110] p-4 font-sans text-caption leading-[19px] text-white/80 dark:bg-black/40">{logs[r.id]}</pre>
                           )}

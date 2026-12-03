@@ -111,7 +111,7 @@ function Tile({ r, open, onToggle }) {
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className="card flex min-h-[120px] flex-col items-start p-4 text-left transition-shadow hover:card-lift"
+      className="card flex min-h-[120px] flex-col items-start p-4 text-left card-interactive"
       data-testid="score-tile"
       data-kind={r.kind}
     >
@@ -119,7 +119,8 @@ function Tile({ r, open, onToggle }) {
       <span className={cx("tnum mt-1.5", r.value !== null ? "text-title-1 font-bold text-ink lg:text-number-l" : "text-title-1 font-bold text-ink-mute")}>{r.value ?? "—"}{r.value !== null && r.suffix && <span className="text-footnote font-medium text-ink-mute">{r.suffix}</span>}</span>
       <span className="mt-1"><Change r={r} /></span>
       {/* Every number is measured unless it says otherwise: the label shows only for the exceptions. */}
-      {r.kind !== "Measured" && <span className="mt-auto pt-2"><KindLabel kind={r.kind} /></span>}
+      {/* A missing number already says why in words ("Not connected yet"), so no second label for it (critique v7 #24). */}
+      {r.kind !== "Measured" && r.value !== null && <span className="mt-auto pt-2"><KindLabel kind={r.kind} /></span>}
       {open && r.note && <span className="mt-2 text-footnote text-ink-soft">{r.note}</span>}
     </button>
   );

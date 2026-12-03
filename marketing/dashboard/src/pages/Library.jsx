@@ -61,7 +61,7 @@ async function prepare(file, only) {
 function QueueRow({ q, onChange, onRemove, onRetry }) {
   const editable = q.status === "ready" || q.status === "error";
   return (
-    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={spring} className="rounded-control bg-ink/[0.03] p-3 shadow-[inset_0_0_0_1px_var(--hairline)]">
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={spring} className="rounded-control bg-fill p-3 shadow-hair-in">
       <div className="flex items-center gap-3">
         <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-control bg-surface shadow-card">
           {q.group === "photo" ? <LocalThumb file={q.file} /> : q.group === "video" ? <Film className="h-5 w-5 text-ink-soft" /> : q.group === "audio" ? <Mic className="h-5 w-5 text-ink-soft" /> : <AlertCircle className="h-5 w-5 text-brand-ink" />}
@@ -80,8 +80,8 @@ function QueueRow({ q, onChange, onRemove, onRetry }) {
         {(q.status === "ready" || q.status === "rejected" || q.status === "error") && <IconButton icon={X} label={`Remove ${q.file.name}`} size="sm" onClick={onRemove} />}
       </div>
       {q.status === "uploading" && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink/[0.07]" role="progressbar" aria-valuenow={Math.round(q.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Uploading ${q.file.name}`}>
-          <motion.div className="h-full rounded-full bg-ink" initial={false} animate={{ width: `${Math.max(3, q.progress * 100)}%` }} transition={{ ease: "easeOut", duration: 0.2 }} />
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-fill-strong" role="progressbar" aria-valuenow={Math.round(q.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Uploading ${q.file.name}`}>
+          <motion.div className="h-full origin-left rounded-full bg-ink" initial={false} animate={{ scaleX: Math.max(0.03, q.progress) }} transition={{ ease: "easeOut", duration: 0.2 }} />
         </div>
       )}
       {(q.status === "rejected" || q.status === "error") && (
@@ -141,11 +141,11 @@ function DetailSheet({ row: current, onClose, onDelete }) {
       }
     >
       <div className="space-y-4">
-        <div className="overflow-hidden rounded-control bg-ink/[0.04]">
+        <div className="overflow-hidden rounded-control bg-fill">
           {isImage(row) ? <SignedImage path={row.storage_path} fit="contain" className="aspect-[4/3] w-full" eager /> : row.kind === "video" ? <div className="aspect-video"><VideoThumb path={row.storage_path} /></div> : <div className="p-3"><WavePlayer path={row.storage_path} bars={72} label={row.title} /></div>}
         </div>
         {linked && (
-          <div className="flex items-center gap-2 rounded-control bg-ink/[0.045] px-3 py-2 text-footnote font-medium text-ink-soft">
+          <div className="flex items-center gap-2 rounded-control bg-fill px-3 py-2 text-footnote font-medium text-ink-soft">
             <Clapperboard className="h-4 w-4" /> Recorded for: <span className="truncate font-semibold">{linked.title}</span>
           </div>
         )}
@@ -164,7 +164,7 @@ function DetailSheet({ row: current, onClose, onDelete }) {
 /* --------------------------------------------------------------------------------------------- cards */
 
 const Tags = ({ tags, max = 4 }) => (tags?.length > 0 ? (
-  <div className="flex flex-wrap gap-1">{tags.slice(0, max).map((t) => <span key={t} className="rounded-tag bg-ink/[0.05] px-1.5 py-0.5 text-caption font-medium text-ink-soft">{t}</span>)}</div>
+  <div className="flex flex-wrap gap-1">{tags.slice(0, max).map((t) => <span key={t} className="rounded-tag bg-fill px-1.5 py-0.5 text-caption font-medium text-ink-soft">{t}</span>)}</div>
 ) : null);
 
 function AudioCard({ r, onOpen }) {
@@ -324,8 +324,8 @@ export default function Library() {
           />
         </div>
         <div className="relative sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-          <input className="input h-11 lg:h-9 pl-9 text-footnote" placeholder="Search names, tags, notes" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the library" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-icon" strokeWidth={2} aria-hidden />
+          <input type="search" className="search-field" placeholder="Search names, tags, notes" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search the library" />
         </div>
       </div>
 
@@ -357,10 +357,10 @@ export default function Library() {
           ].filter((g) => g.list.length).map((g, _i, groups) => (
             <section key={g.key} aria-label={g.title}>
               {groups.length > 1 && <h2 className="mb-3 text-footnote font-semibold text-ink-mute">{g.title} · {g.list.length}</h2>}
-              <motion.div layout className={g.grid}>
+              <motion.div className={g.grid}>
                 <AnimatePresence>
                   {g.list.map((r) => (
-                    <motion.div key={r.id} layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={spring} className="card group overflow-hidden" data-testid="library-card">
+                    <motion.div key={r.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={spring} className="card group overflow-hidden" data-testid="library-card">
                       <g.Card r={r} onOpen={() => setOpen(r.id)} />
                     </motion.div>
                   ))}
@@ -407,7 +407,7 @@ export default function Library() {
         tone="danger"
         onConfirm={() => d.actions.deleteLibrary(del)}
       >
-        <div className="rounded-control bg-ink/[0.04] p-3 text-footnote font-semibold">{del?.title}</div>
+        <div className="rounded-control bg-fill p-3 text-footnote font-semibold">{del?.title}</div>
       </Confirm>
     </div>
   );

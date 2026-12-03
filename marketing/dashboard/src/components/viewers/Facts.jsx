@@ -50,7 +50,7 @@ function Quote({ q }) {
     <div className="mt-2 first:mt-0">
       {q.quote ? <blockquote className="border-l-2 border-ok/50 pl-3 text-footnote italic leading-[20px] text-ink-soft">“{q.quote}”</blockquote> : <p className="text-footnote text-warn">No quote from the source yet.</p>}
       {href && (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-footnote font-semibold text-info hover:underline">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-footnote font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
           Open the source <span className="text-ink-faint">({hostOf(href)})</span> <ExternalLink className="h-3 w-3" />
         </a>
       )}
@@ -97,7 +97,7 @@ function Claim({ c, i }) {
                 <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-tag text-footnote font-semibold text-ink-soft hover:text-ink">
                   <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" /> {c.quote ? "Show the source's words" : "Show the source"}
                 </summary>
-                <div className="mt-2 rounded-control bg-ink/[0.035] p-3">
+                <div className="mt-2 rounded-control bg-fill p-3">
                   <Quote q={c} />
                   {extra.map((q, k) => <Quote key={k} q={q} />)}
                   {c.derived?.arithmetic && <p className="mt-2 text-footnote text-ink-soft"><span className="font-semibold text-ink">How the number was worked out: </span>{c.derived.arithmetic}</p>}

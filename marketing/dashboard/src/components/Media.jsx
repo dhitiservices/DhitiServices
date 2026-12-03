@@ -24,7 +24,7 @@ export function SignedImage({ path, src, alt = "", className, imgClassName, fit 
   const broken = failed || signed.error || (!url && !path && !src);
 
   return (
-    <div className={cx("relative overflow-hidden bg-ink/[0.05]", className)} style={style}>
+    <div className={cx("relative overflow-hidden bg-fill", className)} style={style}>
       {!loaded && !broken && <div className="skeleton absolute inset-0 rounded-none" />}
       {broken ? (
         <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#2a1512] via-[#1d1716] to-[#161110] text-white/40">
@@ -124,7 +124,7 @@ export function SignedAudio({ path, className, label = "Voiceover" }) {
   };
   if (failed || error) {
     return (
-      <div className={cx("flex h-10 items-center gap-2 rounded-full bg-surface px-3.5 text-footnote font-medium text-ink-mute shadow-[0_0_0_1px_var(--hairline)]", className)} role="alert">
+      <div className={cx("flex h-10 items-center gap-2 rounded-full bg-surface px-3.5 text-footnote font-medium text-ink-mute shadow-hair", className)} role="alert">
         <ImageOff className="h-4 w-4" strokeWidth={1.8} /> Audio unavailable
       </div>
     );
@@ -132,7 +132,7 @@ export function SignedAudio({ path, className, label = "Voiceover" }) {
   if (!url) return <div className={cx("skeleton h-10 rounded-full", className)} />;
   const pct = dur ? (t / dur) * 100 : 0;
   return (
-    <div className={cx("flex h-10 items-center gap-2.5 rounded-full bg-surface pl-1 pr-3.5 shadow-[0_0_0_1px_var(--hairline)]", className)}>
+    <div className={cx("flex h-10 items-center gap-2.5 rounded-full bg-surface pl-1 pr-3.5 shadow-hair", className)}>
       <audio
         ref={ref}
         src={url}
@@ -148,7 +148,7 @@ export function SignedAudio({ path, className, label = "Voiceover" }) {
         {playing ? <Pause className="h-3.5 w-3.5" fill="currentColor" /> : <Play className="ml-0.5 h-3.5 w-3.5" fill="currentColor" />}
       </button>
       <div className="group relative h-11 flex-1 lg:h-6">
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-ink/[0.1]" />
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-fill-strong" />
         <div className="pointer-events-none absolute left-0 top-1/2 h-1 w-full origin-left -translate-y-1/2 rounded-full bg-ink" style={{ transform: `translateY(-50%) scaleX(${pct / 100})` }} />
         {/* A real range input: keyboard (arrows, Home/End) and screen readers work. */}
         <input

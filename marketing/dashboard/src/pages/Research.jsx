@@ -16,7 +16,7 @@ function SourceLinks({ urls = [] }) {
   return (
     <div className="mt-3 flex flex-wrap gap-1.5">
       {urls.map((u) => (
-        <a key={u} href={safeHref(u)} target="_blank" rel="noopener noreferrer" className="inline-flex h-6 items-center gap-1 rounded-full bg-ink/[0.05] px-2 text-caption font-medium text-ink-soft transition-colors hover:bg-info/10 hover:text-info">
+        <a key={u} href={safeHref(u)} target="_blank" rel="noopener noreferrer" className="inline-flex h-6 items-center gap-1 rounded-full bg-fill px-2 text-caption font-medium text-ink-soft transition-colors hover:bg-fill-strong hover:text-ink">
           {hostOf(u) || "source"} <ArrowUpRight className="h-3 w-3" />
         </a>
       ))}
@@ -31,7 +31,7 @@ function Section({ icon: Icon, title, count, tone, children }) {
       <div className="mb-4 flex items-center gap-2.5">
         <span className={cx("flex h-8 w-8 items-center justify-center rounded-control", tones[tone])}><Icon className="h-4 w-4" strokeWidth={2.2} /></span>
         <h2 className="min-w-0 text-title-3 font-bold sm:text-title-2">{title}</h2>
-        {count != null && <span className="tnum mt-0.5 text-body font-semibold text-ink-faint">{count}</span>}
+        {count != null && <span className="tnum text-title-3 font-semibold text-ink-mute sm:text-title-2">{count}</span>}
       </div>
       {children}
     </section>
@@ -74,7 +74,7 @@ export default function Research({ id }) {
                 <button
                   key={b.id}
                   onClick={() => navigate(`/research/${b.id}`, { replace: true })}
-                  className={cx("relative h-11 shrink-0 rounded-full px-3 lg:h-9 text-footnote font-semibold transition-colors", b.id === brief.id ? "text-ink" : "text-ink-soft hover:bg-ink/[0.05]")}
+                  className={cx("relative h-11 shrink-0 rounded-full px-3 lg:h-9 text-footnote font-semibold transition-colors", b.id === brief.id ? "text-ink" : "text-ink-soft hover:bg-fill")}
                 >
                   {b.id === brief.id && <Glide id="brief-pill" className="absolute inset-0 rounded-full bg-surface shadow-sm dark:bg-surface-raised" />}
                   <span className="relative">{formatDate(dateOnly(b.week_start), { day: "numeric", month: "short" })}</span>
@@ -107,7 +107,7 @@ export default function Research({ id }) {
                   // Same words as Calendar and Review: the blog's own status once there is a blog.
                   const blog = d.items.find((i) => i.topic_id === t.id && i.type === "blog");
                   return (
-                  <button key={t.id} onClick={() => navigate(blog ? `/review/${blog.id}?filter=all` : "/calendar")} className="card flex flex-col p-5 text-left transition-shadow hover:card-lift">
+                  <button key={t.id} onClick={() => navigate(blog ? `/review/${blog.id}?filter=all` : "/calendar")} className="card flex flex-col p-5 text-left card-interactive">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-footnote text-ink-mute">{t.category}</span>
                       {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" />}
@@ -173,11 +173,11 @@ export default function Research({ id }) {
               <div className="card divide-y divide-[color:var(--hairline)]">
                 {brief.competitor_notes.map((c, i) => (
                   <div key={i} className="flex gap-4 p-5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink/[0.05] text-footnote font-bold text-ink-soft">{(c.competitor || "?")[0]}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fill text-footnote font-bold text-ink-soft">{(c.competitor || "?")[0]}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-body font-semibold">{c.competitor}</span>
-                        {c.url && <a href={safeHref(c.url)} target="_blank" rel="noopener noreferrer" className="text-caption font-medium text-info hover:underline">{hostOf(c.url)}</a>}
+                        {c.url && <a href={safeHref(c.url)} target="_blank" rel="noopener noreferrer" className="text-caption font-medium text-ink-soft underline decoration-ink/30 underline-offset-2 hover:decoration-ink">{hostOf(c.url)}</a>}
                       </div>
                       <p className="mt-1 text-footnote text-ink-soft">{c.observation}</p>
                     </div>
@@ -191,13 +191,13 @@ export default function Research({ id }) {
             <Section icon={BookOpen} title="Sources" count={brief.sources.length} tone="info">
               <div className="grid gap-2 sm:grid-cols-2">
                 {brief.sources.map((s, i) => (
-                  <a key={i} href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="card group flex items-center gap-3 p-3.5 transition-shadow hover:card-lift">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-tag bg-ink/[0.05] text-caption font-bold text-ink-mute">{hostOf(s.url)[0] || "?"}</span>
+                  <a key={i} href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="card group flex items-center gap-3 p-3.5 card-interactive">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-tag bg-fill text-caption font-bold text-ink-mute">{hostOf(s.url)[0] || "?"}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-footnote font-semibold text-ink">{s.title || s.url}</span>
                       <span className="block truncate text-caption text-ink-mute">{hostOf(s.url)}</span>
                     </span>
-                    <ArrowUpRight className="h-4 w-4 text-ink-faint transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-info" />
+                    <ArrowUpRight className="h-4 w-4 text-ink-faint transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
                   </a>
                 ))}
               </div>

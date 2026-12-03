@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LazyMotion, MotionConfig, domAnimation, m as motion } from "framer-motion";
 import { ToastProvider, useToast } from "./components/Toast.jsx";
 import { IdleLock } from "./components/IdleLock.jsx";
@@ -7,7 +7,6 @@ import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
 import { CloudOff, RotateCw, LogOut } from "lucide-react";
 import { AppMark, Button, cx } from "./components/ui.jsx";
 import { DataProvider, useData } from "./lib/store.jsx";
-import { createSupabaseBackend } from "./lib/backend.js";
 import { setMediaBackend } from "./lib/media.js";
 import { useHotkeys } from "./lib/hotkeys.js";
 import { useLocation, match, navigate } from "./lib/router.jsx";
@@ -19,34 +18,40 @@ import {
   staleReason, markActive, lastActive, clearActivity, clearPending, REASON_TEXT, urlErrorText,
 } from "./lib/session.js";
 import Overview from "./pages/Overview.jsx";
+import { retryable, retryFailedPages, reloadOnStaleChunks } from "./lib/lazy.js";
 
 // v7 (DESIGN-V7 5.3): Review carries marked, dompurify and the viewers, and the palette is only needed on demand, so
 // both load lazily. They are prefetched once the app is idle, and Review again the moment a pointer or focus reaches a
 // link to it, so "Review now" still opens at once.
 const loadReview = () => import("./pages/Review.jsx");
 const loadPalette = () => import("./components/CommandPalette.jsx");
-const Review = lazy(loadReview);
-const CommandPalette = lazy(() => loadPalette().then((x) => ({ default: x.CommandPalette })));
+// retryable (lib/lazy.js): a page whose chunk failed is imported again when its error boundary resets.
+const Review = retryable(loadReview);
+const CommandPalette = retryable(() => loadPalette().then((x) => ({ default: x.CommandPalette })));
 
-const Calendar = lazy(() => import("./pages/Calendar.jsx"));
-const Research = lazy(() => import("./pages/Research.jsx"));
-const Ready = lazy(() => import("./pages/Ready.jsx"));
-const Published = lazy(() => import("./pages/Published.jsx"));
-const Library = lazy(() => import("./pages/Library.jsx"));
-const Settings = lazy(() => import("./pages/Settings.jsx"));
-const Lessons = lazy(() => import("./pages/Lessons.jsx"));
-const Leads = lazy(() => import("./pages/Leads.jsx"));
-const Website = lazy(() => import("./pages/Website.jsx"));
-const Team = lazy(() => import("./pages/Team.jsx"));
-const Market = lazy(() => import("./pages/Market.jsx"));
-const Reports = lazy(() => import("./pages/Reports.jsx"));
+const Calendar = retryable(() => import("./pages/Calendar.jsx"));
+const Research = retryable(() => import("./pages/Research.jsx"));
+const Ready = retryable(() => import("./pages/Ready.jsx"));
+const Published = retryable(() => import("./pages/Published.jsx"));
+const Library = retryable(() => import("./pages/Library.jsx"));
+const Settings = retryable(() => import("./pages/Settings.jsx"));
+const Lessons = retryable(() => import("./pages/Lessons.jsx"));
+const Leads = retryable(() => import("./pages/Leads.jsx"));
+const Website = retryable(() => import("./pages/Website.jsx"));
+const Team = retryable(() => import("./pages/Team.jsx"));
+const Market = retryable(() => import("./pages/Market.jsx"));
+const Reports = retryable(() => import("./pages/Reports.jsx"));
+if (typeof window !== "undefined") reloadOnStaleChunks();
 
 /* global __DEMO__ */
+// The Supabase client is its own chunk, so a demo opened on a phone never downloads it (60 KB gzip). A production
+// build preloads it from index.html (vite.config.js), so the real app pays no extra round trip.
 async function makeBackend() {
   if (__DEMO__ && demoRequested()) {
     const { createDemoBackend } = await import("./demo/backend.js");
     return createDemoBackend();
   }
+  const { createSupabaseBackend } = await import("./lib/backend.js");
   return createSupabaseBackend();
 }
 
@@ -68,8 +73,8 @@ export default function App() {
   );
 }
 
-/** Waits (max 900 ms) for the three preloaded faces so the first painted screen never swaps fonts (DESIGN-V7 5.2). */
-function fontsReady(timeout = 900) {
+/** Waits (max 300 ms) for the preloaded faces; the metric fallbacks keep a later swap almost still (DESIGN-V7 5.2). */
+function fontsReady(timeout = 300) {
   if (!document.fonts?.load) return Promise.resolve();
   const faces = ['400 15px "Plus Jakarta Sans Variable"', '600 15px "Plus Jakarta Sans Variable"', '500 34px "Fraunces Display"', '500 72px "Space Grotesk Variable"'];
   const load = Promise.all(faces.map((f) => document.fonts.load(f))).catch(() => {});
@@ -286,8 +291,20 @@ function Shell({ onSignOut, demo }) {
   const [paletteUsed, setPaletteUsed] = useState(false);
   useEffect(() => { if (palette) setPaletteUsed(true); }, [palette]);
   const data = useData();
+  const toast = useToast();
+  // The palette chunk failed (offline, or an old tab after a deploy): the app stays, a toast says so, and the next
+  // open imports it again (critique v7 perf #1).
+  const paletteFailed = useCallback(() => {
+    setPalette(false);
+    setPaletteUsed(false);
+    retryFailedPages();
+    toast({ tone: "warn", title: "Search couldn't open", description: "Check your internet and try again." });
+  }, [toast]);
 
   useEffect(() => {
+    // Idle prefetch of the two biggest lazy chunks, skipped when the phone asks to save data or the link is 2G.
+    const c = navigator.connection;
+    if (c?.saveData || /2g/.test(c?.effectiveType || "")) return undefined;
     const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1200));
     const cancel = window.cancelIdleCallback || clearTimeout;
     const id = idle(() => { loadReview().catch(() => {}); loadPalette().catch(() => {}); });
@@ -339,7 +356,7 @@ function Shell({ onSignOut, demo }) {
           {/* Enter-only page transition: a keyed remount fades/slides the new page in. No exit wait, so a
               slow or interrupted exit can never leave the screen blank. */}
           <motion.div key={section} variants={page} initial="initial" animate="animate">
-            <ErrorBoundary resetKey={pathname}>
+            <ErrorBoundary resetKey={pathname} onReset={retryFailedPages}>
               {data.status === "error" ? (
                 <LoadError error={data.error} onRetry={data.actions.reload} onSignOut={onSignOut} />
               ) : (
@@ -350,7 +367,11 @@ function Shell({ onSignOut, demo }) {
         </main>
       </div>
       <TabBar onSignOut={onSignOut} demo={demo} />
-      {paletteUsed && <Suspense fallback={null}><CommandPalette open={palette} onClose={() => setPalette(false)} /></Suspense>}
+      {paletteUsed && (
+        <ErrorBoundary quiet onError={paletteFailed}>
+          <Suspense fallback={null}><CommandPalette open={palette} onClose={() => setPalette(false)} /></Suspense>
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

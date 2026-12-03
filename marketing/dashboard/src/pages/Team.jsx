@@ -9,7 +9,8 @@ import { Bot, ChevronLeft, ChevronRight, RotateCcw, Clock, BookOpen, CalendarClo
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
-import { List, ListRow, IconTile } from "../components/List.jsx";
+import { List, ListRow } from "../components/List.jsx";
+import { AgentAvatar } from "../components/Agent.jsx";
 import { Button, Chip, EmptyState, Card, Skeleton, KindChip, cx } from "../components/ui.jsx";
 import { relative, formatDateTime } from "../lib/format.js";
 import { AGENTS, AGENT_BY_KEY, AGENT_STATUS, agentView, useTeam } from "../lib/agents.js";
@@ -24,7 +25,7 @@ function WaitingBadge({ w, className }) {
   return (
     <Link
       to={w.to}
-      className={cx("inline-flex min-h-[44px] items-center gap-1 rounded-full text-footnote font-semibold text-tint hover:underline lg:min-h-[32px]", className)}
+      className={cx("inline-flex min-h-[44px] items-center gap-1 rounded-full text-footnote font-semibold text-ink hover:underline lg:min-h-[32px]", className)}
       data-testid="agent-waiting"
       aria-label={`Waiting for you: ${w.count} ${w.label}. Open`}
     >
@@ -50,7 +51,7 @@ function TeamList({ ctx, failed, onRetry }) {
   const loading = ctx.status === "loading";
   return (
     <div className="page" data-testid="team-page">
-      <div className="mx-auto max-w-[880px]">
+      <div>
         <PageHeader title="AI Team" subtitle="Every AI helper working for Dhiti, what it did and what is waiting for you." />
 
         {!loading && (
@@ -82,7 +83,7 @@ function TeamList({ ctx, failed, onRetry }) {
             {views.map(({ a, v }) => (
               // A stretched link: the whole row opens the helper; the "Waiting for you" link sits above it.
               <div key={a.key} className="relative flex items-stretch transition-colors duration-100 hover:bg-fill active:bg-fill-strong" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
-                <span className="flex shrink-0 py-3 pl-4"><IconTile icon={a.icon} tile={a.tile} size={32} /></span>
+                <span className="flex shrink-0 py-3 pl-4"><AgentAvatar agent={a} size={32} /></span>
                 <span className="relative flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-3 pl-3 pr-4">
                   <span className="row-sep pointer-events-none absolute inset-x-0 top-0 hidden h-px bg-[var(--hairline)] [transform:scaleY(0.5)] [transform-origin:top]" aria-hidden />
                   <span className="min-w-0 flex-1">
@@ -142,10 +143,10 @@ function AgentDetail({ agent, ctx, onRetry }) {
     <div className="page page-read" data-testid="team-page" data-agent={agent.key}>
       <Back />
       <header className="mb-6 flex items-start gap-4">
-        <IconTile icon={agent.icon} tile={agent.tile} size={56} />
+        <AgentAvatar agent={agent} size={56} />
         <div className="min-w-0 flex-1">
           {agent.subtitle && <div className="text-footnote font-semibold text-ink-mute">{agent.subtitle}</div>}
-          <h1 className="break-words text-title-1 font-bold text-ink" data-testid="agent-name">{agent.name}</h1>
+          <h1 className="break-words font-display text-display-m text-ink" data-testid="agent-name">{agent.name}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2" data-testid="agent-state"><StateChip state={v.state} size="md" /></div>
         </div>
       </header>
@@ -159,7 +160,7 @@ function AgentDetail({ agent, ctx, onRetry }) {
       )}
 
       {v.loading ? <Skeleton className="mb-8 h-40 rounded-control" /> : v.facts.length > 0 && (
-        <List header="Now" data-testid="agent-facts" footer={v.facts.some((f) => f.kind === "unavailable") ? <button type="button" onClick={onRetry} className="hit text-tint">Try loading again</button> : null}>
+        <List header="Now" data-testid="agent-facts" footer={v.facts.some((f) => f.kind === "unavailable") ? <button type="button" onClick={onRetry} className="hit font-semibold text-ink underline underline-offset-2">Try loading again</button> : null}>
           {v.facts.map((f) => (
             <ListRow
               key={f.label}
@@ -204,7 +205,7 @@ function AgentDetail({ agent, ctx, onRetry }) {
 
 function Back() {
   return (
-    <button type="button" onClick={() => navigate("/team")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body text-tint active:opacity-60" data-testid="team-back">
+    <button type="button" onClick={() => navigate("/team")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body font-medium text-ink-soft hover:text-ink active:opacity-60" data-testid="team-back">
       <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> AI Team
     </button>
   );

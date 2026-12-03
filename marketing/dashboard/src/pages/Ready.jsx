@@ -62,7 +62,7 @@ export default function Ready() {
         <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-[420px] rounded-control" />)}</div>
       ) : !byHand.length ? (
         <Card><EmptyState icon={PackageOpen} title="Nothing to post by hand">
-          Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <span className="mt-1 block" data-testid="ready-paused">{pausedText(d.paused)}</span>}
+          Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <> <span data-testid="ready-paused">{pausedText(d.paused)}</span></>}
         </EmptyState></Card>
       ) : (
         <>

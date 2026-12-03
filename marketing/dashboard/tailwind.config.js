@@ -6,7 +6,8 @@
 import plugin from "tailwindcss/plugin";
 
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
-const SANS = ['"Plus Jakarta Sans Variable"', '"Jakarta Fallback"', "ui-sans-serif", "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"];
+// "Dhiti Hyphen" covers U+002D only (src/styles/fonts.css), so it never changes any other glyph.
+const SANS = ['"Dhiti Hyphen"', '"Plus Jakarta Sans Variable"', '"Jakarta Fallback"', "ui-sans-serif", "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"];
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -88,6 +89,16 @@ export default {
         card: "var(--card-shadow)",
         lift: "var(--shadow-md)",
         pop: "var(--shadow-xl)",
+        seg: "var(--seg-thumb-shadow)",
+        // Named edges (CSS budget: one short class instead of an arbitrary value per use).
+        "hair-strong": "0 0 0 1px var(--hairline-strong)",
+        "hair-b": "inset 0 -1px 0 var(--hairline)",
+        "hair-in": "inset 0 0 0 1px var(--hairline)",
+        "hair-lg": "0 0 0 var(--hair-w) var(--hairline), var(--shadow-lg)",
+        bar: "0 var(--hair-w) 0 var(--separator)",
+        "ring-accent": "0 0 0 2px rgb(var(--accent))",
+        mark: "0 0 0 1px rgb(21 22 26 / 0.06), 0 1px 2px rgb(40 24 20 / 0.08)",
+        "mark-lg": "0 0 0 1px rgb(21 22 26 / 0.08), 0 2px 4px rgb(40 24 20 / 0.08), 0 12px 24px -10px rgb(40 24 20 / 0.32)",
       },
       transitionTimingFunction: {
         apple: "cubic-bezier(.2, 0, 0, 1)",
@@ -110,6 +121,13 @@ export default {
     ringOpacity: false, divideOpacity: false, placeholderOpacity: false, backdropFilter: false, backdropBlur: false,
     backdropBrightness: false, backdropContrast: false, backdropGrayscale: false, backdropHueRotate: false,
     backdropInvert: false, backdropOpacity: false, backdropSaturate: false, backdropSepia: false,
+    // Unused families whose --tw-* defaults Tailwind writes onto every element (*, ::before, ::after, ::backdrop):
+    // rings (focus uses outline; the two 2 px rings are box-shadows), filters, numeric variants (.tnum is ours),
+    // border spacing, scroll snap and contain (CSS budget, critique v7 perf #3).
+    ringWidth: false, ringColor: false, ringOffsetWidth: false, ringOffsetColor: false,
+    filter: false, blur: false, brightness: false, contrast: false, dropShadow: false, grayscale: false,
+    hueRotate: false, invert: false, saturate: false, sepia: false,
+    fontVariantNumeric: false, borderSpacing: false, scrollSnapType: false, contain: false,
   },
   // Plain words matched in prose, props and comments (the presence ring, a list filter), never used as classes.
   blocklist: ["ring", "blur", "filter", "container", "outline", "rounded", "shadow", "static", "table", "transition"],

@@ -97,7 +97,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
         </div>
 
         {askLi && (
-          <div className="mt-4 rounded-control bg-surface p-4 shadow-[0_0_0_1px_var(--separator)]" data-testid="approve-linkedin">
+          <div className="mt-4 rounded-control bg-surface p-4 shadow-hair-strong" data-testid="approve-linkedin">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <div id="approve-li-q" className="text-callout font-semibold text-ink">Also post on LinkedIn after it goes live</div>
@@ -124,12 +124,12 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
               </div>
             )}
             {liOn && pagesLeft && showPages && (
-              <div className="mx-auto mt-3 w-full max-w-[240px] overflow-hidden rounded-control shadow-[0_0_0_1px_var(--hairline-strong)]">
+              <div className="mx-auto mt-3 w-full max-w-[240px] overflow-hidden rounded-control shadow-hair-strong">
                 <DocumentPages item={opt.item} title={item?.body?.frontmatter?.title || item?.title || ""} />
               </div>
             )}
             {liOn && linkedin?.status !== "connected" && (
-              <div className="mt-3 rounded-control bg-ink/[0.045] px-3 py-2 text-footnote text-ink-soft">LinkedIn is not connected yet. The post waits until you connect it in Settings.</div>
+              <div className="mt-3 rounded-control bg-fill px-3 py-2 text-footnote text-ink-soft">LinkedIn is not connected yet. The post waits until you connect it in Settings.</div>
             )}
           </div>
         )}

@@ -1134,3 +1134,41 @@ Accepted with a change:
 Rejected: none outright. Two measurements in the review were checked and slightly differ, without changing the
 decision: the `.48` input border is 3.23:1 on white and 3.15 on canvas (review: about 3.1), and `chart-5 #A67C00` is
 3.82:1 (review: about 3.6).
+
+## 10. Part 1 follow-up: the visual and performance reviews of f4c800e
+
+Fixed in the foundation (part 1), so part 2 builds on them:
+
+- **Sidebar:** no AI Team card. The helpers' presence stack sits in the AI Team row (`data-testid="sidebar-team"` moved
+  there); rows are 32 px, group labels 12 px apart; the current page's row is scrolled into view on every route
+  change. The nav no longer scrolls at 1440x900 or 1280x800 (1366x768 scrolls 27 px, active row kept visible).
+- **One frame:** `.page` is 1080 px of content (1176 with gutters) on every route, so the title's left edge never
+  moves. `.page.page-read` (detail pages) keeps the same frame and limits its children to the 680 px reading measure;
+  no page centres a narrower column any more.
+- **One title system:** every H1 is Fraunces 500. Page titles 34 phone / 44 desktop (Today and Review included);
+  detail titles (a lead, a helper, a blog, a Settings section on phone) 34 everywhere.
+- **Hyphen:** Jakarta's hyphen is almost en-dash wide, so `"Dhiti Hyphen"` (Space Grotesk, `unicode-range: U+002D`
+  only, the already-loaded file) is first in the sans stack.
+- **Accents:** status chips for "needs you" (brand) and "info" are neutral with a red or blue dot; MEASURED is an
+  outline chip (ESTIMATE keeps its tint); links, back links, picker checks and selected rows are ink; chart-1 is a
+  warm slate (light `#525663`, dark `#B0A8A2`), red stays the single chart highlight; green tiles are grey.
+- **Inputs:** focus is a neutral ink edge plus a 4 px ink halo (`--input-focus`, `--input-ring`); red only marks an
+  invalid field. The 3:1 resting edge (`--input-border` .48) stays: lowering it to .22 to .28 as suggested would fail
+  WCAG 1.4.11 and `check:contrast`. One `.search-field` (filled) for every search box.
+- **Segmented:** opaque `surface-sunken` track; the chosen segment's count is `ink-soft`; dark thumb `#3E3637`.
+- **Robustness:** pages and the palette load through `retryable()` (`src/lib/lazy.js`): a failed chunk is imported
+  again when its error boundary resets. A chunk the user asked for that fails while online reloads the page once a
+  minute at most (idle prefetches never reload); after that the boundary says "Studio was updated or the connection
+  dropped" with Reload first, never the browser's raw message. The palette has its own boundary and a toast.
+  `netlify.toml` answers a missing `/assets/*` file with a 404 instead of index.html.
+- **Performance:** Supabase is a dynamic import, preloaded by `index.html` in production only (the demo never loads
+  it); idle prefetch is skipped for Save-Data and 2G; the font wait is 300 ms; Today's skeleton matches the hero
+  (no 96 px drop); the Today bar offset moved into the page (no shift on navigation); height and width animations
+  became opacity, translate and `scaleX`; box-shadow hover transitions became `.card-interactive`; inert `layout`
+  props removed; the sign-in orbs hold still while a field has focus; the pointer light writes its variables on the
+  light element and measures once per hover.
+
+Measured after these fixes: see `scratchpad/v7/budget.log` ("review-fix" lines). CSS gzip is still above the 15,441
+gate (17,343, down from 17,968): the rest is the v7 visual layer itself (tokens for two themes, ambient, heroes,
+buttons, glass, motion utilities). Part 2 must keep replacing arbitrary values with tokens page by page and should
+not add any; see 5.1.

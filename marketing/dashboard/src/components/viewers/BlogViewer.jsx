@@ -141,7 +141,7 @@ export function BlogArticle({ item, editing, setEditing, onAskFix }) {
             <button
               onClick={() => downloadPath(cover.storage_path, downloadName(item.body?.slug, cover, "cover"))}
               aria-label="Save the cover photo"
-              className="hit absolute right-3 top-3 flex h-11 items-center lg:h-9 gap-1.5 rounded-control bg-surface/90 px-3 text-footnote font-semibold text-ink shadow-[0_0_0_1px_var(--hairline)] transition-colors hover:bg-surface"
+              className="hit absolute right-3 top-3 flex h-11 items-center lg:h-9 gap-1.5 rounded-control bg-surface/90 px-3 text-footnote font-semibold text-ink shadow-hair transition-colors hover:bg-surface"
             >
               <Download className="h-4 w-4" /> Save
             </button>
@@ -179,7 +179,7 @@ export function BlogArticle({ item, editing, setEditing, onAskFix }) {
             <div className="mt-8 text-footnote font-medium text-ink-mute">
               {fm.category || "Blog"} · {readMinutes(words)} min read
             </div>
-            <h1 className="mt-2 text-title-l font-bold text-ink">{fm.title || item.title}</h1>
+            <h1 className="mt-2 font-display text-display-m text-ink">{fm.title || item.title}</h1>
             {fm.description && <p className="mt-3 text-title-3 font-normal text-ink-soft">{fm.description}</p>}
             <div className="mt-6 flex items-center gap-3 border-y border-[color:var(--hairline)] py-4">
               <img src="/brand/dhiti-mark.webp" alt="" className="h-9 w-9 rounded-full bg-white object-cover" />
@@ -197,7 +197,7 @@ export function BlogArticle({ item, editing, setEditing, onAskFix }) {
             {item.body?.meta?.faq?.length > 0 && (
               <section className="mt-12">
                 <h2 className="text-title-2 font-bold text-ink">Frequently asked</h2>
-                <div className="mt-4 divide-y divide-[color:var(--hairline)] rounded-control bg-surface shadow-[0_0_0_1px_var(--hairline)]">
+                <div className="mt-4 divide-y divide-[color:var(--hairline)] rounded-control bg-surface shadow-hair">
                   {item.body.meta.faq.map((f, i) => (
                     <details key={i} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
                       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-body font-semibold text-ink">
@@ -291,7 +291,7 @@ export function BlogMeta({ item, topic }) {
 
       {item.status === "published" && url && (
         <MetaSection title="Live">
-          <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-footnote font-semibold text-info hover:underline">
+          <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-footnote font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
             <Link2 className="h-4 w-4" /> <span className="truncate">{url.replace(/^https?:\/\//, "")}</span>
           </a>
         </MetaSection>
@@ -303,10 +303,10 @@ export function BlogMeta({ item, topic }) {
         <MetaRow label="Search words">{b.meta?.primary_keyword || topic?.primary_keyword}</MetaRow>
         {b.meta?.secondary_keywords?.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1">
-            {b.meta.secondary_keywords.map((k) => <span key={k} className="rounded-tag bg-ink/[0.05] px-1.5 py-0.5 text-caption font-medium text-ink-soft">{k}</span>)}
+            {b.meta.secondary_keywords.map((k) => <span key={k} className="rounded-tag bg-fill px-1.5 py-0.5 text-caption font-medium text-ink-soft">{k}</span>)}
           </div>
         )}
-        <div className="mt-3 rounded-control bg-ink/[0.035] p-3">
+        <div className="mt-3 rounded-control bg-fill p-3">
           <div className="mb-1 flex items-center justify-between">
             <span className="text-caption font-semibold text-ink-mute">Google summary</span>
             {/* The letter count matters only while it can still be changed (no meter: critique 2 #17). */}
@@ -335,7 +335,7 @@ export function BlogMeta({ item, topic }) {
           <ul className="space-y-1">
             {b.sources.map((s, i) => (
               <li key={i}>
-                <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-2 rounded-tag p-1.5 -mx-1.5 transition-colors hover:bg-ink/[0.04]">
+                <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-2 rounded-tag p-1.5 -mx-1.5 transition-colors hover:bg-fill">
                   <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-ink-mute" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-footnote font-medium leading-[17px] text-ink-soft group-hover:text-ink">{s.title || s.url}</span>

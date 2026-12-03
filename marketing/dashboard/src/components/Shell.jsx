@@ -120,6 +120,9 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
   const [theme, setTheme] = useTheme();
   const ready = data.status === "ready";
   const working = useWorkingNow();
+  // A short window can still scroll the nav: keep the current page's row in view (critique v7 #1).
+  const navRef = useRef(null);
+  useEffect(() => { navRef.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" }); }, [pathname]);
 
   return (
     <aside className="hairline-r sticky top-0 z-30 hidden h-dvh w-[264px] shrink-0 flex-col bg-sidebar/55 dark:bg-sidebar/60 lg:flex">
@@ -131,7 +134,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
       <div className="px-3">
         <button
           onClick={onSearch}
-          className="flex h-9 w-full items-center gap-2 rounded-control bg-surface px-2.5 text-callout text-ink-mute shadow-card transition-shadow duration-quick hover:shadow-[0_0_0_var(--hair-w)_var(--separator),var(--shadow-sm)] dark:bg-white/[0.05]"
+          className="flex h-9 w-full items-center gap-2 rounded-control bg-surface px-2.5 text-callout text-ink-mute shadow-card transition-shadow duration-quick hover:shadow-[0_0_0_var(--hair-w)_var(--separator),var(--shadow-sm)] dark:bg-fill"
         >
           <Search className="h-4 w-4 text-ink-icon" strokeWidth={2} />
           <span className="flex-1 text-left">Search</span>
@@ -139,49 +142,41 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
         </button>
       </div>
 
-      <nav className="nav-fade mt-1 min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio" data-glide>
+      <nav ref={navRef} className="nav-fade mt-1 min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio" data-glide>
         {GROUPS.map((g) => (
           <div key={g}>
-            <div className="mb-1 mt-4 px-2.5 text-caption font-semibold text-ink-mute" aria-hidden>{GROUP_LABEL[g]}</div>
+            <div className="mb-1 mt-3 px-2.5 text-caption font-semibold text-ink-mute" aria-hidden>{GROUP_LABEL[g]}</div>
             {NAV.filter((n) => n.group === g).map((n) => {
               const active = isActive(n.to, pathname);
               const count = ready && n.badge ? data[n.badge] : 0;
+              const team = n.to === "/team";
               return (
                 <Link
                   key={n.to}
                   to={n.to}
                   aria-current={active ? "page" : undefined}
+                  data-testid={team ? "sidebar-team" : undefined}
+                  title={team ? (working ? `${working} ${working === 1 ? "helper" : "helpers"} working now` : "See what each helper did") : undefined}
                   className={cx(
-                    "group relative flex h-9 items-center gap-2.5 rounded-control px-2.5 text-callout transition-colors duration-quick",
+                    "group relative flex h-8 items-center gap-2.5 rounded-control px-2.5 text-callout transition-colors duration-quick",
                     active ? "font-semibold text-ink" : "font-medium text-ink-soft hover:text-ink",
                   )}
                 >
                   {active
-                    ? <Glide id="nav-active" className="absolute inset-0 rounded-control bg-surface shadow-sm dark:bg-surface-raised dark:shadow-[0_0_0_1px_var(--hairline),inset_0_1px_0_rgb(255_255_255/0.05)]" />
+                    ? <Glide id="nav-active" className="absolute inset-0 rounded-control bg-surface shadow-sm dark:bg-surface-raised dark:shadow-card" />
                     : <span className="absolute inset-0 rounded-control transition-colors duration-quick group-hover:bg-fill" />}
                   <n.icon className={cx("relative h-[18px] w-[18px] shrink-0", active ? "text-ink" : "text-ink-mute")} strokeWidth={1.75} aria-hidden />
                   <span className="relative flex-1 truncate">{n.label}</span>
                   {count > 0 && <CountBadge count={count} urgent={n.urgent} className="relative" label={`${count} waiting`} />}
+                  {/* v7: the helpers' presence sits in the AI Team row itself (no separate card: the nav never scrolls
+                      at 1280x800). Visual only; the title and the More sheet say who is working in words. */}
+                  {team && <PresenceStack max={3} size={18} className="relative" ring="rgb(var(--surface))" />}
                 </Link>
               );
             })}
           </div>
         ))}
       </nav>
-
-      <Link
-        to="/team"
-        className="mx-3 mb-3 block rounded-card bg-white/50 px-3 py-2.5 shadow-hair transition-colors duration-quick hover:bg-white/80 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
-        data-testid="sidebar-team"
-      >
-        <span className="flex items-center justify-between gap-2">
-          <span className="text-footnote font-semibold text-ink">AI Team</span>
-          <PresenceStack ring="rgb(var(--surface))" />
-        </span>
-        <span className="mt-1 block truncate text-caption text-ink-mute">
-          {working ? `${working} ${working === 1 ? "helper" : "helpers"} working now` : "See what each helper did"}
-        </span>
-      </Link>
 
       <div className="hairline-t space-y-2.5 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
@@ -262,18 +257,18 @@ export function TopBar({ title, onSearch, desktop = true }) {
   const today = pathname === "/";
   useEffect(() => { setBar({ onSearch }); }, [onSearch]);
   useEffect(() => { setBar({ titled: !today || titled }); }, [today, titled]);
-  // On Today the bar takes no room and no taps until the greeting has gone (the eyebrow row holds search).
+  // On Today the bar takes no taps until the greeting has gone (the eyebrow row holds search). Its room is given back by
+  // the Today page itself (-mt-11 there), so <main> never moves when the route changes (no layout shift).
   const quiet = today && !titled;
   return (
     <header
       data-topbar
       className={cx(
-        "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow] duration-200 motion-reduce:transition-none",
+        "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-colors duration-200 motion-reduce:transition-none",
         "lg:pointer-events-none lg:-mb-14 lg:h-14 lg:px-6",
         !desktop && "lg:hidden",
-        today && "-mb-11",
         quiet && "pointer-events-none",
-        under && !quiet ? "glass shadow-[0_var(--hair-w)_0_var(--separator)]" : "bg-transparent",
+        under && !quiet ? "glass shadow-bar" : "bg-transparent",
       )}
     >
       <span className="w-11 shrink-0 lg:hidden" aria-hidden />
@@ -328,7 +323,7 @@ export function TabBar({ onSignOut, demo }) {
   return (
     <>
       <nav
-        className="glass glass-strong fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-40 flex h-16 rounded-[32px] px-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),var(--shadow-lg)] lg:hidden"
+        className="glass glass-strong fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-40 flex h-16 rounded-[32px] px-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-hair-lg lg:hidden"
         aria-label="Studio"
         data-glide
       >

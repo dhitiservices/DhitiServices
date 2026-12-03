@@ -54,10 +54,10 @@ export function AutoPostNote({ item, post }) {
   const blog = itemById.get(item.parent_id);
   return (
     <MetaSection title="LinkedIn">
-      <div className="rounded-control bg-info-tint px-3 py-2.5 text-footnote text-ink-soft" data-testid="auto-post-note">
+      <div className="rounded-control bg-fill px-3 py-2.5 text-footnote text-ink-soft" data-testid="auto-post-note">
         <div className="flex items-start gap-1.5 font-semibold text-ink"><Linkedin className="mt-px h-3.5 w-3.5 shrink-0 text-info" />{autoPostWords(post)}.</div>
         <div className="mt-0.5">Its text is in the blog's LinkedIn post. Don't post it on LinkedIn by hand.</div>
-        {blog && <button type="button" onClick={() => navigate(`/review/${blog.id}?filter=all`)} className="hit mt-1.5 font-semibold text-info hover:underline">Open the blog's LinkedIn post</button>}
+        {blog && <button type="button" onClick={() => navigate(`/review/${blog.id}?filter=all`)} className="hit mt-1.5 font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">Open the blog's LinkedIn post</button>}
       </div>
     </MetaSection>
   );

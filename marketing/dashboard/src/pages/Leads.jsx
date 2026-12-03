@@ -95,7 +95,7 @@ function ScoreBars({ breakdown, wide }) {
         const b = breakdown?.[p.key];
         return (
           <span key={p.key} className={cx("overflow-hidden bg-fill-strong", wide ? "h-1.5 w-8 rounded-full" : "h-[5px] w-[7px] rounded-[1.5px]")}>
-            <span className="block h-full bg-info" style={{ width: `${clamp01(b?.max ? b.points / b.max : 0) * 100}%` }} />
+            <span className="block h-full bg-ink-soft" style={{ width: `${clamp01(b?.max ? b.points / b.max : 0) * 100}%` }} />
           </span>
         );
       })}
@@ -126,7 +126,7 @@ function ExtLink({ href, children, className, label }) {
   const safe = safeHref(href);
   if (!safe) return <span className={className}>{children}</span>;
   return (
-    <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-tint hover:underline", className)}>
+    <a href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} className={cx("text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink", className)}>
       {children}
     </a>
   );
@@ -186,7 +186,7 @@ function LeadList({ leads, idx }) {
   const tab = STATUS_TABS.find((t) => t.value === f.tab) || STATUS_TABS[0];
   return (
     <div className="page" data-testid="leads-page">
-      <div className="mx-auto max-w-[880px]">
+      <div>
         <PageHeader
           title="Leads"
           subtitle="Companies that may need Dhiti, with the reason why. You decide which ones Sales sees."
@@ -195,7 +195,7 @@ function LeadList({ leads, idx }) {
 
         <WeeklyStrip data={leads.data} loading={loading} />
 
-        <div className="mb-3 no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
+        <div className="edge-fade mb-3 no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0">
           <Segmented
             value={f.tab}
             onChange={(v) => set({ tab: v })}
@@ -214,7 +214,7 @@ function LeadList({ leads, idx }) {
             value={f.q}
             onChange={(e) => set({ q: e.target.value })}
             placeholder="Search company, person or place"
-            className="h-11 w-full rounded-control bg-fill pl-10 pr-3 text-body text-ink placeholder:text-ink-mute lg:h-10"
+            className="search-field"
             data-testid="leads-search"
           />
         </label>
@@ -320,9 +320,10 @@ function WeeklyStrip({ data, loading }) {
         <h2 id="leads-weekly-h" className="text-footnote font-semibold text-ink-mute">This week</h2>
         <Chip size="sm" tone={failed ? "neutral" : "info"} dot={false}>{failed ? "UNAVAILABLE" : "MEASURED"}</Chip>
       </div>
-      <div className="card grid grid-cols-4 gap-y-3 px-2 py-3 sm:grid-cols-7">
-        {cells.map(([k, label]) => (
-          <div key={k} className="min-w-0 px-1 text-center">
+      {/* Phone: 4 over 3, each row filling the card (no empty cell); 7 in a row from 640 px. */}
+      <div className="card grid grid-cols-12 gap-y-3 px-2 py-3 sm:grid-cols-7">
+        {cells.map(([k, label], i) => (
+          <div key={k} className={cx("min-w-0 px-1 text-center sm:col-span-1", i < 4 ? "col-span-3" : "col-span-4")}>
             <div className="tnum text-title-2 font-bold text-ink">{loading || failed ? "–" : Number(row?.[k] || 0)}</div>
             <div className="text-caption text-ink-mute">{label}</div>
           </div>
@@ -343,7 +344,7 @@ function FilterSheet({ open, onClose, f, set, countries }) {
           key={o.value}
           title={o.label}
           onClick={() => set({ [key]: o.value })}
-          accessory={f[key] === o.value ? <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
+          accessory={f[key] === o.value ? <Check className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
           aria-pressed={f[key] === o.value}
           testid={`filter-${key}-${o.value}`}
         />
@@ -455,7 +456,7 @@ function FactRow({ label, children, accessory, testid }) {
 function WithRefs({ text, evidence }) {
   const have = new Set(evidence.map((e) => e.idx));
   return splitRefs(text).map((p, i) => (p.ref == null ? <span key={i}>{p.text}</span> : have.has(p.ref) ? (
-    <a key={i} href={`#ev-${p.ref}`} onClick={(e) => { e.preventDefault(); jumpTo(p.ref); }} className="font-semibold text-tint underline decoration-1 underline-offset-2" aria-label={`Evidence ${p.ref}`}>[{p.ref}]</a>
+    <a key={i} href={`#ev-${p.ref}`} onClick={(e) => { e.preventDefault(); jumpTo(p.ref); }} className="font-semibold text-ink underline decoration-1 underline-offset-2" aria-label={`Evidence ${p.ref}`}>[{p.ref}]</a>
   ) : <span key={i}>[{p.ref}]</span>));
 }
 function jumpTo(n) {
@@ -532,7 +533,7 @@ function LeadDetail({ id, leads, idx, backend }) {
 
       <header className="mb-6">
         <div className="text-footnote font-semibold text-ink-mute">{c.category}</div>
-        <h1 className="mt-0.5 break-words text-title-l font-bold text-ink" data-testid="lead-name">{c.name}</h1>
+        <h1 className="mt-0.5 break-words font-display text-display-m text-ink" data-testid="lead-name">{c.name}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span data-testid="lead-status">{leadChip(c.status, "md")}</span>
           <span className="text-footnote text-ink-mute">Found {relative(c.created_at)}</span>
@@ -547,7 +548,7 @@ function LeadDetail({ id, leads, idx, backend }) {
           <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label="Where this lead is">
             {FLOW_STEPS.map((s, i) => (
               <li key={s.key} className="min-w-0">
-                <span className={cx("block h-1 rounded-full", i <= step ? "bg-info" : "bg-fill-strong")} aria-hidden />
+                <span className={cx("block h-1 rounded-full", i <= step ? "bg-ink" : "bg-fill-strong")} aria-hidden />
                 <span className={cx("mt-1.5 block text-caption", i === step ? "font-semibold text-ink" : "text-ink-mute")}>
                   {s.label}{i === step && <span className="sr-only"> (now)</span>}
                 </span>
@@ -740,7 +741,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       </List>
 
       <List header="History" footer="Every change on this page is saved with who made it and when." data-testid="lead-history">
-        <ListRow icon={MessageSquarePlus} tile="yellow" title={<span className="text-tint">Add a note</span>} onClick={() => setNoteOpen(true)} testid="lead-add-note" chevron={false} />
+        <ListRow icon={MessageSquarePlus} tile="yellow" title={<span className="font-semibold text-ink">Add a note</span>} onClick={() => setNoteOpen(true)} testid="lead-add-note" chevron={false} />
         {activity === null ? (
           <div className="px-4 py-3"><Skeleton className="h-10" /></div>
         ) : activity.map((a) => {
@@ -799,7 +800,7 @@ function LeadDetail({ id, leads, idx, backend }) {
 
 function BackToLeads() {
   return (
-    <button type="button" onClick={() => navigate("/leads")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body text-tint active:opacity-60" data-testid="lead-back">
+    <button type="button" onClick={() => navigate("/leads")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body font-medium text-ink-soft hover:text-ink active:opacity-60" data-testid="lead-back">
       <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> Leads
     </button>
   );
@@ -834,7 +835,7 @@ function Choice({ value, onChange, options, label }) {
             className={cx("flex min-h-[44px] w-full items-center gap-3 px-4 text-left text-body text-ink hover:bg-fill", i > 0 && "border-t border-[color:var(--hairline)]")}
           >
             <span className="flex-1">{o.label}</span>
-            {on && <Check className="h-5 w-5 shrink-0 text-tint" strokeWidth={2.5} aria-hidden />}
+            {on && <Check className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.5} aria-hidden />}
           </button>
         );
       })}

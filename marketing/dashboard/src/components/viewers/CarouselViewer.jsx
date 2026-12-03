@@ -79,7 +79,7 @@ export function CarouselStage({ item }) {
         {slides.map((s, i) => (
           <button key={s.id} onClick={() => setIndex([i, i > index ? 1 : -1])} className="relative shrink-0" aria-label={`Slide ${i + 1}`}>
             <SignedImage path={s.storage_path} className={cx("h-[60px] w-12 rounded-tag transition-opacity", i === index ? "opacity-100" : "opacity-55 hover:opacity-90")} />
-            {i === index && <Glide id={`slide-ring-${item.id}`} className="absolute -inset-[3px] rounded-[11px] ring-2 ring-ink" />}
+            {i === index && <Glide id={`slide-ring-${item.id}`} className="absolute -inset-[3px] rounded-[11px] shadow-[0_0_0_2px_rgb(var(--ink))]" />}
           </button>
         ))}
       </div>

@@ -30,11 +30,11 @@ const takeReturnOnce = () => { if (RET.v === undefined) RET.v = takeReturn(); re
 function Step({ n, done, active, title, children }) {
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
-      <span className="absolute left-[15px] top-9 h-[calc(100%-36px)] w-px bg-ink/[0.08] [li:last-child>&]:hidden" aria-hidden />
+      <span className="absolute left-[15px] top-9 h-[calc(100%-36px)] w-px bg-fill-strong [li:last-child>&]:hidden" aria-hidden />
       <span
         className={cx(
           "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-footnote font-bold transition-colors",
-          done ? "bg-ok text-white" : active ? "bg-ink text-canvas" : "bg-ink/[0.06] text-ink-mute",
+          done ? "bg-ok text-white" : active ? "bg-ink text-canvas" : "bg-fill text-ink-mute",
         )}
         aria-hidden
       >
@@ -52,7 +52,7 @@ function Step({ n, done, active, title, children }) {
 
 function Banner({ tone = "amber", title, children, action }) {
   return (
-    <div className={cx("flex flex-col gap-3 rounded-control px-4 py-3.5 sm:flex-row sm:items-center", tone === "red" ? "bg-danger-tint " : tone === "ok" ? "bg-ok/[0.08] shadow-[inset_0_0_0_1px_rgb(var(--ok)/0.16)]" : tone === "info" ? "bg-ink/[0.045]" : "bg-warn/[0.09] shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]")} role={tone === "red" ? "alert" : "status"}>
+    <div className={cx("flex flex-col gap-3 rounded-control px-4 py-3.5 sm:flex-row sm:items-center", tone === "red" ? "bg-danger-tint " : tone === "ok" ? "bg-ok/[0.08] shadow-[inset_0_0_0_1px_rgb(var(--ok)/0.16)]" : tone === "info" ? "bg-fill" : "bg-warn/[0.09] shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]")} role={tone === "red" ? "alert" : "status"}>
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         {tone === "ok" ? <PartyPopper className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> : tone === "info" ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-mute" /> : <AlertTriangle className={cx("mt-0.5 h-4 w-4 shrink-0", tone === "red" ? "text-danger" : "text-warn")} />}
         <div className="min-w-0">
@@ -100,7 +100,7 @@ function KeysForm({ status, onSaved, disabled }) {
 
   if (!open) {
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-ink/[0.035] px-3.5 py-2.5">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-fill px-3.5 py-2.5">
         <ShieldCheck className="h-4 w-4 text-ok" />
         <span className="min-w-0 flex-1 text-footnote text-ink-soft">
           <span className="font-semibold text-ink">Secret saved</span>{status?.app_saved_at ? ` ${relative(status.app_saved_at)}` : ""}. Client ID <span className="tnum font-medium text-ink">{status?.client_id}</span>.
@@ -110,7 +110,7 @@ function KeysForm({ status, onSaved, disabled }) {
     );
   }
   return (
-    <form onSubmit={submit} className="mt-3 space-y-3 rounded-control bg-surface p-4 shadow-[0_0_0_1px_var(--hairline-strong)]" autoComplete="off" data-testid="li-keys-form">
+    <form onSubmit={submit} className="mt-3 space-y-3 rounded-control bg-surface p-4 shadow-hair-strong" autoComplete="off" data-testid="li-keys-form">
       <p className="text-footnote text-ink-mute">Find both on LinkedIn: your app, then the <span className="font-semibold text-ink-soft">Auth</span> tab. Paste them here only, never in a chat or email.</p>
       <label className="block">
         <span className="mb-1.5 block text-footnote font-semibold text-ink-soft">Client ID</span>
@@ -136,7 +136,7 @@ function KeysForm({ status, onSaved, disabled }) {
             placeholder={saved ? "Paste a new secret to replace the saved one" : ""}
             aria-invalid={secret && !secretOk ? true : undefined}
           />
-          <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-tag text-ink-mute hover:bg-ink/[0.05] hover:text-ink" aria-label={show ? "Hide secret" : "Show secret"} aria-pressed={show}>
+          <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-tag text-ink-mute hover:bg-fill hover:text-ink" aria-label={show ? "Hide secret" : "Show secret"} aria-pressed={show}>
             {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </span>
@@ -311,7 +311,7 @@ export function LinkedInSettings() {
         tone="danger"
         onConfirm={disconnect}
       >
-        <label className="flex cursor-pointer items-start gap-3 rounded-control bg-ink/[0.04] p-3 text-footnote text-ink-soft">
+        <label className="flex cursor-pointer items-start gap-3 rounded-control bg-fill p-3 text-footnote text-ink-soft">
           <input type="checkbox" checked={forget} onChange={(e) => setForget(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#C20600]" />
           <span>Also delete my app keys (Client ID and Secret)</span>
         </label>
@@ -339,11 +339,11 @@ function Steps({ s, st, keysSaved, unavailable, connecting, connect, selectOrg, 
     <ol data-testid="li-steps">
       <Step n={1} done={keysSaved} active={step === 1} title="Create the app">
         On LinkedIn Developers, create a <b className="font-semibold text-ink-soft">new</b> app for the {b("Dhiti Services")} page. Don't add any other products to it first. For the privacy link, use {b("dhitiservices.com/privacy/")}. Then, in its {b("Auth")} tab, add this link under Redirect URLs:
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-control bg-ink/[0.04] p-2 pl-3">
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-control bg-fill p-2 pl-3">
           <code className="min-w-0 flex-1 break-all font-sans text-caption font-medium text-ink">{redirect}</code>
           <CopyButton text={redirect} label="Copy" />
         </div>
-        <a href={DEV_PORTAL} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-footnote font-semibold text-info hover:underline">Open LinkedIn Developers <ExternalLink className="h-3.5 w-3.5" /></a>
+        <a href={DEV_PORTAL} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-footnote font-semibold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">Open LinkedIn Developers <ExternalLink className="h-3.5 w-3.5" /></a>
       </Step>
       <Step n={2} done={keysSaved} active={step === 1} title="Verify the app with the Dhiti page">
         In the app's {b("Settings")} tab, find {b("LinkedIn Page")} and tap {b("Verify")}. Open the link it gives you while signed in as a super admin of the Dhiti page, and approve it. The page then shows {b("Verified")}. LinkedIn checks this before it gives access.
@@ -361,7 +361,7 @@ function Steps({ s, st, keysSaved, unavailable, connecting, connect, selectOrg, 
             <span>Your account looks after more than one page. Pick Dhiti Services.</span>
             <div className="mt-3 space-y-2" role="list">
               {(s?.org_candidates || []).map((o) => (
-                <div key={o.org_urn} role="listitem" className="flex items-center gap-3 rounded-control bg-surface p-3 shadow-[0_0_0_1px_var(--hairline-strong)]">
+                <div key={o.org_urn} role="listitem" className="flex items-center gap-3 rounded-control bg-surface p-3 shadow-hair-strong">
                   <span className="min-w-0 flex-1 truncate text-footnote font-semibold text-ink">{o.org_name}</span>
                   <Button size="sm" variant={/dhiti services/i.test(o.org_name) ? "primary" : "secondary"} onClick={() => selectOrg(o.org_urn)} loading={picking === o.org_urn} disabled={!!picking}>Use this page</Button>
                 </div>
