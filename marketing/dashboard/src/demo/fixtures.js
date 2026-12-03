@@ -360,6 +360,196 @@ const REELS = {
   },
 };
 
+/* ---------- Leads (v6.4). Every company, person and link here is made up (example.com / .org / .net are reserved
+   for examples). Real lead data lives only in Supabase and never in this repo. ---------- */
+function buildLeads() {
+  const DAY = 86400000;
+  const daysAgo = (d) => new Date(Date.now() - d * DAY).toISOString();
+  const ymd = (d) => daysAgo(d).slice(0, 10);
+  const companies = [];
+  const contacts = [];
+  const evidence = [];
+  const activity = [];
+  const part = (points, max, detail) => ({ points, max, detail });
+  const lead = (o, ev, people, moves) => {
+    const cid = id("lead");
+    const [icp, need, svc, timing, data] = o.parts;
+    const newest = ev.map((e) => e.published).filter((x) => x != null).sort((a, b) => a - b)[0];
+    const c = {
+      id: cid, slug: o.slug, name: o.name, website: o.website || null, domain: o.website ? new URL(o.website).hostname.replace(/^www\./, "") : null,
+      website_status: o.website_status || (o.website ? "verified" : "unavailable"), website_source_url: o.website_source_url || null,
+      hq_city: o.city, hq_country: o.country, regions_served: o.regions || [], category: o.category, size_band: o.size || "unknown", size_source_url: o.size_source || null,
+      summary: o.summary, pain_hypothesis: o.pain, pain_label: o.pain_label || "HYPOTHESIS", pain_evidence_refs: o.pain_refs || [],
+      service: o.service, audience: o.audience, service_why: o.why, approach_angle: o.angle, channel_suggestion: o.channel || null, outreach_draft: o.draft,
+      confidence_level: o.confidence, confidence_reason: o.confidence_reason,
+      score: icp[0] + need[0] + svc[0] + timing + data[0],
+      score_breakdown: {
+        icp: part(icp[0], 25, icp[1]), need: part(need[0], 25, need[1]), service: part(svc[0], 20, svc[1]),
+        timing: part(timing, 15, { newest_fact: newest != null ? ymd(newest) : null, age_days: newest ?? null }), data_confidence: part(data[0], 15, data[1]),
+      },
+      score_version: "score-v1-demo",
+      checks: { ok: !(o.warnings || []).length, warnings: o.warnings || [], quote_checks: Object.fromEntries(ev.map((e, i) => [String(i + 1), e.check || "match"])) },
+      status: "new", status_reason: null, batch: "demo-batch", retain_until: daysAgo(-365), created_at: daysAgo(o.found), updated_at: daysAgo(o.found),
+    };
+    companies.push(c);
+    ev.forEach((e, i) => evidence.push({
+      id: id("ev"), company_id: cid, idx: i + 1, kind: e.kind, claim: e.claim, quote: e.quote, source_url: e.url, source_title: e.title,
+      published_date: e.published != null ? ymd(e.published) : null, verified_on: ymd(Math.min(o.found, 3)), quote_check: e.check || "match", is_hypothesis: !!e.hypothesis,
+    }));
+    people.forEach((p, i) => contacts.push({
+      id: id("contact"), company_id: cid, name: p.name, title: p.title, source_url: p.url, source_type: p.type, verified_on: ymd(Math.min(o.found, 4)),
+      lawful_basis: "legitimate_interest_b2b", created_at: daysAgo(o.found - i * 0.001),
+    }));
+    activity.push({ id: id("act"), company_id: cid, actor: "system", action: "loaded", from_status: null, to_status: "new", reason: null, created_at: daysAgo(o.found) });
+    let from = "new";
+    for (const [to, d, reason] of moves) {
+      activity.push({ id: id("act"), company_id: cid, actor: ["accepted", "rejected", "meeting_booked", "note"].includes(to) ? "sales" : "owner", action: to === "note" ? "note" : "status", from_status: to === "note" ? null : from, to_status: to === "note" ? null : to, reason: reason || null, created_at: daysAgo(d) });
+      if (to !== "note") { from = to; c.status = to; c.status_reason = ["rejected", "dismissed"].includes(to) ? reason : null; c.updated_at = daysAgo(d); }
+    }
+  };
+
+  lead({
+    slug: "example-tours", name: "Example Tours Ltd", website: "https://www.example.com", city: "London", country: "United Kingdom", regions: ["United Kingdom", "Europe"],
+    category: "Tour operator", size: "51-200", size_source: "https://www.example.com/about", found: 1,
+    summary: "A made-up tour operator for group trips in Europe. Sample data for the demo.",
+    pain: "They are growing fast with a small office team, so booking changes and supplier confirmations may be slowing down.", pain_refs: [1, 2, 3],
+    service: "Back-office operations", audience: "DMCs, tour operators and agencies",
+    why: "They are opening a second office and hiring booking staff [1] [2], and customers say changes take a long time [3]. A back-office team can take booking changes and supplier confirmations off their desk.",
+    angle: "Congratulate them on the new office, then ask how they plan to keep booking changes quick while the new team settles in.",
+    channel: "Email to the operations head, found through the contact page on their website.",
+    draft: "Hi Asha,\n\nCongratulations on the new Manchester office. When a team grows that fast, booking changes and supplier confirmations often pile up first.\n\nDhiti runs back-office work for tour operators: changes, confirmations and rooming lists, checked by a second person. Would a 20-minute call next week be useful?\n\nBest regards",
+    confidence: "high", confidence_reason: "Three recent facts from their own site and a jobs page; the quotes were found on the pages.",
+    parts: [[22, "Tour operator in the United Kingdom with 51-200 staff: the kind of company we serve."], [21, "New office and new hires, plus customers asking for faster changes."], [17, "Back-office operations fits the work they are hiring for."], 12, [10, "Two of three quotes checked on the page; one review not checked."]],
+  }, [
+    { kind: "expansion", claim: "Example Tours is opening a second office in Manchester.", quote: "We are opening a second office in Manchester to handle our growing group bookings.", url: "https://www.example.com/news/second-office", title: "Example Tours news: a second office", published: 9 },
+    { kind: "hiring", claim: "They are hiring four booking coordinators.", quote: "We are hiring four booking coordinators to join the new Manchester team.", url: "https://jobs.example.com/example-tours/booking-coordinator", title: "Booking coordinator jobs", published: 6 },
+    { kind: "pain", claim: "A customer review says booking changes were slow.", quote: "Changing the dates on our group booking took more than a week to confirm.", url: "https://reviews.example.org/example-tours", title: "Example reviews", published: 20, check: "not_checked" },
+  ], [
+    { name: "Asha Example", title: "Head of Operations", url: "https://www.example.com/about/team", type: "company_site" },
+    { name: "Daniel Sample", title: "Managing Director", url: "https://news.example.org/example-tours-expands", type: "news" },
+  ], []);
+
+  lead({
+    slug: "sample-stays-hotels", name: "Sample Stays Hotels", website: "https://www.example.org", website_status: "search_result", website_source_url: "https://search.example.net/?q=sample+stays",
+    city: "Goa", country: "India", regions: ["India"], category: "Hotel group", size: "201-500", found: 2,
+    summary: "A made-up group of beach hotels. Sample data for the demo.",
+    pain: "Month-end accounts across several new hotels may be stretching their finance team.", pain_refs: [1],
+    service: "Accounts and finance support", audience: "Hotels and hospitality",
+    why: "They added three hotels this year [1] and are hiring an accounts assistant [2]. Outsourced accounts support can handle reconciliations and supplier payments.",
+    angle: "Ask how month-end close has changed since the new hotels opened.", channel: "Phone call to the hotel group office, from the number on their website.",
+    draft: "Hi Ravi,\n\nThree new hotels in one year is a big step. Month-end usually gets harder first: more suppliers, more reconciliations.\n\nDhiti supports hotel finance teams with reconciliations and supplier payments. Could we show you how this works in 20 minutes?\n\nBest regards",
+    confidence: "medium", confidence_reason: "The facts are recent, but the website came from a search result and was not opened.",
+    warnings: ["Website came from a search result. It was not opened, so check it is the right company."],
+    parts: [[21, "Hotel group in India with 201-500 staff."], [18, "Growth in hotels and finance hiring."], [16, "Accounts support matches the hiring."], 11, [8, "Website not opened; one quote not checked."]],
+  }, [
+    { kind: "expansion", claim: "Sample Stays opened three new hotels this year.", quote: "With three new properties this year, Sample Stays now runs nine hotels.", url: "https://news.example.net/sample-stays-nine-hotels", title: "Travel news (example)", published: 14 },
+    { kind: "hiring", claim: "They are hiring an accounts assistant.", quote: "Accounts assistant needed for our group finance team.", url: "https://jobs.example.com/sample-stays/accounts", title: "Accounts assistant job", published: 4, check: "not_checked" },
+  ], [
+    { name: "Ravi Sample", title: "Finance Director", url: "https://news.example.net/sample-stays-nine-hotels", type: "news" },
+  ], []);
+
+  lead({
+    slug: "demo-corporate-travel", name: "Demo Corporate Travel Pvt Ltd", website: "https://www.example.net", city: "Mumbai", country: "India", regions: ["India", "Middle East"],
+    category: "Travel management company", size: "11-50", size_source: "https://registry.example.org/demo-corporate-travel", found: 6,
+    summary: "A made-up travel management company for mid-sized firms. Sample data for the demo.",
+    pain: "Clients may be asking for monthly travel reports they struggle to build by hand.", pain_refs: [1],
+    service: "Reporting and MIS", audience: "Corporate travel and TMCs",
+    why: "They now promise monthly spend reports to clients [1]. A reporting team can build these every month from their booking data.",
+    angle: "Offer a sample monthly travel report built from dummy data.", channel: "Email to the founder, through the contact form on their website.",
+    draft: "Hi Maria,\n\nI saw that Demo Corporate Travel now offers monthly spend reports to clients. Building those by hand takes hours each month.\n\nDhiti prepares MIS reports for TMCs, checked before they go out. Shall I send a sample?\n\nBest regards",
+    confidence: "medium", confidence_reason: "One clear fact from their site; size from a public filing.",
+    parts: [[20, "TMC in India with 11-50 staff."], [16, "New reporting promise to clients."], [16, "Reporting and MIS fits directly."], 9, [8, "One source only."]],
+  }, [
+    { kind: "development", claim: "They started offering monthly spend reports to clients.", quote: "Every client now receives a monthly travel spend report.", url: "https://www.example.net/services/reporting", title: "Our services: reporting", published: 25 },
+    { kind: "size", claim: "Their filing lists 34 employees.", quote: "Number of employees: 34", url: "https://registry.example.org/demo-corporate-travel", title: "Company registry (example)", published: 60 },
+  ], [
+    { name: "Maria Placeholder", title: "Founder and CEO", url: "https://registry.example.org/demo-corporate-travel", type: "public_filing" },
+  ], [["reviewed", 2]]);
+
+  lead({
+    slug: "placeholder-ota", name: "Placeholder OTA Inc", city: "Singapore", country: "Singapore", regions: ["South-East Asia"],
+    category: "Online travel agency", size: "unknown", found: 9,
+    summary: "A made-up online travel agency. Sample data for the demo.",
+    pain: "Fast growth in bookings may mean partner and customer questions wait too long.", pain_refs: [1],
+    service: "Customer and partner support", audience: "OTAs and travel technology",
+    why: "They report a big jump in bookings [1]. A support team can answer customer and partner emails around the clock.",
+    angle: "Ask how their support team keeps up with the new booking volume.", channel: "Introduction at a travel event, if they attend one.",
+    draft: "Hello,\n\nCongratulations on the growth in bookings this year. Support queues are often the first thing to feel it.\n\nDhiti runs customer and partner support for OTAs, in your tone and your tools. Would a short call help?\n\nBest regards",
+    confidence: "low", confidence_reason: "No website found, size unknown, and one quote did not match its page.",
+    warnings: ["No website found.", "Size not found in a public source.", "The quote for fact [1] was not found on its page."],
+    parts: [[16, "OTA in Singapore; size unknown."], [15, "Growth in bookings."], [14, "Support fits, but no direct sign."], 10, [6, "One quote did not match."]],
+  }, [
+    { kind: "expansion", claim: "Bookings grew sharply this year.", quote: "Bookings on our platform doubled this year.", url: "https://news.example.org/placeholder-ota-growth", title: "Tech news (example)", published: 18, check: "no_match" },
+  ], [
+    { name: "Tom Demo", title: "Head of Customer Experience", url: "https://events.example.com/speakers/tom-demo", type: "event" },
+  ], [["reviewed", 6], ["handed_to_sales", 2]]);
+
+  lead({
+    slug: "fictional-dmc", name: "Fictional DMC Co", website: "https://dmc.example.com", city: "Dubai", country: "United Arab Emirates", regions: ["Middle East"],
+    category: "Destination management company", size: "11-50", found: 16,
+    summary: "A made-up destination management company. Sample data for the demo.",
+    pain: "Supplier invoices and quality checks on group trips may be done in a hurry.", pain_refs: [1],
+    service: "Quality and audit", audience: "DMCs, tour operators and agencies",
+    why: "They won a large conference contract [1]. A quality team can check supplier invoices and trip files before they go out.",
+    angle: "Offer a free check of one past group file.", channel: "Email to the operations manager.",
+    draft: "Hi Leena,\n\nWell done on the conference contract. Big groups bring many supplier invoices, and small mistakes cost money.\n\nDhiti checks trip files and invoices before they go out. Shall we check one past file for free?\n\nBest regards",
+    confidence: "medium", confidence_reason: "One recent fact from a news page.",
+    parts: [[19, "DMC in the UAE with 11-50 staff."], [15, "A large new contract."], [14, "Quality checks fit big group work."], 8, [8, "One source."]],
+  }, [
+    { kind: "partnership", claim: "They won the contract for a large conference.", quote: "Fictional DMC Co will manage travel for the 2027 regional conference.", url: "https://news.example.com/fictional-dmc-conference", title: "Events news (example)", published: 30 },
+  ], [
+    { name: "Leena Sample", title: "Operations Manager", url: "https://dmc.example.com/team", type: "company_site" },
+  ], [["reviewed", 12], ["handed_to_sales", 9], ["accepted", 1]]);
+
+  lead({
+    slug: "test-journeys", name: "Test Journeys Ltd", website: "https://journeys.example.org", city: "Sydney", country: "Australia", regions: ["Australia"],
+    category: "Travel agency", size: "1-10", found: 20,
+    summary: "A made-up small travel agency. Sample data for the demo.",
+    pain: "A very small team may be doing their own marketing and sales follow-up.", pain_refs: [],
+    service: "Sales and marketing support", audience: "DMCs, tour operators and agencies",
+    why: "They post about needing more enquiries [1].", angle: "Share one idea for following up on enquiries.", channel: null,
+    draft: "Hi,\n\nI read your post about wanting more enquiries. Dhiti helps small agencies follow up every enquiry on time.\n\nBest regards",
+    confidence: "low", confidence_reason: "Only one post, and the team is very small.",
+    parts: [[12, "Agency with 1-10 staff: smaller than we usually serve."], [12, "One post about enquiries."], [12, "Sales support fits."], 6, [9, "Quote found on the page."]],
+  }, [
+    { kind: "pain", claim: "They say they need more enquiries.", quote: "We would love more enquiries this season.", url: "https://journeys.example.org/blog/season", title: "Test Journeys blog", published: 40, hypothesis: true },
+  ], [], [["reviewed", 15], ["handed_to_sales", 12], ["rejected", 4, "Too small for us right now. Look again in six months."]]);
+
+  lead({
+    slug: "imaginary-hospitality", name: "Imaginary Hospitality Group", website: "https://hotels.example.net", city: "Lisbon", country: "Portugal", regions: ["Europe"],
+    category: "Hotel group", size: "1000+", size_source: "https://hotels.example.net/about", found: 24,
+    summary: "A made-up hotel group with city hotels. Sample data for the demo.",
+    pain: "A new central bookings office may need back-office help while it is set up.", pain_label: "EVIDENCED", pain_refs: [1],
+    service: "Back-office operations", audience: "Hotels and hospitality",
+    why: "They are setting up a central bookings office [1] and say they want outside help [2].",
+    angle: "Offer to run group booking admin while their new office is set up.", channel: "Meeting at their Lisbon office.",
+    draft: "Hi Sofia,\n\nSetting up a central bookings office is a big job. Dhiti can run group booking admin while your team settles in.\n\nBest regards",
+    confidence: "high", confidence_reason: "Two recent facts from their own site, both quotes found.",
+    parts: [[23, "Hotel group with 1000+ staff."], [20, "They say they want outside help."], [17, "Back-office work fits directly."], 7, [11, "Both quotes found."]],
+  }, [
+    { kind: "development", claim: "They are setting up a central bookings office.", quote: "Our new central bookings office opens in spring.", url: "https://hotels.example.net/news/central-bookings", title: "Group news", published: 35 },
+    { kind: "pain", claim: "They want outside help for booking admin.", quote: "We are looking for partners to support booking administration.", url: "https://hotels.example.net/partners", title: "Work with us", published: 33 },
+  ], [
+    { name: "Sofia Example", title: "Director of Reservations", url: "https://hotels.example.net/about/leadership", type: "company_site" },
+  ], [["reviewed", 20], ["handed_to_sales", 18], ["accepted", 10], ["note", 9, "First call went well. They want a short proposal."], ["meeting_booked", 3]]);
+
+  lead({
+    slug: "mock-travel-agency", name: "Mock Travel Agency", website: "https://mock.example.com", city: "Toronto", country: "Canada", regions: ["Canada"],
+    category: "Travel agency", size: "1-10", found: 8,
+    summary: "A made-up agency. Sample data for the demo.",
+    pain: "They may need help with reports.", pain_refs: [],
+    service: "Reporting and MIS", audience: "Corporate travel and TMCs",
+    why: "Their site mentions reports [1].", angle: "None yet.", channel: null,
+    draft: "Hello,\n\nDhiti prepares reports for travel companies.\n\nBest regards",
+    confidence: "low", confidence_reason: "Weak signal from one page.",
+    parts: [[8, "Very small agency."], [8, "Weak signal."], [10, "Reporting might fit."], 5, [7, "One quote."]],
+  }, [
+    { kind: "other", claim: "Their site mentions reports.", quote: "Reports available on request.", url: "https://mock.example.com/services", title: "Services", published: 70 },
+  ], [], [["dismissed", 1, "Not a travel company after all: they sell insurance."]]);
+
+  return { companies, contacts, evidence, activity };
+}
+
 export function buildFixtures() {
   n = 0;
   const thisMon = weekStartIST();
@@ -611,5 +801,5 @@ export function buildFixtures() {
     card(lastMon, { fp: 57, fpn: "4 of 7 pieces were approved the first time", rr: 0.9, qa: 1, mb: 388.1, pct: 37.9, bp: 2, li: 31 }),
   ];
 
-  return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards };
+  return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards, leads: buildLeads() };
 }
