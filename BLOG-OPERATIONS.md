@@ -22,7 +22,7 @@ The blog provides physical `/blog/<slug>/index.html` files. Remove any blanket r
 
 Edit a Markdown file in `content/blog/`. Its filename becomes the permanent article URL. Keep existing filenames stable to avoid broken links.
 
-Required YAML fields: title, description, category, image, imageAlt, order, date. Use a quoted date such as `"2026-09-21"`. The description must be no more than 160 characters. Use one of the existing category names unless intentionally adding a category.
+Required YAML fields: title, description, category, image, imageAlt, order, date. Use a quoted date such as `"2026-09-21"`. The description must be no more than 160 characters. Optional `seo_title`: a shorter title used only for the page `<title>`, `og:title` and `twitter:title` (the H1 keeps `title`); the page title `<seo_title or title> | Dhiti` must be 30-65 characters, so add one whenever `title` is longer than 57 characters. Without it, the build drops the " | Dhiti" suffix from long titles and `check:blog` prints a warning. Use one of the existing category names unless intentionally adding a category.
 
 Images are selected from `src/assets/photos/`. Use descriptive alt text. Add `##` section headings to populate the automatic table of contents. Raw HTML is prohibited in article content.
 

@@ -1,5 +1,6 @@
 ---
 title: "DGCA refund rules for agent bookings: what your support desk should say"
+seo_title: "DGCA refund rules for agent bookings: support desk guide"
 description: "What DGCA's revised refund rules mean for tickets sold by travel agents and portals, and how support teams give one correct answer every time."
 category: "Customer support"
 image: "dgca-refund-rules-agent-bookings.webp"

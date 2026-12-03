@@ -1,5 +1,6 @@
 ---
 title: "Your travel sales team is doing admin. Move it off their desk."
+seo_title: "Travel sales support: take admin off your sales team"
 description: "How travel companies free their sales teams from proposals, CRM updates and follow-up admin, so more of the week goes into real selling."
 category: "Travel operations"
 image: "travel-sales-support.webp"

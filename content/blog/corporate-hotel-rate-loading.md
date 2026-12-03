@@ -1,5 +1,6 @@
 ---
 title: "Negotiated hotel rates that never get used: the rate loading problem"
+seo_title: "Corporate hotel rate loading: why rates go unused"
 description: "Why negotiated corporate hotel rates often go missing in booking systems, and how travel companies can load, audit and protect them every season."
 category: "Travel operations"
 image: "corporate-hotel-rate-loading.webp"

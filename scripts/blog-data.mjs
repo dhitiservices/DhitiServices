@@ -6,6 +6,18 @@ import { marked } from 'marked';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Page <title> of an article: the optional `seo_title` frontmatter (for long headlines) or `title`, plus the suffix.
+// Search results cut long titles, so the full <title> should stay within TITLE_MIN..TITLE_MAX characters.
+// Safe fallback for posts published without seo_title (e.g. by the marketing engine): when "<title> | Dhiti" would
+// exceed TITLE_MAX, the suffix is dropped (og:site_name still carries the brand). The visible H1 always uses `title`.
+export const TITLE_SUFFIX = ' | Dhiti';
+export const TITLE_MIN = 30;
+export const TITLE_MAX = 65;
+export function pageTitle(post) {
+  if (post.seo_title) return `${post.seo_title}${TITLE_SUFFIX}`;
+  const full = `${post.title}${TITLE_SUFFIX}`;
+  return full.length > TITLE_MAX ? post.title : full;
+}
 export const slugify = value => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export function loadPosts() {
   return fs.readdirSync(path.join(root, 'content/blog')).filter(f => f.endsWith('.md')).map(file => {

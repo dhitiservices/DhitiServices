@@ -1,5 +1,6 @@
 ---
 title: "Peak season without the panic: how travel companies scale operations"
+seo_title: "Travel peak season operations: scale without the panic"
 description: "How travel companies and hotels plan for peak season, handle the surge in bookings and changes, and protect quality without hiring in a rush."
 category: "Travel operations"
 image: "travel-peak-season-operations.webp"

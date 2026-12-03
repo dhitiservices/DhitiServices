@@ -1,5 +1,6 @@
 ---
 title: "The monthly travel report your corporate clients will actually read"
+seo_title: "Corporate travel reporting: monthly reports clients read"
 description: "How travel management companies can build monthly corporate travel reports that clients trust, read and use to make decisions."
 category: "Travel operations"
 image: "corporate-travel-reporting.webp"

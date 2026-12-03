@@ -15,6 +15,7 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 
 ## 3. On-page checklist (check-blog enforces part of this)
 - Title 50-60 characters ideal (max 80): primary keyword near the start, a clear benefit or number, no clickbait. Description 140-155 characters: who it is for + what they get, includes the keyword.
+- Page title (the `<title>` Google shows): the site renders `<seo_title or title> | Dhiti` and it must be 30-65 characters. If `title` is longer than 57 characters, add `seo_title` (42-57 characters): primary keyword first, same promise as the title, no new claims. The H1 always shows `title`. Without a `seo_title` a long title still publishes, but the build drops " | Dhiti" from the page title (check-blog warns), so add one.
 - Slug: 3-6 words from the primary keyword. H1 = title. Primary keyword in the first 100 words and in one H2. H2s answer real sub-questions (use People also ask wording where natural).
 - A 40-60 word direct answer to the main question early in the post (featured-snippet paragraph), then depth.
 - Steps as numbered lists, comparisons as tables, so Google can show them.
