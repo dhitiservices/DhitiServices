@@ -206,6 +206,26 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
 /* ------------------------------------------------------------------ top bar and tab bar (DESIGN-V7 4.2, 4.3) */
 const TABS = ["/", "/review", "/calendar", "/lessons"];
 
+/*
+ * Phone Today (DESIGN-V7 4.2): no empty bar at the top. The search button sits at the end of the date eyebrow row
+ * (<TodaySearch/>, rendered by the page) until the greeting scrolls away; then the bar shows with its own button.
+ * A tiny shared store says which one is out, so exactly one search button is ever rendered.
+ */
+const bar = { titled: false, onSearch: null, subs: new Set() };
+const setBar = (patch) => { Object.assign(bar, patch); bar.subs.forEach((f) => f()); };
+const subscribeBar = (f) => { bar.subs.add(f); return () => bar.subs.delete(f); };
+
+/** The Today eyebrow-row search button (phone only). Same accessible name as the bar's. */
+export function TodaySearch({ className }) {
+  const titled = useSyncExternalStore(subscribeBar, () => bar.titled, () => false);
+  if (titled) return null;
+  return (
+    <button onClick={() => bar.onSearch?.()} aria-label="Search" className={cx("-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition-colors active:bg-fill lg:hidden", className)}>
+      <Search className="h-[22px] w-[22px]" strokeWidth={1.9} />
+    </button>
+  );
+}
+
 /** under: content has moved under the bar. titled: the page's large title has scrolled away under it. */
 function useBarState() {
   const [state, setState] = useState({ under: false, titled: false });
@@ -238,6 +258,12 @@ function useBarState() {
  */
 export function TopBar({ title, onSearch, desktop = true }) {
   const { under, titled } = useBarState();
+  const { pathname } = useLocation();
+  const today = pathname === "/";
+  useEffect(() => { setBar({ onSearch }); }, [onSearch]);
+  useEffect(() => { setBar({ titled: !today || titled }); }, [today, titled]);
+  // On Today the bar takes no room and no taps until the greeting has gone (the eyebrow row holds search).
+  const quiet = today && !titled;
   return (
     <header
       data-topbar
@@ -245,16 +271,20 @@ export function TopBar({ title, onSearch, desktop = true }) {
         "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow] duration-200 motion-reduce:transition-none",
         "lg:pointer-events-none lg:-mb-14 lg:h-14 lg:px-6",
         !desktop && "lg:hidden",
-        under ? "glass shadow-[0_var(--hair-w)_0_var(--separator)]" : "bg-transparent",
+        today && "-mb-11",
+        quiet && "pointer-events-none",
+        under && !quiet ? "glass shadow-[0_var(--hair-w)_0_var(--separator)]" : "bg-transparent",
       )}
     >
       <span className="w-11 shrink-0 lg:hidden" aria-hidden />
       <span className={cx("flex-1 truncate text-center text-headline font-semibold text-ink transition-[opacity,transform] duration-standard ease-spring motion-reduce:translate-y-0 motion-reduce:transition-none", titled ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0")} aria-hidden={!titled}>
         {title}
       </span>
-      <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors active:bg-fill lg:hidden">
-        <Search className="h-[22px] w-[22px]" strokeWidth={1.9} />
-      </button>
+      {quiet ? <span className="w-11 shrink-0 lg:hidden" aria-hidden /> : (
+        <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors active:bg-fill lg:hidden">
+          <Search className="h-[22px] w-[22px]" strokeWidth={1.9} />
+        </button>
+      )}
     </header>
   );
 }

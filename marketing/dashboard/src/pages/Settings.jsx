@@ -437,7 +437,7 @@ function SecuritySection() {
         <div className="flex items-center gap-3 px-4 py-4 lg:px-6">
           <Avatar email={user?.email || ""} size={36} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-body font-semibold text-ink">{user?.email || "Signed in"}</div>
+            <div className="break-all text-body font-semibold text-ink">{user?.email || "Signed in"}</div>
             <div className="text-footnote text-ink-mute">{demo ? "Demo with sample data" : "Private: only this email can sign in"}</div>
           </div>
           <Button variant="secondary" icon={LogOut} onClick={() => run("local")} loading={busy === "local"}>Sign out</Button>

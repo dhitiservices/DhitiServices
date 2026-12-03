@@ -13,6 +13,7 @@ import { spring } from "../lib/motion.js";
 import { List, ListRow } from "../components/List.jsx";
 import { useTeam, teamSummary } from "../lib/agents.js";
 import { NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
+import { TodaySearch } from "../components/Shell.jsx";
 import { thisWeek } from "../lib/market.js";
 
 const n = plural;
@@ -64,7 +65,10 @@ export default function Overview() {
   return (
     <div className="page">
       <div className="mb-4 lg:mb-6">
-        <div className="text-footnote font-medium text-ink-mute">{formatLongDay(now)}</div>
+        <div className="flex min-h-[20px] items-center justify-between gap-2">
+          <span className="text-footnote font-medium text-ink-mute">{formatLongDay(now)}</span>
+          <TodaySearch className="-my-3" />
+        </div>
         <h1 className="text-title-l font-bold text-ink lg:text-display">{greeting(now)}</h1>
       </div>
 

@@ -515,7 +515,9 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
       aria-current={active ? "true" : undefined}
       className={cx(
         "group relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors lg:min-h-[60px] lg:rounded-control lg:px-2 lg:py-2",
-        active ? "bg-fill-strong" : "hover:bg-fill active:bg-fill-strong",
+        // Selected is neutral and raised (DESIGN-V7 2.2): white on light, surface-raised on dark, never a darker fill
+        // (ink-mute on fill-strong over the new canvas fell to 4.4:1).
+        active ? "bg-surface shadow-sm dark:bg-surface-raised" : "hover:bg-fill active:bg-fill-strong",
       )}
       data-testid="queue-row"
     >
