@@ -59,6 +59,11 @@ Also balance the set (owner rule, hard requirement):
   Hotels and hospitality, OTAs and travel technology, DMCs, tour operators and agencies). Over any rolling 4 weeks,
   each audience gets at least 2 blogs.
 - **No finance default:** at most 1 accounts/finance/tax topic per week, and never two weeks in a row as the lead topic.
+- **Markets (owner rule, 3 Dec 2026: Dhiti wants international clients too):** at least 2 of the week's 3 topics
+  are written for international buyers (UK, US, Middle East, Europe, Australia) or are market-neutral; at most 1
+  topic per week is India-only (Indian regulation such as GST, DGCA, Indian tax). Over any rolling 4 weeks, at least
+  4 topics name a market outside India in the angle or audience. Record the target market in `audience` (for
+  example "operations heads at mid-sized UK TMCs", "hotel finance teams in the UAE").
 - Use `context.recent_topics` (service line + audience of past topics) to see what is due; pick the most overdue
   service and audience first, then score. Record `service` and `audience` on every topic.
 - At most two topics in the same category, and no two topics that would compete for the same keyword. If `blogs_per_week` is not
@@ -87,7 +92,7 @@ Also balance the set (owner rule, hard requirement):
     "angle": "2 to 3 sentences: the specific argument, the scenario the post opens with, the non-obvious insight it will defend",
     "primary_keyword": "lowercase phrase",
     "secondary_keywords": ["3 to 6 related phrases"],
-    "audience": "the specific reader, e.g. 'finance leads at mid-sized Indian TMCs'",
+    "audience": "the specific reader and market, e.g. 'operations heads at mid-sized UK TMCs' or 'finance leads at Indian TMCs'",
     "category": "one of: Travel operations | Hotel operations | Operations | Customer support | Quality | People & careers",
     "rationale": "Funnel: problem-aware|solution-aware|decision. Score: 26/30. Why this week, which brief items support it (cite their URLs), which Dhiti service line it leads to and how the CTA will work.",
     "priority": 1,

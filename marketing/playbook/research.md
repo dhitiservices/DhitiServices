@@ -19,12 +19,16 @@ searches; use `mode: "extended"` for at most 3 searches where freshness matters 
 
 Plan your queries before you start; adapt as you learn. Example queries are starting points, not a script.
 
-**A. Travel industry news and trends, India first (4 to 7 searches)**
+**A. Travel industry news and trends, worldwide and India (5 to 8 searches; at least half outside India)**
 - "travel agents India news <month year>", "TAAI OR TAFI OR IATO statement <month year>"
 - "corporate travel India <year> survey", "GBTA business travel outlook <year>"
 - "OTA India results quarter <year>", "hotel occupancy India <month year> HVS OR JLL OR STR"
 - "tour operators India season <upcoming season> demand", "outbound travel India <year> report"
 - Global: "Skift travel operations <month year>", "PhocusWire agencies <month year>", "hotel distribution costs <year> report"
+- UK and Europe: "TTG travel agents <month year>", "Business Travel News Europe TMC <year>", "ABTA <month year>"
+- US: "Travel Weekly agencies <month year>", "ASTA <month year> survey", "ARC agency sales <month year>"
+- Middle East and Asia-Pacific: "Arabian Business travel <month year>", "UAE hotel occupancy <month year>",
+  "Australia travel agents AFTA <year>"
 
 **B. Regulation, settlement and distribution (3 to 5 searches)**
 - GST and TCS on travel: "TCS overseas tour package <year> rules", "GST travel agents notification <year>",

@@ -2,13 +2,15 @@
 // Weights (owner brief, 3 Dec 2026): ICP fit 30, need 25, service fit 20, timing 15, data confidence 10.
 // Every point is explained in `parts` so the owner can see why a lead scored what it did.
 
-export const SCORE_VERSION = 'leads-score-v1';
+export const SCORE_VERSION = 'leads-score-v2';
 
-// Markets from playbook/quality-bar.md "Who we write for": India first, then the UK, Middle East, Europe and the US.
-const PRIMARY = ['india'];
-const SECONDARY = ['uae', 'united arab emirates', 'saudi arabia', 'qatar', 'oman', 'bahrain', 'kuwait', 'uk', 'united kingdom',
-  'usa', 'united states', 'us', 'germany', 'france', 'italy', 'spain', 'netherlands', 'ireland', 'switzerland', 'belgium',
-  'portugal', 'austria', 'sweden', 'denmark', 'norway', 'finland', 'poland', 'greece'];
+// Markets from playbook/quality-bar.md "Who we write for" (owner, 3 Dec 2026: Dhiti wants international clients as much
+// as Indian ones). v2: the core English-speaking and Gulf markets score the same as India.
+const PRIMARY = ['india', 'uk', 'united kingdom', 'usa', 'united states', 'us', 'uae', 'united arab emirates', 'saudi arabia',
+  'australia', 'canada', 'singapore', 'ireland', 'new zealand'];
+const SECONDARY = ['qatar', 'oman', 'bahrain', 'kuwait', 'germany', 'france', 'italy', 'spain', 'netherlands', 'switzerland',
+  'belgium', 'portugal', 'austria', 'sweden', 'denmark', 'norway', 'finland', 'poland', 'greece', 'south africa',
+  'malaysia', 'hong kong', 'japan'];
 const SIZE_POINTS = { '11-50': 10, '51-200': 10, '201-500': 10, '501-1000': 7, '1000+': 4, '1-10': 3, unknown: 4 };
 // Need signals: what the evidence says is changing. Facts only (hypotheses earn nothing).
 const NEED_POINTS = { expansion: 9, hiring: 9, funding: 9, pain: 9, development: 6, partnership: 5, leadership: 4, tech: 4, size: 3, other: 3 };

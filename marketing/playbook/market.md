@@ -63,7 +63,8 @@ An answer `{"error": ...}` means nothing was saved: fix the problem and send it 
 Do this when fewer than 3 competitors are confirmed (Supabase: `select name, status from competitors`).
 
 1. Find 3 to 8 companies that sell what Dhiti sells (`quality-bar.md` section 1) to the same travel audiences:
-   travel back-office, BPO and support firms, in India first, then global. Use their own websites and trade news.
+   travel back-office, BPO and support firms, in India and abroad (the UK, US, Gulf, Europe, Philippines and
+   other outsourcing hubs), because Dhiti competes for international clients too. Use their own websites and trade news.
 2. For each one write `{name, website, why, quote, evidence_url, pages:[{url, label}]}` in
    `$WORK/intel/proposals.json` as `{"competitors": [...]}`:
    - `why`: one or two plain sentences on why they compete with Dhiti (10 to 600 characters).
@@ -86,8 +87,8 @@ Run it in the Monday session, after setup (`PLAYBOOK.md` section 1) and before p
    changes matter to Dhiti's buyers: a new service, a new market, a new price model, a new client type, a big hire.
    Menu, date, cookie and job-post noise does not matter.
 2. **Search the market** (at most 5 searches): news from the last 30 days on travel back-office, travel BPO and
-   outsourcing, and rules that affect Indian and global travel companies' back offices (tax, invoicing, refunds,
-   data protection). Prefer government pages and established trade news.
+   outsourcing, and rules that affect travel companies' back offices worldwide and in India (tax, invoicing, refunds,
+   data protection). Keep at least 2 of the 5 items about markets outside India when there is solid news. Prefer government pages and established trade news.
 3. **Write `$WORK/intel/brief.json`**: the `save_brief` body:
    ```json
    {"week_start": "<this Monday>", "summary": "<one or two sentences>", "changes_read": <number of changes read>,

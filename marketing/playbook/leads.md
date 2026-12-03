@@ -26,8 +26,10 @@ contacting. Studio never sends an email or a LinkedIn message.
 - **Scope.** Find candidates from trade news (ETTravelWorld, Skift, TTR Weekly and similar) and company sites. Look
   for signals from the last 6 months: funding, expansion, hiring, new offices or markets, new contracts, and
   operational pain stated in public.
-- **Balance.** Spread leads across the six services, the four audiences, and the markets: India first, then the UK,
-  the Middle East, Europe and the US.
+- **Balance.** Spread leads across the six services, the four audiences, and the markets. Dhiti wants international
+  clients as much as Indian ones (owner, 3 Dec 2026): in every batch at least half the companies are outside India
+  (UK, US, UAE and the Gulf, Europe, Australia, Canada, Singapore). Use international trade news too (Skift,
+  PhocusWire, Travel Weekly, TTG, Business Travel News, Arabian Business, Breaking Travel News).
 - **Format.** Write one JSON file per company in the research format: company, evidence[], pain_hypothesis,
   service_match, contacts[], approach, confidence. Evidence refs are 0-based in these files.
 - **Evidence.** Each item has a claim, an exact quote from the page (300 characters or fewer), source_url,

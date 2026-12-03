@@ -255,7 +255,10 @@ Follow the house pattern from published posts:
 - 1,300 to 1,900 words of body text (ideal 1,450 to 1,750). `check-blog` reports the count the site uses.
 - Paragraphs of 1 to 4 sentences. Vary sentence length. Every paragraph earns its place.
 - No em dashes, exclamation marks, emoji, raw HTML, tables or images. No banned phrases.
-- Write for India first, but make the advice work for agencies and hotels anywhere.
+- Write for a worldwide reader (owner rule, 3 Dec 2026). Most posts must work for agencies, TMCs, OTAs, DMCs and
+  hotels in the UK, US, Middle East, Europe and Australia as well as India: use international examples, sources and
+  terms (BSP and ARC, VAT and GST, PCI DSS, GDPR alongside DPDP). India-only posts (GST, DGCA, Indian tax) are
+  allowed but are the exception (see planning.md section 4).
 
 ## 10. The file: `$WORK/<slug>/<slug>.md`
 

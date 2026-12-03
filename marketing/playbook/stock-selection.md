@@ -100,7 +100,9 @@ second stretch). The Magnific watermark on previews is expected; it is not on th
   never from looking at the face, and the stock entry's `note` records which ("Ethnicity from the provider title
   (Indian business man); tags are mixed"). A title that does not say Indian or South Asian is not enough, however
   the person looks. Reject any frame showing a non-Indian airport code (JHB, LHR, DXB on a boarding pass), foreign
-  currency or signage; for airline topics prefer an Indian code (DEL, BOM, BLR) or no code at all.
+  currency or signage, unless the post is written for that market (a UK post may show LHR or £); otherwise prefer
+  no code at all, or an Indian code (DEL, BOM, BLR). People stay Indian or South Asian: they are Dhiti's team, who
+  serve clients worldwide.
 - **Real offices.** Reject home sets (sofa, floor lamp, curtains), trading-floor or stock-chart walls and studio
   backdrops for an office story. A 4K clip whose background fails can still give a clean close-up with `zoom`.
 - **People.** Indian or South Asian professionals in smart-casual office clothes whenever people appear. Real

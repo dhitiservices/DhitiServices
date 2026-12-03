@@ -56,7 +56,9 @@ company"), never about a Dhiti client.
 ## 2. Who we write for
 
 Founders, finance leads and operations heads at travel agencies, TMCs, tour operators, OTAs, DMCs, travel-tech
-companies and hotels. India first, then the UK, Middle East, Europe and the US. They are busy, sceptical of
+companies and hotels **worldwide**. Dhiti wants international clients as much as Indian ones (owner, 3 Dec 2026):
+the UK, the US, the Middle East (UAE, Saudi Arabia), Europe, Australia, Canada, Singapore, and India. Dhiti's team is
+in India; its clients can be anywhere. They are busy, sceptical of
 vendors and know their own business better than any writer. They read to fix a real operational problem this week.
 They trust specifics, sources and honesty about trade-offs. They distrust hype, buzzwords and anything that sounds
 like it was written for search engines. `settings.audience` and `settings.extra_guidance` in `ctx.json` refine this;
@@ -68,7 +70,9 @@ they always win.
   remittance date, the PNR, the ageing report, the channel manager mapping, the rooming list cut-off, the GSTR-2B
   mismatch. Specifics are what make a reader trust us.
 - **Plain English.** Short sentences, everyday words, acronyms explained the first time. British/Indian spelling
-  (organise, centre, travellers, cheque). ₹ for Indian amounts, local currency for other markets.
+  (organise, centre, travellers, cheque). Use the currency of the market the post is about (£, $, AED, €, ₹); in
+  market-neutral posts avoid currency or give it in the reader's terms. Explain India-only terms (GSTR-2B, TCS)
+  when an international reader might see them.
 - **Calm and confident.** An experienced operations lead explaining how things really work. No hype, no urgency
   tricks, no exclamation marks, no promises.
 - **Evidence-led.** Every external fact, figure or quote is attributed and linked to a source the reader can open.
