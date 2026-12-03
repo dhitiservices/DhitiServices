@@ -217,6 +217,14 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js run start --kind w
   credit cap), the brand context (existing posts with slug/title/category, categories, next `order`, voice
   samples), `recent_topics`, `pending_jobs`, `revisions`, `lessons`, `candidate_lessons`, `approved_proposals`. If something is missing, derive it from the repo:
   existing posts from `content/blog/*.md`, next order = highest `order:` + 1.
+- **Go-live slots and the Review audit, first thing** (both modes, every run; again in section 6 step 1):
+  ```bash
+  source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js reslot --pending | tee "$WORK/reslot-start.json" | jq '{moved, needs_resave: [.needs_resave[] | {title, date, problems}]}'
+  ```
+  It gives every blog waiting for review a safe go-live slot (section 6 step 1 has the rules), so a run that stops
+  early still leaves the Approve defaults right. Every entry in `.needs_resave` (a blog written and date-checked for
+  another day, or a page title that drops " | Dhiti") joins the revisions worklist of THIS run
+  (`playbook/revisions.md` section 1, "A blog in Review that is not ready"), in both modes, before any new writing.
 - Save the run id in `$WORK/state.json` (create it as `{"run_id": "...", "mode": "...", "topics": []}`).
 - Start `$WORK/run-log.md` now and append a line after every meaningful step (time IST, step, result). It becomes
   the run's log.
@@ -309,7 +317,15 @@ Write and save all blogs before making creatives: a blog is the most valuable ou
 of time, finished blogs are what the owner needs. For each topic:
 
 1. `node src/cli.js topic --id <topic id> --status producing`
-2. **Write** (`blog-writing.md`): research the post, fetch every source with `node src/cli.js fetch-source <url>`
+2. **Go-live day, then write.** First get the day the blog will go live (the topic's planned day when it is still
+   free and at least 2 h ahead, else the next free publish day; nothing is written):
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && mkdir -p "$WORK/<slug>" && node src/cli.js slot --topic "<topic id>" | tee "$WORK/<slug>/slot.json"
+   ```
+   Use `.date` as the publish date everywhere below: the frontmatter `date`, the date check of `blog-writing.md`
+   section 1 point 9 (every deadline against that day) and the creatives' `--publish-date`. Write it into
+   `state.json` as the topic's `planned_publish_date`. `save-blog` refuses a draft dated for another day.
+   **Write** (`blog-writing.md`): research the post, fetch every source with `node src/cli.js fetch-source <url>`
    (primary sources for every rule and date), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,300 to
    1,900 words, exactly 8 `##` sections (labelled scenario opening, one bold key sentence, evidence, method, trap,
    keep-it-working, FAQ, ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/`,
@@ -331,7 +347,10 @@ of time, finished blogs are what the owner needs. For each topic:
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic id>" --md "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --factcheck "$WORK/<slug>/factcheck.json" --cover "$WORK/stock/<id>.jpg" --stock "$WORK/<slug>/stock.json" --meta "$WORK/<slug>/meta.json" | tee "$WORK/<slug>/blog.saved.json"
    ```
-   Record the blog item id in `state.json`. The item is now `pending_review`, scheduled for the planned date 10:00 IST.
+   Record the blog item id in `state.json`. The item is now `pending_review`, scheduled for `.slot.date` 10:00 IST from
+   `blog.saved.json` (the day `slot` printed in step 2; if another blog took that day meanwhile, `save-blog` refused
+   with the new day: redo the date check for it, set `date`, and save again). Write `.slot.date` into `state.json`.
+   Resolve every `.date_warnings` entry (a dated line before the go-live day must read as past).
    The engine server re-checked every claim against its own copies of the sources (`sources/<sha256>/`) and stamped
    the fact list (`body.claims_check.server`, printed as `server_check`); the owner sees it in the dashboard. If it
    refuses with `claims check failed` (locally or `on the server`), fix each listed sentence (or drop it) and run
@@ -343,7 +362,8 @@ For each saved blog, make `carousels_per_blog` carousels, `graphics_per_blog` gr
 (1, 2, 1 by default). Always: write the spec, lint it, `preview`, **Read the rendered PNGs/frames yourself**, fix,
 and only then `make-*`. One photo or clip per creative: the blog cover stays on the blog, and no stock id appears in
 two creatives of the same blog (the engine refuses it). Each format gets its own hook. Preview with
-`--publish-date <planned_publish_date>` and resolve its date `warnings` (`quality-bar.md` section 7b).
+`--publish-date <go-live date>` (the blog's `.slot.date` from `blog.saved.json`, the same as its `scheduled_for`; not
+the planning-time date) and resolve its date `warnings` (`quality-bar.md` section 7b).
 
 1. **Carousel** (`carousel.md`): 7 to 9 slides, hook cover, one idea per slide, body at most 30 words, CTA slide;
    LinkedIn caption 120 to 220 words with a hooky first line; Instagram caption + 8 to 15 hashtags; 1 to 2 photos.
@@ -419,6 +439,26 @@ goes from step 1 straight to step 4.
    body, a LinkedIn post or an unfinished item still uses, or a reel waiting for the owner's voice. **Storage warning:** if `.usage.level` is `warn` (70% or more of the 1 GB plan), add an owner action
    "Storage is N% full. Remove media from posted items soon."; if it is `alert` (85% or more), put "Storage is N%
    full. Remove media from posted items now." at the top of the summary. If `.storage.ok` is false, log the error.
+
+   **Go-live slots** (both modes, every day, right after the sweep, which can put a revision back into Review). The
+   owner only presses Approve, and the Approve sheet uses each blog's `scheduled_for` as it is (once that has passed,
+   the dashboard picks the next slot by the same rules, `dashboard/src/lib/slots.js`), so every blog waiting
+   for review must hold a safe slot: in the future (at least 2 hours ahead), 10:00 IST on a publish day from
+   `settings.publish_days`, one blog a day, at most `settings.blogs_per_week` a Monday-Sunday week (approved,
+   published and other waiting blogs hold their days). `save-blog` already does this for every new blog and
+   revision; this catches blogs whose day passed while they waited:
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js reslot --pending | tee "$WORK/reslot.json" | jq '{moved, items: [.items[] | select(.moved) | {title, from, date, reason}], needs_resave: [.needs_resave[] | {title, date, problems, creatives: [.creatives[]? | {type, id, date_warnings}]}]}'
+   ```
+   It changes only `scheduled_for` and the topic's `planned_publish_date` (never the text). A moved blog was
+   date-checked for its old day, so it is listed in `.needs_resave` with every other blog that is not safe to approve
+   as it is (written for another day, or a page title that drops " | Dhiti"), together with its creatives still
+   waiting for the owner and the dated lines to re-read. Every `.needs_resave` entry goes through the revisions flow
+   now (`playbook/revisions.md` section 1, "A blog in Review that is not ready": re-check `blog-writing.md` section
+   1 point 9 for `.date`, set `date`, add `seo_title` when listed, re-save with `--item`, and revise its listed
+   creatives), then run `reslot --pending` once more; `.needs_resave` must be empty. If one cannot be fixed in this
+   run, put it first in the owner actions ("<title>: do not approve yet, the engine is fixing it") and log why.
+   List every moved blog in the summary ("<title>: now goes live <date> 10:00 IST").
 2. **Scorecard** (weekly mode) for the week that just ended (the run is on Monday, so the review week is last
    week; `REVIEW_WEEK=$(TZ=Asia/Kolkata date -d '7 days ago' +%F)`, any date in that week works). First get the
    Magnific credits that week's runs recorded (step 6 records them on every run) with the Supabase connector:
@@ -482,7 +522,8 @@ goes from step 1 straight to step 4.
    Approve in the dashboard; the next weekly run applies the approved ones (section 1.7).
 4. Total the credits: `jq -s 'map(.credit_cost) | add' "$WORK/credits.jsonl"` (0 if the file does not exist).
 5. Append the summary to `$WORK/run-log.md`:
-   - mode, dates, topics with planned dates and blog item ids;
+   - mode, dates, topics with their go-live dates (each blog's `scheduled_for` day, as the owner sees it in the
+     Approve sheet) and blog item ids;
    - per blog: words, sources, creatives made (item ids), anything that failed and why;
    - revisions done (item ids, what changed), jobs finished;
    - **owner actions**: reels awaiting voiceover (titles), jobs that failed with an owner-readable reason;
@@ -532,7 +573,8 @@ goes from step 1 straight to step 4.
   ```bash
   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js sweep
   ```
-  It reads `RUN_ID` from `env.sh` and fails (or, for a revision, puts back to its previous status and content) every
+  It reads `RUN_ID` from `env.sh` and fails (or, for a revision, puts back to its previous status and content; see
+  `playbook/revisions.md` section 1 for a blog the server could only put back as `changes_requested`) every
   `generating` item that this run left behind, that belongs to a run that is no longer running (or has run for over
   12 hours), or that has no run and was not updated for 2 hours. It never touches an item whose run is still
   running: another session may be making it. `--dry-run` shows what it would do (items and storage). After a crash
@@ -582,6 +624,8 @@ node src/cli.js save-blog --topic ID --md F --claims claims.json --factcheck fac
 node src/cli.js save-social --blog ID --format carousel|video|graphic --source-item ID --caption F --first-comment F --reason "..." [--item POST_ID]
 node src/cli.js social list --blog ID                     -> the blog's LinkedIn post
 node src/cli.js sweep [--dry-run] [--items-only]          -> stuck generating items cleaned up (never a live run's), storage clean-up (live only when the owner turned it on) + meter
+node src/cli.js slot --topic ID [--item BLOG_ID]          -> the go-live day save-blog will use (write and date-check the draft for it)
+node src/cli.js reslot --pending [--dry-run]              -> every blog waiting for review gets a safe go-live slot; needs_resave = blogs to re-save (sections 1.5, 6)
 node src/cli.js storage                                   -> storage used (measured), level ok|warn (>=70%)|alert (>=85%)
 node src/cli.js lesson add --rule "..." --evidence "..." --items ID --scope writing   -> lesson candidate (the owner confirms)
 node src/cli.js retro --week YYYY-MM-DD [--out F]         -> evidence pack; --apply plan.json [--dry-run] saves lesson candidates + <=3 proposals
@@ -595,7 +639,7 @@ node src/cli.js run finish --id ID --status succeeded|failed --log run-log.md
 ```
 
 `$WORK` layout: `ctx.json`, `run.json`, `state.json`, `run-log.md`, `credits.jsonl`, `library.json`, `brief.json`,
-`proposals-applied.json`, `publish.json`, `sweep.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
+`proposals-applied.json`, `publish.json`, `sweep.json`, `reslot-start.json`, `reslot.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
 `topics.json`, `stock/<id>.<ext>`, `sources/` (local copies of the server-fetched sources: `manifest.json`, raw files, `<sha>.txt`),
 `prev/` (previews and contact sheets), `<slug>/` (draft, `claims.json`, `factcheck-sheet.json`, `factcheck.json`, `factcheck.md`, `meta.json`, stock.json,
 specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions).

@@ -73,11 +73,15 @@ Also balance the set (owner rule, hard requirement):
 
 - `planned_publish_date`: the next `blogs_per_week` dates that fall on `settings.publish_days` (default Monday,
   Wednesday, Friday), strictly after today (IST), skipping any date that already has a blog in `recent_topics` with
-  status `planned`, `producing` or `ready`. Compute them, do not guess:
+  status `planned`, `producing` or `ready`, and any date a blog already holds (waiting for review, sent back,
+  approved or published: the engine's slot rules, `engine/src/schedule.js`, one blog a day), and keeping at most
+  `blogs_per_week` blogs in each Monday-Sunday week counting those blogs. `save-blog` applies the same rules and
+  moves a blog whose day is no longer free, so a careful plan means the writer's date stays the go-live day. Compute
+  them with the engine's own rules, do not guess:
   ```bash
-  source ~/dhiti-work/env.sh && cd "$ENGINE" && node --input-type=module -e "import {nextPublishDates, addDays, todayIST} from './src/util.js'; console.log(JSON.stringify(nextPublishDates(6, JSON.parse(process.argv[1]), addDays(todayIST(), 1))))" "$(jq -c '.settings.publish_days' "$WORK/ctx.json")"
+  source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js slot --free "$(jq -r '.settings.blogs_per_week // 3' "$WORK/ctx.json")"
   ```
-  then drop dates already taken and keep the first `blogs_per_week`.
+  and use `.dates` in order.
 - `week_start`: the Monday (YYYY-MM-DD) of the week containing the first planned date.
 - `priority`: 1 = strongest topic, published first. Give the earliest date to priority 1. Use each number once.
 

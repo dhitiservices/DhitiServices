@@ -56,12 +56,18 @@
 //     no fences on main is refused (fail closed). A session reel's body.voiceover.library_asset_id must be a voiceover
 //     the owner uploaded (library, kind voiceover, this item or not linked yet). upsert_scorecard accepts the D9
 //     labels 'not connected' / 'not measured' (value null). The sweep's path matcher stops at punctuation.
+//   - v2.10.0 (blog-ready fixes): a blog body written into 'generating' (or any non-review status) with exactly the
+//     content of the current server-stamped body keeps that stamp; a failed revision written back from 'generating'
+//     to the status its working mark recorded (body.generating.prev_status), with that same content, is restored
+//     without a new claims check, only when the kept stamp was written by the current core version. The server
+//     records prev_status itself when an item moves into 'generating' (the session's value is ignored). Every other
+//     blog write is checked exactly as before. claims-core is unchanged.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { marked } from "npm:marked@15.0.12";
 import { getDocumentProxy } from "npm:unpdf@1.9.1";
 
-const VERSION = "2.9.0";
+const VERSION = "2.10.0";
 /**
  * The claims rules (marketing/engine/src/claims-core.js; supabase/functions/engine/claims-core.js is the same file).
  * The function runs exactly this version: it loads the module from storage (code/, which only this function
@@ -431,6 +437,20 @@ async function assertOwnerVoiceover(itemId: string | null, body: unknown) {
   if (!by || !(team ?? []).some((u) => String(u.email ?? "").toLowerCase() === by)) throw refuse("was not uploaded by the team");
 }
 
+/** A blog body's content without the engine's working mark and the server's check (key order ignored). */
+function blogContentKey(b: unknown): string {
+  if (!isObj(b)) return "";
+  const { generating: _g, claims_check: _c, ...rest } = b as Obj;
+  return core.canonicalJson(rest);
+}
+/** The current body carries the server's own valid stamp and `nextBody` has exactly its content (v2.10.0). */
+async function sameStampedContent(cur: Obj | null, nextBody: unknown): Promise<boolean> {
+  // Only a stamp written by the claims rules in force now (no older core version, no legacy hash) is carried over.
+  const stamp = isObj(cur?.body) && isObj((cur!.body as Obj).claims_check) ? ((cur!.body as Obj).claims_check as Obj).server : null;
+  return !!cur && isObj(cur.body) && isObj(nextBody) && isObj(stamp) && (stamp as Obj).version === core.CORE_VERSION
+    && blogContentKey(cur.body) === blogContentKey(nextBody) && await core.stampValid(cur.body, sha256Hex);
+}
+
 /** Session writes to content_items (insert or patch, merged with the current row). Mutates patch.body. */
 async function gateItemWrite(cur: Obj | null, patch: Obj, insert: boolean) {
   const next = { ...(cur || {}), ...patch } as Obj;
@@ -438,9 +458,27 @@ async function gateItemWrite(cur: Obj | null, patch: Obj, insert: boolean) {
   if (!touches) return;
   if (next.type === "video" && (insert || patch.body !== undefined)) await assertOwnerVoiceover(insert ? null : String(cur?.id ?? ""), next.body);
   if (next.type === "blog") {
-    if (next.status === "pending_review") patch.body = await gateBlog(next.body, patch.body, true);
+    const reviewStatus = next.status === "pending_review" || next.status === "changes_requested";
+    const curBody = (isObj(cur?.body) ? cur!.body : {}) as Obj;
+    // v2.10.0: a revision that failed goes back exactly as it was, without a new check: the item is 'generating', it
+    // returns to the status its working mark recorded, and its content equals the current body, whose stamp this
+    // function wrote (kept through 'generating', below). Anything else is checked as before.
+    const restore = !insert && cur?.status === "generating" && reviewStatus && isObj(curBody.generating)
+      && (curBody.generating as Obj).prev_status === next.status && await sameStampedContent(cur, patch.body ?? curBody);
+    if (restore) {
+      const { generating: _g, ...content } = (patch.body ?? curBody) as Obj;
+      patch.body = { ...content, claims_check: curBody.claims_check };
+    } else if (next.status === "pending_review") patch.body = await gateBlog(next.body, patch.body, true);
     else if (next.status === "changes_requested" && patch.body !== undefined) patch.body = await gateBlog(next.body, patch.body, false);
-    else if (patch.body !== undefined) patch.body = core.withoutStamp(patch.body);
+    else if (patch.body !== undefined) {
+      // Moving into 'generating' (or any other status) with the same content keeps the stamp; any change drops it.
+      patch.body = !insert && await sameStampedContent(cur, patch.body) ? { ...(patch.body as Obj), claims_check: curBody.claims_check } : core.withoutStamp(patch.body);
+      // The working mark's prev_status is recorded by the server from the real current status, never taken from the
+      // session, so a restore can only return an item to where it actually was.
+      if (!insert && next.status === "generating" && cur?.status !== "generating" && isObj(patch.body) && isObj((patch.body as Obj).generating)) {
+        patch.body = { ...(patch.body as Obj), generating: { ...((patch.body as Obj).generating as Obj), prev_status: cur?.status ?? null } };
+      }
+    }
     if (patch.body === undefined) delete patch.body;
   } else if ((core.REVIEW_STATUSES as readonly unknown[]).includes(next.status)) {
     await gateCreative(String(next.type), next.body, next.parent_id);

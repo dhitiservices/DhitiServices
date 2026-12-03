@@ -153,7 +153,7 @@ Every command prints a single JSON object to stdout (logs to stderr) and exits n
 | `save-brief <brief.json>` | insert research brief → `{id}` |
 | `save-topics <topics.json>` | insert topics (array) → `[{id,title}]` |
 | `check-blog <draft.md>` | validate a full markdown file with frontmatter using the site's exact rules → `{passed, messages, words, sections}` |
-| `save-blog --topic <id> --md <draft.md> --cover <photo> --stock <stock.json> [--meta <meta.json>] [--owner-note <text>] [--item <id>]` | validates, makes 1600x900 webp cover, uploads, creates (or new version of) blog item `pending_review`, sets `scheduled_for` = topic.planned_publish_date 10:00 IST |
+| `save-blog --topic <id> --md <draft.md> --cover <photo> --stock <stock.json> [--meta <meta.json>] [--owner-note <text>] [--item <id>]` | validates, makes 1600x900 webp cover, uploads, creates (or new version of) blog item `pending_review`, sets `scheduled_for` to a safe go-live slot (topic.planned_publish_date 10:00 IST when still safe; see "Blog-ready fixes" at the end) |
 | `make-carousel --parent <blogItemId> --spec <carousel.json> [--item <id>]` | renders slides + PDF, uploads, item `pending_review` |
 | `make-graphic --parent <blogItemId> --spec <graphic.json> [--item <id>]` | renders 1080² + 1200×627, uploads |
 | `make-video --parent <blogItemId> --spec <video.json> [--item <id>]` | renders reel MP4 + poster, uploads |
@@ -526,3 +526,49 @@ Owner rules unchanged: nothing public without the owner's Approve; never fabrica
   relabels them.
 - The sweep's path matcher (`ITEM_PATH`, server and DRY_RUN mirror) stops at punctuation, so a path inside markdown
   `(...)`, before a comma or with `?token=` still protects the file.
+
+## Blog-ready fixes (owner, 3 Dec 2026: "I only press Approve") — engine API 2.10.0, claims-core unchanged (4.2.0)
+
+Everything is set before a blog reaches Review, so Approve with the defaults is always right.
+
+- **Go-live slot** (`engine/src/schedule.js`, used by `save-blog` and `cli.js reslot`): 10:00 IST
+  (`config.publishTimeIST`) on a `settings.publish_days` day, at least 2 h ahead, one blog per IST day (pending_review,
+  changes_requested, approved and published blogs hold their day; published = the day of `published_at`), at most
+  `settings.blogs_per_week` per Monday-Sunday IST week. The blog's current day (a revision) or the topic's
+  `planned_publish_date` is kept when it passes; otherwise the next publish day that does. `save-blog` writes
+  `scheduled_for`, `frontmatter.date` and the topic's `planned_publish_date`, and refuses a draft whose `date` is not
+  the slot day (the writer date-checks every deadline for the go-live day, blog-writing.md 1.9; `cli.js slot` prints
+  it first, `slot --free N` gives planning the free days). `reslot --pending` (start of every run, PLAYBOOK 1.5, and
+  after the sweep) moves only `scheduled_for` and the topic (no body write), then audits every blog in Review:
+  `needs_resave` lists blogs dated for another day or with a page title that drops " | Dhiti", with their pending
+  creatives, and the run re-saves them through the revisions flow. The dashboard's Approve sheet and Shift+A use a
+  future, free `scheduled_for` as is, and otherwise the same slot rules (`dashboard/src/lib/slots.js`, kept in step
+  with `schedule.js` by a parity test), never "tomorrow 10:00"; the sheet also points out a hand-picked day that
+  another blog holds or a full week.
+- **seo_title**: `blogcheck.js` keeps a valid `seo_title` in the saved frontmatter (it was dropped), the publisher
+  writes it (`renderFrontmatter`), and with `strictPageTitle` (check-blog, save-blog, factcheck-sheet) a title too
+  long for " | Dhiti" without `seo_title` is an error, as is a `seo_title` with a number the title and description do
+  not carry (the claims check does not read `seo_title`). The publisher keeps the site's warning, so blogs approved
+  earlier still publish.
+- **Fact-check hashes that survive the database** (`claims.js prepareClaims`, CLI only): the sheet, check-blog and
+  save-blog hash each claim in the form the server re-checks after `storedClaims` -> jsonb -> `ledgerInput`: `note`
+  only on advice claims (the server stores none on other kinds), `derived` / `extra_quotes` only on sourced kinds, id
+  and kind trimmed, text normalised to a fixed point, and `derived.steps` keys in Postgres jsonb order (shorter keys
+  first by UTF-8 length, then bytewise), so the JSON the claim hash covers is the same before and after every round
+  trip. Numeric keys inside `derived.steps` are refused (JavaScript cannot keep them in jsonb order). Claims saved
+  earlier whose steps were written in another order (or that carried a non-advice note) keep failing a server re-check
+  until the fact-checker gives a fresh verdict on the new sheet; no server change is needed for new saves.
+- **No item stuck in `generating`**: `save-blog` asks `verify_blog` for the exact body before it touches the item (a
+  refusal changes nothing). After that, any failure runs `failItem`: `restoreRevision` first writes the previous
+  status and content conditional on `generating`, and only when that write succeeded are the previous asset rows put
+  back (a save that landed on the server while its answer was lost keeps its new body and new cover: 409, nothing
+  changes; a cover that cannot be put back is reported, the status is already restored). Engine API 2.10.0
+  (`functions/engine/index.ts gateItemWrite`, mirrored by the DRY_RUN store): a blog body written into a non-review
+  status with exactly the content of the current server-stamped body keeps the stamp, and a write from `generating`
+  back to `body.generating.prev_status` with that same content is restored without a new claims check (content compared
+  with `canonicalJson`, ignoring `generating` and `claims_check`; the stamp must still be valid). Any other blog write is
+  checked as before. On an older server, or when the stored content changed, a refused restore puts a blog in
+  `changes_requested` with an engine note in `error` (the next revisions run re-saves it, `playbook/revisions.md`
+  section 1); creatives go to `failed`. `sweep` uses the same restore. The DRY_RUN mirror now stores
+  `content_items.body` in jsonb key order, like the live database. Deploy: redeploy the `engine` function only
+  (`CORE_SHA256` is unchanged, so no `install-core`).
