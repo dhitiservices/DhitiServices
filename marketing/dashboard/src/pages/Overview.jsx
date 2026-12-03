@@ -286,7 +286,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly, fir
           </div>
         </div>
 
-        <div className="min-w-0 space-y-2 lg:col-span-3">
+        <div className="min-w-0 space-y-2 lg:col-span-3 lg:flex lg:flex-col lg:justify-end">
           {/* A failure is the first row, named for the exact problem, but not part of the headline count (critique 2 #13).
               Its icon is the one red thing in the hero. */}
           {failed && (
