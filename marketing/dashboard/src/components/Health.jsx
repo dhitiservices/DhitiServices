@@ -53,7 +53,7 @@ export function StorageMeter({ loading, usage, failed, live, onRetry, compact })
             <AnimatedNumber value={Math.round(s.used / 1048576)} className="num text-num-xl" />{" "}
             <span className="ml-0.5 text-title-3 font-medium text-ink-mute">MB used</span>
           </div>
-          <div className="tnum mt-1 text-callout text-ink-mute">{s.leftWords}</div>
+          <div className="tnum mt-1 text-callout text-ink-mute">{String(s.leftWords).replace(/ MB/g, "\u00a0MB")}</div>
         </div>
         <KindLabel className="mt-1">{s.measuredAt ? `Measured ${hhmm(s.measuredAt)}` : "Measured"}</KindLabel>
       </div>

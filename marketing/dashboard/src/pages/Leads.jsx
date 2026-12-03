@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   UsersRound, Search, Download, SlidersHorizontal, X, Check, Send, Undo2, ArrowUpRight, Trash2, ChevronLeft,
-  CalendarCheck, ThumbsUp, ThumbsDown, RotateCcw, AlertTriangle, MessageSquarePlus, Building2, ShieldCheck,
+  CalendarCheck, ChevronRight, ThumbsUp, ThumbsDown, RotateCcw, AlertTriangle, MessageSquarePlus, Building2, ShieldCheck,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate } from "../lib/router.jsx";
@@ -313,7 +313,7 @@ function LeadList({ leads, idx }) {
         ) : (
           <List
             header={`${plural(rows.length, "lead")} · ${SORTS.find((s) => s.value === f.sort)?.label.toLowerCase()} first`}
-            footer="Score (computed by script) from 0 to 100, with five parts. Open a lead to see each part and the facts behind it."
+            footer="Fit score from 0 to 100, with five parts. Open a lead to see each part and the facts behind it."
             data-testid="leads-list"
           >
             {rows.map((c) => (
@@ -348,26 +348,39 @@ function WeeklyStrip({ data, loading }) {
   const week = weekStartIST();
   const row = (data?.weekly || []).find((w) => String(w.week).slice(0, 10) === week);
   const failed = data?.weeklyFailed;
-  const cells = [
-    ["generated", "Found"], ["reviewed", "Reviewed"], ["handed_to_sales", "To Sales"], ["dismissed", "Dismissed"],
-    ["accepted", "Accepted"], ["meetings_booked", "Meetings"], ["rejected", "Rejected"],
-  ];
+  // The path a lead takes reads left to right with a bar against Found; the side exits sit quieter underneath.
+  const steps = [["generated", "Found"], ["reviewed", "Reviewed"], ["handed_to_sales", "To Sales"], ["meetings_booked", "Meetings"]];
+  const exits = [["dismissed", "Dismissed"], ["accepted", "Accepted"], ["rejected", "Rejected"]];
+  const blank = loading || failed;
+  const n = (k) => Number(row?.[k] || 0);
+  const top = Math.max(1, n("generated"));
+  const [ref, seen] = useSeen();
   return (
     <section className="mb-8 lg:mb-10" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
       <div className="mb-3 flex items-center gap-2.5 lg:mb-4">
         <h2 id="leads-weekly-h" className="text-title-2 font-semibold text-ink">This week</h2>
         <KindChip kind={failed ? "unavailable" : "measured"} />
       </div>
-      {/* Phone: 4 over 3, each row filling the card (no empty cell); 7 in a row from 640 px, split by hairlines. */}
-      <div className="card grid grid-cols-12 gap-y-1 px-1 py-3 sm:grid-cols-7 sm:gap-y-0 sm:divide-x sm:divide-[var(--hairline)] sm:px-0 sm:py-0">
-        {cells.map(([k, label], i) => (
-          <div key={k} className={cx("min-w-0 px-1 py-1.5 text-center sm:col-span-1 sm:px-4 sm:py-4 sm:text-left lg:px-5 lg:py-5", i < 4 ? "col-span-3" : "col-span-4")}>
-            {loading || failed
-              ? <div className="num text-num-m text-ink-mute lg:text-num-l">–</div>
-              : <AnimatedNumber value={Number(row?.[k] || 0)} className="num text-num-m text-ink lg:text-num-l" />}
-            <div className="mt-0.5 truncate text-caption text-ink-mute sm:text-footnote">{label}</div>
-          </div>
-        ))}
+      <div ref={ref} className="card overflow-hidden">
+        <ol className="grid grid-cols-4">
+          {steps.map(([k, label], i) => (
+            <li key={k} className="relative min-w-0 px-3 py-3 sm:px-5 sm:py-4 lg:py-5">
+              {i > 0 && <ChevronRight className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-icon" aria-hidden />}
+              {blank
+                ? <div className="num text-num-m text-ink-mute lg:text-num-l">–</div>
+                : <AnimatedNumber value={n(k)} className="num text-num-m text-ink lg:text-num-l" />}
+              <div className="mt-0.5 truncate text-caption text-ink-mute sm:text-footnote">{label}</div>
+              <span className="mt-2 block h-1 overflow-hidden rounded-full bg-fill-strong" aria-hidden>
+                <span className="live-bar block h-full origin-left rounded-full bg-chart-1" style={{ transform: `scaleX(${seen && !blank ? Math.min(1, n(k) / top) : 0})`, transitionDelay: `${i * 60}ms` }} />
+              </span>
+            </li>
+          ))}
+        </ol>
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[var(--hairline)] bg-fill px-3 py-2.5 text-footnote text-ink-mute sm:px-5">
+          {exits.map(([k, label]) => (
+            <li key={k}>{label} <span className="num font-semibold text-ink-soft">{blank ? "–" : n(k)}</span></li>
+          ))}
+        </ul>
       </div>
       <p className="mt-2 px-4 text-footnote text-ink-mute">
         {failed ? "Couldn't load this week's counts. The list below is still up to date." : "Counted from the lead history since Monday. Leads are not sales: no money is shown here."}
@@ -627,7 +640,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       </section>
 
       <section className="card p-4 lg:p-5" data-testid="lead-score" aria-labelledby="lead-score-h">
-        <h2 id="lead-score-h" className="text-footnote font-semibold text-ink-mute">Score (computed by script)</h2>
+        <h2 id="lead-score-h" className="text-footnote font-semibold text-ink-mute">Fit score</h2>
         <div className="mt-2 flex items-center justify-between gap-4">
           <div className="flex items-baseline gap-1.5">
             <AnimatedNumber value={c.score} className="num text-num-xl text-ink" />
@@ -635,8 +648,8 @@ function LeadDetail({ id, leads, idx, backend }) {
           </div>
         </div>
         <div className="mt-5"><ScoreParts breakdown={sb} /></div>
-        <p className="mt-5 border-t border-[var(--hairline)] pt-3 text-footnote text-ink-mute">
-          A script adds these parts up from the facts below ({c.score_version || "version not recorded"}). It is not AI and not a forecast.
+        <p className="mt-5 border-t border-[var(--hairline)] pt-3 text-footnote text-ink-mute" title={`Score rule: ${c.score_version || "version not recorded"}`}>
+          Adds up the five checks above. A rule, not a prediction.
         </p>
       </section>
       </div>
@@ -653,7 +666,8 @@ function LeadDetail({ id, leads, idx, backend }) {
         </section>
       )}
 
-      <List header="About the company">
+      <LeadHead>About the company</LeadHead>
+      <List>
         <FactRow label="Website" testid="lead-website">
           {c.website_status === "unavailable" || !site ? (
             <span className="text-ink-mute">Website not found</span>
@@ -680,9 +694,9 @@ function LeadDetail({ id, leads, idx, backend }) {
       </List>
 
       <section className="mb-8" data-testid="lead-pain" aria-labelledby="lead-pain-h">
-        <h2 id="lead-pain-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Why they may need Dhiti</h2>
+        <h2 id="lead-pain-h" className="mb-3 text-title-2 font-semibold text-ink">Why they may need Dhiti</h2>
         <div className="card p-4">
-          <Chip size="sm" tone={c.pain_label === "EVIDENCED" ? "ok" : "warn"}>{c.pain_label === "EVIDENCED" ? "EVIDENCED" : "HYPOTHESIS"}</Chip>
+          <Chip size="sm" tone={c.pain_label === "EVIDENCED" ? "ok" : "warn"}>{c.pain_label === "EVIDENCED" ? "EVIDENCED" : "Our guess"}</Chip>
           <p className="mt-2 text-body text-ink">{c.pain_hypothesis}</p>
           <p className="mt-2 text-footnote text-ink-mute">
             {c.pain_label === "EVIDENCED" ? "Backed by the facts below. " : "A guess from the facts, not something they said. "}
@@ -692,7 +706,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       </section>
 
       <section className="mb-8" data-testid="lead-service" aria-labelledby="lead-svc-h">
-        <h2 id="lead-svc-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">What to offer</h2>
+        <h2 id="lead-svc-h" className="mb-3 text-title-2 font-semibold text-ink">What to offer</h2>
         <div className="card p-4">
           <div className="text-headline font-semibold text-ink">{c.service}</div>
           <div className="mt-0.5 text-footnote text-ink-mute">For {c.audience}</div>
@@ -701,7 +715,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       </section>
 
       <section className="mb-8" data-testid="lead-evidence" aria-labelledby="lead-ev-h">
-        <h2 id="lead-ev-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">Facts found ({evidence.length})</h2>
+        <h2 id="lead-ev-h" className="mb-3 text-title-2 font-semibold text-ink">Facts found ({evidence.length})</h2>
         {evidence.length ? (
           <ol className="card overflow-hidden py-1">
             {evidence.map((e, i) => {
@@ -727,7 +741,7 @@ function LeadDetail({ id, leads, idx, backend }) {
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <Chip size="sm" tone={qc.tone}>{qc.label}</Chip>
-                        {e.is_hypothesis && <Chip size="sm" tone="warn">HYPOTHESIS</Chip>}
+                        {e.is_hypothesis && <Chip size="sm" tone="warn">Our guess</Chip>}
                       </div>
                     </div>
                   </div>
@@ -738,8 +752,8 @@ function LeadDetail({ id, leads, idx, backend }) {
         ) : <div className="card p-4 text-callout text-ink-mute">No facts were saved for this lead.</div>}
       </section>
 
+      <LeadHead>Who to talk to</LeadHead>
       <List
-        header="Who to talk to"
         footer="No email or phone is stored. Find the right route on their website, and never guess an address."
         data-testid="lead-contacts"
       >
@@ -761,13 +775,14 @@ function LeadDetail({ id, leads, idx, backend }) {
         )) : <ListRow title={<span className="text-ink-mute">No decision-maker found in a public source.</span>} />}
       </List>
 
-      <List header="How to approach">
+      <LeadHead>How to approach</LeadHead>
+      <List>
         <FactRow label="Angle">{c.approach_angle}</FactRow>
         <FactRow label="Channel">{c.channel_suggestion || <span className="text-ink-mute">No suggestion</span>}</FactRow>
       </List>
 
       <section className="mb-8" data-testid="lead-draft" aria-labelledby="lead-draft-h">
-        <h2 id="lead-draft-h" className="mb-1.5 px-4 text-footnote font-semibold text-ink-mute">First message (draft)</h2>
+        <h2 id="lead-draft-h" className="mb-3 text-title-2 font-semibold text-ink">First message (draft)</h2>
         <div className="card p-4">
           <p className="whitespace-pre-wrap break-words text-body text-ink">{c.outreach_draft}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -777,13 +792,15 @@ function LeadDetail({ id, leads, idx, backend }) {
         <p className="mt-1.5 px-4 text-footnote text-ink-mute">Never sent from here. Copy it, check it, and send it yourself.</p>
       </section>
 
-      <List header="How sure we are" data-testid="lead-confidence">
+      <LeadHead>How sure we are</LeadHead>
+      <List data-testid="lead-confidence">
         <FactRow label={<Chip size="sm" tone={CONF_TONE[c.confidence_level] || "neutral"}>{CONFIDENCE[c.confidence_level] || "Unknown"} confidence</Chip>}>
           <span className="text-callout text-ink-soft">{c.confidence_reason}</span>
         </FactRow>
       </List>
 
-      <List header="History" footer="Every change on this page is saved with who made it and when." data-testid="lead-history">
+      <LeadHead>History</LeadHead>
+      <List footer="Every change on this page is saved with who made it and when." data-testid="lead-history">
         <ListRow icon={MessageSquarePlus} tile="yellow" title={<span className="font-semibold text-ink">Add a note</span>} onClick={() => setNoteOpen(true)} testid="lead-add-note" chevron={false} />
         {activity === null ? (
           <div className="px-4 py-3"><Skeleton className="h-10" /></div>
@@ -793,8 +810,9 @@ function LeadDetail({ id, leads, idx, backend }) {
         })}
       </List>
 
-      <List header="Delete on request" footer="For a data-protection request, or if you don't want this company kept. Deleting can't be undone.">
-        <ListRow icon={Trash2} tile="gray" title="Delete this company and its data" destructive onClick={() => setDel({ kind: "company" })} testid="lead-delete-company" chevron={false} />
+      <LeadHead>Delete on request</LeadHead>
+      <List footer="For a data-protection request, or if you don't want this company kept. Deleting can't be undone.">
+        <ListRow icon={Trash2} tile="gray" title="Delete this company and its data" onClick={() => setDel({ kind: "company" })} testid="lead-delete-company" chevron={false} />
         <ListRow icon={ShieldCheck} tile="gray" title="Kept for 12 months" subtitle={`Then deleted by itself, unless a meeting is booked. Until ${leadDate(c.retain_until)}.`} />
       </List>
       </div>
@@ -999,4 +1017,9 @@ function DeleteSheet({ target, company, onClose, onConfirm }) {
       </p>
     </Sheet>
   );
+}
+
+/** A Lead detail section heading: the one section title (title-2), not a 13 px list label (one heading system). */
+function LeadHead({ children }) {
+  return <h2 className="mb-3 text-title-2 font-semibold text-ink">{children}</h2>;
 }

@@ -561,12 +561,13 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
         "group relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-quick lg:min-h-[64px] lg:rounded-control lg:px-2.5 lg:py-2",
         // Selected is neutral and raised (DESIGN-V7 2.2): white on light, surface-raised on dark, never a darker fill
         // (ink-mute on fill-strong over the new canvas fell to 4.4:1).
-        active ? "bg-surface shadow-sm dark:bg-surface-raised" : "hover:bg-fill active:bg-fill-strong",
+        // Only where the viewer is beside the list (lg): on a phone there is no detail pane, so a kept highlight would
+        // read as stuck. The raised pill alone marks it, as in the sidebar.
+        active ? "active:bg-fill-strong lg:bg-surface lg:shadow-sm dark:lg:bg-surface-raised" : "hover:bg-fill active:bg-fill-strong",
       )}
       data-testid="queue-row"
     >
       <span className="qsep hairline-t pointer-events-none absolute left-[84px] right-0 top-0 lg:hidden" aria-hidden />
-      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-ink" aria-hidden />}
       <ItemThumb item={item} radius="rounded-control lg:rounded-tag" className="h-14 w-14 lg:h-12 lg:w-12" />
       <div className="min-w-0 flex-1">
         <div className="line-clamp-2 text-body font-medium text-ink lg:text-headline lg:font-semibold">{rowTitle(item, topic, assets)}</div>
@@ -699,13 +700,13 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
       </div>
     </div>
   ) : item.status === "failed" && item.error ? (
-    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-danger-tint p-4" data-testid="problem">
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-warn-tint p-4" data-testid="problem">
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="text-callout text-ink-soft"><span className="font-semibold text-ink">Something went wrong. </span>{item.error} Tap Try again and say what to change.</div>
     </div>
   ) : liProblem ? (
-    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-danger-tint p-4" role="alert" data-testid="problem">
-      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+    <div id="problem" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-warn-tint p-4" role="alert" data-testid="problem">
+      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="min-w-0 flex-1 text-callout text-ink-soft">
         <div className="font-semibold text-ink">{liProblem.status === "failed" ? "The LinkedIn post didn't go out." : "The LinkedIn comment with the blog link didn't go out."}</div>
         <p className="mt-0.5">{liProblem.last_error ? `${liProblem.last_error} ` : ""}{liProblem.status === "failed" ? "Check the post below, then try again." : "The post itself is live. Tap Try again to send the comment."}</p>
@@ -924,7 +925,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
       ? <Button size={size} variant="primary" icon={RotateCcw} onClick={() => d.actions.retryComment(liProblem)} data-testid="problem-retry">Try again</Button>
       : <Button size={size} variant="primary" icon={Linkedin} onClick={toLiCard} data-testid="problem-open">Fix the post</Button>;
   } else if (s === "published" && url) {
-    primary = <Button size={size} variant="primary" icon={ExternalLink} onClick={() => openSafe(url)}>See it live</Button>;
+    // An outbound link, not a decision: secondary, so red stays for Approve and real fixes (8.1).
+    primary = <Button size={size} variant="secondary" icon={ExternalLink} onClick={() => openSafe(url)}>See it live</Button>;
   } else if (s === "failed") {
     primary = <Button size={size} variant="primary" icon={RotateCcw} onClick={() => act.changes()}>Try again</Button>;
   }

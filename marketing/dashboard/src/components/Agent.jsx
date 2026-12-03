@@ -29,7 +29,7 @@ export function AgentAvatar({ agent, size = 40, status, className, ring = "rgb(v
 }
 
 const DOT = {
-  working: "bg-ok", live: "bg-ok", waiting: "bg-brand", setup: "bg-warn", attention: "bg-danger",
+  working: "bg-ok", live: "bg-ok", waiting: "bg-ink", setup: "bg-warn", attention: "bg-danger",
   paused: "bg-transparent shadow-[inset_0_0_0_1.5px_rgb(var(--ink-icon))]", planned: "bg-transparent shadow-[inset_0_0_0_1.5px_rgb(var(--info))]",
 };
 

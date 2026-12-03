@@ -50,15 +50,16 @@ export default function Calendar() {
         title="Calendar"
         subtitle={`${weekTopics.filter((t) => t.status !== "skipped").length} blogs planned · they go live on ${publishDays.map((p) => p.slice(0, 3)).join(", ") || "no days yet"}`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {ws !== thisWeek && <Button variant="secondary" className="max-sm:order-last" onClick={() => { setDir(0); setWeek(thisWeek); }}>Go to this week</Button>}
-            {/* Week stepper (6.6): one secondary group, chevrons either side of the range in words. */}
-            <div className="flex items-center justify-between rounded-control bg-surface p-0.5 shadow-card dark:bg-white/[0.06]">
+          <div className="flex w-full items-center gap-2 lg:w-auto">
+            {/* Week stepper (6.6): one secondary group, chevrons either side of the range in words. "Go to this week"
+                sits on the same row (inline, like Today in Apple Calendar), left of the stepper on a desktop. */}
+            <div className="flex max-w-[260px] flex-1 items-center justify-between rounded-control bg-surface p-0.5 shadow-card dark:bg-white/[0.06] lg:max-w-none lg:flex-none">
               <IconButton icon={ChevronLeft} label="Previous week" onClick={() => move(-1)} className="h-11 w-11 lg:h-9 lg:w-9" />
               {/* The range says which week it is in words (critique 1 #6): "Next week · 7–13 Dec". */}
               <span className="tnum min-w-[156px] px-1 text-center text-callout font-semibold text-ink" data-testid="cal-range" aria-live="polite">{weekLabel(ws, thisWeek)}</span>
               <IconButton icon={ChevronRight} label="Next week" onClick={() => move(1)} className="h-11 w-11 lg:h-9 lg:w-9" />
             </div>
+            {ws !== thisWeek && <Button variant="plain" size="sm" className="ml-auto lg:order-first lg:ml-0" onClick={() => { setDir(0); setWeek(thisWeek); }} aria-label="Go to this week"><span className="sm:hidden">This week</span><span className="max-sm:hidden">Go to this week</span></Button>}
           </div>
         }
       />
@@ -74,6 +75,8 @@ export default function Calendar() {
           exit={{ opacity: 0, x: dir * -24, transition: { duration: 0.12 } }}
           transition={spring}
           className={cx("flex flex-col gap-5 xl:grid xl:grid-cols-7 xl:gap-0 xl:overflow-hidden xl:rounded-card xl:bg-surface xl:shadow-card", emptyWeek && "max-xl:hidden")}
+          // Saturday and Sunday are narrower when they are not go-live days, so weekday cards get about 185 px.
+          style={publishDays.includes(DAYS[5]) || publishDays.includes(DAYS[6]) ? undefined : { gridTemplateColumns: "repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, .55fr))" }}
           data-testid="cal-week"
         >
           {days.map((day, k) => {
@@ -101,7 +104,7 @@ export default function Calendar() {
                 <span
                   className={cx(
                     "flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-control xl:hidden",
-                    isToday ? "bg-brand-tint text-tint" : isPublish ? "bg-cream text-ink dark:bg-white/[0.06]" : "bg-fill text-ink",
+                    isToday ? "bg-brand-tint text-tint" : "bg-fill text-ink",
                   )}
                   aria-hidden
                 >
@@ -175,7 +178,7 @@ export default function Calendar() {
                           <span className="truncate text-footnote text-ink-mute">{t.category || "Blog idea"}</span>
                         </span>
                       </span>
-                      {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" />}
+                      {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" quiet /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" quiet />}
                     </button>
                   </li>
                 );
@@ -237,7 +240,7 @@ function TopicCard({ topic, onSkip }) {
       className={cx("card-raised group relative p-3 card-interactive dark:shadow-[0_0_0_1px_var(--hairline),var(--shadow-md)]", skipped && "opacity-60")}
     >
       <div className="min-w-0">
-        <div className="line-clamp-2 break-words pr-10 text-caption font-semibold text-ink-mute xl:pr-7" title={topic.category || undefined}>{topic.category || "Blog idea"}</div>
+        <div className="truncate pr-10 text-caption font-semibold text-ink-mute xl:pr-7" title={topic.category || undefined}>{topic.category || "Blog idea"}</div>
         <button
           onClick={() => blog && navigate(`/review/${blog.id}`)}
           className={cx(
@@ -263,7 +266,7 @@ function TopicCard({ topic, onSkip }) {
         )}
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={topic.status} size="sm" />}
+        {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" quiet /> : <StatusChip map={TOPIC_STATUS} status={topic.status} size="sm" quiet />}
         {blog?.scheduled_for && blog.status === "approved" && <span className="tnum text-caption font-medium text-ink-mute">{formatTime(blog.scheduled_for)}</span>}
       </div>
       {/* v6 blogs only: a lone blog's "Blog · 0 of 1 approved" repeats the chip above, so it is left out */}

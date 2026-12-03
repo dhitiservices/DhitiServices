@@ -249,6 +249,7 @@ export function agentView(agent, ctx) {
       return {
         state,
         note: !connected ? "Waiting for LinkedIn approval." : li.paused ? "Paused by you in Settings, LinkedIn." : failed.length ? "A post or its comment didn't go out. Open Live to try again." : null,
+        noteTo: connected && !li.paused && failed.length ? "/published" : null,
         last: lastPost ? { at: lastPost.published_at, ok: true, label: "Last post" } : null,
         waiting: connected && !li.paused ? { count: toOk.length, to: toOk[0] ? `/review/${toOk[0].blog_item_id}?filter=all&focus=linkedin` : "/review", label: toOk.length === 1 ? "post to OK" : "posts to OK" } : null,
         facts: connected

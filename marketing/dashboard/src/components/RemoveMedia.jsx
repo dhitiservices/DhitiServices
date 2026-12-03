@@ -305,7 +305,7 @@ export function FreeSpaceCard({ item, onOpen, className = "mt-10" }) {
         </div>
         <div className="cq-actions">
           <Button variant="secondary" icon={Download} onClick={() => onOpen()} data-testid="media-open">Save a copy</Button>
-          <Button variant="danger" icon={Trash2} onClick={() => onOpen()} data-testid="media-remove-open">Delete files…</Button>
+          <Button variant="secondary" icon={Trash2} onClick={() => onOpen()} data-testid="media-remove-open">Delete files…</Button>
         </div>
       </div>
     </div>

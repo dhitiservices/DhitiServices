@@ -409,7 +409,7 @@ function buildLeads() {
   };
 
   lead({
-    slug: "example-tours", name: "Example Tours Ltd", website: "https://www.example.com", city: "London", country: "United Kingdom", regions: ["United Kingdom", "Europe"],
+    slug: "example-tours", name: "Harrow Lane Tours Ltd", website: "https://www.example.com", city: "London", country: "United Kingdom", regions: ["United Kingdom", "Europe"],
     category: "Tour operator", size: "51-200", size_source: "https://www.example.com/about", found: 1,
     summary: "A made-up tour operator for group trips in Europe. Sample data for the demo.",
     pain: "They are growing fast with a small office team, so booking changes and supplier confirmations may be slowing down.", pain_refs: [1, 2, 3],
@@ -421,16 +421,16 @@ function buildLeads() {
     confidence: "high", confidence_reason: "Three recent facts from their own site and a jobs page; the quotes were found on the pages.",
     parts: [[22, "Tour operator in the United Kingdom with 51-200 staff: the kind of company we serve."], [21, "New office and new hires, plus customers asking for faster changes."], [17, "Back-office operations fits the work they are hiring for."], 12, [10, "Two of three quotes checked on the page; one review not checked."]],
   }, [
-    { kind: "expansion", claim: "Example Tours is opening a second office in Manchester.", quote: "We are opening a second office in Manchester to handle our growing group bookings.", url: "https://www.example.com/news/second-office", title: "Example Tours news: a second office", published: 9 },
+    { kind: "expansion", claim: "Harrow Lane Tours is opening a second office in Manchester.", quote: "We are opening a second office in Manchester to handle our growing group bookings.", url: "https://www.example.com/news/second-office", title: "Harrow Lane Tours news: a second office", published: 9 },
     { kind: "hiring", claim: "They are hiring four booking coordinators.", quote: "We are hiring four booking coordinators to join the new Manchester team.", url: "https://jobs.example.com/example-tours/booking-coordinator", title: "Booking coordinator jobs", published: 6 },
     { kind: "pain", claim: "A customer review says booking changes were slow.", quote: "Changing the dates on our group booking took more than a week to confirm.", url: "https://reviews.example.org/example-tours", title: "Example reviews", published: 20, check: "not_checked" },
   ], [
-    { name: "Asha Example", title: "Head of Operations", url: "https://www.example.com/about/team", type: "company_site" },
-    { name: "Daniel Sample", title: "Managing Director", url: "https://news.example.org/example-tours-expands", type: "news" },
+    { name: "Asha Menon", title: "Head of Operations", url: "https://www.example.com/about/team", type: "company_site" },
+    { name: "Daniel Hart", title: "Managing Director", url: "https://news.example.org/example-tours-expands", type: "news" },
   ], []);
 
   lead({
-    slug: "sample-stays-hotels", name: "Sample Stays Hotels", website: "https://www.example.org", website_status: "search_result", website_source_url: "https://search.example.net/?q=sample+stays",
+    slug: "sample-stays-hotels", name: "Saltmarsh Stays Hotels", website: "https://www.example.org", website_status: "search_result", website_source_url: "https://search.example.net/?q=sample+stays",
     city: "Goa", country: "India", regions: ["India"], category: "Hotel group", size: "201-500", found: 2,
     summary: "A made-up group of beach hotels. Sample data for the demo.",
     pain: "Month-end accounts across several new hotels may be stretching their finance team.", pain_refs: [1],
@@ -442,32 +442,32 @@ function buildLeads() {
     warnings: ["Website came from a search result. It was not opened, so check it is the right company."],
     parts: [[21, "Hotel group in India with 201-500 staff."], [18, "Growth in hotels and finance hiring."], [16, "Accounts support matches the hiring."], 11, [8, "Website not opened; one quote not checked."]],
   }, [
-    { kind: "expansion", claim: "Sample Stays opened three new hotels this year.", quote: "With three new properties this year, Sample Stays now runs nine hotels.", url: "https://news.example.net/sample-stays-nine-hotels", title: "Travel news (example)", published: 14 },
+    { kind: "expansion", claim: "Saltmarsh Stays opened three new hotels this year.", quote: "With three new properties this year, Saltmarsh Stays now runs nine hotels.", url: "https://news.example.net/sample-stays-nine-hotels", title: "Travel news (example)", published: 14 },
     { kind: "hiring", claim: "They are hiring an accounts assistant.", quote: "Accounts assistant needed for our group finance team.", url: "https://jobs.example.com/sample-stays/accounts", title: "Accounts assistant job", published: 4, check: "not_checked" },
   ], [
-    { name: "Ravi Sample", title: "Finance Director", url: "https://news.example.net/sample-stays-nine-hotels", type: "news" },
+    { name: "Ravi Kulkarni", title: "Finance Director", url: "https://news.example.net/sample-stays-nine-hotels", type: "news" },
   ], []);
 
   lead({
-    slug: "demo-corporate-travel", name: "Demo Corporate Travel Pvt Ltd", website: "https://www.example.net", city: "Mumbai", country: "India", regions: ["India", "Middle East"],
+    slug: "demo-corporate-travel", name: "Kestrel Corporate Travel Pvt Ltd", website: "https://www.example.net", city: "Mumbai", country: "India", regions: ["India", "Middle East"],
     category: "Travel management company", size: "11-50", size_source: "https://registry.example.org/demo-corporate-travel", found: 6,
     summary: "A made-up travel management company for mid-sized firms. Sample data for the demo.",
     pain: "Clients may be asking for monthly travel reports they struggle to build by hand.", pain_refs: [1],
     service: "Reporting and MIS", audience: "Corporate travel and TMCs",
     why: "They now promise monthly spend reports to clients [1]. A reporting team can build these every month from their booking data.",
     angle: "Offer a sample monthly travel report built from dummy data.", channel: "Email to the founder, through the contact form on their website.",
-    draft: "Hi Maria,\n\nI saw that Demo Corporate Travel now offers monthly spend reports to clients. Building those by hand takes hours each month.\n\nDhiti prepares MIS reports for TMCs, checked before they go out. Shall I send a sample?\n\nBest regards",
+    draft: "Hi Maria,\n\nI saw that Kestrel Corporate Travel now offers monthly spend reports to clients. Building those by hand takes hours each month.\n\nDhiti prepares MIS reports for TMCs, checked before they go out. Shall I send a sample?\n\nBest regards",
     confidence: "medium", confidence_reason: "One clear fact from their site; size from a public filing.",
     parts: [[20, "TMC in India with 11-50 staff."], [16, "New reporting promise to clients."], [16, "Reporting and MIS fits directly."], 9, [8, "One source only."]],
   }, [
     { kind: "development", claim: "They started offering monthly spend reports to clients.", quote: "Every client now receives a monthly travel spend report.", url: "https://www.example.net/services/reporting", title: "Our services: reporting", published: 25 },
     { kind: "size", claim: "Their filing lists 34 employees.", quote: "Number of employees: 34", url: "https://registry.example.org/demo-corporate-travel", title: "Company registry (example)", published: 60 },
   ], [
-    { name: "Maria Placeholder", title: "Founder and CEO", url: "https://registry.example.org/demo-corporate-travel", type: "public_filing" },
+    { name: "Maria Fernandes", title: "Founder and CEO", url: "https://registry.example.org/demo-corporate-travel", type: "public_filing" },
   ], [["reviewed", 2]]);
 
   lead({
-    slug: "placeholder-ota", name: "Placeholder OTA Inc", city: "Singapore", country: "Singapore", regions: ["South-East Asia"],
+    slug: "placeholder-ota", name: "Lumio Trips Inc", city: "Singapore", country: "Singapore", regions: ["South-East Asia"],
     category: "Online travel agency", size: "unknown", found: 9,
     summary: "A made-up online travel agency. Sample data for the demo.",
     pain: "Fast growth in bookings may mean partner and customer questions wait too long.", pain_refs: [1],
@@ -481,11 +481,11 @@ function buildLeads() {
   }, [
     { kind: "expansion", claim: "Bookings grew sharply this year.", quote: "Bookings on our platform doubled this year.", url: "https://news.example.org/placeholder-ota-growth", title: "Tech news (example)", published: 18, check: "no_match" },
   ], [
-    { name: "Tom Demo", title: "Head of Customer Experience", url: "https://events.example.com/speakers/tom-demo", type: "event" },
+    { name: "Tom Becker", title: "Head of Customer Experience", url: "https://events.example.com/speakers/tom-demo", type: "event" },
   ], [["reviewed", 6], ["handed_to_sales", 2]]);
 
   lead({
-    slug: "fictional-dmc", name: "Fictional DMC Co", website: "https://dmc.example.com", city: "Dubai", country: "United Arab Emirates", regions: ["Middle East"],
+    slug: "fictional-dmc", name: "Dune Gate DMC Co", website: "https://dmc.example.com", city: "Dubai", country: "United Arab Emirates", regions: ["Middle East"],
     category: "Destination management company", size: "11-50", found: 16,
     summary: "A made-up destination management company. Sample data for the demo.",
     pain: "Supplier invoices and quality checks on group trips may be done in a hurry.", pain_refs: [1],
@@ -496,13 +496,13 @@ function buildLeads() {
     confidence: "medium", confidence_reason: "One recent fact from a news page.",
     parts: [[19, "DMC in the UAE with 11-50 staff."], [15, "A large new contract."], [14, "Quality checks fit big group work."], 8, [8, "One source."]],
   }, [
-    { kind: "partnership", claim: "They won the contract for a large conference.", quote: "Fictional DMC Co will manage travel for the 2027 regional conference.", url: "https://news.example.com/fictional-dmc-conference", title: "Events news (example)", published: 30 },
+    { kind: "partnership", claim: "They won the contract for a large conference.", quote: "Dune Gate DMC Co will manage travel for the 2027 regional conference.", url: "https://news.example.com/fictional-dmc-conference", title: "Events news (example)", published: 30 },
   ], [
-    { name: "Leena Sample", title: "Operations Manager", url: "https://dmc.example.com/team", type: "company_site" },
+    { name: "Leena Haddad", title: "Operations Manager", url: "https://dmc.example.com/team", type: "company_site" },
   ], [["reviewed", 12], ["handed_to_sales", 9], ["accepted", 1]]);
 
   lead({
-    slug: "test-journeys", name: "Test Journeys Ltd", website: "https://journeys.example.org", city: "Sydney", country: "Australia", regions: ["Australia"],
+    slug: "test-journeys", name: "Wattle Journeys Ltd", website: "https://journeys.example.org", city: "Sydney", country: "Australia", regions: ["Australia"],
     category: "Travel agency", size: "1-10", found: 20,
     summary: "A made-up small travel agency. Sample data for the demo.",
     pain: "A very small team may be doing their own marketing and sales follow-up.", pain_refs: [],
@@ -512,11 +512,11 @@ function buildLeads() {
     confidence: "low", confidence_reason: "Only one post, and the team is very small.",
     parts: [[12, "Agency with 1-10 staff: smaller than we usually serve."], [12, "One post about enquiries."], [12, "Sales support fits."], 6, [9, "Quote found on the page."]],
   }, [
-    { kind: "pain", claim: "They say they need more enquiries.", quote: "We would love more enquiries this season.", url: "https://journeys.example.org/blog/season", title: "Test Journeys blog", published: 40, hypothesis: true },
+    { kind: "pain", claim: "They say they need more enquiries.", quote: "We would love more enquiries this season.", url: "https://journeys.example.org/blog/season", title: "Wattle Journeys blog", published: 40, hypothesis: true },
   ], [], [["reviewed", 15], ["handed_to_sales", 12], ["rejected", 4, "Too small for us right now. Look again in six months."]]);
 
   lead({
-    slug: "imaginary-hospitality", name: "Imaginary Hospitality Group", website: "https://hotels.example.net", city: "Lisbon", country: "Portugal", regions: ["Europe"],
+    slug: "imaginary-hospitality", name: "Azulejo Hospitality Group", website: "https://hotels.example.net", city: "Lisbon", country: "Portugal", regions: ["Europe"],
     category: "Hotel group", size: "1000+", size_source: "https://hotels.example.net/about", found: 24,
     summary: "A made-up hotel group with city hotels. Sample data for the demo.",
     pain: "A new central bookings office may need back-office help while it is set up.", pain_label: "EVIDENCED", pain_refs: [1],
@@ -530,11 +530,11 @@ function buildLeads() {
     { kind: "development", claim: "They are setting up a central bookings office.", quote: "Our new central bookings office opens in spring.", url: "https://hotels.example.net/news/central-bookings", title: "Group news", published: 35 },
     { kind: "pain", claim: "They want outside help for booking admin.", quote: "We are looking for partners to support booking administration.", url: "https://hotels.example.net/partners", title: "Work with us", published: 33 },
   ], [
-    { name: "Sofia Example", title: "Director of Reservations", url: "https://hotels.example.net/about/leadership", type: "company_site" },
+    { name: "Sofia Matos", title: "Director of Reservations", url: "https://hotels.example.net/about/leadership", type: "company_site" },
   ], [["reviewed", 20], ["handed_to_sales", 18], ["accepted", 10], ["note", 9, "First call went well. They want a short proposal."], ["meeting_booked", 3]]);
 
   lead({
-    slug: "mock-travel-agency", name: "Mock Travel Agency", website: "https://mock.example.com", city: "Toronto", country: "Canada", regions: ["Canada"],
+    slug: "mock-travel-agency", name: "Maplewood Travel Agency", website: "https://mock.example.com", city: "Toronto", country: "Canada", regions: ["Canada"],
     category: "Travel agency", size: "1-10", found: 8,
     summary: "A made-up agency. Sample data for the demo.",
     pain: "They may need help with reports.", pain_refs: [],
@@ -1029,12 +1029,13 @@ export function buildFixtures() {
   const card = (week_start, o) => ({ week_start, created_at: ago(60 * 24), metrics: {
     first_pass_approval_rate: M(o.fp, "%", "measured", o.fpn), revision_rounds_avg: M(o.rr, "rounds", "measured"), qa_failures: M(o.qa, "items", "measured"),
     magnific_credits_per_blog: M(null, "credits", "not measured", "No balance check was supplied this week"), storage_used_mb: M(o.mb, "MB", "measured"), storage_pct: M(o.pct, "%", "measured"),
-    blogs_published: M(o.bp, "blogs", "measured"), gsc_clicks_30d: M(null, "clicks", "not connected", "Search Console is not connected yet"),
-    gsc_impressions_30d: M(null, "impressions", "not connected", "Search Console is not connected yet"), linkedin_engagement_30d: M(o.li, "interactions", "measured"),
+    // Search Console is connected in the demo (as on the Website page and in the digests); only GA4 is not.
+    blogs_published: M(o.bp, "blogs", "measured"), gsc_clicks_30d: M(o.gc, "clicks", "measured"),
+    gsc_impressions_30d: M(o.gi, "impressions", "measured"), linkedin_engagement_30d: M(o.li, "interactions", "measured"),
   } });
   const scorecards = [
-    card(thisMon, { fp: 75, fpn: "3 of 4 pieces were approved the first time", rr: 0.4, qa: 0, mb: 412.6, pct: 40.3, bp: 3, li: 46 }),
-    card(lastMon, { fp: 57, fpn: "4 of 7 pieces were approved the first time", rr: 0.9, qa: 1, mb: 388.1, pct: 37.9, bp: 2, li: 31 }),
+    card(thisMon, { fp: 75, fpn: "3 of 4 pieces were approved the first time", rr: 0.4, qa: 0, mb: 412.6, pct: 40.3, bp: 3, li: 46, gc: 412, gi: 9840 }),
+    card(lastMon, { fp: 57, fpn: "4 of 7 pieces were approved the first time", rr: 0.9, qa: 1, mb: 388.1, pct: 37.9, bp: 2, li: 31, gc: 388, gi: 9120 }),
   ];
 
   return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards, leads: buildLeads(), site: buildSite(), purges: buildPurges(), market: buildMarket(), digests: buildDigests() };
@@ -1057,16 +1058,16 @@ function buildMarket() {
     evidence_url: `https://${host}/about/`, status, owner_note: null, created_at: daysAgo(60 - n), updated_at: daysAgo(30 - n), ...extra,
   });
   const competitors = [
-    C(1, "Example Back Office Co", "backoffice.example.com", "confirmed", "Sells ticketing and refund back-office work to travel agencies, the same buyers as Dhiti."),
-    C(2, "Sample Travel Ops Ltd", "travelops.example.org", "confirmed", "Offers accounts support to tour operators and shows prices on its website."),
-    C(3, "Demo BPO Partners", "bpo.example.net", "confirmed", "A large outsourcing firm with a travel team; often in the same searches as Dhiti."),
-    C(4, "Fictional Fulfilment Hub", "hub.example.com", "confirmed", "Runs booking support desks for online travel companies."),
-    C(5, "Placeholder Process Services", "process.example.org", "confirmed", "Sells reporting and MIS packs to corporate travel teams."),
-    C(6, "Mock Ledger Services", "ledger.example.net", "confirmed", "Does month-end close for hotel groups, one of Dhiti's audiences."),
-    C(7, "Test Outsourcing Group", "outsourcing.example.com", "proposed", "Started a travel desk this year and now advertises to agencies in India.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
-    C(8, "Sample Desk Services", "desk.example.org", "proposed", "Offers night and weekend support for hotels, which overlaps with Dhiti's customer support service.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
-    C(9, "Example Ops Studio", "opsstudio.example.net", "proposed", "Writes about travel back-office work and ranks for the same searches as Dhiti's blog.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
-    C(10, "Imaginary Support Ltd", "support.example.com", "rejected", "Sells help-desk support to many industries, travel among them.", { owner_note: "Not in travel. They only do IT help desks." }),
+    C(1, "Northdesk Back Office Co", "backoffice.example.com", "confirmed", "Sells ticketing and refund back-office work to travel agencies, the same buyers as Dhiti."),
+    C(2, "Tidewell Travel Ops Ltd", "travelops.example.org", "confirmed", "Offers accounts support to tour operators and shows prices on its website."),
+    C(3, "Bluepine BPO Partners", "bpo.example.net", "confirmed", "A large outsourcing firm with a travel team; often in the same searches as Dhiti."),
+    C(4, "Larkspur Fulfilment Hub", "hub.example.com", "confirmed", "Runs booking support desks for online travel companies."),
+    C(5, "Halcyon Process Services", "process.example.org", "confirmed", "Sells reporting and MIS packs to corporate travel teams."),
+    C(6, "Brightledger Services", "ledger.example.net", "confirmed", "Does month-end close for hotel groups, one of Dhiti's audiences."),
+    C(7, "Westmere Outsourcing Group", "outsourcing.example.com", "proposed", "Started a travel desk this year and now advertises to agencies in India.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
+    C(8, "Quaywise Desk Services", "desk.example.org", "proposed", "Offers night and weekend support for hotels, which overlaps with Dhiti's customer support service.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
+    C(9, "Fernhill Ops Studio", "opsstudio.example.net", "proposed", "Writes about travel back-office work and ranks for the same searches as Dhiti's blog.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
+    C(10, "Coralbay Support Ltd", "support.example.com", "rejected", "Sells help-desk support to many industries, travel among them.", { owner_note: "Not in travel. They only do IT help desks." }),
   ];
   const id = (n) => `comp-${String(n).padStart(2, "0")}-demo`;
   let pn = 0;
@@ -1105,7 +1106,7 @@ function buildMarket() {
     source_url: url, source_title: null, published_date: addDays(ws, -3), verified_on: ws, competitor_id: null, created_at: monday(ws), ...o,
   });
   const items = [
-    I(1, thisMon, "competitor", "Example Back Office Co now runs a night desk for ticket changes",
+    I(1, thisMon, "competitor", "Northdesk Back Office Co now runs a night desk for ticket changes",
       "They now offer overnight reissues and refunds for agencies. That is the same work Dhiti's back-office service sells, at hours Dhiti doesn't cover yet.",
       "https://backoffice.example.com/services/night-desk", { quote: "Our night desk handles reissues and refunds from 10 pm to 6 am.", source_title: "Night desk", competitor_id: id(1), published_date: addDays(thisMon, -5) }),
     I(2, thisMon, "market", "Sample survey: travel agencies want help with month-end close",
@@ -1165,7 +1166,7 @@ function buildMarket() {
     { id: "creview-02-demo", month: thisMonth, created_at: at(thisMonth, "09:00"), data: {
       summary: "Sample review (made up): competitors are adding night and weekend cover. Nobody publishes clear guides for agencies on month-end close, which is a gap Dhiti can fill.",
       competitors: [
-        { competitor_id: id(1), name: "Example Back Office Co",
+        { competitor_id: id(1), name: "Northdesk Back Office Co",
           strengths: ["They run a night desk for ticket changes [1].", "Their prices are shown on the website [2]."],
           weaknesses: ["Their services page lists no hotel work [1].", "Their site shows no case studies [2]."],
           gaps_for_dhiti: ["Dhiti can offer hotel back-office work, which they do not list [1].", "Dhiti can publish case studies built on dummy data [2]."],
@@ -1173,11 +1174,11 @@ function buildMarket() {
             src("backoffice.example.com", "/services/night-desk", "Night desk", thisMonth, "Our night desk handles reissues and refunds from 10 pm to 6 am."),
             src("backoffice.example.com", "/pricing/", "Pricing", thisMonth, "Plans start from one desk."),
           ] },
-        { competitor_id: id(2), name: "Sample Travel Ops Ltd",
+        { competitor_id: id(2), name: "Tidewell Travel Ops Ltd",
           strengths: ["They sell simple monthly plans [1]."], weaknesses: ["They offer accounts work only, with no reporting [1]."],
           gaps_for_dhiti: ["Dhiti can sell accounts and reporting together [1]."],
           sources: [src("travelops.example.org", "/pricing/", null, thisMonth, "Monthly plans, cancel any time.")] },
-        { competitor_id: id(3), name: "Demo BPO Partners",
+        { competitor_id: id(3), name: "Bluepine BPO Partners",
           strengths: ["They have a large team that works in many languages [1]."], weaknesses: ["Travel is a small part of their work [1].", "They say a new team takes two months to start [2]."],
           gaps_for_dhiti: ["Dhiti can start in days, not months [2].", "Dhiti can show travel know-how in every blog [1]."],
           sources: [
@@ -1189,9 +1190,9 @@ function buildMarket() {
     { id: "creview-01-demo", month: prevMonth, created_at: at(prevMonth, "09:00"), data: {
       summary: "Sample review (made up): a quiet month. Two competitors changed their home pages.",
       competitors: [
-        { competitor_id: id(1), name: "Example Back Office Co", strengths: ["Agencies know them well [1]."], weaknesses: ["They worked office hours only [1]."], gaps_for_dhiti: ["Dhiti can offer longer hours [1]."],
+        { competitor_id: id(1), name: "Northdesk Back Office Co", strengths: ["Agencies know them well [1]."], weaknesses: ["They worked office hours only [1]."], gaps_for_dhiti: ["Dhiti can offer longer hours [1]."],
           sources: [src("backoffice.example.com", "/", "Home", prevMonth, "Office hours: 9 am to 7 pm.")] },
-        { competitor_id: id(6), name: "Mock Ledger Services", strengths: ["They do month-end close for hotels [1]."], weaknesses: ["They do no work for agencies [1]."], gaps_for_dhiti: ["Dhiti can serve agencies and hotels together [1]."],
+        { competitor_id: id(6), name: "Brightledger Services", strengths: ["They do month-end close for hotels [1]."], weaknesses: ["They do no work for agencies [1]."], gaps_for_dhiti: ["Dhiti can serve agencies and hotels together [1]."],
           sources: [src("ledger.example.net", "/hotels/", "Hotels", prevMonth, "Month-end close for hotel groups.")] },
       ],
     } },
@@ -1201,7 +1202,7 @@ function buildMarket() {
 
 /* ---------- Digests (v6.11, Module 4). One weekly digest for last week and one for the week before, and one monthly
    report for last month. Made-up numbers in digest_numbers() shape (frozen when written, like the real table), made-up
-   English and a 5-line Roman Marathi summary. Leads are "found", never pipeline; no money anywhere. ---------- */
+   English and a 5-line Marathi summary (Devanagari). Leads are "found", never pipeline; no money anywhere. ---------- */
 function buildDigests() {
   const thisMon = weekStartIST();
   const lastMon = addDays(thisMon, -7);
@@ -1234,7 +1235,7 @@ function buildDigests() {
         "",
         "## What happened",
         "- 3 blogs published and 4 approved.",
-        "- 12 leads found. Found leads are not pipeline. 3 were handed to Sales and 1 meeting was booked.",
+        "- 12 leads found. 3 were handed to Sales and 1 meeting was booked.",
         "- 2 website issues fixed. 2 high issues are still open.",
         "- Scout's brief had **nothing material**: the competitor changes were small wording edits.",
         "",
@@ -1246,18 +1247,18 @@ function buildDigests() {
         "- Website visits: Google Analytics is not connected yet.",
       ].join("\n"),
       marathi: [
-        "Ya aathavdyat 3 blog live zale ani 4 manjur zale.",
-        "12 nave leads sapadle; tyatle 3 Sales kade dile, 1 meeting tharli.",
-        "Website var 2 prashna sodavle; 2 mothe prashna ajun ughade aahet.",
-        "Spardhakanchya pages var mahatvacha badal nahi.",
-        "3 blog tumchya review sathi vaat pahat aahet.",
+        "या आठवड्यात ३ ब्लॉग लाईव्ह झाले आणि ४ मंजूर झाले.",
+        "१२ नवे लीड्स सापडले; त्यातले ३ सेल्सकडे दिले, १ मीटिंग ठरली.",
+        "वेबसाइटवरचे २ प्रश्न सोडवले; २ मोठे प्रश्न अजून उघडे आहेत.",
+        "स्पर्धकांच्या पेजवर महत्त्वाचा बदल नाही.",
+        "३ ब्लॉग तुमच्या रिव्ह्यूसाठी वाट पाहत आहेत.",
       ].join("\n"),
     },
     {
       id: "digest-w1-demo", kind: "weekly", period_start: oldMon, period_end: addDays(oldMon, 6), created_at: at(lastMon, "09:20"),
       numbers: numbers(oldMon, addDays(oldMon, 6), { blogs_published: 2, blogs_approved: 2, blogs_waiting_review: 1, leads_generated: 8, leads_reviewed: 5, leads_handed_to_sales: 2, leads_waiting_review: 3, site_issues_open_high: 0, site_issues_open: 5, site_issues_fixed: 1, market_items: 2, opportunities_new: 2, competitor_changes: 2, runs_total: 9, site_checks: 7 }, 81),
-      english: "# Weekly digest\nA quiet week.\n\n## What happened\n- 2 blogs published.\n- 8 leads found (not pipeline); 2 handed to Sales.\n- Scout found 2 items and suggested 2 ideas.",
-      marathi: "Ya aathavdyat 2 blog live zale.\n8 nave leads sapadle; 2 Sales kade dile.\nScout ne 2 navin goshti sangitlya.",
+      english: "# Weekly digest\nA quiet week.\n\n## What happened\n- 2 blogs published.\n- 8 leads found; 2 handed to Sales.\n- Scout found 2 items and suggested 2 ideas.",
+      marathi: "या आठवड्यात २ ब्लॉग लाईव्ह झाले.\n८ नवे लीड्स सापडले; २ सेल्सकडे दिले.\nस्काउटने २ नवीन गोष्टी सांगितल्या.",
     },
     {
       id: "digest-m1-demo", kind: "monthly", period_start: prevMonth, period_end: prevMonthEnd, created_at: at(thisMonth, "10:05"),
@@ -1268,7 +1269,7 @@ function buildDigests() {
         "",
         "## Highlights",
         "- 11 blogs published, 13 approved.",
-        "- 41 leads found. Leads found are not pipeline: 9 went to Sales, 4 were accepted and 2 meetings were booked.",
+        "- 41 leads found: 9 went to Sales, 4 were accepted and 2 meetings were booked.",
         "- 5 website issues fixed. 2 high issues are open.",
         "- Scout watched 6 competitors and saw 14 page changes. Two added night or weekend cover.",
         "",
@@ -1281,11 +1282,11 @@ function buildDigests() {
         "- Connect Google Analytics so visits can be counted.",
       ].join("\n"),
       marathi: [
-        "Ya mahinyat 11 blog live zale ani 13 manjur zale.",
-        "41 leads sapadle; 9 Sales kade gele, 4 svikarle, 2 meeting tharlya.",
-        "Website var 5 prashna sodavle; 2 mothe prashna ughade aahet.",
-        "Spardhak night ani weekend seva suru kartayat.",
-        "Pudhchya mahinyat Google Analytics jodne garjeche aahe.",
+        "या महिन्यात ११ ब्लॉग लाईव्ह झाले आणि १३ मंजूर झाले.",
+        "४१ लीड्स सापडले; ९ सेल्सकडे गेले, ४ स्वीकारले, २ मीटिंग ठरल्या.",
+        "वेबसाइटवरचे ५ प्रश्न सोडवले; २ मोठे प्रश्न उघडे आहेत.",
+        "स्पर्धक रात्री आणि वीकेंडची सेवा सुरू करत आहेत.",
+        "पुढच्या महिन्यात Google Analytics जोडणे गरजेचे आहे.",
       ].join("\n"),
     },
   ];

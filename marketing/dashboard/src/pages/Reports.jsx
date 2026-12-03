@@ -12,14 +12,13 @@ import { useData } from "../lib/store.jsx";
 import { useLocation } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
-import { Button, Segmented, EmptyState, Skeleton, Card, KindChip, cx } from "../components/ui.jsx";
-import { NumbersTable, useDigestNumbers } from "../components/Numbers.jsx";
+import { Button, Segmented, EmptyState, Skeleton, Card, cx } from "../components/ui.jsx";
+import { NumbersTable, NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
 import { useIsMobile } from "../components/Sheet.jsx";
 import { AgentAvatar, StatusDot } from "../components/Agent.jsx";
-import { AnimatedNumber } from "../components/Figures.jsx";
 import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { relative } from "../lib/format.js";
-import { thisWeek, briefWeekLabel, periodLabel, marathiLines, parseReport, inlineParts, TODAY_KEYS, NUMBER_LABEL, formatNumber } from "../lib/market.js";
+import { thisWeek, briefWeekLabel, periodLabel, marathiLines, parseReport, inlineParts, TODAY_KEYS } from "../lib/market.js";
 
 const KIND_KEY = "dhiti.reports.kind";
 const KINDS = [
@@ -138,32 +137,10 @@ export default function Reports() {
 }
 
 /* ------------------------------------------------------------------ live numbers */
-/** The six counts of this week as stat tiles: label, the figure (Space Grotesk), and MEASURED or UNAVAILABLE. */
+/** The six counts of this week as stat tiles (the one StatTile): label, the figure, MEASURED or UNAVAILABLE. */
 function LiveTiles({ numbers, loading }) {
-  const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4";
-  if (loading) return <div className={grid} aria-busy>{TODAY_KEYS.map(([k]) => <Skeleton key={k} className="h-[101px] rounded-card lg:h-[123px]" />)}</div>;
-  const m = numbers?.measured && typeof numbers.measured === "object" ? numbers.measured : {};
-  return (
-    <div className={grid} data-testid="live-tiles">
-      {TODAY_KEYS.map(([k, label]) => {
-        const v = m[k];
-        const kind = typeof v === "number" ? "measured" : "unavailable";
-        return (
-          // The figure and its label chip share the bottom line (chip on the right, on the figure's baseline), so a
-          // one-digit count does not sit in a tall empty box.
-          <div key={k} className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="number-tile" data-key={k} data-kind={kind}>
-            <div className="text-footnote font-medium text-ink-mute">{label}</div>
-            <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-2">
-              {kind === "measured"
-                ? <AnimatedNumber value={formatNumber(v, NUMBER_LABEL[k]?.unit || "count")} format={String} className="num text-num-l text-ink lg:text-num-xl" />
-                : <div className="text-callout text-ink-mute">Not counted yet</div>}
-              <KindChip kind={kind} className="mb-1 lg:mb-1.5" />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  if (loading) return <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4" aria-busy>{TODAY_KEYS.map(([k]) => <Skeleton key={k} className="h-[124px] rounded-card" />)}</div>;
+  return <NumberTiles numbers={numbers} testid="live-tiles" className="lg:gap-4" />;
 }
 
 function LiveCard({ live, week }) {
@@ -184,7 +161,7 @@ function LiveCard({ live, week }) {
       ) : (
         <>
           <LiveTiles numbers={live.data} loading={live.status === "loading"} />
-          <p className="mt-2 text-footnote text-ink-mute">This week so far, Monday to Sunday (India time). Leads are found, not pipeline.</p>
+          <p className="mt-2 text-footnote text-ink-mute">This week so far, Monday to Sunday (India time). Found leads are not sales pipeline.</p>
           {live.status === "ready" && (
             <>
               <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="-ml-1 mt-1 flex min-h-[44px] items-center gap-1.5 rounded-tag px-1 text-callout font-semibold text-ink hover:text-ink-soft" data-testid="live-all">
@@ -214,18 +191,19 @@ function DigestView({ digest }) {
         </p>
       </header>
 
-      {/* The page's one hero: the Marathi summary, first. Its heading stays sentence case (tests read it). */}
-      <Card as="section" variant="hero-cream" className="relative mb-5 p-5 lg:p-7" data-testid="digest-marathi" aria-labelledby="mr-h">
+      {/* The English report first (what the boss reads), then the Marathi summary as its quieter companion. */}
+      <section className="card mb-5 p-5 lg:p-8" data-testid="digest-english" aria-label="English report">
+        <div className="max-w-[68ch]"><ReportText blocks={blocks} /></div>
+      </section>
+
+      {/* Its heading stays sentence case (tests read it). Devanagari in the system's Marathi face: no web font. */}
+      <Card as="section" className="relative mb-10 p-5 lg:p-7" data-testid="digest-marathi" aria-labelledby="mr-h">
         <h3 id="mr-h" className="text-footnote font-semibold text-ink-soft">Marathi summary</h3>
-        <div lang="mr-Latn" className="mt-3 max-w-[64ch] space-y-1.5">
-          {mr.lines.map((l, i) => <p key={i} className="text-body text-ink lg:text-[18px] lg:leading-[28px]" data-testid="marathi-line">{l}</p>)}
+        <div lang="mr" className="marathi mt-3 max-w-[64ch] space-y-1.5">
+          {mr.lines.map((l, i) => <p key={i} className="text-body text-ink" data-testid="marathi-line">{l}</p>)}
         </div>
         {mr.hidden > 0 && <p className="mt-2 text-footnote text-ink-mute">{mr.hidden} more {mr.hidden === 1 ? "line" : "lines"} not shown. The summary is 5 lines at most.</p>}
       </Card>
-
-      <section className="card mb-10 p-5 lg:p-8" data-testid="digest-english" aria-label="English report">
-        <div className="max-w-[68ch]"><ReportText blocks={blocks} /></div>
-      </section>
 
       <h3 className="mb-3 text-title-2 font-semibold text-ink">Numbers</h3>
       <NumbersTable numbers={digest.numbers} testid="digest-numbers" footer="Counted when the digest was written. They never change afterwards." />
@@ -240,9 +218,11 @@ function ReportText({ blocks }) {
     <div className="space-y-3.5">
       {blocks.map((b, i) => {
         if (b.type === "h") {
-          // The page has h1 (Reports) and h2 (this digest); report headings start at h3.
+          // The page has h1 (Reports) and h2 (this digest); report headings start at h3. A first heading that only
+          // repeats the digest's own title ("Weekly digest") stays in the outline but is not shown twice.
           const Tag = b.level === 1 ? "h3" : "h4";
-          return <Tag key={i} className={cx("font-semibold text-ink", b.level === 1 ? "text-title-2" : "pt-2 text-headline")}><Inline text={b.text} /></Tag>;
+          const repeat = i === 0 && /^(weekly digest|monthly (leadership )?report)\b/i.test(b.text);
+          return <Tag key={i} className={cx("font-semibold text-ink", repeat ? "sr-only" : b.level === 1 ? "text-title-2" : "pt-2 text-headline")}><Inline text={b.text} /></Tag>;
         }
         if (b.type === "ul") return <ul key={i} className="list-disc space-y-1 pl-5 text-body text-ink-soft">{b.items.map((x, j) => <li key={j}><Inline text={x} /></li>)}</ul>;
         return <p key={i} className="text-body text-ink-soft"><Inline text={b.text} /></p>;

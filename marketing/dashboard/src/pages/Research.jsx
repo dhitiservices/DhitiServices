@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { m as motion, AnimatePresence } from "framer-motion";
-import { Telescope, TrendingUp, Users, Swords, Lightbulb, BookOpen, ArrowUpRight, CalendarDays, ChevronRight } from "lucide-react";
+import { Telescope, Lightbulb, ArrowUpRight, ChevronRight } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
@@ -31,11 +31,11 @@ function SourceLinks({ urls = [] }) {
   );
 }
 
-function Section({ icon: Icon, title, count, children, id }) {
+// Section heads are words and a count only (no leading icon).
+function Section({ title, count, children, id }) {
   return (
     <section className="mt-12" aria-labelledby={id}>
-      <div className="mb-3 flex items-center gap-2.5">
-        <Icon className="h-[18px] w-[18px] shrink-0 text-ink-mute" strokeWidth={1.75} aria-hidden />
+      <div className="mb-3 flex items-baseline gap-2.5">
         <h2 id={id} className="min-w-0 text-title-2 font-semibold text-ink">{title}</h2>
         {count != null && <span className="tnum text-title-2 font-medium text-ink-mute">{count}</span>}
       </div>
@@ -104,7 +104,7 @@ export default function Research({ id }) {
       <PageHeader
         size="detail"
         className="lg:!mb-8"
-        eyebrow={<span className="tnum">For blogs going live {weekRange(brief.week_start)}</span>}
+        eyebrow={<span className="tnum">Research · for blogs going live {weekRange(brief.week_start)}</span>}
         title={`Week of ${formatDate(dateOnly(brief.week_start), { day: "numeric", month: "long" })}`}
         actions={d.briefs.length > 1 ? (
           <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -150,7 +150,7 @@ export default function Research({ id }) {
           </Card>
 
           {topics.length > 0 && (
-            <Section id="rs-blogs" icon={CalendarDays} title="Blogs planned from this research" count={topics.length}>
+            <Section id="rs-blogs" title="Blogs planned from this research" count={topics.length}>
               <Rows>
                 {topics.map((t, k) => {
                   // Same words as Calendar and Review: the blog's own status once there is a blog.
@@ -168,10 +168,10 @@ export default function Research({ id }) {
                           <span className="mt-0.5 line-clamp-2 text-headline font-semibold text-ink">{t.title}</span>
                           {t.rationale && <span className="mt-1 line-clamp-2 text-footnote text-ink-mute">{t.rationale}</span>}
                           {/* Phones: the chip under the text, so long titles keep their width. */}
-                          <span className="mt-2 flex sm:hidden">{blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" />}</span>
+                          <span className="mt-2 flex sm:hidden">{blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" quiet /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" quiet />}</span>
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
-                          <span className="max-sm:hidden">{blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" />}</span>
+                          <span className="max-sm:hidden">{blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" quiet /> : <StatusChip map={TOPIC_STATUS} status={t.status} size="sm" quiet />}</span>
                           <ChevronRight className="h-5 w-5 text-ink-icon transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden />
                         </span>
                       </button>
@@ -183,7 +183,7 @@ export default function Research({ id }) {
           )}
 
           {n(brief.trends) > 0 && (
-            <Section id="rs-trends" icon={TrendingUp} title="Trends" count={brief.trends.length}>
+            <Section id="rs-trends" title="Trends" count={brief.trends.length}>
               <Rows>
                 {brief.trends.map((t, i) => (
                   <Row key={i} first={i === 0}>
@@ -199,7 +199,7 @@ export default function Research({ id }) {
           )}
 
           {n(brief.pain_points) > 0 && (
-            <Section id="rs-pains" icon={Users} title="What buyers struggle with" count={brief.pain_points.length}>
+            <Section id="rs-pains" title="What buyers struggle with" count={brief.pain_points.length}>
               <Rows>
                 {brief.pain_points.map((p, i) => (
                   <Row key={i} first={i === 0}>
@@ -216,7 +216,7 @@ export default function Research({ id }) {
           )}
 
           {n(brief.opportunities) > 0 && (
-            <Section id="rs-ideas" icon={Lightbulb} title="Ideas worth writing" count={brief.opportunities.length}>
+            <Section id="rs-ideas" title="Ideas worth writing" count={brief.opportunities.length}>
               <Rows>
                 {brief.opportunities.map((o, i) => (
                   <Row key={i} first={i === 0} inset={52}>
@@ -235,7 +235,7 @@ export default function Research({ id }) {
           )}
 
           {n(brief.competitor_notes) > 0 && (
-            <Section id="rs-others" icon={Swords} title="What others do" count={brief.competitor_notes.length}>
+            <Section id="rs-others" title="What others do" count={brief.competitor_notes.length}>
               <Rows>
                 {brief.competitor_notes.map((c, i) => (
                   <Row key={i} first={i === 0} inset={68}>
@@ -256,7 +256,7 @@ export default function Research({ id }) {
           )}
 
           {n(brief.sources) > 0 && (
-            <Section id="rs-sources" icon={BookOpen} title="Sources" count={brief.sources.length}>
+            <Section id="rs-sources" title="Sources" count={brief.sources.length}>
               <Rows>
                 {brief.sources.map((s, i) => (
                   <Row key={i} first={i === 0} inset={56}>

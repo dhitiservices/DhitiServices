@@ -92,10 +92,11 @@ export default function Published() {
                         <StatusDot status="live" size={8} />
                         <span className="tnum">Live since {formatDate(i.published_at, { day: "numeric", month: "short" })}</span>
                       </span>
-                      {i.media_removed_at && <Chip size="sm">Files deleted</Chip>}
+                      {i.media_removed_at && <Chip size="sm">Files cleaned up</Chip>}
                     </span>
                   </span>
-                  {!i.media_removed_at && size != null && size > 0 && <span className="tnum shrink-0 text-footnote font-medium text-ink-mute" title="Measured from storage" data-testid="live-size">{mb(size)}</span>}
+                  {/* Sizes are housekeeping: shown only while choosing what to free up, never on the showcase list. */}
+                  {withFiles && !i.media_removed_at && size != null && size > 0 && <span className="tnum shrink-0 text-footnote font-medium text-ink-mute" title="Measured from storage" data-testid="live-size">{mb(size)}</span>}
                   <ChevronRight className="h-5 w-5 shrink-0 text-ink-icon transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden />
                 </button>
               </motion.li>

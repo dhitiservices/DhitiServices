@@ -7,14 +7,14 @@
 // the last 10 things it did as a timeline and what it costs (UNAVAILABLE unless a run recorded a cost). Read only:
 // nothing is started or sent from here.
 import { useMemo } from "react";
-import { Bot, ChevronLeft, ChevronRight, RotateCcw, Clock, BookOpen, CalendarClock, AlertTriangle } from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, RotateCcw, Clock, CalendarClock, AlertTriangle } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
 import { AgentAvatar, StatusDot } from "../components/Agent.jsx";
-import { AnimatedNumber } from "../components/Figures.jsx";
-import { Button, Chip, EmptyState, Card, Skeleton, KindChip, cx } from "../components/ui.jsx";
+import { AnimatedNumber, StatTile } from "../components/Figures.jsx";
+import { Button, Chip, EmptyState, Card, Skeleton, KindChip, SectionTitle, useMedia, cx } from "../components/ui.jsx";
 import { relative, formatDateTime } from "../lib/format.js";
 import { AGENTS, AGENT_BY_KEY, AGENT_STATUS, agentView, useTeam } from "../lib/agents.js";
 
@@ -22,7 +22,8 @@ const asText = (v) => String(v);
 
 function StateChip({ state, size = "sm" }) {
   const m = AGENT_STATUS[state] || AGENT_STATUS.working;
-  return <Chip size={size} tone={m.tone}>{m.label}</Chip>;
+  // A calm chip: words in ink, the state in its 6 px dot (red only for a helper that really failed, 8.1).
+  return <Chip size={size} tone={m.tone} quiet dot>{m.label}</Chip>;
 }
 
 /** "Waiting for you: 2 >": a neutral chip with the 6 px red dot (3.3); the link opens what waits. */
@@ -36,7 +37,7 @@ function WaitingBadge({ w, className }) {
       aria-label={`Waiting for you: ${w.count} ${w.label}. Open`}
     >
       <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fill pl-2.5 pr-1.5 text-footnote font-semibold text-ink transition-colors duration-quick group-hover/w:bg-fill-strong" aria-hidden>
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink-soft" />
         <span>Waiting for you: <span className="tnum">{w.count}</span></span>
         <ChevronRight className="h-4 w-4 text-ink-mute transition-transform duration-quick group-hover/w:translate-x-0.5" />
       </span>
@@ -53,10 +54,10 @@ export default function Team({ id }) {
 }
 
 /* ------------------------------------------------------------------ the hero: the team at work */
-function Figure({ value, label, tone }) {
+function Figure({ value, label }) {
   return (
     <div className="min-w-0">
-      <AnimatedNumber value={value} className={cx("num text-num-l lg:text-num-xl", tone || "text-ink")} />
+      <AnimatedNumber value={value} className="num text-num-l text-ink lg:text-num-xl" />
       <div className="mt-0.5 text-footnote font-medium text-ink-mute lg:mt-1">{label}</div>
     </div>
   );
@@ -81,8 +82,8 @@ function TeamHero({ views, waiting, attention }) {
         </ul>
         <div className="grid min-w-0 flex-1 gap-4 lg:ml-auto lg:flex lg:flex-none lg:gap-8 lg:border-l lg:border-[var(--hairline)] lg:pl-8">
           <Figure value={active} label="Active" />
-          {/* The one red number on this page: only when something waits for the owner (8.1). */}
-          <Figure value={waiting} label="Waiting for you" tone={waiting ? "text-tint" : undefined} />
+          {/* Counts are ink: the red stays on the dot of a helper that really failed (8.1). */}
+          <Figure value={waiting} label="Open items" />
           <Figure value={attention.length} label="Need attention" />
         </div>
       </div>
@@ -122,25 +123,28 @@ function TeamList({ ctx, failed, onRetry }) {
       )}
 
       {loading ? (
-        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-44 rounded-card" />)}</div>
+        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-44 rounded-card" />)}</div>
       ) : (
         <section data-testid="team-list">
-          <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
-            {views.map(({ a, v }) => <AgentCard key={a.key} a={a} v={v} />)}
+          {/* What needs the owner first: needs attention, waiting, working, then the rest. 9 = 3 x 3 from 1280 px; in two
+              columns the odd last card spans the row, so there is no orphan. */}
+          <div className="grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+            {[...views].sort((x, y) => (ORDER[x.v.state] ?? 9) - (ORDER[y.v.state] ?? 9)).map(({ a, v }) => <AgentCard key={a.key} a={a} v={v} />)}
           </div>
-          <p className="mt-3 px-4 text-footnote text-ink-mute">Helpers are listed in the order they were added. Open one to see what it did lately.</p>
         </section>
       )}
     </div>
   );
 }
 
+const ORDER = { attention: 0, waiting: 1, setup: 2, working: 3, paused: 4, planned: 5 };
+
 /** One helper. A stretched link: the whole card opens the helper; the "Waiting for you" link sits above it. */
 function AgentCard({ a, v }) {
   const waitingNow = v.state === "waiting" && v.waiting?.count > 0;
   const lastWords = v.loading ? "Loading…" : ["paused", "setup", "attention", "planned"].includes(v.state) && v.note ? v.note : v.last ? `${v.last.label} ${relative(v.last.at)}` : v.note || a.schedule;
   return (
-    <div className="card card-interactive flex min-w-0 flex-col p-4 lg:p-5" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
+    <div className="card card-interactive flex min-w-0 flex-col p-4 lg:p-5 lg:last:odd:col-span-2 xl:last:odd:col-span-1" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
       <div className="flex items-start gap-3.5">
         <AgentAvatar agent={a} size={40} />
         <div className="min-w-0 flex-1 pt-0.5">
@@ -151,11 +155,11 @@ function AgentCard({ a, v }) {
         </div>
         <ChevronRight className="mt-2 h-[18px] w-[18px] shrink-0 text-ink-icon" strokeWidth={2.25} aria-hidden />
       </div>
-      <p className="mt-2.5 line-clamp-2 text-callout text-ink-soft">{a.does}</p>
+      <p className="mt-2.5 line-clamp-3 text-callout text-ink-soft lg:line-clamp-none">{a.does}</p>
       <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-4">
         {waitingNow ? (
           <>
-            <Chip size="sm" tone="brand" className="sm:hidden">Waiting for you: {v.waiting.count}</Chip>
+            <Chip size="sm" tone="neutral" dot className="sm:hidden">Waiting for you: {v.waiting.count}</Chip>
             <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
           </>
         ) : <StateChip state={v.state} />}
@@ -173,29 +177,22 @@ function AgentCard({ a, v }) {
 
 /* ------------------------------------------------------------------ one helper */
 const NUMERIC = /^[\d.,]+%?$/;
-/** A fact as a tile: counts in the numeral voice ("4 of 5": the 4 large), times and plans in words. */
+/** A fact as a tile (the one StatTile anatomy): counts in the numeral voice ("4 of 5": the 4 large), times and plans in
+ *  words. A missing value says so in words, never a dash. */
 function FactTile({ f }) {
   const text = f.value == null ? null : String(f.value);
   const of = text && /^([\d.,]+) of ([\d.,]+)$/.exec(text);
-  return (
-    <div className="card flex min-h-32 min-w-0 flex-col p-4 lg:p-5" data-kind={f.kind || undefined}>
-      <div className="text-footnote font-medium text-ink-mute">{f.label}</div>
-      {text == null ? <div className="num mt-1.5 text-num-l text-ink-mute">–</div>
-        : of ? (
-          <div className="mt-1.5 text-ink">
-            <AnimatedNumber value={of[1]} format={asText} className="num text-num-l" />{" "}
-            <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
-          </div>
-        ) : NUMERIC.test(text) ? <AnimatedNumber value={text} format={asText} className="num mt-1.5 text-num-l text-ink" />
-          : <div className="mt-2 text-title-3 font-semibold text-ink">{text}</div>}
-      {f.sub && <div className="mt-1 text-footnote text-ink-mute">{f.sub}</div>}
-      {f.kind && <div className="mt-auto pt-3"><KindChip kind={f.kind} /></div>}
-    </div>
-  );
+  const figure = text == null || NUMERIC.test(text) ? undefined : of ? (
+    <span className="mt-1 block text-ink">
+      <AnimatedNumber value={of[1]} format={asText} className="num text-num-l" />{" "}
+      <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
+    </span>
+  ) : <span className="mt-1.5 text-title-3 font-semibold text-ink">{text}</span>;
+  return <StatTile label={f.label} value={text} format={asText} figure={figure} sub={f.sub} kind={f.kind} missingText="Not recorded yet" className="min-h-32" data-kind={f.kind || undefined} />;
 }
 
-const GroupTitle = ({ children }) => <h2 className="mb-2 px-4 text-footnote font-semibold text-ink-mute">{children}</h2>;
-const DOT_TONE = { danger: "bg-danger", ok: "bg-ok" };
+// A failed run is amber here: red on a helper page is only the "Needs attention" dot of a helper that failed (8.1).
+const DOT_TONE = { danger: "bg-warn", ok: "bg-ok" };
 
 /** What it did lately, as a timeline: a dot per thing in its tone on a hairline, newest first. */
 function Activity({ v }) {
@@ -245,6 +242,31 @@ function AgentDetail({ agent, ctx, onRetry }) {
   }
   const v = agentView(agent, ctx);
   const unavailable = v.facts.some((f) => f.kind === "unavailable");
+  // From 1280 px the page gets a right rail (the facts and the cost), like Lead detail; below it, one column.
+  const wide = useMedia("(min-width: 1280px)");
+  const facts = v.loading ? <Skeleton className="mb-10 h-32 rounded-card" /> : v.facts.length > 0 && (
+    <section className={SECTION} data-testid="agent-facts">
+      <SectionTitle>Now</SectionTitle>
+      <div className={cx("grid grid-cols-2 gap-3", !wide && v.facts.length % 2 && "sm:grid-cols-3")}>
+        {v.facts.map((f) => <FactTile key={f.label} f={f} />)}
+      </div>
+      {unavailable && (
+        <p className="mt-2 px-4 text-footnote text-ink-mute">
+          <button type="button" onClick={onRetry} className="hit font-semibold text-ink underline underline-offset-2">Try loading again</button>
+        </p>
+      )}
+    </section>
+  );
+  const cost = (
+    <section className={SECTION}>
+      <SectionTitle>What it costs</SectionTitle>
+      <List footer={v.cost.note} className="!mb-0" data-testid="agent-cost">
+        {v.cost.rows.length ? v.cost.rows.map((r) => (
+          <ListRow key={r.label} title={r.label} accessory={<span className="flex shrink-0 items-center gap-2"><span className="tnum text-body text-ink-mute">{r.value}</span><KindChip kind="measured" /></span>} />
+        )) : <ListRow title="Cost" subtitle="Not recorded yet" accessory={<KindChip kind="unavailable" />} />}
+      </List>
+    </section>
+  );
   return (
     <div className="page page-read" data-testid="team-page" data-agent={agent.key}>
       <Back />
@@ -257,57 +279,63 @@ function AgentDetail({ agent, ctx, onRetry }) {
           <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="agent-state"><StateChip state={v.state} size="md" /></div>
         </div>
       </header>
-      <p className="mb-6 text-body text-ink-soft lg:mb-8">{agent.does}</p>
-      {v.note && <p className={cx("mb-8 rounded-card px-4 py-3 text-callout", v.state === "attention" ? "bg-danger-tint text-ink" : "bg-fill text-ink")} data-testid="agent-note">{v.note}</p>}
-
-      {v.waiting?.count > 0 && (
-        <List>
-          <ListRow
-            leading={<AgentAvatar agent={agent} size={32} />}
-            title={<span className="font-semibold">Waiting for you: {v.waiting.count}</span>}
-            subtitle={`${v.waiting.count} ${v.waiting.label}`}
-            to={v.waiting.to}
-            testid="agent-waiting-row"
-          />
-        </List>
-      )}
-
-      {v.loading ? <Skeleton className="mb-8 h-32 rounded-card" /> : v.facts.length > 0 && (
-        <section className="mb-8" data-testid="agent-facts">
-          <GroupTitle>Now</GroupTitle>
-          <div className={cx("grid grid-cols-2 gap-3", v.facts.length % 2 && "sm:grid-cols-3")}>
-            {v.facts.map((f) => <FactTile key={f.label} f={f} />)}
-          </div>
-          {unavailable && (
-            <p className="mt-2 px-4 text-footnote text-ink-mute">
-              <button type="button" onClick={onRetry} className="hit font-semibold text-ink underline underline-offset-2">Try loading again</button>
+      <div className="read-grid">
+        <div className="min-w-0">
+          <p className="mb-6 text-body text-ink-soft lg:mb-8">{agent.does}</p>
+          {v.note && (
+            <p className={cx("mb-8 rounded-card px-4 py-3 text-callout text-ink", v.state === "attention" ? "bg-danger-tint" : "bg-fill")} data-testid="agent-note">
+              {/* The note says where to fix it, so it is the way there (never a dead end). */}
+              {v.noteTo ? <Link to={v.noteTo} className="hit underline decoration-1 underline-offset-2">{v.note}</Link> : v.note}
             </p>
           )}
-        </section>
-      )}
 
-      <List header="How it works">
-        <ListRow icon={CalendarClock} tile="gray" title="When it runs" subtitle={agent.schedule} />
-        {agent.reads.length > 0 && <ListRow icon={BookOpen} tile="gray" title="What it reads to show this page" subtitle={agent.reads.join(" · ")} />}
-        {v.last && <ListRow icon={Clock} tile="gray" title={v.last.label} subtitle={formatDateTime(v.last.at)} detail={relative(v.last.at)} />}
-      </List>
+          {v.waiting?.count > 0 && (
+            <List>
+              <ListRow
+                leading={<AgentAvatar agent={agent} size={32} />}
+                title={<span className="font-semibold">Waiting for you: {v.waiting.count}</span>}
+                subtitle={`${v.waiting.count} ${v.waiting.label}`}
+                to={v.waiting.to}
+                testid="agent-waiting-row"
+              />
+            </List>
+          )}
 
-      {agent.status !== "planned" && (
-        <section className="mb-8" data-testid="agent-activity">
-          <GroupTitle>What it did lately</GroupTitle>
-          <Activity v={v} />
-          {v.activity.length > 0 && <p className="mt-2 px-4 text-footnote text-ink-mute">The last 10 things, newest first.</p>}
-        </section>
-      )}
+          {!wide && facts}
 
-      <List header="What it costs" footer={v.cost.note} data-testid="agent-cost">
-        {v.cost.rows.length ? v.cost.rows.map((r) => (
-          <ListRow key={r.label} title={r.label} accessory={<span className="flex shrink-0 items-center gap-2"><span className="tnum text-body text-ink-mute">{r.value}</span><KindChip kind="measured" /></span>} />
-        )) : <ListRow title="Cost" accessory={<span className="flex shrink-0 items-center gap-2"><span className="text-body text-ink-mute">–</span><KindChip kind="unavailable" /></span>} />}
-      </List>
+          <section className={SECTION}>
+            <SectionTitle>How it works</SectionTitle>
+            <List className="!mb-0">
+              <ListRow icon={CalendarClock} tile="gray" title="When it runs" subtitle={agent.schedule} />
+              {v.last && <ListRow icon={Clock} tile="gray" title={v.last.label} subtitle={formatDateTime(v.last.at)} detail={relative(v.last.at)} />}
+            </List>
+            {agent.reads.length > 0 && (
+              <details className="group mt-2 px-4 text-footnote text-ink-mute">
+                <summary className="hit inline-flex cursor-pointer list-none items-center gap-1 rounded-tag py-1 font-semibold text-ink-soft hover:text-ink">
+                  <ChevronRight className="h-4 w-4 transition-transform duration-quick group-open:rotate-90" aria-hidden /> Details
+                </summary>
+                <p className="mt-1">What it reads to show this page: {agent.reads.join(" · ")}</p>
+              </details>
+            )}
+          </section>
+
+          {agent.status !== "planned" && (
+            <section className={SECTION} data-testid="agent-activity">
+              <SectionTitle>What it did lately</SectionTitle>
+              <Activity v={v} />
+              {v.activity.length > 0 && <p className="mt-2 px-4 text-footnote text-ink-mute">The last 10 things, newest first.</p>}
+            </section>
+          )}
+
+          {!wide && cost}
+        </div>
+        {wide && <aside className="read-rail">{facts}{cost}</aside>}
+      </div>
     </div>
   );
 }
+// Sections on a detail page: 40 px apart on a phone, 56 px on a desktop (one rhythm with Today and Lead detail).
+const SECTION = "mb-10 lg:mb-14";
 
 function Back() {
   return (

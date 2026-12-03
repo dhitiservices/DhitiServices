@@ -23,7 +23,7 @@ import { LiveCard } from "../components/LiveNow.jsx";
 import { BarList } from "../components/BarList.jsx";
 import { Button, Chip, Segmented, EmptyState, Skeleton, Card, Counter, KindChip, cx } from "../components/ui.jsx";
 import { useIsMobile } from "../components/Sheet.jsx";
-import { AnimatedNumber, Sparkline } from "../components/Figures.jsx";
+import { AnimatedNumber, Sparkline, StatTile } from "../components/Figures.jsx";
 import { relative, formatDateTime, formatDate, plural, addDays } from "../lib/format.js";
 import { safeHref } from "../lib/safe.js";
 import {
@@ -230,7 +230,7 @@ function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
               subtitle={it.kind !== "measured" ? it.note || "Not available this week." : [it.when, it.note].filter(Boolean).join(" · ") || null}
               accessory={
                 <span className="flex shrink-0 items-center gap-2.5">
-                  <span className="tnum text-body font-medium text-ink">{it.value == null ? "–" : `${formatValue(it.value, fmtOfUnit(it.unit), it.unit)}${it.of != null && fmtOfUnit(it.unit) == null ? ` of ${formatValue(it.of)}` : ""}`}</span>
+                  {it.value != null && <span className="tnum text-body font-medium text-ink">{`${formatValue(it.value, fmtOfUnit(it.unit), it.unit)}${it.of != null && fmtOfUnit(it.unit) == null ? ` of ${formatValue(it.of)}` : ""}`}</span>}
                   <KindChip kind={it.kind} />
                 </span>
               }
@@ -297,7 +297,7 @@ function SearchDetail({ search }) {
   ].filter(Boolean).join(" · ");
   const clicks = (r) => (
     <span className="flex shrink-0 items-center gap-2.5">
-      <span className="tnum text-body font-medium text-ink">{r.clicks == null ? "–" : `${formatValue(r.clicks)} ${r.clicks === 1 ? "click" : "clicks"}`}</span>
+      {r.clicks != null && <span className="tnum text-body font-medium text-ink">{`${formatValue(r.clicks)} ${r.clicks === 1 ? "click" : "clicks"}`}</span>}
       <KindChip kind={r.clicks == null ? "unavailable" : "measured"} />
     </span>
   );
@@ -348,21 +348,26 @@ function Tile({ t, run, spark }) {
   }
   const Arrow = ch?.dir === "up" ? ArrowUp : ch?.dir === "down" ? ArrowDown : Minus;
   const when = !why && (t.scope || it?.when) ? [t.scope, it?.when].filter(Boolean).join(" · ") : "";
-  // Stripe-style: the figure with its trend shape beside it, then the change and the days it covers on one quiet line,
-  // and the MEASURED label at the foot, so every tile in a row lines up whatever it carries.
+  // The shared tile anatomy (StatTile): the figure with its trend shape beside it, then the change and the days it
+  // covers on one quiet line, and the MEASURED label at the foot, so every tile in a row lines up whatever it carries.
   return (
-    <div className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="website-tile" data-key={t.key} data-kind={kind}>
-      <div className="text-footnote font-medium text-ink-mute">{t.label}</div>
-      {kind === "unavailable" ? (
-        <div className="mt-2 text-[15px] leading-[22px] text-ink-mute">{why}</div>
-      ) : (
-        <div className="mt-1.5 flex items-end justify-between gap-2">
+    <StatTile
+      label={t.label}
+      kind={kind}
+      testid="website-tile"
+      data-key={t.key}
+      data-kind={kind}
+      value={kind === "unavailable" ? null : it.value}
+      missingText={why}
+      figure={kind === "unavailable" ? undefined : (
+        <span className="mt-1 flex items-end justify-between gap-2">
           <AnimatedNumber value={formatValue(it.value, t.fmt, it.unit)} format={(v) => v} className="num text-num-l text-ink" />
           {spark && <Sparkline values={spark} width={64} height={24} className="mb-1.5 shrink-0 max-[380px]:w-12" />}
-        </div>
+        </span>
       )}
+    >
       {(ch || when) && (
-        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
           {ch && (
             <span className={cx("tnum inline-flex items-center gap-0.5 text-footnote font-medium", ch.dir === "same" ? "text-ink-mute" : "text-ink-soft")} data-testid="tile-change">
               <Arrow className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden />
@@ -371,10 +376,9 @@ function Tile({ t, run, spark }) {
             </span>
           )}
           {when && <span className="tnum min-w-0 text-caption text-ink-mute" data-testid="tile-when">{when}</span>}
-        </div>
+        </span>
       )}
-      <div className="mt-auto pt-3.5"><KindChip kind={kind} /></div>
-    </div>
+    </StatTile>
   );
 }
 

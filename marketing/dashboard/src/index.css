@@ -197,8 +197,6 @@
   :is(.btn-primary, .btn-destructive, .bg-accent, .bg-badge, .bg-danger-fill):focus-visible { outline-color: var(--ring-on-red); }
   /* Inside a clipping box (rounded cards, grouped lists, horizontal scrollers) the ring is drawn inside the control,
      as macOS does in lists, so the box never cuts it off. */
-  :is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible { outline-offset: -2px; }
-  :is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible:is(.bg-accent, .text-on-accent, .btn-primary) { outline-color: rgb(255 255 255 / 0.92); }
   img, video { -webkit-user-drag: none; }
   .tnum { font-variant-numeric: tabular-nums; }
 
@@ -329,8 +327,11 @@
   .eyebrow { @apply text-footnote font-semibold text-ink-mute; }
   /* The tracked uppercase eyebrow (2.8): only for strings no innerText test reads (6.17). */
   .eyebrow-caps { @apply text-eyebrow font-semibold uppercase text-ink-mute; }
-  /* Numbers: Space Grotesk for standalone figures 22 px and up; Jakarta tnum everywhere else. */
-  .num { font-family: theme("fontFamily.num"); font-weight: 500; font-variant-numeric: tabular-nums; }
+  /* Numbers: Space Grotesk for standalone figures 22 px and up; Jakarta tnum everywhere else. Proportional, not tabular:
+     Space Grotesk's tabular one has a slab foot and flag (a lone "1" or "11" read like a typewriter), and a standalone
+     figure never sits in a column. .num-tab keeps column widths where they matter (the sign-in code boxes, timers). */
+  .num { font-family: theme("fontFamily.num"); font-weight: 500; font-variant-numeric: proportional-nums; }
+  .num-tab { font-variant-numeric: tabular-nums; }
   .font-display { font-synthesis: none; font-weight: 500; }
 
   /* ---------- Buttons (3.1). Fills that change on hover are layers whose opacity changes. */
@@ -428,16 +429,17 @@
   /* AnimatedNumber (3.11): characters rise in once; changed digits roll (the old digit is ::before, never text). */
   /* inline-block, not inline-flex: flex items are blockified, so innerText would read "1\n1" for 11 (3.11). overflow:
      clip (hidden as the fallback) clips the roll without moving the cell's baseline to its bottom edge. */
-  .anum { display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .anum { display: inline-block; white-space: nowrap; }
   .anum-d { position: relative; display: inline-block; overflow: hidden; overflow: clip; }
   .anum-d > span { display: inline-block; }
   @media (prefers-reduced-motion: no-preference) {
-    .anum:not(.anum-in) .anum-d > span { opacity: 0; }
+    .anum-arm:not(.anum-in) .anum-d > span { opacity: 0; }
     .anum-in .anum-d > span { animation: digit-in var(--dur-settle) var(--ease-decel) both; animation-delay: calc(var(--i) * 30ms); }
     .anum-d[data-prev]::before { content: attr(data-prev); position: absolute; inset: 0; animation: digit-out 240ms var(--ease-standard) forwards; }
     .anum-d[data-prev] > span { animation: digit-roll 240ms var(--ease-standard); }
     .minibar { transform-origin: bottom; animation: bar-grow var(--dur-settle) var(--ease-decel) both; animation-delay: calc(var(--i) * 12ms); }
   }
+  @media print { .anum-d > span { opacity: 1 !important; animation: none !important; } .minibar { animation: none !important; } }
   @keyframes digit-in { from { transform: translateY(40%); opacity: 0; } }
   @keyframes digit-out { to { transform: translateY(-100%); } }
   @keyframes digit-roll { from { transform: translateY(100%); } }
@@ -507,7 +509,7 @@
 
   /* Diff marks (UI-SPEC D.11) */
   .diff-del, .diff-add { border-radius: 4px; padding: 0 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-  .diff-del { background: rgb(var(--danger-tint)); color: rgb(var(--danger)); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .diff-del { background: var(--fill); color: rgb(var(--ink-soft)); text-decoration: line-through; text-decoration-thickness: 1px; }
   .diff-add { background: rgb(var(--ok-tint)); color: rgb(var(--ok)); text-decoration: none; }
 }
 
@@ -559,3 +561,22 @@
   .motion-shapes, .pointer-light { display: none; }
   *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+/* Detail and reading pages (.page-read): from 1280 px the 680 px reading column gets a 320 px right rail (facts, cost,
+   the brief switcher, "How this works"), like Lead detail. The title's left edge does not move. */
+@media (min-width: 1280px) {
+  .page.page-read > .read-grid { display: grid; grid-template-columns: minmax(0, 680px) 320px; column-gap: 40px; align-items: start; max-width: none; }
+  .read-rail { position: sticky; top: 72px; }
+}
+/* Phone tile groups (Today): one row that scrolls sideways and snaps, the next tile peeking in, instead of a tall grid. */
+@media (max-width: 767px) {
+  .tile-rail.tile-rail { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 4px; scroll-padding: 0 16px; scrollbar-width: none; }
+  .tile-rail::-webkit-scrollbar { display: none; }
+  .tile-rail > * { flex: 0 0 156px; scroll-snap-align: start; }
+}
+summary::-webkit-details-marker { display: none; }
+.marathi { font-family: "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif; }
+
+/* Focus rings inside clipping containers sit inside the edge. Unlayered, so Tailwind does not copy them per variant. */
+:is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible { outline-offset: -2px; }
+:is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible:is(.bg-accent, .text-on-accent, .btn-primary) { outline-color: rgb(255 255 255 / 0.92); }

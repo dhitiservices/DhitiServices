@@ -11,14 +11,14 @@ import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
 import { Button, Card, Skeleton, EmptyState, cx } from "../components/ui.jsx";
 import { Confirm } from "../components/Sheet.jsx";
-import { ITEM_STATUS } from "../lib/model.js";
 import { greeting, formatLongDay, formatDate, formatTime, dateOnly, addDays, todayIST, weekStartIST, weekRange } from "../lib/format.js";
 import { easeDecel, dur } from "../lib/motion.js";
 import { usePointerLight } from "../lib/pointer.js";
 import { List, ListRow } from "../components/List.jsx";
+import { CalmStatus, DateTile } from "../components/ItemBits.jsx";
 import { AnimatedNumber, Sparkline } from "../components/Figures.jsx";
 import { AgentAvatar, PresenceStack } from "../components/Agent.jsx";
-import { useTeam, teamSummary, AGENT_BY_KEY } from "../lib/agents.js";
+import { useTeam, teamSummary, AGENT_BY_KEY, AGENTS } from "../lib/agents.js";
 import { NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
 import { TodaySearch } from "../components/Shell.jsx";
 import { thisWeek } from "../lib/market.js";
@@ -111,6 +111,9 @@ export default function Overview() {
         <NeedsYou needs={needs} nextLive={nextLive} weeklyActive={weeklyActive} comingBlogs={comingBlogs} onRunWeekly={() => d.actions.runWeekly()} first={first} />
       )}
 
+      {/* The bento: what is coming, how the week is going and the team on the left; research, market and storage on the
+          right (storage last: the least interesting fact for a leader), so the two columns end together. The scorecard
+          spans the full width below. */}
       <div className="mt-10 grid grid-cols-1 gap-10 lg:mt-14 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-14">
         <div className="min-w-0 space-y-10 lg:col-span-7 lg:space-y-14">
           <motion.section {...tile(0)}>
@@ -130,35 +133,35 @@ export default function Overview() {
             <SectionHead title="This week so far" action={<MoreLink to="/reports">Reports</MoreLink>} />
             <ThisWeek backend={d.backend} />
           </motion.section>
-
-          <motion.section {...tile(4)}>
-            <SectionHead title={numbersTitle(d.scorecards)} action={weekWords(d.scorecards) ? <span className="tnum text-footnote font-medium text-ink-mute">{weekWords(d.scorecards)}</span> : null} />
-            <Scorecard loading={loading} cards={d.scorecards} failed={d.learningFailed && d.scorecards === null} />
-          </motion.section>
+          {!loading && (
+            <motion.section {...tile(4)}>
+              <SectionHead title="AI Team" />
+              <TeamCard d={d} team={team} failed={teamFailed} needsTotal={needs.total} />
+            </motion.section>
+          )}
         </div>
 
         <div className="min-w-0 space-y-10 lg:col-span-5 lg:space-y-14">
           <motion.section {...tile(1)}>
-            <SectionHead title="Storage" />
-            <StorageMeter compact loading={loading} usage={d.storage} failed={d.storageFailed} live={live} onRetry={d.actions.reload} />
-          </motion.section>
-          <motion.section {...tile(3)}>
             <SectionHead title="Latest research" />
             <ResearchCard loading={loading} brief={brief} />
           </motion.section>
           {!loading && (
-            <motion.section {...tile(5)}>
+            <motion.section {...tile(3)}>
               <SectionHead title="Market" />
               <MarketCard team={team} failed={teamFailed} />
             </motion.section>
           )}
-          {!loading && (
-            <motion.section {...tile(6)}>
-              <SectionHead title="AI Team" />
-              <TeamCard d={d} team={team} failed={teamFailed} />
-            </motion.section>
-          )}
+          <motion.section {...tile(6)}>
+            <SectionHead title="Storage" />
+            <StorageMeter compact loading={loading} usage={d.storage} failed={d.storageFailed} live={live} onRetry={d.actions.reload} />
+          </motion.section>
         </div>
+
+        <motion.section className="min-w-0 lg:col-span-12" {...tile(7)}>
+          <SectionHead title={numbersTitle(d.scorecards)} action={weekWords(d.scorecards) ? <span className="tnum text-footnote font-medium text-ink-mute">{weekWords(d.scorecards)}</span> : null} />
+          <Scorecard loading={loading} cards={d.scorecards} failed={d.learningFailed && d.scorecards === null} />
+        </motion.section>
       </div>
 
       <div className="mt-10 lg:mt-14">
@@ -326,9 +329,9 @@ function ThisWeek({ backend }) {
   const failed = live.status === "error";
   return (
     <>
-      <NumberTiles numbers={live.data} loading={live.status === "loading"} failed={failed} testid="today-week-tiles" className="lg:gap-4" />
+      <NumberTiles numbers={live.data} loading={live.status === "loading"} failed={failed} testid="today-week-tiles" className="tile-rail edge-fade lg:gap-4" />
       <p className="mt-3 text-footnote text-ink-mute">
-        {failed ? "Couldn't count them right now, so they show as UNAVAILABLE." : `Counted now, ${weekRange(week.start)}. Leads found are not pipeline.`}
+        {failed ? "Couldn't count them right now, so they show as UNAVAILABLE." : `Counted now, ${weekRange(week.start)}.`}
       </p>
     </>
   );
@@ -342,9 +345,9 @@ function Change({ r }) {
   const words = t.dir === "same" ? "Same as last week" : t.good ? "Better than last week" : "Worse than last week";
   const Arrow = t.dir === "up" ? ArrowUpRight : t.dir === "down" ? ArrowDownRight : null;
   return (
-    <span className={cx("inline-flex items-center gap-1 text-footnote", t.good === true ? "font-medium text-ok" : t.good === false ? "font-medium text-warn" : "text-ink-mute")} data-testid="score-change">
-      {Arrow && <Arrow className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} aria-hidden />}
-      <span>{words} <span className="tnum font-normal text-ink-mute">({t.prev})</span></span>
+    <span className={cx("inline-flex items-start gap-1 text-footnote", t.good === true ? "font-medium text-ok" : t.good === false ? "font-medium text-warn" : "text-ink-mute")} data-testid="score-change">
+      {Arrow && <Arrow className="mt-[2px] h-3.5 w-3.5 shrink-0" strokeWidth={2.25} aria-hidden />}
+      <span className="text-balance">{words} <span className="tnum whitespace-nowrap font-normal text-ink-mute">({t.prev})</span></span>
     </span>
   );
 }
@@ -376,14 +379,14 @@ function ScoreTile({ r, prev, open, onToggle }) {
       data-testid="score-tile"
       data-kind={r.kind}
     >
-      <span className="line-clamp-2 text-footnote font-medium text-ink-mute">{r.label}</span>
+      <span className="line-clamp-2 min-h-[36px] text-footnote font-medium text-ink-mute">{r.label}</span>
       {r.value !== null ? (
         <span className="flex w-full items-end justify-between gap-2">
           <Figure value={r.value} suffix={r.suffix} />
           {spark && <Sparkline values={spark} className="mb-1.5 shrink-0" />}
         </span>
       // A missing number says why in words, with no dash glyph and no second label (6.17, critique v7 #24).
-      ) : <span className="mt-2 text-[15px] leading-[22px] text-ink-mute">{r.change}</span>}
+      ) : <span className="mt-1.5 text-headline text-ink-mute">{r.change}</span>}
       {r.value !== null && <span className="mt-auto pt-3"><Change r={r} /></span>}
       {/* Every number is measured unless it says otherwise: the label shows only for the exceptions. */}
       {r.kind !== "Measured" && r.value !== null && <span className="pt-2"><KindLabel kind={r.kind} /></span>}
@@ -399,7 +402,7 @@ function ScoreTile({ r, prev, open, onToggle }) {
 function Scorecard({ loading, cards, failed }) {
   const [open, setOpen] = useState(null);
   if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers">Studio tries again in 30 seconds.</EmptyState></Card>;
-  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3 lg:gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>;
+  if (loading || cards === null) return <div className="tile-rail grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>;
   const rows = scorecardRows(cards);
   if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive every Monday, with the new blogs.</EmptyState></Card>;
   const week = rows.filter((r) => !r.window);
@@ -409,11 +412,11 @@ function Scorecard({ loading, cards, failed }) {
   return (
     <div data-testid="scorecard">
       <p className="-mt-1 mb-3 text-footnote text-ink-mute lg:mb-4">Measured from Studio's own records, unless a number says otherwise.</p>
-      <div className="grid grid-cols-2 gap-3 lg:gap-4">{week.map(tile)}</div>
+      <div className="tile-rail edge-fade grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{week.map(tile)}</div>
       {month.length > 0 && (
         <>
           <h3 className="mb-3 mt-8 text-title-3 font-semibold text-ink lg:mb-4">Last 30 days</h3>
-          <div className="grid grid-cols-2 gap-3 lg:gap-4">{month.map(tile)}</div>
+          <div className="tile-rail edge-fade grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{month.map(tile)}</div>
         </>
       )}
     </div>
@@ -468,11 +471,12 @@ function MarketCard({ team, failed }) {
 }
 
 /** v6.6: one card for the whole AI Team: the helpers' faces, what is waiting for the owner, and who needs attention. */
-function TeamCard({ d, team, failed }) {
+function TeamCard({ d, team, failed, needsTotal = 0 }) {
   const sum = useMemo(() => teamSummary({ ...d, team, teamFailed: failed }), [d, team, failed]);
+  // The team-wide figure is a scope ("open items"), not a second inbox: the hero above is what needs the owner today.
   const words = sum.loading
     ? "Checking your helpers…"
-    : [sum.waiting ? `${n(sum.waiting, "thing", "things")} waiting for you across the team` : "Nothing waiting for you",
+    : [sum.waiting ? `${n(sum.waiting, "open item", "open items")} across ${n(AGENTS.length, "helper", "helpers")}, ${needsTotal} waiting for you today` : "Nothing waiting for you",
       sum.attention.length ? `${sum.attention.join(", ")} ${sum.attention.length === 1 ? "needs" : "need"} attention` : "No problems"].join(" · ");
   return (
     <div data-testid="today-team">
@@ -489,21 +493,17 @@ function TeamCard({ d, team, failed }) {
 }
 
 /* ------------------------------------------------------------------ coming up */
-const TONE_TEXT = { brand: "text-ink", ok: "text-ok", warn: "text-warn", danger: "text-danger", info: "text-ink-soft", neutral: "text-ink-mute", active: "text-ink-soft" };
-
 /**
- * "Ready for you · 1 of 5 approved": counts pieces in words. No chip at the end (UI-SPEC E.2, critique 2 #5): the
- * subline's first words carry the status in its tone colour, and the title may use two lines.
+ * "Ready for you · 1 of 5 approved": the status is the same calm chip as Review, Calendar and Research (a grey dot for
+ * "Ready for you", ok and warn dots for the rest), then the counts in words. Every date tile is neutral.
  */
 function WeekRow({ row, first }) {
   const { topic, blog, when, kids } = row;
   const approved = kids.filter((i) => ["approved", "published"].includes(i.status)).length;
-  const meta = blog ? ITEM_STATUS[blog.status] : { label: "Planned", tone: "neutral" };
   const rest = blog?.status === "approved" && blog.scheduled_for
     ? `goes live ${formatTime(blog.scheduled_for)}`
     // v6 blogs only: "0 of 1 approved" for the blog alone repeats its status, so say nothing more.
     : kids.length && kids.every((i) => i.type === "blog") ? "" : kids.length ? `${approved} of ${kids.length} approved` : "nothing made yet";
-  const ok = blog?.status === "approved";
   return (
     <li className="relative">
       {!first && <span className="pointer-events-none absolute left-20 right-0 top-0 h-px origin-top scale-y-50 bg-[var(--hairline)]" aria-hidden />}
@@ -513,13 +513,13 @@ function WeekRow({ row, first }) {
         className="flex min-h-[72px] w-full items-center gap-5 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:min-h-[68px]"
         data-testid="week-row"
       >
-        <span className={cx("date-tile", ok ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>
-          <span className={cx("text-caption font-semibold", ok ? "text-ok" : "text-ink-mute")}>{formatDate(when, { weekday: "short" })}</span>
-          <span className="num -mt-0.5 text-num-m">{formatDate(when, { day: "numeric" })}</span>
-        </span>
+        <DateTile date={when} />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-headline font-medium text-ink">{blog?.body?.frontmatter?.title || topic.title}</span>
-          <span className="mt-0.5 block truncate text-footnote text-ink-mute"><span className={cx("font-semibold", TONE_TEXT[meta?.tone] || "text-ink-soft")}>{meta?.label || "Planned"}</span>{rest && ` · ${rest}`}</span>
+          <span className="mt-1 flex min-w-0 items-center gap-2">
+            <CalmStatus status={blog ? blog.status : "planned"} />
+            {rest && <span className="tnum truncate text-footnote text-ink-mute">{rest}</span>}
+          </span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-ink-icon" aria-hidden />
       </button>

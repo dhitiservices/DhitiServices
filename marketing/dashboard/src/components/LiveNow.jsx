@@ -376,7 +376,7 @@ function TodayRow({ today }) {
               <dt className="text-footnote font-medium text-ink-mute">{label}</dt>
               <dd className="mt-1">
                 {v == null
-                  ? <span className="num text-num-l text-ink-mute">–</span>
+                  ? <span className="mt-1.5 block text-headline text-ink-mute">Not connected</span>
                   : <AnimatedNumber value={v} className="num text-num-l text-ink" />}
               </dd>
             </div>

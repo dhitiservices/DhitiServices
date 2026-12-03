@@ -297,7 +297,8 @@ export default function Library() {
       <PageHeader
         title="Library"
         subtitle={photosOnly ? "Your own photos. We use these before stock photos when they fit a blog." : "Your own photos, videos and voice recordings. We use these before stock photos when they fit."}
-        actions={<Button variant="secondary" icon={UploadCloud} onClick={browse}>{photosOnly ? "Add photos" : "Upload"}</Button>}
+        // With a mouse the drop zone below is the add button, so the header one stays for touch screens only.
+        actions={<Button variant="secondary" icon={UploadCloud} onClick={browse} className="[@media(hover:hover)_and_(pointer:fine)]:hidden">{photosOnly ? "Add photos" : "Upload"}</Button>}
       />
       <input ref={input} type="file" multiple accept={photosOnly ? PHOTO_ACCEPT_ATTR : ACCEPT_ATTR} className="hidden" data-testid="library-input" onChange={(e) => { addFiles(e.target.files || []); e.target.value = ""; }} />
 

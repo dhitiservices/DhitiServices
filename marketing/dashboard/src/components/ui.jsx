@@ -1,4 +1,4 @@
-import { forwardRef, useId, useState } from "react";
+import { forwardRef, useEffect, useId, useState } from "react";
 import { m as motion } from "framer-motion";
 import { Check, Copy, Minus, Plus } from "lucide-react";
 import { spring, snappy } from "../lib/motion.js";
@@ -111,7 +111,8 @@ const TONES = {
   active: "bg-fill text-ink-soft",
   neutral: "bg-fill text-ink-soft",
 };
-const DOT = { brand: "bg-brand", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", active: "bg-ink-mute", neutral: "bg-ink-mute" };
+// "Needs you" is an ink dot: red stays for the shell, the one primary action and real failures (DESIGN-V7 8.1).
+const DOT = { brand: "bg-ink", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", active: "bg-ink-mute", neutral: "bg-ink-mute" };
 
 // quiet: a neutral chip that keeps only the tone's 6 px dot (calm status lists); "active" there is the live green dot.
 const QUIET_DOT = { ...DOT, active: "bg-ok" };
@@ -285,10 +286,26 @@ export function Card({ className, children, as: As = "div", variant = "plain", i
   return <As className={cx(CARD[variant] || CARD.plain, interactive && "card-interactive", className)} {...rest}>{children}</As>;
 }
 
-export function SectionTitle({ children, action, className }) {
+/** True while the media query matches (re-renders on change). */
+export function useMedia(q) {
+  const [m, setM] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(q);
+    if (!mq) return undefined;
+    const on = () => setM(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [q]);
+  return m;
+}
+
+/** A page section's heading (one heading system: title-2, 20/26 600 ink). A 13/18 List header only sits right above a
+ *  List, never as a section's only heading. */
+export function SectionTitle({ children, action, className, id }) {
   return (
     <div className={cx("mb-3 flex items-end justify-between gap-3", className)}>
-      <h2 className="text-title-2 font-semibold text-ink">{children}</h2>
+      <h2 id={id} className="text-title-2 font-semibold text-ink">{children}</h2>
       {action}
     </div>
   );

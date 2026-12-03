@@ -57,10 +57,10 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
   useEffect(() => { if (!disabled) focus(Math.max(0, digits.findIndex((d) => !d))); }, [disabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="flex items-center justify-center gap-2" role="group" aria-label="6-digit code">
+    <div className="flex items-center justify-center gap-1 sm:gap-2" role="group" aria-label="6-digit code">
       {digits.map((d, i) => (
         <Fragment key={i}>
-          {i === CODE_LENGTH / 2 && <span className="h-[2px] w-2.5 shrink-0 rounded-full bg-ink/25" aria-hidden />}
+          {i === CODE_LENGTH / 2 && <span className="h-[2px] w-2 shrink-0 rounded-full bg-ink/25 sm:w-2.5" aria-hidden />}
           <input
             ref={(el) => (refs.current[i] = el)}
             value={d}
@@ -81,7 +81,7 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
               fill(i, v.length === 2 && d ? v.replace(d, "") || v[1] : v);
             }}
             className={cx(
-              "code-box num h-14 w-full min-w-0 max-w-[46px] rounded-control bg-surface text-center text-[28px] leading-8 text-ink caret-ink outline-none transition-colors duration-150 dark:bg-fill lg:h-[60px] lg:max-w-[52px]",
+              "code-box num num-tab h-14 w-full min-w-[44px] max-w-[46px] rounded-control bg-surface text-center text-[28px] leading-8 text-ink caret-ink outline-none transition-colors duration-150 dark:bg-fill lg:h-[60px] lg:max-w-[52px]",
               invalid ? "code-box-invalid" : d ? "code-box-filled" : "",
               disabled && "opacity-60",
             )}
@@ -311,7 +311,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                       ) : null}
                     </AnimatePresence>
                   </div>
-                  <button type="submit" className="sr-only" tabIndex={-1}>Verify code</button>
+                  <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Verify code</button>
                 </form>
 
                 <div className="mt-1 flex flex-col items-start gap-1">

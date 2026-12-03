@@ -206,13 +206,15 @@ const TABS = ["/", "/review", "/calendar", "/lessons"];
  * (<TodaySearch/>, rendered by the page) until the greeting scrolls away; then the bar shows with its own button.
  * A tiny shared store says which one is out, so exactly one search button is ever rendered.
  */
-const bar = { titled: false, onSearch: null, subs: new Set() };
+const bar = { titled: false, onSearch: null, inline: 0, subs: new Set() };
 const setBar = (patch) => { Object.assign(bar, patch); bar.subs.forEach((f) => f()); };
 const subscribeBar = (f) => { bar.subs.add(f); return () => bar.subs.delete(f); };
 
-/** The Today eyebrow-row search button (phone only). Same accessible name as the bar's. */
+/** The page's own search button on its title row (phone only; Today's eyebrow row, every PageHeader's title row). While
+ *  one is mounted the bar holds no button until the title scrolls away. Same accessible name as the bar's. */
 export function TodaySearch({ className }) {
   const titled = useSyncExternalStore(subscribeBar, () => bar.titled, () => false);
+  useEffect(() => { setBar({ inline: bar.inline + 1 }); return () => setBar({ inline: bar.inline - 1 }); }, []);
   if (titled) return null;
   return (
     <button onClick={() => bar.onSearch?.()} aria-label="Search" className={cx("-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition-colors active:bg-fill lg:hidden", className)}>
@@ -253,13 +255,12 @@ function useBarState() {
  */
 export function TopBar({ title, onSearch, desktop = true }) {
   const { under, titled } = useBarState();
-  const { pathname } = useLocation();
-  const today = pathname === "/";
+  const inline = useSyncExternalStore(subscribeBar, () => bar.inline > 0, () => false);
   useEffect(() => { setBar({ onSearch }); }, [onSearch]);
-  useEffect(() => { setBar({ titled: !today || titled }); }, [today, titled]);
-  // On Today the bar takes no taps until the greeting has gone (the eyebrow row holds search). Its room is given back by
-  // the Today page itself (-mt-11 there), so <main> never moves when the route changes (no layout shift).
-  const quiet = today && !titled;
+  useEffect(() => { setBar({ titled }); }, [titled]);
+  // While the page shows its own search on the title row (Today, every PageHeader), the bar takes no taps until the
+  // title has gone. Its room is given back by the page (-mt-11 on Today and on PageHeader), so nothing shifts.
+  const quiet = inline && !titled;
   return (
     <header
       data-topbar
@@ -361,7 +362,7 @@ export function TabBar({ onSignOut, demo }) {
         ))}
         <List footer={<SyncBadge />}>
           <ListRow leading={<Avatar email={data.user?.email} size={30} />} title={demo ? "Sample data" : data.user?.email} />
-          <ListRow title="Sign out" destructive onClick={onSignOut} chevron={false} />
+          <ListRow title="Sign out" onClick={onSignOut} chevron={false} />
         </List>
       </Sheet>
     </>
@@ -378,11 +379,14 @@ export function TabBar({ onSignOut, demo }) {
 export function PageHeader({ title, subtitle, eyebrow, actions, className, hero, size }) {
   return (
     <>
-      <div className={cx("mb-6 flex flex-col gap-4 md:mb-8 lg:mb-10 lg:flex-row lg:items-end lg:justify-between", hero && "!mb-6 lg:!mb-8", className)}>
-        <div className="min-w-0">
-          {eyebrow && <div className="eyebrow-caps mb-2">{eyebrow}</div>}
-          <h1 className={cx("font-display text-display-m text-ink", size !== "detail" && "lg:text-display-l")}>{title}</h1>
-          {subtitle && <p className="mt-2 max-w-[60ch] text-body text-ink-mute">{subtitle}</p>}
+      <div className={cx("-mt-11 mb-6 flex flex-col gap-4 md:mb-8 lg:mb-10 lg:mt-0 lg:flex-row lg:items-end lg:justify-between", hero && "!mb-6 lg:!mb-8", className)}>
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0">
+            {eyebrow && <div className="eyebrow-caps mb-2">{eyebrow}</div>}
+            <h1 className={cx("font-display text-display-m text-ink", size !== "detail" && "lg:text-display-l")}>{title}</h1>
+            {subtitle && <p className="mt-2 max-w-[60ch] text-body text-ink-mute">{subtitle}</p>}
+          </div>
+          <TodaySearch className="mt-0.5" />
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>

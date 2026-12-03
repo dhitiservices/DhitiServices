@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { List, ListRow } from "./List.jsx";
 import { KindChip, Skeleton, cx } from "./ui.jsx";
-import { AnimatedNumber } from "./Figures.jsx";
+import { StatTile } from "./Figures.jsx";
 import { readNumbers, formatNumber, TODAY_KEYS, NUMBER_LABEL } from "../lib/market.js";
 
 /** Calls backend.fetchDigestNumbers(start, end) when the dates change. {status: loading|ready|error, data, error, load}. */
@@ -19,10 +19,11 @@ export function useDigestNumbers(backend, start, end) {
   return { ...state, load };
 }
 
+/** The value and its label. A missing value is the UNAVAILABLE label alone (6.17: words, not a stray dash). */
 function Value({ value, unit, kind }) {
   return (
     <span className="flex shrink-0 items-center gap-2">
-      <span className="tnum text-body text-ink-mute">{kind === "unavailable" ? "–" : formatNumber(value, unit)}</span>
+      {kind !== "unavailable" && <span className="tnum text-body text-ink-mute">{formatNumber(value, unit)}</span>}
       <KindChip kind={kind} />
     </span>
   );
@@ -76,25 +77,30 @@ export function NumbersTable({ numbers, testid = "numbers", footer }) {
   );
 }
 
-/** A few key counts as tiles (Today and the live card). keys: [[key, label], ...] from TODAY_KEYS. */
+/** A few key counts as tiles (Today and the live card), drawn with the one StatTile. keys: [[key, label], ...]. */
 export function NumberTiles({ numbers, loading, failed, keys = TODAY_KEYS, className, testid = "number-tiles" }) {
-  if (loading) return <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)}>{keys.map(([k]) => <Skeleton key={k} className="h-[112px] rounded-card" />)}</div>;
+  if (loading) return <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)}>{keys.map(([k]) => <Skeleton key={k} className="h-[124px] rounded-card" />)}</div>;
   const m = numbers?.measured && typeof numbers.measured === "object" ? numbers.measured : {};
+  // As a sideways rail on phones the row scrolls, so it takes keyboard focus to be scrollable without a pointer.
+  const rail = /tile-rail/.test(className || "") ? { tabIndex: 0, role: "group", "aria-label": "Counts, scroll sideways for more" } : null;
   return (
-    <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)} data-testid={testid}>
+    <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)} data-testid={testid} {...rail}>
       {keys.map(([k, label]) => {
         const v = failed ? null : m[k];
         const kind = typeof v === "number" ? "measured" : "unavailable";
         const unit = NUMBER_LABEL[k]?.unit || "count";
         return (
-          <div key={k} className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid="number-tile" data-key={k} data-kind={kind}>
-            <div className="text-footnote font-medium text-ink-mute">{label}</div>
-            {/* Measured figures settle in (3.11: the DOM text is the final value from the first frame). */}
-            {kind === "measured"
-              ? <div className="mt-1.5"><AnimatedNumber value={formatNumber(v, unit)} format={String} className="num text-num-l text-ink" /></div>
-              : <div className="num mt-1.5 text-num-l text-ink-mute">–</div>}
-            <div className="mt-auto pt-2.5"><KindChip kind={kind} /></div>
-          </div>
+          <StatTile
+            key={k}
+            label={label}
+            value={kind === "measured" ? formatNumber(v, unit) : null}
+            format={String}
+            kind={kind}
+            missingText={failed ? "Couldn't count" : "Not connected"}
+            testid="number-tile"
+            data-key={k}
+            data-kind={kind}
+          />
         );
       })}
     </div>

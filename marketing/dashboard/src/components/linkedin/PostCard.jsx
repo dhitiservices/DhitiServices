@@ -315,7 +315,7 @@ function Card({ post, blog }) {
         </div>
         <p className="relative mt-1.5 text-footnote text-ink-mute">{status.text}{post.status === "published" && post.published_at ? ` Posted ${relative(post.published_at)}.` : ""}</p>
         {post.status === "failed" && post.last_error && (
-          <div className="relative mt-3 flex items-start gap-2 rounded-control bg-danger-tint px-3.5 py-2.5 text-footnote font-medium text-danger" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{post.last_error}</div>
+          <div className="relative mt-3 flex items-start gap-2 rounded-control bg-warn-tint px-3.5 py-2.5 text-footnote font-medium text-ink" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-warn" />{post.last_error}</div>
         )}
         {post.status === "published" && post.comment_status === "failed" && (
           <div className="relative mt-3 flex items-start gap-2 rounded-control bg-warn/[0.1] px-3.5 py-2.5 text-footnote font-medium text-warn" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{post.last_error || "The comment with the blog link did not go out."} Tap Try again to send it.</div>

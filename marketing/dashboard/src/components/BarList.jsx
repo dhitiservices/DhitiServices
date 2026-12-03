@@ -7,16 +7,21 @@ import { cx } from "./ui.jsx";
 
 const int = (v) => Math.round(v).toLocaleString("en-IN");
 
-/** True once the element has been on screen (IntersectionObserver, once). True at once where IO is missing. */
+/** True once the element has been on screen (IntersectionObserver, once). True at once where IO is missing, and before
+ *  printing; a fallback timer sets it too, so a bar is never left empty in a capture or a slow webview. */
 export function useSeen() {
   const ref = useRef(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") { setSeen(true); return undefined; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { rootMargin: "0px 0px -8% 0px" });
+    const show = () => { setSeen(true); stop(); };
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) show(); }, { rootMargin: "0px 0px -8% 0px" });
+    const t = setTimeout(show, 1200);
+    const stop = () => { io.disconnect(); clearTimeout(t); window.removeEventListener("beforeprint", show); };
     io.observe(el);
-    return () => io.disconnect();
+    window.addEventListener("beforeprint", show);
+    return stop;
   }, []);
   return [ref, seen];
 }

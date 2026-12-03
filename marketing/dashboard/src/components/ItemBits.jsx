@@ -1,9 +1,10 @@
 import { TYPE_META, ITEM_STATUS, thumbOf, byType, graphicKind } from "../lib/model.js";
 import { useData } from "../lib/store.jsx";
 import { SignedImage } from "./Media.jsx";
-import { cx } from "./ui.jsx";
+import { Chip, cx } from "./ui.jsx";
+import { formatDate } from "../lib/format.js";
 
-const DOT = { brand: "bg-brand", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", active: "bg-ink-mute", neutral: "bg-ink-mute" };
+const DOT = { brand: "bg-ink", ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", info: "bg-info", active: "bg-ink-mute", neutral: "bg-ink-mute" };
 export const statusDot = (status) => DOT[ITEM_STATUS[status]?.tone || "neutral"];
 
 export function TypeIcon({ type, className = "h-7 w-7", iconClass = "h-3.5 w-3.5" }) {
@@ -62,5 +63,22 @@ export function ContentChips({ items, onOpen, size = "md", compact = false }) {
         );
       })}
     </div>
+  );
+}
+
+/** A topic's or piece's status, drawn one way everywhere (Today, Calendar, Research, Review): a calm grey chip whose 6 px
+ *  dot carries the tone (an ink dot for "Ready for you", ok and warn dots for the others). Red is never used here. */
+export function CalmStatus({ status, size = "sm", className }) {
+  const m = ITEM_STATUS[status] || { label: status === "planned" || !status ? "Planned" : status, tone: "neutral" };
+  return <Chip tone={m.tone} quiet dot size={size} className={className}>{m.label}</Chip>;
+}
+
+/** A neutral date tile: the short weekday over the day number. Only Calendar's today marker changes colour. */
+export function DateTile({ date, className }) {
+  return (
+    <span className={cx("date-tile bg-fill", className)}>
+      <span className="text-caption font-semibold text-ink-soft">{formatDate(date, { weekday: "short" })}</span>
+      <span className="num -mt-0.5 text-num-m text-ink">{formatDate(date, { day: "numeric" })}</span>
+    </span>
   );
 }
