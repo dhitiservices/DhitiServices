@@ -259,21 +259,74 @@ export function createSupabaseBackend() {
       return must(await sb.rpc("site_issue_set", { p_issue: issueId, p_status: status, p_note: note || null }));
     },
 
+    /* ---- Market (v6.3 Module 3, Market & Competitor Intelligence; UI-SPEC "V6.10 Market page"). Team read through
+       RLS; the owner's only writes are the competitor_set_status and opportunity_act RPCs. competitor_pages grants
+       only some columns to the team, so it is never read with "*" (last_text and last_hash stay server-side). ---- */
+
+    /**
+     * The weekly briefs (latest 26), the items of the last 12 weeks (and of `week`, when older), every opportunity
+     * (latest 300), the competitors with their watched pages, the changes of the last 45 days and the monthly reviews
+     * (latest 12). Loaded by the Market page only.
+     */
+    async fetchMarket(week = null) {
+      const since12 = new Date(Date.now() - 84 * 86400000).toISOString().slice(0, 10);
+      const since = week && week < since12 ? week : since12;
+      const changesSince = new Date(Date.now() - 45 * 86400000).toISOString();
+      const [briefs, items, opportunities, competitors, pages, changes, reviews] = await Promise.all([
+        sb.from("market_briefs").select("id,week_start,summary,item_count,nothing_material,changes_read,created_at").order("week_start", { ascending: false }).limit(26).then(must),
+        sb.from("market_items").select("id,week_start,kind,title,why_it_matters,quote,source_url,source_title,published_date,verified_on,competitor_id,created_at").gte("week_start", since).order("week_start", { ascending: false }).order("created_at", { ascending: true }).limit(200).then(must),
+        sb.from("opportunities").select("id,week_start,kind,title,rationale,service,audience,market_item_ids,status,owner_note,used_ref,created_at,updated_at").order("created_at", { ascending: false }).limit(300).then(must),
+        sb.from("competitors").select("id,name,website,why,evidence_url,status,owner_note,created_at,updated_at").order("created_at", { ascending: true }).limit(200).then(must),
+        sb.from("competitor_pages").select("id,competitor_id,url,label,last_checked,last_changed,last_error").limit(1000).then(must),
+        sb.from("competitor_changes").select("id,page_id,competitor_id,detected_at,added,removed,lines_added,lines_removed,reviewed,note").gte("detected_at", changesSince).order("detected_at", { ascending: false }).limit(200).then(must),
+        attempt(sb.from("competitor_reviews").select("id,month,data,created_at").order("month", { ascending: false }).limit(12)),
+      ]);
+      return { briefs, items, opportunities, competitors, pages, changes, reviews: reviews.data || [], reviewsFailed: reviews.failed };
+    },
+    /** competitor_set_status: 'confirmed' (8 at most) | 'rejected' | 'proposed', with an optional note (500 max). */
+    async competitorSetStatus(id, status, note = null) {
+      return must(await sb.rpc("competitor_set_status", { p_id: id, p_status: status, p_note: note || null }));
+    },
+    /** opportunity_act: 'queue' (from new) | 'dismiss' (reason needed) | 'reopen' (from queued or dismissed). */
+    async opportunityAct(id, action, note = null) {
+      return must(await sb.rpc("opportunity_act", { p_id: id, p_action: action, p_note: note || null }));
+    },
+
+    /* ---- Reports (v6.3 Module 4; UI-SPEC "V6.11 Reports page"). digests are written by Strategist through the intel
+       function (numbers recomputed there); the dashboard only reads them and asks digest_numbers() for live counts. ---- */
+
+    /** Digests of one kind ('weekly' | 'monthly'), newest first. */
+    async fetchReports(kind = "weekly") {
+      return must(await sb.from("digests").select("id,kind,period_start,period_end,numbers,english,marathi,created_at").eq("kind", kind).order("period_start", { ascending: false }).limit(60));
+    },
+    /** digest_numbers(start, end) (YYYY-MM-DD, IST days): counted now from the database, MEASURED or UNAVAILABLE. */
+    async fetchDigestNumbers(start, end) {
+      return must(await sb.rpc("digest_numbers", { p_start: start, p_end: end }));
+    },
+
     /**
      * What the AI Team page needs beyond the shared load (runs, items, social posts, LinkedIn, settings and storage are
-     * already there): lead counts and recent lead history, website checks and open issues, and the storage clean-up
-     * log. Each read can fail on its own; the page then says UNAVAILABLE for that helper only.
+     * already there): lead counts and recent lead history, website checks and open issues, the storage clean-up log,
+     * and (v6.10, v6.11) competitors, opportunities, market briefs and digests. Each read can fail on its own; the page
+     * then says UNAVAILABLE for that helper only.
      */
     async fetchTeam() {
-      const [companies, leadActivity, siteRuns, siteIssues, purges] = await Promise.all([
+      const [companies, leadActivity, siteRuns, siteIssues, purges, competitors, opportunities, marketBriefs, digests] = await Promise.all([
         attempt(sb.from("companies").select("id,name,status,created_at").limit(2000)),
         attempt(sb.from("lead_activity").select("id,company_id,actor,action,from_status,to_status,created_at").order("created_at", { ascending: false }).limit(60)),
         attempt(sb.from("site_runs").select("id,started_at,finished_at,ok,trigger,sources,pages_checked").order("started_at", { ascending: false }).limit(10)),
         attempt(sb.from("site_issues").select("id,check_key,url,severity,status,first_seen,last_seen,resolved_at").order("last_seen", { ascending: false }).limit(2000)),
         attempt(sb.from("storage_purges").select("id,created_at,actor,reason,bytes,content_item_id").order("created_at", { ascending: false }).limit(10)),
+        attempt(sb.from("competitors").select("id,name,status,created_at,updated_at").limit(200)),
+        attempt(sb.from("opportunities").select("id,kind,title,status,created_at,updated_at").order("created_at", { ascending: false }).limit(300)),
+        attempt(sb.from("market_briefs").select("id,week_start,item_count,nothing_material,changes_read,created_at").order("week_start", { ascending: false }).limit(10)),
+        attempt(sb.from("digests").select("id,kind,period_start,period_end,created_at").order("created_at", { ascending: false }).limit(20)),
       ]);
       const part = (r) => ({ rows: r.data || [], failed: r.failed });
-      return { companies: part(companies), leadActivity: part(leadActivity), siteRuns: part(siteRuns), siteIssues: part(siteIssues), purges: part(purges) };
+      return {
+        companies: part(companies), leadActivity: part(leadActivity), siteRuns: part(siteRuns), siteIssues: part(siteIssues), purges: part(purges),
+        competitors: part(competitors), opportunities: part(opportunities), marketBriefs: part(marketBriefs), digests: part(digests),
+      };
     },
 
     /**

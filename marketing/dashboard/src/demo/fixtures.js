@@ -978,5 +978,240 @@ export function buildFixtures() {
     card(lastMon, { fp: 57, fpn: "4 of 7 pieces were approved the first time", rr: 0.9, qa: 1, mb: 388.1, pct: 37.9, bp: 2, li: 31 }),
   ];
 
-  return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards, leads: buildLeads(), site: buildSite(), purges: buildPurges() };
+  return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards, leads: buildLeads(), site: buildSite(), purges: buildPurges(), market: buildMarket(), digests: buildDigests() };
+}
+
+/* ---------- Market (v6.10, Module 3). Fictional competitors on example.com / .org / .net, fictional sources and
+   quotes. Three weekly briefs: this week's with 5 items, last week's "nothing material", and an older one with 2;
+   opportunities in every status; 6 watched competitors (so two more can be confirmed before the limit of 8), 3
+   suggested and 1 not watched; page changes over the last 6 weeks; monthly reviews for this month and the last. ---------- */
+function buildMarket() {
+  const DAY = 86400000;
+  const thisMon = weekStartIST();
+  const lastMon = addDays(thisMon, -7);
+  const oldMon = addDays(thisMon, -14);
+  const daysAgo = (d, h = 0) => new Date(Date.now() - d * DAY - h * 3600e3).toISOString();
+  const monday = (ws, hhmm = "08:10") => at(ws, hhmm);
+
+  const C = (n, name, host, status, why, extra = {}) => ({
+    id: `comp-${String(n).padStart(2, "0")}-demo`, name, website: `https://${host}`, why,
+    evidence_url: `https://${host}/about/`, status, owner_note: null, created_at: daysAgo(60 - n), updated_at: daysAgo(30 - n), ...extra,
+  });
+  const competitors = [
+    C(1, "Example Back Office Co", "backoffice.example.com", "confirmed", "Sells ticketing and refund back-office work to travel agencies, the same buyers as Dhiti."),
+    C(2, "Sample Travel Ops Ltd", "travelops.example.org", "confirmed", "Offers accounts support to tour operators and shows prices on its website."),
+    C(3, "Demo BPO Partners", "bpo.example.net", "confirmed", "A large outsourcing firm with a travel team; often in the same searches as Dhiti."),
+    C(4, "Fictional Fulfilment Hub", "hub.example.com", "confirmed", "Runs booking support desks for online travel companies."),
+    C(5, "Placeholder Process Services", "process.example.org", "confirmed", "Sells reporting and MIS packs to corporate travel teams."),
+    C(6, "Mock Ledger Services", "ledger.example.net", "confirmed", "Does month-end close for hotel groups, one of Dhiti's audiences."),
+    C(7, "Test Outsourcing Group", "outsourcing.example.com", "proposed", "Started a travel desk this year and now advertises to agencies in India.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
+    C(8, "Sample Desk Services", "desk.example.org", "proposed", "Offers night and weekend support for hotels, which overlaps with Dhiti's customer support service.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
+    C(9, "Example Ops Studio", "opsstudio.example.net", "proposed", "Writes about travel back-office work and ranks for the same searches as Dhiti's blog.", { created_at: daysAgo(3), updated_at: daysAgo(3) }),
+    C(10, "Imaginary Support Ltd", "support.example.com", "rejected", "Sells help-desk support to many industries, travel among them.", { owner_note: "Not in travel. They only do IT help desks." }),
+  ];
+  const id = (n) => `comp-${String(n).padStart(2, "0")}-demo`;
+  let pn = 0;
+  const P = (c, path, label, o = {}) => ({
+    id: `cpage-${String(++pn).padStart(2, "0")}-demo`, competitor_id: id(c), url: `${competitors[c - 1].website}${path}`, label,
+    last_checked: competitors[c - 1].status === "confirmed" ? daysAgo(0, 5) : null, last_changed: null, last_error: null, ...o,
+  });
+  const pages = [
+    P(1, "/", "Home", { last_changed: daysAgo(9) }), P(1, "/services/", "Services", { last_changed: daysAgo(2) }), P(1, "/pricing/", "Pricing"),
+    P(2, "/", "Home"), P(2, "/pricing/", "Pricing", { last_changed: daysAgo(4) }), P(2, "/services/", "Services", { last_changed: daysAgo(40) }),
+    P(3, "/", "Home", { last_changed: daysAgo(1) }), P(3, "/travel/", "Travel team"),
+    P(4, "/", "Home"), P(4, "/careers/", "Careers", { last_error: "The page did not answer in 20 seconds. It tries again tomorrow." }),
+    P(5, "/", "Home"), P(5, "/services/", "Services", { last_changed: daysAgo(20) }),
+    P(6, "/", "Home"), P(6, "/hotels/", "Hotels"),
+    P(7, "/", "Home"), P(7, "/travel/", "Travel desk"),
+    P(8, "/", "Home"), P(9, "/blog/", "Blog"),
+    P(10, "/", "Home"),
+  ];
+  const pageOf = (c, label) => pages.find((p) => p.competitor_id === id(c) && p.label === label).id;
+  const CH = (n, c, label, days, added, removed, reviewed, note = null) => ({
+    id: `cchange-${String(n).padStart(2, "0")}-demo`, page_id: pageOf(c, label), competitor_id: id(c), detected_at: daysAgo(days, 2),
+    added, removed, lines_added: added ? added.split("\n").length : 0, lines_removed: removed ? removed.split("\n").length : 0, reviewed, note,
+  });
+  const changes = [
+    CH(1, 3, "Home", 1, "We now serve hotel groups in Europe\nAsk about our month-end close desk", "", false),
+    CH(2, 1, "Services", 2, "Night desk: reissues and refunds from 10 pm to 6 am\nNew: weekend cover for agencies", "Office hours: 9 am to 7 pm", false),
+    CH(3, 2, "Pricing", 4, "Starter plan from one desk\nMonthly plans, cancel any time", "Plans on request", true, "Read for this week's brief."),
+    CH(4, 1, "Home", 9, "Trusted by 40 agencies", "Trusted by 35 agencies", true),
+    CH(5, 5, "Services", 20, "Weekly travel spend report for finance teams", "", true),
+    CH(6, 2, "Services", 40, "Hotel accounts support", "Hotel support", true),
+  ];
+
+  // Brief items: verified on the brief's Monday; published a few days before.
+  const I = (n, ws, kind, title, why, url, o = {}) => ({
+    id: `mitem-${String(n).padStart(2, "0")}-demo`, week_start: ws, kind, title, why_it_matters: why, quote: null,
+    source_url: url, source_title: null, published_date: addDays(ws, -3), verified_on: ws, competitor_id: null, created_at: monday(ws), ...o,
+  });
+  const items = [
+    I(1, thisMon, "competitor", "Example Back Office Co now runs a night desk for ticket changes",
+      "They now offer overnight reissues and refunds for agencies. That is the same work Dhiti's back-office service sells, at hours Dhiti doesn't cover yet.",
+      "https://backoffice.example.com/services/night-desk", { quote: "Our night desk handles reissues and refunds from 10 pm to 6 am.", source_title: "Night desk", competitor_id: id(1), published_date: addDays(thisMon, -5) }),
+    I(2, thisMon, "market", "Sample survey: travel agencies want help with month-end close",
+      "Month-end close is named as the slowest task. Dhiti's accounts and finance support answers exactly this.",
+      "https://news.example.org/2026/agency-survey", { quote: "Six in ten agencies said month-end close is their slowest task.", source_title: "Agency survey (sample)" }),
+    I(3, thisMon, "regulation", "Example ministry asks for comments on refund timelines",
+      "If refunds must be paid faster, agencies will need more help to process them on time.",
+      "https://gov.example.net/consultations/refund-timelines", { source_title: "Consultation on refund timelines" }),
+    I(4, thisMon, "customer", "Hotel teams in a sample forum ask for help with rate loading",
+      "Several posts ask who can load rates across channels. It is a small, repeatable job that fits back-office support.",
+      "https://forum.example.com/t/rate-loading-help", { published_date: null }),
+    I(5, thisMon, "technology", "A sample booking platform adds a reports API for agencies",
+      "Agencies on this platform can now pull their own data. Reporting and MIS packs become easier to build for them.",
+      "https://dev.example.org/changelog/reports-api", { source_title: "Changelog" }),
+    I(6, oldMon, "regulation", "Example ministry publishes a draft on refund timelines",
+      "A first sign that refund rules may tighten next year.", "https://gov.example.net/drafts/refunds", { source_title: "Draft rules" }),
+    I(7, oldMon, "market", "Sample report: more corporate travel is booked online",
+      "Online booking moves work from agents to back-office checks, which Dhiti can do.", "https://research.example.com/corporate-online", {}),
+  ];
+  const briefs = [
+    { id: "mbrief-03-demo", week_start: thisMon, summary: "Sample brief (made up): a watched competitor opened a night desk, agencies say month-end close is their slowest task, and a refund rule may change.", item_count: 5, nothing_material: false, changes_read: 3, created_at: monday(thisMon) },
+    { id: "mbrief-02-demo", week_start: lastMon, summary: "Nothing material this week. The competitor changes were small wording edits.", item_count: 0, nothing_material: true, changes_read: 4, created_at: monday(lastMon) },
+    { id: "mbrief-01-demo", week_start: oldMon, summary: "Sample brief (made up): early signs that refund rules may tighten, and more corporate travel booked online.", item_count: 2, nothing_material: false, changes_read: 2, created_at: monday(oldMon) },
+  ];
+  const O = (n, ws, kind, title, rationale, service, audience, refs, status = "new", o = {}) => ({
+    id: `opp-${String(n).padStart(2, "0")}-demo`, week_start: ws, kind, title, rationale, service, audience,
+    market_item_ids: refs.map((r) => `mitem-${String(r).padStart(2, "0")}-demo`), status, owner_note: null, used_ref: null,
+    created_at: monday(ws, "08:12"), updated_at: monday(ws, "08:12"), ...o,
+  });
+  const opportunities = [
+    O(1, thisMon, "blog_topic", "How travel agencies can close the month in half the time",
+      "The survey says month-end close is the slowest task. A practical checklist shows how Dhiti's accounts team helps.",
+      "Accounts and finance support", "DMCs, tour operators and agencies", [2]),
+    O(2, thisMon, "blog_topic", "What a night desk for ticket changes really needs",
+      "A watched competitor now sells a night desk. A clear guide answers the same question for buyers looking at both.",
+      "Back-office operations", "Corporate travel and TMCs", [1]),
+    O(3, thisMon, "lead_search", "Hotel groups asking for help with rate loading",
+      "Hotel teams are asking in public who can load rates for them. Look for hotel groups with that need.",
+      "Back-office operations", "Hotels and hospitality", [4]),
+    O(4, thisMon, "lead_search", "Agencies on the booking platform with the new reports API",
+      "These agencies can now export their data, so a reporting pack is quick to start.",
+      "Reporting and MIS", "OTAs and travel technology", [5], "queued", { updated_at: daysAgo(1) }),
+    O(5, oldMon, "blog_topic", "Refund timelines: what agencies should prepare now",
+      "A draft rule may make refunds faster. A short guide helps agencies get ready.",
+      "Back-office operations", "DMCs, tour operators and agencies", [6], "used", { used_ref: "Blog planned for next week: \"Refund timelines: a checklist for agencies\"", updated_at: daysAgo(8) }),
+    O(6, oldMon, "lead_search", "Corporate travel teams moving bookings online",
+      "Teams that move online need more checks after booking.",
+      "Reporting and MIS", "Corporate travel and TMCs", [7], "dismissed", { owner_note: "We already talk to most of these teams.", updated_at: daysAgo(9) }),
+  ];
+
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  const thisMonth = `${today.slice(0, 8)}01`;
+  const prevMonth = (() => { const d = new Date(`${thisMonth}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 10); })();
+  const src = (host, path, title, v) => ({ url: `https://${host}${path}`, title, verified_on: v });
+  const reviews = [
+    { id: "creview-02-demo", month: thisMonth, created_at: at(thisMonth, "09:00"), data: {
+      summary: "Sample review (made up): competitors are adding night and weekend cover. Nobody publishes clear guides for agencies on month-end close, which is a gap Dhiti can fill.",
+      competitors: [
+        { name: "Example Back Office Co", strengths: ["Night desk for ticket changes", "Prices on the website"], weaknesses: ["No hotel work", "Few case studies"],
+          gaps_for_dhiti: ["Offer hotel back-office work they don't", "Publish case studies with dummy data"], sources: [src("backoffice.example.com", "/services/night-desk", "Night desk", thisMonth), src("backoffice.example.com", "/pricing/", "Pricing", thisMonth)] },
+        { name: "Sample Travel Ops Ltd", strengths: ["Simple monthly plans"], weaknesses: ["Accounts only, no reporting"],
+          gaps_for_dhiti: ["Sell accounts and reporting together"], sources: [src("travelops.example.org", "/pricing/", null, thisMonth)] },
+        { name: "Demo BPO Partners", strengths: ["Large team", "Many languages"], weaknesses: ["Travel is a small part of their work", "Slow to start"],
+          gaps_for_dhiti: ["Start in days, not months", "Show travel know-how in every blog"], sources: [src("bpo.example.net", "/travel/", "Travel team", thisMonth)] },
+      ],
+    } },
+    { id: "creview-01-demo", month: prevMonth, created_at: at(prevMonth, "09:00"), data: {
+      summary: "Sample review (made up): a quiet month. Two competitors changed their home pages.",
+      competitors: [
+        { name: "Example Back Office Co", strengths: ["Known by agencies"], weaknesses: ["Office hours only"], gaps_for_dhiti: ["Offer longer hours"], sources: [src("backoffice.example.com", "/", "Home", prevMonth)] },
+        { name: "Mock Ledger Services", strengths: ["Hotel month-end close"], weaknesses: ["No agency work"], gaps_for_dhiti: ["Serve agencies and hotels together"], sources: [src("ledger.example.net", "/hotels/", "Hotels", prevMonth)] },
+      ],
+    } },
+  ];
+  return { competitors, pages, changes, items, briefs, opportunities, reviews };
+}
+
+/* ---------- Digests (v6.11, Module 4). One weekly digest for last week and one for the week before, and one monthly
+   report for last month. Made-up numbers in digest_numbers() shape (frozen when written, like the real table), made-up
+   English and a 5-line Roman Marathi summary. Leads are "found", never pipeline; no money anywhere. ---------- */
+function buildDigests() {
+  const thisMon = weekStartIST();
+  const lastMon = addDays(thisMon, -7);
+  const oldMon = addDays(thisMon, -14);
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  const thisMonth = `${today.slice(0, 8)}01`;
+  const prevMonth = (() => { const d = new Date(`${thisMonth}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 10); })();
+  const prevMonthEnd = addDays(thisMonth, -1);
+  const RULES = ["Generated leads are not pipeline.", "No revenue or potential revenue is reported.", "MEASURED = counted from our own records; UNAVAILABLE = not connected or no data."];
+  const numbers = (start, end, m, clicks) => ({
+    period: { start, end, timezone: "Asia/Kolkata" },
+    measured: {
+      blogs_published: 0, blogs_approved: 0, blogs_waiting_review: 0, leads_generated: 0, leads_reviewed: 0, leads_handed_to_sales: 0,
+      leads_accepted_by_sales: 0, leads_meetings_booked: 0, leads_rejected_by_sales: 0, leads_waiting_review: 0, site_issues_open_high: 0,
+      site_issues_open: 0, site_issues_fixed: 0, market_items: 0, opportunities_new: 0, opportunities_queued: 0, competitor_changes: 0,
+      runs_total: 0, runs_failed: 0, site_checks: 0, storage_pct: 38.2, ...m,
+    },
+    search_clicks: clicks == null ? { label: "UNAVAILABLE", reason: "Search Console not connected or no data" } : { label: "MEASURED", value: clicks },
+    website_sessions: { label: "UNAVAILABLE", reason: "GA4 not connected or no data" },
+    estimates: {},
+    rules: RULES,
+  });
+  return [
+    {
+      id: "digest-w2-demo", kind: "weekly", period_start: lastMon, period_end: addDays(lastMon, 6), created_at: at(thisMon, "09:20"),
+      numbers: numbers(lastMon, addDays(lastMon, 6), { blogs_published: 3, blogs_approved: 4, blogs_waiting_review: 3, leads_generated: 12, leads_reviewed: 6, leads_handed_to_sales: 3, leads_accepted_by_sales: 1, leads_meetings_booked: 1, leads_rejected_by_sales: 1, leads_waiting_review: 4, site_issues_open_high: 2, site_issues_open: 6, site_issues_fixed: 2, market_items: 0, opportunities_new: 0, opportunities_queued: 1, competitor_changes: 4, runs_total: 11, runs_failed: 1, site_checks: 7 }, 96),
+      english: [
+        "# Weekly digest",
+        "A steady week. Three blogs went live and two website problems were fixed.",
+        "",
+        "## What happened",
+        "- 3 blogs published and 4 approved.",
+        "- 12 leads found. Found leads are not pipeline. 3 were handed to Sales and 1 meeting was booked.",
+        "- 2 website issues fixed. 2 high issues are still open.",
+        "- Scout's brief had **nothing material**: the competitor changes were small wording edits.",
+        "",
+        "## What needs you",
+        "- 3 blogs are waiting for your review.",
+        "- 3 suggested competitors are waiting for a yes or no on the [Market page](https://www.example.com/market-help).",
+        "",
+        "## What we could not measure",
+        "- Website visits: Google Analytics is not connected yet.",
+      ].join("\n"),
+      marathi: [
+        "Ya aathavdyat 3 blog live zale ani 4 manjur zale.",
+        "12 nave leads sapadle; tyatle 3 Sales kade dile, 1 meeting tharli.",
+        "Website var 2 prashna sodavle; 2 mothe prashna ajun ughade aahet.",
+        "Spardhakanchya pages var mahatvacha badal nahi.",
+        "3 blog tumchya review sathi vaat pahat aahet.",
+      ].join("\n"),
+    },
+    {
+      id: "digest-w1-demo", kind: "weekly", period_start: oldMon, period_end: addDays(oldMon, 6), created_at: at(lastMon, "09:20"),
+      numbers: numbers(oldMon, addDays(oldMon, 6), { blogs_published: 2, blogs_approved: 2, blogs_waiting_review: 1, leads_generated: 8, leads_reviewed: 5, leads_handed_to_sales: 2, leads_waiting_review: 3, site_issues_open_high: 0, site_issues_open: 5, site_issues_fixed: 1, market_items: 2, opportunities_new: 2, competitor_changes: 2, runs_total: 9, site_checks: 7 }, 81),
+      english: "# Weekly digest\nA quiet week.\n\n## What happened\n- 2 blogs published.\n- 8 leads found (not pipeline); 2 handed to Sales.\n- Scout found 2 items and suggested 2 ideas.",
+      marathi: "Ya aathavdyat 2 blog live zale.\n8 nave leads sapadle; 2 Sales kade dile.\nScout ne 2 navin goshti sangitlya.",
+    },
+    {
+      id: "digest-m1-demo", kind: "monthly", period_start: prevMonth, period_end: prevMonthEnd, created_at: at(thisMonth, "10:05"),
+      numbers: numbers(prevMonth, prevMonthEnd, { blogs_published: 11, blogs_approved: 13, blogs_waiting_review: 3, leads_generated: 41, leads_reviewed: 22, leads_handed_to_sales: 9, leads_accepted_by_sales: 4, leads_meetings_booked: 2, leads_rejected_by_sales: 2, leads_waiting_review: 4, site_issues_open_high: 2, site_issues_open: 6, site_issues_fixed: 5, market_items: 9, opportunities_new: 8, opportunities_queued: 4, competitor_changes: 14, runs_total: 47, runs_failed: 3, site_checks: 30 }, 388),
+      english: [
+        "# Monthly leadership report",
+        "Studio kept a steady pace: 11 blogs went live and Sales received 9 leads to look at.",
+        "",
+        "## Highlights",
+        "- 11 blogs published, 13 approved.",
+        "- 41 leads found. Leads found are not pipeline: 9 went to Sales, 4 were accepted and 2 meetings were booked.",
+        "- 5 website issues fixed. 2 high issues are open.",
+        "- Scout watched 6 competitors and saw 14 page changes. Two added night or weekend cover.",
+        "",
+        "## Risks",
+        "- 3 Studio runs did not finish. Each was run again.",
+        "- Website visits are not measured until Google Analytics is connected.",
+        "",
+        "## Next month",
+        "- Decide on the 3 suggested competitors.",
+        "- Connect Google Analytics so visits can be counted.",
+      ].join("\n"),
+      marathi: [
+        "Ya mahinyat 11 blog live zale ani 13 manjur zale.",
+        "41 leads sapadle; 9 Sales kade gele, 4 svikarle, 2 meeting tharlya.",
+        "Website var 5 prashna sodavle; 2 mothe prashna ughade aahet.",
+        "Spardhak night ani weekend seva suru kartayat.",
+        "Pudhchya mahinyat Google Analytics jodne garjeche aahe.",
+      ].join("\n"),
+    },
+  ];
 }

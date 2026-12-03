@@ -34,7 +34,8 @@ export function htmlToText(html) {
     .replace(/&ldquo;|&rdquo;/g, '"').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
 }
 
-function pageCache(dir) {
+/** Page text cache for quote checks (also used by src/intel/brief.js). A missing page is fetched once. */
+export function pageCache(dir, { fetchImpl = (...a) => fetch(...a) } = {}) {
   const cache = new Map();
   return {
     key: (u) => crypto.createHash('md5').update(u).digest('hex').slice(0, 12),
@@ -43,7 +44,7 @@ function pageCache(dir) {
         const f = path.join(dir, this.key(u) + '.txt');
         if (fs.existsSync(f)) { cache.set(u, fs.readFileSync(f, 'utf8')); continue; }
         try {
-          const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }, signal: AbortSignal.timeout(40000) });
+          const r = await fetchImpl(u, { headers: { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }, signal: AbortSignal.timeout(40000) });
           if (!r.ok) { cache.set(u, null); continue; }
           const txt = `URL: ${u}\n\n` + htmlToText(await r.text());
           fs.mkdirSync(dir, { recursive: true });
