@@ -5,7 +5,8 @@
 // a helper that has not started shows "Planned" or "Waiting for setup" and no numbers.
 //
 // Reads: the shared load (runs, content_items, social_posts, linkedin_connection, settings, storage_usage) plus
-// backend.fetchTeam (companies, lead_activity, site_runs, site_issues, storage_purges), loaded lazily by useTeam.
+// backend.fetchTeam (companies, lead_activity, site_runs, site_issues, storage_purges, and since v6.10/v6.11
+// competitors, opportunities, market_briefs and digests), loaded lazily by useTeam.
 import { useCallback, useEffect, useState } from "react";
 import { PenLine, Send, UsersRound, Gauge, HardDrive, Clapperboard, Linkedin, Radar, Newspaper } from "lucide-react";
 import { RUN_KIND, TYPE_META, pausedText, PAUSABLE } from "./model.js";
@@ -13,6 +14,7 @@ import { storageState, mb } from "./learning.js";
 import { sourceState, connectedCount, SOURCES, checkWords, pathOf } from "./site.js";
 import { formatDateTime, formatDay, duration, weekStartIST, todayIST, addDays, dateOnly, formatDate } from "./format.js";
 import { LEAD_STATUS } from "./leads.js";
+import { COMPETITOR_MAX, briefWeekLabel, monthLabel, lastWeekStart, isMondayIST } from "./market.js";
 
 export const AGENT_STATUS = {
   working: { label: "Working", tone: "ok" },
@@ -68,16 +70,18 @@ export const AGENTS = [
     reads: ["LinkedIn connection", "LinkedIn posts"],
   },
   {
-    key: "market-watch", name: "Market & competitor watch", icon: Radar, tile: "indigo", status: "planned", module: "Module 3",
-    does: "Will watch competitors and the travel market and tell you what changed.",
-    schedule: "Coming next.",
-    reads: [],
+    // v6.10 (UI-SPEC "V6.10 Market page"): Module 3, the helper called Scout.
+    key: "market-watch", name: "Market & competitor watch", nick: "Scout", subtitle: "Scout · Market & Competitor Intelligence", icon: Radar, tile: "teal", status: "active", module: "Module 3",
+    does: "Watches up to 8 competitors you confirm and the travel market. Writes a short brief every Monday, with sources, and suggests blog topics and lead searches.",
+    schedule: "Competitor pages are checked every day. The brief is written every Monday.",
+    reads: ["Competitors you confirmed or that wait for you", "Weekly market briefs", "Opportunities"],
   },
   {
-    key: "digest", name: "Weekly digest & monthly leadership report", icon: Newspaper, tile: "yellow", status: "planned", module: "Module 4",
-    does: "Will send one short weekly digest and a monthly report for leadership.",
-    schedule: "Planned.",
-    reads: [],
+    // v6.11 (UI-SPEC "V6.11 Reports page"): Module 4, the helper called Strategist.
+    key: "digest", name: "Weekly digest & monthly leadership report", nick: "Strategist", subtitle: "Strategist · Reports", icon: Newspaper, tile: "yellow", status: "active", module: "Module 4",
+    does: "Writes a weekly digest every Monday and a monthly report for leadership on the 1st, in English with a 5-line Marathi summary. Every number is counted from Studio's own records.",
+    schedule: "Weekly digest every Monday. Monthly report on the 1st of the month.",
+    reads: ["Digests written so far"],
   },
 ];
 export const AGENT_BY_KEY = Object.fromEntries(AGENTS.map((a) => [a.key, a]));
@@ -320,6 +324,70 @@ export function agentView(agent, ctx) {
         activity: posts.filter((p) => p.published_at || p.status === "failed").sort((a, b) => String(b.published_at || b.updated_at).localeCompare(String(a.published_at || a.updated_at))).slice(0, 10)
           .map((p) => ({ at: p.published_at || p.updated_at, title: p.status === "failed" ? "A post didn't go out" : "Posted on LinkedIn", sub: (p.caption || "").slice(0, 80), tone: p.status === "failed" ? "danger" : "ok" })),
         cost: NO_COST("Not recorded. LinkedIn posting has no cost per post."),
+      };
+    }
+    case "market-watch": {
+      if (teamLoading) return loadingView();
+      if (partFailed("competitors") || partFailed("opportunities")) {
+        return { state: "working", note: null, last: null, waiting: null, facts: [U("Competitors watched"), U("Suggested competitors waiting for you"), U("New opportunities")], activity: [], cost: NO_COST("Not recorded yet.") };
+      }
+      const comps = part("competitors").rows;
+      const opps = part("opportunities").rows;
+      const briefs = partFailed("marketBriefs") ? null : part("marketBriefs").rows;
+      const watched = comps.filter((c) => c.status === "confirmed").length;
+      const proposed = comps.filter((c) => c.status === "proposed");
+      const fresh = opps.filter((o) => o.status === "new").length;
+      const waiting = proposed.length + fresh;
+      const lastBrief = briefs?.[0] || null;
+      const words = waiting === 1 ? (proposed.length ? "suggested competitor to decide on" : "new idea to decide on")
+        : !fresh ? "suggested competitors to decide on" : !proposed.length ? "new ideas to decide on" : "competitors and ideas to decide on";
+      return {
+        state: waiting ? "waiting" : !comps.length && !briefs?.length ? "setup" : "working",
+        note: !comps.length && !briefs?.length ? "Writes its first brief on Monday and suggests competitors for you to confirm." : null,
+        last: lastBrief ? { at: lastBrief.created_at, ok: true, label: "Last brief" } : null,
+        waiting: { count: waiting, to: "/market", label: words },
+        facts: [
+          M("Competitors watched", `${watched} of ${COMPETITOR_MAX}`),
+          M("Suggested competitors waiting for you", proposed.length),
+          M("New opportunities", fresh),
+          M("Opportunities queued", opps.filter((o) => o.status === "queued").length),
+          briefs ? T("Last brief", lastBrief ? `${briefWeekLabel(lastBrief.week_start)}: ${lastBrief.nothing_material ? "nothing material" : `${lastBrief.item_count} ${lastBrief.item_count === 1 ? "item" : "items"}`}` : "None yet", "Every Monday.") : U("Last brief"),
+        ],
+        activity: [
+          ...(briefs || []).map((b) => ({ at: b.created_at, title: b.nothing_material ? "Weekly brief: nothing material" : `Weekly brief: ${b.item_count} ${b.item_count === 1 ? "item" : "items"}`, sub: `Week of ${briefWeekLabel(b.week_start)} · ${b.changes_read || 0} competitor changes read`, tone: "ok", to: "/market" })),
+          ...proposed.map((c) => ({ at: c.created_at, title: `Suggested: ${c.name}`, sub: "Waiting for your yes or no", tone: "neutral", to: "/market#competitors" })),
+        ].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10),
+        cost: NO_COST("Not recorded yet."),
+      };
+    }
+    case "digest": {
+      if (teamLoading) return loadingView();
+      if (partFailed("digests")) return { state: "working", note: null, last: null, waiting: null, facts: [U("Last week's digest"), U("Digests written")], activity: [], cost: NO_COST("Not recorded yet.") };
+      const rows = part("digests").rows;
+      const weekly = rows.filter((x) => x.kind === "weekly").sort((a, b) => String(b.period_start).localeCompare(String(a.period_start)));
+      const monthly = rows.filter((x) => x.kind === "monthly").sort((a, b) => String(b.period_start).localeCompare(String(a.period_start)));
+      const lw = lastWeekStart();
+      const hasLast = weekly.some((x) => String(x.period_start).slice(0, 10) === lw);
+      const latest = [...rows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+      // Not written yet: on Monday it is still on its way; from Tuesday it is late.
+      const late = !hasLast && rows.length > 0 && !isMondayIST();
+      return {
+        state: !rows.length ? "setup" : late ? "attention" : "working",
+        note: !rows.length ? "Writes the first weekly digest on Monday." : late ? `Not written yet: last week's digest (${briefWeekLabel(lw)}).` : !hasLast ? "Last week's digest is written today." : null,
+        last: latest ? { at: latest.created_at, ok: true, label: latest.kind === "monthly" ? "Last monthly report" : "Last digest" } : null,
+        waiting: null,
+        facts: [
+          T("Last week's digest", hasLast ? "Written" : "Not written yet", `Week of ${briefWeekLabel(lw)}.`),
+          T("Last monthly report", monthly[0] ? monthLabel(monthly[0].period_start) : "None yet"),
+          M("Weekly digests written", weekly.length),
+          M("Monthly reports written", monthly.length),
+        ],
+        activity: rows.slice(0, 10).map((x) => ({
+          at: x.created_at,
+          title: x.kind === "monthly" ? `Monthly report: ${monthLabel(x.period_start)}` : `Weekly digest: ${briefWeekLabel(x.period_start)}`,
+          sub: "English, with a Marathi summary", tone: "ok", to: `/reports?kind=${x.kind}`,
+        })),
+        cost: NO_COST("Not recorded yet."),
       };
     }
     default:

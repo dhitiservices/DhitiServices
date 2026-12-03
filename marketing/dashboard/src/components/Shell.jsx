@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
-  Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge,
+  Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge, Radar, Newspaper,
 } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
@@ -29,6 +29,10 @@ export const NAV = [
   { to: "/research", label: "Research", icon: Telescope, group: 2, tile: "indigo" },
   // v6.5: the weekly website report and the issues the daily check found (UI-SPEC "V6.5 Website page").
   { to: "/website", label: "Website", icon: Gauge, group: 2, tile: "green" },
+  // v6.10 / v6.11: Scout's market brief, opportunities and competitors; Strategist's weekly digest and monthly report
+  // (UI-SPEC "V6.10 Market page", "V6.11 Reports page").
+  { to: "/market", label: "Market", icon: Radar, group: 2, tile: "teal" },
+  { to: "/reports", label: "Reports", icon: Newspaper, group: 2, tile: "yellow" },
   { to: "/library", label: "Library", icon: FolderOpen, group: 3, tile: "blue" },
   { to: "/settings", label: "Settings", icon: Settings2, group: 3, tile: "gray" },
 ];

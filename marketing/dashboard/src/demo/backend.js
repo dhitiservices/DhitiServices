@@ -4,6 +4,7 @@ import { uuid, weekStartIST } from "../lib/format.js";
 import { freshSignIn } from "../lib/session.js";
 import { canMove, NEEDS_REASON, SALES_FEEDBACK, REASON_MAX, NOTE_MAX } from "../lib/leads.js";
 import { ISSUE_NOTE_MAX } from "../lib/site.js";
+import { COMPETITOR_MAX, NOTE_MAX as MARKET_NOTE_MAX } from "../lib/market.js";
 
 /** Demo sign-in: any address gets a "code"; the code is always 123456. Addresses starting "outsider" are not on
  *  the allowlist (to show that path). Asking again within 60 s answers like Supabase does. */
@@ -70,6 +71,22 @@ function sitePreset() {
     if (q === "none" || q === "data") { sessionStorage.setItem(SITE_KEY, q); return q; }
     return sessionStorage.getItem(SITE_KEY) || "data";
   } catch { return "data"; }
+}
+
+/* ---------- Market and Reports (demo): ?market=none shows the pages before Scout and Strategist ever ran (no briefs,
+   competitors, reviews or digests; kept for this tab), ?market=data brings the data back. &inject=1 adds HTML-looking
+   text to a digest and a competitor change, to check that it is shown as text and never run. ---------- */
+const MARKET_KEY = "dhiti.demo.market";
+function marketPreset() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("market");
+    if (q === "none" || q === "data") { sessionStorage.setItem(MARKET_KEY, q); return q; }
+    return sessionStorage.getItem(MARKET_KEY) || "data";
+  } catch { return "data"; }
+}
+const INJECT = '<script>window.__xss=2</script><img src=x onerror="window.__xss=1"> <b>not bold</b>';
+function injectRequested() {
+  try { return new URLSearchParams(window.location.search).get("inject") === "1"; } catch { return false; }
 }
 
 function saveLi(v) { try { sessionStorage.setItem(LI_KEY, JSON.stringify(v)); } catch { /* private */ } }
@@ -148,7 +165,64 @@ export function createDemoBackend() {
   const touch = (row) => ({ ...row, updated_at: new Date().toISOString() });
   const storageMode = storagePreset();
   const siteMode = sitePreset();
+  const marketMode = marketPreset();
+  if (marketMode === "none") {
+    db.market = { competitors: [], pages: [], changes: [], items: [], briefs: [], opportunities: [], reviews: [] };
+    db.digests = [];
+  }
+  if (injectRequested()) {
+    if (db.digests[0]) db.digests[0].english += `\n\n## A test line\n${INJECT}\n- ${INJECT}`;
+    if (db.market.changes[0]) {
+      db.market.changes[0].added += `\n${INJECT}`;
+      db.market.changes[0].lines_added += 1;
+    }
+  }
   let freed = 0;
+
+  /** digest_numbers() in memory: the same keys, counted now from the demo rows (IST days, end inclusive). */
+  const digestNumbers = (start, end) => {
+    const s = new Date(`${start}T00:00:00+05:30`).getTime();
+    const e = new Date(`${end}T00:00:00+05:30`).getTime() + DAY;
+    const inR = (t) => { if (!t) return false; const x = new Date(t).getTime(); return x >= s && x < e; };
+    const count = (rows, f) => rows.filter(f).length;
+    const blogs = db.items.filter((i) => i.type === "blog");
+    const acts = db.leads.activity;
+    const status = (to) => count(acts, (a) => a.action === "status" && a.to_status === to && inR(a.created_at));
+    const issues = siteMode === "none" ? [] : db.site.issues;
+    const M = db.market;
+    const clicks = (siteMode === "none" ? [] : db.site.metrics).filter((m) => m.source === "gsc" && m.metric === "clicks" && m.dimension === "" && m.day >= start && m.day <= end);
+    const st = STORAGE[storageMode] ? usageOf(STORAGE[storageMode], freed) : null;
+    return {
+      period: { start, end, timezone: "Asia/Kolkata" },
+      measured: {
+        blogs_published: count(blogs, (i) => inR(i.published_at)),
+        blogs_approved: count(blogs, (i) => inR(i.approved_at)),
+        blogs_waiting_review: count(blogs, (i) => i.status === "pending_review"),
+        leads_generated: count(acts, (a) => a.action === "loaded" && inR(a.created_at)),
+        leads_reviewed: status("reviewed"),
+        leads_handed_to_sales: status("handed_to_sales"),
+        leads_accepted_by_sales: status("accepted"),
+        leads_meetings_booked: status("meeting_booked"),
+        leads_rejected_by_sales: status("rejected"),
+        leads_waiting_review: count(db.leads.companies, (c) => c.status === "new"),
+        site_issues_open_high: count(issues, (x) => ["open", "fix_requested"].includes(x.status) && x.severity === "high"),
+        site_issues_open: count(issues, (x) => ["open", "fix_requested"].includes(x.status)),
+        site_issues_fixed: count(issues, (x) => inR(x.resolved_at)),
+        market_items: count(M.items, (x) => inR(x.created_at)),
+        opportunities_new: count(M.opportunities, (x) => inR(x.created_at)),
+        opportunities_queued: count(M.opportunities, (x) => ["queued", "used"].includes(x.status) && inR(x.updated_at)),
+        competitor_changes: count(M.changes, (x) => inR(x.detected_at)),
+        runs_total: count(db.runs, (r) => inR(r.started_at)),
+        runs_failed: count(db.runs, (r) => r.status === "failed" && inR(r.started_at)),
+        site_checks: count(siteMode === "none" ? [] : db.site.runs, (r) => inR(r.started_at)),
+        storage_pct: st ? st.pct : null,
+      },
+      search_clicks: clicks.length ? { label: "MEASURED", value: clicks.reduce((t, r) => t + r.value, 0) } : { label: "UNAVAILABLE", reason: "Search Console not connected or no data" },
+      website_sessions: { label: "UNAVAILABLE", reason: "GA4 not connected or no data" },
+      estimates: {},
+      rules: ["Generated leads are not pipeline.", "No revenue or potential revenue is reported.", "MEASURED = counted from our own records; UNAVAILABLE = not connected or no data."],
+    };
+  };
 
   return {
     kind: "demo",
@@ -416,10 +490,71 @@ export function createDemoBackend() {
       Object.assign(x, { status, owner_note: v ?? x.owner_note });
       return { ok: true, from, to: status };
     },
+    /* ---- Market (demo): the same rules as competitor_set_status and opportunity_act, in memory. Everything is
+       fictional (example.com / .org / .net). ---- */
+    async fetchMarket() {
+      await wait(300);
+      const M = db.market;
+      const since = new Date(Date.now() - 45 * DAY).toISOString();
+      return clone({
+        briefs: [...M.briefs].sort((a, b) => b.week_start.localeCompare(a.week_start)),
+        items: M.items,
+        opportunities: [...M.opportunities].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        competitors: M.competitors,
+        // the same columns the team may read on competitor_pages (never last_text / last_hash)
+        pages: M.pages.map(({ id, competitor_id, url, label, last_checked, last_changed, last_error }) => ({ id, competitor_id, url, label, last_checked, last_changed, last_error })),
+        changes: M.changes.filter((c) => c.detected_at >= since).sort((a, b) => b.detected_at.localeCompare(a.detected_at)),
+        reviews: [...M.reviews].sort((a, b) => b.month.localeCompare(a.month)),
+        reviewsFailed: false,
+      });
+    },
+    async competitorSetStatus(compId, status, note = null) {
+      await wait(280);
+      const v = String(note ?? "").trim() || null;
+      if (!["confirmed", "rejected", "proposed"].includes(status)) throw new Error("status must be confirmed, rejected or proposed");
+      if (v && v.length > MARKET_NOTE_MAX) throw new Error(`note too long (${MARKET_NOTE_MAX} max)`);
+      const c = db.market.competitors.find((x) => x.id === compId);
+      if (!c) throw new Error("competitor not found");
+      if (status === "confirmed" && db.market.competitors.filter((x) => x.status === "confirmed" && x.id !== compId).length >= COMPETITOR_MAX) {
+        throw new Error("at most 8 competitors can be watched");
+      }
+      const from = c.status;
+      Object.assign(c, { status, owner_note: v ?? c.owner_note, updated_at: new Date().toISOString() });
+      return { ok: true, from, to: status };
+    },
+    async opportunityAct(oppId, action, note = null) {
+      await wait(280);
+      const v = String(note ?? "").trim() || null;
+      if (v && v.length > MARKET_NOTE_MAX) throw new Error(`note too long (${MARKET_NOTE_MAX} max)`);
+      const o = db.market.opportunities.find((x) => x.id === oppId);
+      if (!o) throw new Error("opportunity not found");
+      const to = { queue: "queued", dismiss: "dismissed", reopen: "new" }[action];
+      if (!to) throw new Error("action must be queue, dismiss or reopen");
+      if (o.status === "used") throw new Error("already used");
+      if (action === "queue" && o.status !== "new") throw new Error("only a new opportunity can be queued");
+      if (action === "dismiss" && !v) throw new Error("a reason is required");
+      if (action === "reopen" && !["dismissed", "queued"].includes(o.status)) throw new Error("nothing to reopen");
+      const from = o.status;
+      Object.assign(o, { status: to, owner_note: v ?? o.owner_note, updated_at: new Date().toISOString() });
+      return { ok: true, from, to };
+    },
+
+    /* ---- Reports (demo): digests are read only; digest_numbers is counted from the demo rows. ---- */
+    async fetchReports(kind = "weekly") {
+      await wait(260);
+      return clone(db.digests.filter((d) => d.kind === kind).sort((a, b) => b.period_start.localeCompare(a.period_start)));
+    },
+    async fetchDigestNumbers(start, end) {
+      await wait(220);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(start)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(end))) throw new Error("dates must be YYYY-MM-DD");
+      return clone(digestNumbers(start, end));
+    },
+
     async fetchTeam() {
       await wait(260);
       const none = siteMode === "none";
       const L = db.leads;
+      const M = db.market;
       const part = (rows) => ({ rows: clone(rows), failed: false });
       return {
         companies: part(L.companies.map(({ id, name, status, created_at }) => ({ id, name, status, created_at }))),
@@ -427,6 +562,10 @@ export function createDemoBackend() {
         siteRuns: part(none ? [] : db.site.runs),
         siteIssues: part(none ? [] : db.site.issues),
         purges: part(db.purges),
+        competitors: part(M.competitors.map(({ id, name, status, created_at, updated_at }) => ({ id, name, status, created_at, updated_at }))),
+        opportunities: part([...M.opportunities].sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ id, kind, title, status, created_at, updated_at }) => ({ id, kind, title, status, created_at, updated_at }))),
+        marketBriefs: part([...M.briefs].sort((a, b) => b.week_start.localeCompare(a.week_start)).map(({ summary, ...b }) => b)), // eslint-disable-line no-unused-vars
+        digests: part([...db.digests].sort((a, b) => b.created_at.localeCompare(a.created_at)).map(({ id, kind, period_start, period_end, created_at }) => ({ id, kind, period_start, period_end, created_at }))),
       };
     },
 

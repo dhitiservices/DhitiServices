@@ -1,7 +1,7 @@
 // AI Team (v6.6; UI-SPEC "V6.6 AI Team"). Every AI helper working for Dhiti, what it did and what is waiting for the
 // owner, from the registry in lib/agents.js and the rows already in Supabase.
 //
-// /team: one row per helper: status chip, "Waiting for you: N" (links to Review, Leads or Website), last run.
+// /team: one row per helper: status chip, "Waiting for you: N" (links to Review, Leads, Website or Market), last run.
 // /team/:key: what it does, when it runs, what it reads, facts (MEASURED / UNAVAILABLE), the last 10 things it did
 // and what it costs (UNAVAILABLE unless a run recorded a cost). Read only: nothing is started or sent from here.
 import { useMemo } from "react";
@@ -70,7 +70,7 @@ function TeamList({ ctx, failed, onRetry }) {
         {failed && (
           <div className="mb-6 flex items-center gap-3 rounded-2xl bg-warn-tint px-4 py-3 text-callout text-ink" role="status">
             <AlertTriangle className="h-5 w-5 shrink-0 text-warn" aria-hidden />
-            <span className="flex-1">Couldn't load leads, website checks and the clean-up log. Their numbers show as UNAVAILABLE.</span>
+            <span className="flex-1">Couldn't load leads, website checks, market, reports and the clean-up log. Their numbers show as UNAVAILABLE.</span>
             <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onRetry}>Try again</Button>
           </div>
         )}
@@ -87,7 +87,7 @@ function TeamList({ ctx, failed, onRetry }) {
                   <span className="row-sep pointer-events-none absolute inset-x-0 top-0 hidden h-px bg-[var(--hairline)] [transform:scaleY(0.5)] [transform-origin:top]" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <Link to={`/team/${a.key}`} className="block text-body font-semibold text-ink after:absolute after:inset-0 after:content-[''] focus-visible:underline" data-testid="agent-link">
-                      {a.name}<span className="sr-only">: {AGENT_STATUS[v.state].label}</span>
+                      {a.name}{a.nick && <span className="font-normal text-ink-mute"> · {a.nick}</span>}<span className="sr-only">: {AGENT_STATUS[v.state].label}</span>
                     </Link>
                     <span className="mt-0.5 block text-footnote text-ink-mute">{a.does}</span>
                     <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
