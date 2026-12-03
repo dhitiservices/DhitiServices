@@ -3,6 +3,7 @@ import { buildFixtures } from "./fixtures.js";
 import { uuid, weekStartIST } from "../lib/format.js";
 import { freshSignIn } from "../lib/session.js";
 import { canMove, NEEDS_REASON, SALES_FEEDBACK, REASON_MAX, NOTE_MAX } from "../lib/leads.js";
+import { ISSUE_NOTE_MAX } from "../lib/site.js";
 
 /** Demo sign-in: any address gets a "code"; the code is always 123456. Addresses starting "outsider" are not on
  *  the allowlist (to show that path). Asking again within 60 s answers like Supabase does. */
@@ -60,6 +61,16 @@ function usageOf(by, freed = 0) {
 }
 /** Demo sizes for a stored file (sample numbers; the real list comes from storage). */
 const demoBytes = (a) => ({ blog_cover: 412_318, carousel_slide: 186_204, carousel_pdf: 2_904_113, graphic: 241_872, video: 18_402_911, video_poster: 164_030 }[a.kind] || 120_000);
+
+/* ---------- Website (demo): ?site=none shows the page before the first daily check (kept for this tab). ---------- */
+const SITE_KEY = "dhiti.demo.site";
+function sitePreset() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("site");
+    if (q === "none" || q === "data") { sessionStorage.setItem(SITE_KEY, q); return q; }
+    return sessionStorage.getItem(SITE_KEY) || "data";
+  } catch { return "data"; }
+}
 
 function saveLi(v) { try { sessionStorage.setItem(LI_KEY, JSON.stringify(v)); } catch { /* private */ } }
 const liError = (message, code, status = 409) => Object.assign(new Error(message), { code, status });
@@ -136,6 +147,7 @@ export function createDemoBackend() {
 
   const touch = (row) => ({ ...row, updated_at: new Date().toISOString() });
   const storageMode = storagePreset();
+  const siteMode = sitePreset();
   let freed = 0;
 
   return {
@@ -382,6 +394,40 @@ export function createDemoBackend() {
         L.activity = L.activity.filter((x) => x.company_id !== companyId);
       }
       return { ok: true };
+    },
+
+    /* ---- Website (demo): the same rules as site_issue_set, in memory. ?site=none shows the state before the first
+       daily check (no runs, no reports, no issues). Everything is made up (example.com). ---- */
+    async fetchSite() {
+      await wait(300);
+      const S = siteMode === "none" ? { runs: [], issues: [], reports: [], metrics: [] } : db.site;
+      return clone({ runs: S.runs, issues: S.issues, reports: S.reports, reportsFailed: false, metrics: S.metrics, metricsFailed: false });
+    },
+    async siteIssueSet(issueId, status, note = null) {
+      await wait(280);
+      const x = db.site.issues.find((r) => r.id === issueId);
+      const v = String(note ?? "").trim() || null;
+      if (!["fix_requested", "ignored", "open"].includes(status)) throw new Error("status must be fix_requested, ignored or open");
+      if (v && v.length > ISSUE_NOTE_MAX) throw new Error(`note too long (${ISSUE_NOTE_MAX} max)`);
+      if (!x) throw new Error("issue not found");
+      if (x.status === "fixed") throw new Error("this issue is already fixed");
+      if (status === "ignored" && !v) throw new Error("a reason is required");
+      const from = x.status;
+      Object.assign(x, { status, owner_note: v ?? x.owner_note });
+      return { ok: true, from, to: status };
+    },
+    async fetchTeam() {
+      await wait(260);
+      const none = siteMode === "none";
+      const L = db.leads;
+      const part = (rows) => ({ rows: clone(rows), failed: false });
+      return {
+        companies: part(L.companies.map(({ id, name, status, created_at }) => ({ id, name, status, created_at }))),
+        leadActivity: part([...L.activity].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 60).map(({ reason, ...a }) => a)), // eslint-disable-line no-unused-vars
+        siteRuns: part(none ? [] : db.site.runs),
+        siteIssues: part(none ? [] : db.site.issues),
+        purges: part(db.purges),
+      };
     },
 
     async setLinkedinPaused(paused) { await wait(200); li = { ...li, paused }; saveLi(li); return clone(li); },

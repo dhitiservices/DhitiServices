@@ -129,6 +129,12 @@ export function StatusChip({ map, status, size }) {
   return <Chip tone={m.tone} pulse={m.pulse} size={size}>{m.label}</Chip>;
 }
 
+/** The label every number carries (v6.5): MEASURED, ESTIMATE or UNAVAILABLE. kind: 'measured' | 'estimate' | other. */
+export function KindChip({ kind, className }) {
+  const k = kind === "measured" ? { tone: "info", label: "MEASURED" } : kind === "estimate" ? { tone: "warn", label: "ESTIMATE" } : { tone: "neutral", label: "UNAVAILABLE" };
+  return <Chip size="sm" tone={k.tone} dot={false} className={className}>{k.label}</Chip>;
+}
+
 /** Count badge (UI-SPEC D.5): red only for the needs-you count; everything else neutral. */
 export function CountBadge({ count, urgent, className, label }) {
   if (!count) return null;

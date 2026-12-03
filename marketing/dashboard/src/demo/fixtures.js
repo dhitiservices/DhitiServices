@@ -550,6 +550,133 @@ function buildLeads() {
   return { companies, contacts, evidence, activity };
 }
 
+/* ---------- Website (v6.5). A made-up site on example.com with made-up numbers: Search Console, PageSpeed, the site
+   check and uptime "connected", Google Analytics "not connected" (so the UNAVAILABLE path shows). The weekly reports
+   are added up from the same made-up daily rows, so the numbers agree with each other. ---------- */
+function buildSite() {
+  const DAY = 86400000;
+  const SITE = "https://www.example.com";
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const ymd = (d) => new Date(Date.now() + 330 * 60000 - d * DAY).toISOString().slice(0, 10);
+  const daysAgo = (d, h = 0) => new Date(Date.now() - d * DAY - h * 3600e3).toISOString();
+  const metrics = [];
+  const put = (day, source, metric, value, dimension = "") => metrics.push({ day, source, metric, dimension, value, kind: "measured" });
+  const FIRST = 45; // the first made-up run was 45 days ago
+  for (let d = FIRST; d >= 0; d--) {
+    const day = ymd(d);
+    const growth = (FIRST - d) / FIRST;
+    if (d >= 3) { // Search Console data arrives about 3 days late
+      const impressions = Math.round(260 + growth * 180 + rnd() * 90);
+      const clicks = Math.round(impressions * (0.028 + rnd() * 0.02));
+      put(day, "gsc", "impressions", impressions);
+      put(day, "gsc", "clicks", clicks);
+      put(day, "gsc", "ctr", Math.round((clicks / impressions) * 10000) / 10000);
+      put(day, "gsc", "position", Math.round((24 - growth * 6 + rnd() * 3) * 10) / 10);
+    }
+    for (const [dim, base] of [["mobile:/", 58], ["mobile:/blog/", 64], ["desktop:/", 88]]) {
+      put(day, "psi", "performance", Math.min(100, Math.round(base + growth * 6 + rnd() * 6)), dim);
+      put(day, "psi", "accessibility", Math.round(91 + rnd() * 4), dim);
+      put(day, "psi", "best_practices", Math.round(95 + rnd() * 4), dim);
+      put(day, "psi", "seo", Math.round(90 + rnd() * 8), dim);
+    }
+    put(day, "uptime", "up", d === 17 ? 0 : 1);
+    put(day, "uptime", "response_ms", Math.round(320 + rnd() * 260));
+    put(day, "crawl", "pages_ok", 24 + Math.floor(growth * 4));
+    put(day, "crawl", "pages_error", d > 8 ? 2 : 1);
+  }
+  const sources = (o = {}) => ({
+    gsc: { status: "ok", detail: "Read 3 days ago's numbers (Search Console is about 3 days behind)." },
+    ga4: { status: "not_connected", detail: "No read-only access yet." },
+    psi: { status: "ok", detail: "3 pages checked on phone and computer." },
+    crawl: { status: "ok", detail: "28 pages checked." },
+    uptime: { status: "ok", detail: "Answered in 412 ms." },
+    ...o,
+  });
+  const runs = Array.from({ length: 10 }, (_, i) => {
+    const started = daysAgo(i, 5);
+    return {
+      id: `siterun-${String(i + 1).padStart(2, "0")}-demo`, started_at: started, finished_at: new Date(new Date(started).getTime() + 94e3).toISOString(),
+      ok: true, trigger: "schedule", pages_checked: 28, notes: null,
+      sources: sources(i === 6 ? { psi: { status: "error", detail: "PageSpeed did not answer in time. It tries again tomorrow." } } : {}),
+    };
+  });
+
+  // Reports for the last two full weeks (Monday to Sunday), added up from the rows above.
+  const thisMon = weekStartIST();
+  const weekRows = (ws, source, metric, dimPrefix = null) => metrics.filter((m) => m.source === source && m.metric === metric && m.day >= ws && m.day <= addDays(ws, 6) && (dimPrefix ? m.dimension.startsWith(dimPrefix) : m.dimension === ""));
+  const sum = (rows) => rows.reduce((t, r) => t + r.value, 0);
+  const avg = (rows) => (rows.length ? sum(rows) / rows.length : null);
+  const report = (ws, extra = {}) => {
+    const clicks = sum(weekRows(ws, "gsc", "clicks"));
+    const impressions = sum(weekRows(ws, "gsc", "impressions"));
+    const ga = (label) => ({ value: null, kind: "unavailable", label, note: "Google Analytics is not connected yet." });
+    const ups = weekRows(ws, "uptime", "up");
+    const mob = (m) => Math.round(avg(weekRows(ws, "psi", m, "mobile:")));
+    const desk = (m) => Math.round(avg(weekRows(ws, "psi", m, "desktop:")));
+    return {
+      week_start: ws,
+      headline: {
+        gsc_clicks: { value: clicks, kind: "measured" },
+        gsc_impressions: { value: impressions, kind: "measured" },
+        gsc_position: { value: Math.round(avg(weekRows(ws, "gsc", "position")) * 10) / 10, kind: "measured" },
+        ga4_sessions: ga("Visits"), ga4_total_users: ga("Visitors"), ga4_key_events: ga("Key events"),
+        psi_mobile_performance: { value: mob("performance"), kind: "measured" },
+        uptime: { value: Math.round((sum(ups) / Math.max(1, ups.length)) * 1000) / 10, kind: "measured" },
+        gsc_ctr: { value: Math.round((clicks / Math.max(1, impressions)) * 1000) / 10, unit: "%", kind: "measured", label: "Click rate in Google (%)" },
+      },
+      psi: {
+        mobile: { performance: mob("performance"), accessibility: mob("accessibility"), best_practices: mob("best_practices"), seo: mob("seo"), pages: 2 },
+        desktop: { performance: desk("performance"), accessibility: desk("accessibility"), best_practices: desk("best_practices"), seo: desk("seo"), pages: 1 },
+      },
+      cannot_measure: [
+        { what: "Visits, visitors and key events", why: "Google Analytics is not connected yet." },
+        { what: "Which visits came from LinkedIn", why: "Needs Google Analytics." },
+      ],
+      ...extra,
+    };
+  };
+  const lastMon = addDays(thisMon, -7);
+  const reports = [
+    { id: "sitereport-02-demo", week_start: lastMon, run_id: runs[2]?.id, created_at: daysAgo(2, 4), data: report(lastMon, {
+      summary: "Sample report (made up): search clicks went up, and two high issues are open: a broken link and a sitemap entry.",
+      issues: { open: 6, high: 2, medium: 2, low: 2, new: 2, fixed: 1 },
+      top_issues: [
+        { check_key: "broken_link", url: `${SITE}/blog/sample-post/`, severity: "high", what_to_do: "Point the link to the current services page." },
+        { check_key: "sitemap_url_error", url: `${SITE}/sitemap.xml`, severity: "high", what_to_do: "Remove the old blog address from the sitemap." },
+      ],
+    }) },
+    { id: "sitereport-01-demo", week_start: addDays(lastMon, -7), run_id: runs[9]?.id, created_at: daysAgo(9, 4), data: report(addDays(lastMon, -7), {
+      summary: "Nothing material.", nothing_material: true, issues: { open: 5, high: 1, medium: 2, low: 2, new: 0, fixed: 0 },
+    }) },
+  ];
+
+  const I = (o) => ({ id: `siteissue-${o.n}-demo`, owner_note: null, resolved_at: null, fix_pr_url: null, last_seen: daysAgo(0, 5), ...o });
+  const issues = [
+    I({ n: "01", check_key: "broken_link", url: `${SITE}/blog/sample-post/`, severity: "high", status: "open", detail: "Links to /services/old-sample-page/, which returns 404.", first_seen: daysAgo(6) }),
+    I({ n: "02", check_key: "sitemap_url_error", url: `${SITE}/sitemap.xml`, severity: "high", status: "open", detail: "Lists /blog/removed-sample/, which returns 404.", first_seen: daysAgo(4) }),
+    I({ n: "03", check_key: "missing_meta_description", url: `${SITE}/blog/another-sample/`, severity: "medium", status: "open", detail: "No meta description on the page.", first_seen: daysAgo(12) }),
+    I({ n: "04", check_key: "title_too_long", url: `${SITE}/services/sample-service/`, severity: "medium", status: "open", detail: "The title is 74 characters. Google shows about 60.", first_seen: daysAgo(20) }),
+    I({ n: "05", check_key: "missing_alt", url: `${SITE}/about/`, severity: "low", status: "open", detail: "2 pictures have no alt text.", first_seen: daysAgo(20) }),
+    I({ n: "06", check_key: "hreflang_mismatch", url: `${SITE}/`, severity: "low", status: "open", detail: "A made-up check the page has no words for yet (shows the fallback title).", first_seen: daysAgo(3) }),
+    I({ n: "07", check_key: "missing_canonical", url: `${SITE}/blog/sample-guide/`, severity: "medium", status: "fix_requested", detail: "No canonical link.", first_seen: daysAgo(15), owner_note: "Please fix it with the next blog.", fix_pr_url: "https://github.com/example/example-site/pull/12" }),
+    I({ n: "08", check_key: "missing_og", url: `${SITE}/contact/`, severity: "low", status: "fix_requested", detail: "No preview picture for social media.", first_seen: daysAgo(15) }),
+    I({ n: "09", check_key: "slow_page", url: `${SITE}/careers/`, severity: "low", status: "ignored", detail: "Phone speed score 41.", first_seen: daysAgo(30), owner_note: "A sample job widget we can't change." }),
+    I({ n: "10", check_key: "broken_link", url: `${SITE}/blog/old-sample/`, severity: "medium", status: "fixed", detail: "Linked to a sample page that was moved.", first_seen: daysAgo(25), last_seen: daysAgo(3), resolved_at: daysAgo(2) }),
+  ];
+  return { runs, metrics, issues, reports };
+}
+
+/** The storage clean-up log (storage_purges), made up. */
+function buildPurges() {
+  const daysAgo = (d) => new Date(Date.now() - d * 86400000).toISOString();
+  return [
+    { id: "purge-03-demo", created_at: daysAgo(2), actor: "owner", reason: "owner_remove_media", bytes: 21_402_118, content_item_id: null },
+    { id: "purge-02-demo", created_at: daysAgo(9), actor: "sweep", reason: "superseded_version", bytes: 8_811_402, content_item_id: null },
+    { id: "purge-01-demo", created_at: daysAgo(16), actor: "one_time", reason: "one_time", bytes: 96_210_554, content_item_id: null },
+  ];
+}
+
 export function buildFixtures() {
   n = 0;
   const thisMon = weekStartIST();
@@ -801,5 +928,5 @@ export function buildFixtures() {
     card(lastMon, { fp: 57, fpn: "4 of 7 pieces were approved the first time", rr: 0.9, qa: 1, mb: 388.1, pct: 37.9, bp: 2, li: 31 }),
   ];
 
-  return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards, leads: buildLeads() };
+  return { settings, runs, logs, briefs: [brief, oldBrief], topics, items, assets, jobs, library, socialPosts, lessons, proposals, scorecards, leads: buildLeads(), site: buildSite(), purges: buildPurges() };
 }

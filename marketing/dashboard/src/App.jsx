@@ -30,6 +30,8 @@ const Library = lazy(() => import("./pages/Library.jsx"));
 const Settings = lazy(() => import("./pages/Settings.jsx"));
 const Lessons = lazy(() => import("./pages/Lessons.jsx"));
 const Leads = lazy(() => import("./pages/Leads.jsx"));
+const Website = lazy(() => import("./pages/Website.jsx"));
+const Team = lazy(() => import("./pages/Team.jsx"));
 
 /* global __DEMO__ */
 async function makeBackend() {
@@ -194,6 +196,9 @@ const ROUTES = [
   { path: "/lessons", el: () => <Lessons /> },
   { path: "/leads", el: () => <Leads /> },
   { path: "/leads/:id", el: (p) => <Leads id={p.id} /> },
+  { path: "/website", el: () => <Website /> },
+  { path: "/team", el: () => <Team /> },
+  { path: "/team/:id", el: (p) => <Team id={p.id} /> },
   { path: "/settings", el: () => <Settings /> },
 ];
 

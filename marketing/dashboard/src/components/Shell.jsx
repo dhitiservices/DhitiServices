@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
-  Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound,
+  Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge,
 } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
@@ -18,6 +18,8 @@ import { IconTile, List, ListRow } from "./List.jsx";
 // neutral counts. `tile` is the coloured icon square (components/List.jsx TILE). Leads: UI-SPEC "V6.4 Leads page".
 export const NAV = [
   { to: "/", label: "Today", icon: Sun, group: 0, tile: "orange" },
+  // v6.6: every AI helper in one place (UI-SPEC "V6.6 AI Team"). In the sidebar right after Today; on a phone in More.
+  { to: "/team", label: "AI Team", icon: Bot, group: 0, tile: "red" },
   { to: "/review", label: "Review", icon: Inbox, group: 0, badge: "reviewCount", urgent: true, tile: "blue" },
   { to: "/calendar", label: "Calendar", icon: CalendarDays, group: 0, tile: "pink" },
   { to: "/lessons", label: "Guides & lessons", short: "Guides", icon: Lightbulb, group: 0, badge: "guidesCount", tile: "yellow" },
@@ -25,6 +27,8 @@ export const NAV = [
   { to: "/published", label: "Live", icon: Globe2, group: 1, tile: "green" },
   { to: "/leads", label: "Leads", icon: UsersRound, group: 2, tile: "purple" },
   { to: "/research", label: "Research", icon: Telescope, group: 2, tile: "indigo" },
+  // v6.5: the weekly website report and the issues the daily check found (UI-SPEC "V6.5 Website page").
+  { to: "/website", label: "Website", icon: Gauge, group: 2, tile: "green" },
   { to: "/library", label: "Library", icon: FolderOpen, group: 3, tile: "blue" },
   { to: "/settings", label: "Settings", icon: Settings2, group: 3, tile: "gray" },
 ];
@@ -260,7 +264,8 @@ export function TabBar({ onSignOut, demo }) {
         <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={waiting} badgeLabel={waiting ? `, To post: ${waiting} waiting` : null} />
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More" grouped>
-        {[1, 2, 3].map((g) => (
+        {/* Group 0 holds the tabs; what is left of it (AI Team) is the first group here. */}
+        {GROUPS.filter((g) => rest.some((n) => n.group === g)).map((g) => (
           <List key={g} className="!mb-6">
             {rest.filter((n) => n.group === g).map((n) => {
               const count = ready && n.badge ? data[n.badge] : 0;

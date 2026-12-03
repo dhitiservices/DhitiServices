@@ -217,6 +217,65 @@ export function createSupabaseBackend() {
       return must(await sb.rpc("lead_delete", { p_company: companyId, p_contact: contactId || null, p_reason: reason }));
     },
 
+    /* ---- Website (v6.2 Module 2, Website & SEO weekly report). Team read through RLS (site_runs, metrics_daily,
+       site_issues, site_reports); the only write is the site_issue_set RPC. Loaded by the Website page only. ---- */
+
+    /**
+     * Runs, issues and reports (must load), plus the last `days` of daily metrics for the trend charts (site totals
+     * and PageSpeed scores; a failure there only empties the charts: metricsFailed). metrics_daily can hold more rows
+     * than one request returns, so it is read in pages of 1000.
+     */
+    async fetchSite({ days = 63 } = {}) {
+      const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+      const MCOLS = "day,source,metric,dimension,value,kind";
+      const paged = async (make, max = 10) => {
+        const out = [];
+        for (let i = 0; i < max; i++) {
+          const rows = must(await make().range(i * 1000, i * 1000 + 999));
+          out.push(...(rows || []));
+          if (!rows || rows.length < 1000) break;
+        }
+        return out;
+      };
+      const metrics = async () => {
+        try {
+          const [totals, psi] = await Promise.all([
+            paged(() => sb.from("metrics_daily").select(MCOLS).eq("dimension", "").gte("day", since).order("day", { ascending: false })),
+            paged(() => sb.from("metrics_daily").select(MCOLS).eq("source", "psi").in("metric", ["performance", "accessibility", "best_practices", "seo"]).gte("day", since).order("day", { ascending: false })),
+          ]);
+          return { rows: [...totals, ...psi.filter((r) => r.dimension !== "")], failed: false };
+        } catch { return { rows: [], failed: true }; }
+      };
+      const [runs, issues, reports, m] = await Promise.all([
+        sb.from("site_runs").select("id,started_at,finished_at,ok,trigger,sources,pages_checked,notes").order("started_at", { ascending: false }).limit(30).then(must),
+        sb.from("site_issues").select("*").order("last_seen", { ascending: false }).limit(2000).then(must),
+        attempt(sb.from("site_reports").select("id,week_start,data,run_id,created_at").order("week_start", { ascending: false }).limit(12)),
+        metrics(),
+      ]);
+      return { runs, issues, reports: reports.data || [], reportsFailed: reports.failed, metrics: m.rows, metricsFailed: m.failed };
+    },
+    /** site_issue_set: 'fix_requested' | 'ignored' (reason needed) | 'open'. Fixed is set only by the collector. */
+    async siteIssueSet(issueId, status, note = null) {
+      return must(await sb.rpc("site_issue_set", { p_issue: issueId, p_status: status, p_note: note || null }));
+    },
+
+    /**
+     * What the AI Team page needs beyond the shared load (runs, items, social posts, LinkedIn, settings and storage are
+     * already there): lead counts and recent lead history, website checks and open issues, and the storage clean-up
+     * log. Each read can fail on its own; the page then says UNAVAILABLE for that helper only.
+     */
+    async fetchTeam() {
+      const [companies, leadActivity, siteRuns, siteIssues, purges] = await Promise.all([
+        attempt(sb.from("companies").select("id,name,status,created_at").limit(2000)),
+        attempt(sb.from("lead_activity").select("id,company_id,actor,action,from_status,to_status,created_at").order("created_at", { ascending: false }).limit(60)),
+        attempt(sb.from("site_runs").select("id,started_at,finished_at,ok,trigger,sources,pages_checked").order("started_at", { ascending: false }).limit(10)),
+        attempt(sb.from("site_issues").select("id,check_key,url,severity,status,first_seen,last_seen,resolved_at").order("last_seen", { ascending: false }).limit(2000)),
+        attempt(sb.from("storage_purges").select("id,created_at,actor,reason,bytes,content_item_id").order("created_at", { ascending: false }).limit(10)),
+      ]);
+      const part = (r) => ({ rows: r.data || [], failed: r.failed });
+      return { companies: part(companies), leadActivity: part(leadActivity), siteRuns: part(siteRuns), siteIssues: part(siteIssues), purges: part(purges) };
+    },
+
     /**
      * Calls the `engine` Edge Function as the signed-in owner: Authorization is the owner's access token (the
      * function checks it with auth.getUser and is_team()), apikey is the publishable key. Only the owner actions

@@ -1,0 +1,106 @@
+# Website & SEO weekly report (Module 2, marketing/playbook/site-report.md).
+#
+# Every day a READ-ONLY collector (marketing/engine/src/site/collect.js) checks https://www.dhitiservices.com
+# (robots.txt, sitemap, every sitemap page, internal links, metadata, canonicals, uptime), runs PageSpeed Insights,
+# and reads Search Console and GA4 through a read-only Google service account. It sends what it MEASURED to the
+# `site` edge function. On Mondays (IST), or when run by hand with "report" ticked, it also builds the weekly report.
+# It never changes the website and never commits: this workflow only has `contents: read`.
+#
+# Secrets: DHITI_ENGINE_TOKEN (publisher engine token; without it every run ends green with a warning),
+#          GOOGLE_SA_JSON (service-account key JSON, optional until Google access is set up: marketing/GOOGLE-ACCESS.md),
+#          PSI_API_KEY (optional; PageSpeed Insights works without it at a lower quota).
+# Variables: GA4_PROPERTY_ID (numeric), GSC_PROPERTY (default sc-domain:dhitiservices.com).
+# Sources that are not set up are reported as not connected (UNAVAILABLE), never estimated.
+name: Site report
+
+on:
+  schedule:
+    - cron: '37 2 * * *' # 02:37 UTC = 08:07 IST, every day; the Monday run also builds the weekly report
+  workflow_dispatch:
+    inputs:
+      report:
+        description: 'Also build the weekly report now (normally only on Mondays, IST)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-report
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check the engine token
+        id: token
+        env:
+          ENGINE_TOKEN: ${{ secrets.DHITI_ENGINE_TOKEN }}
+        run: |
+          if [ -z "${ENGINE_TOKEN:-}" ]; then
+            echo "::warning::Secret DHITI_ENGINE_TOKEN is not set, so the site report cannot be saved yet (create a publisher token, see marketing/engine/README.md)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out
+        if: steps.token.outputs.run == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        if: steps.token.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: marketing/engine/package-lock.json
+
+      - name: Install engine dependencies
+        if: steps.token.outputs.run == 'true'
+        # The collector uses only Node built-ins; install scripts (Chromium, ffmpeg downloads) are skipped.
+        run: npm ci --prefix marketing/engine --no-audit --no-fund --ignore-scripts
+
+      # Last week's report numbers and issue list, so the Monday report can show new/fixed issues and PageSpeed
+      # changes. Holds public website data only (no secrets).
+      - name: Restore report state
+        if: steps.token.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: site-state.json
+          key: site-report-state-${{ github.run_id }}
+          restore-keys: site-report-state-
+
+      - name: Collect and send
+        if: steps.token.outputs.run == 'true'
+        env:
+          ENGINE_TOKEN: ${{ secrets.DHITI_ENGINE_TOKEN }}
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+          PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
+          GA4_PROPERTY_ID: ${{ vars.GA4_PROPERTY_ID }}
+          GSC_PROPERTY: ${{ vars.GSC_PROPERTY }}
+          REPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.report && '1' || '0' }}
+        run: |
+          set -o pipefail
+          args=(--state "$GITHUB_WORKSPACE/site-state.json")
+          if [ "$REPORT" = "1" ]; then args+=(--report); fi
+          # stdout is one JSON summary (sources, counts, report summary); it never contains a secret.
+          node marketing/engine/src/site/collect.js "${args[@]}" | tee site-result.json
+          {
+            echo '### Site report'
+            echo '```json'
+            cat site-result.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save report state
+        if: always() && steps.token.outputs.run == 'true' && hashFiles('site-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: site-state.json
+          key: site-report-state-${{ github.run_id }}

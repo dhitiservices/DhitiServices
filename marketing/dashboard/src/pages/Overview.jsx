@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play } from "lucide-react";
+import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, Bot } from "lucide-react";
 import { StorageMeter, Scorecard, weekWords } from "../components/Health.jsx";
 import { useNeeds, plural } from "../lib/needs.js";
 import { useData } from "../lib/store.jsx";
@@ -10,6 +10,8 @@ import { Confirm } from "../components/Sheet.jsx";
 import { ITEM_STATUS } from "../lib/model.js";
 import { greeting, formatLongDay, formatDate, formatTime, dateOnly, addDays, todayIST, weekStartIST, weekRange } from "../lib/format.js";
 import { spring } from "../lib/motion.js";
+import { List, ListRow } from "../components/List.jsx";
+import { useTeam, teamSummary } from "../lib/agents.js";
 
 const n = plural;
 
@@ -100,6 +102,12 @@ export default function Overview() {
             <SectionHead title="Latest research" />
             <ResearchCard loading={loading} brief={brief} />
           </section>
+          {!loading && (
+            <section>
+              <SectionHead title="AI Team" />
+              <TeamCard d={d} />
+            </section>
+          )}
         </div>
       </div>
 
@@ -269,3 +277,18 @@ function ResearchCard({ loading, brief }) {
   );
 }
 
+
+/** v6.6: one row for the whole AI Team: what is waiting for the owner across every helper, and who needs attention. */
+function TeamCard({ d }) {
+  const { team, failed } = useTeam(d.backend);
+  const sum = useMemo(() => teamSummary({ ...d, team, teamFailed: failed }), [d, team, failed]);
+  const words = sum.loading
+    ? "Checking your helpers…"
+    : [sum.waiting ? `${n(sum.waiting, "thing", "things")} waiting for you` : "Nothing waiting for you",
+      sum.attention.length ? `${sum.attention.join(", ")} ${sum.attention.length === 1 ? "needs" : "need"} attention` : "No problems"].join(" · ");
+  return (
+    <List className="!mb-0" data-testid="today-team">
+      <ListRow icon={Bot} tile="red" title="See every helper" subtitle={words} to="/team" testid="today-team-row" />
+    </List>
+  );
+}
