@@ -19,6 +19,7 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 | `playbook/seo.md` | **At the start of every run.** Keyword and SERP checks, topic clusters, on-page checklist, refreshes. |
 | `playbook/research.md` | Before step 2 |
 | `playbook/planning.md` | Before step 3 |
+| `playbook/leads.md` | Lead research, checks, score and load (Module 1); planning also reads `lead_feedback_signals` (counts only) |
 | `playbook/blog-writing.md`, `playbook/blog-editing.md` | Before step 4 |
 | `playbook/stock-selection.md` | Before buying any photo or clip |
 | `playbook/carousel.md`, `playbook/graphics.md`, `playbook/video.md` | Before step 5 |
