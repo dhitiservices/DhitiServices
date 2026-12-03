@@ -272,7 +272,7 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly, fir
           <h2 id="needs-title" data-testid="needs-count" data-count={total}>
             {total ? (
               <>
-                <AnimatedNumber value={total} className="inline-block whitespace-nowrap num mr-1 text-num-hero lg:mb-3 lg:mr-0 lg:block" />{" "}
+                <AnimatedNumber value={total} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num mr-1 text-num-hero lg:mb-3 lg:mr-0 lg:block" />{" "}
                 <span className="text-hero-line font-semibold">{total === 1 ? "thing needs" : "things need"} you</span>
               </>
             ) : <span className="text-hero-line font-semibold">Something needs a look</span>}
@@ -338,7 +338,7 @@ function ThisWeek({ backend }) {
               <div key={k} className="card flex min-h-[124px] min-w-0 flex-col p-4 lg:min-h-[132px] lg:p-5" data-testid="number-tile" data-key={k} data-kind={kind}>
                 <div className="text-footnote font-medium text-ink-mute">{label}</div>
                 {kind === "measured"
-                  ? <AnimatedNumber value={formatNumber(v, NUMBER_LABEL[k]?.unit || "count")} format={asText} className="inline-block whitespace-nowrap num mt-1.5 text-num-l text-ink" />
+                  ? <AnimatedNumber value={formatNumber(v, NUMBER_LABEL[k]?.unit || "count")} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num mt-1.5 text-num-l text-ink" />
                   : <div className="num mt-1.5 text-num-l text-ink-mute">–</div>}
                 <div className="mt-auto pt-3"><KindChip kind={kind} /></div>
               </div>
@@ -375,10 +375,10 @@ function Figure({ value, suffix }) {
     <span className="mt-1.5 block text-ink">
       {of ? (
         <>
-          <AnimatedNumber value={of[1]} format={asText} className="inline-block whitespace-nowrap num text-num-l" />{" "}
+          <AnimatedNumber value={of[1]} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />{" "}
           <span className="tnum text-headline font-medium text-ink-mute">of {of[2]}</span>
         </>
-      ) : <AnimatedNumber value={value} format={asText} className="inline-block whitespace-nowrap num text-num-l" />}
+      ) : <AnimatedNumber value={value} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-l" />}
       {suffix && <>{" "}<span className="text-footnote font-medium text-ink-mute">{suffix}</span></>}
     </span>
   );
@@ -470,7 +470,7 @@ function StorageCard({ loading, usage, failed, live, onRetry }) {
         <div className="min-w-0">
           <div className="text-ink">
             {/* "412 MB used": the figure settles in; the unit is words (a space inside the figure would collapse). */}
-            <AnimatedNumber value={usedMb} className="inline-block whitespace-nowrap num text-num-xl" />{" "}
+            <AnimatedNumber value={usedMb} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num text-num-xl" />{" "}
             <span className="ml-0.5 text-title-3 font-medium text-ink-mute">MB used</span>
           </div>
           <div className="tnum mt-1 text-callout text-ink-mute">{s.leftWords}</div>
