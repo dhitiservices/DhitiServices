@@ -456,7 +456,7 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
     <li className="card px-4 py-3.5" data-testid="competitor" data-id={c.id} data-status={c.status}>
       <CompHead c={c} />
       {c.why && <p className="mt-1 text-footnote text-ink-mute">{c.why}</p>}
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-xl bg-fill px-3 py-2 text-left transition-colors hover:bg-fill-strong" data-testid="comp-pages-toggle">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-xl border border-[color:var(--hairline-strong)] px-3 py-2 text-left transition-colors hover:bg-fill" data-testid="comp-pages-toggle">
         <span className="min-w-0 flex-1 text-callout text-ink">
           {pages.length} watched {pages.length === 1 ? "page" : "pages"}
           <span className="text-ink-mute">{checked ? ` · checked ${relative(checked)}` : " · not checked yet"}</span>
@@ -465,7 +465,7 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
         <ChevronRight className={cx("h-[18px] w-[18px] shrink-0 text-ink-icon transition-transform", open && "rotate-90")} aria-hidden />
       </button>
       {open && (
-        <ul className="mt-1 overflow-hidden rounded-xl bg-fill" data-testid="comp-pages">
+        <ul className="mt-1 overflow-hidden rounded-xl border border-[color:var(--hairline-strong)]" data-testid="comp-pages">
           {pages.length ? pages.map((p, i) => (
             <li key={p.id} className={cx("px-3 py-2", i > 0 && "border-t border-[color:var(--hairline)]")} data-testid="comp-page">
               <div className="flex flex-wrap items-center gap-x-2">
@@ -642,7 +642,7 @@ function ReviewSection({ reviews, failed }) {
 
 function Points({ title, items, sources, strong }) {
   return (
-    <div className={cx("rounded-xl p-3", strong ? "bg-ok-tint" : "bg-fill")}>
+    <div className={cx("rounded-xl p-3", strong ? "bg-ok-tint" : "border border-[color:var(--hairline-strong)]")}>
       <h4 className="text-footnote font-semibold text-ink">{title}</h4>
       {items.length ? (
         <ul className="mt-1 list-disc space-y-1 pl-4 text-callout text-ink-soft">{items.map((x, i) => <li key={i} data-testid="review-point"><Cited text={x} sources={sources} /></li>)}</ul>
