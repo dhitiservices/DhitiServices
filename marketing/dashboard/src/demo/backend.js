@@ -1,7 +1,8 @@
 // In-memory backend with the same interface as lib/backend.js. Bundled only for demo builds.
 import { buildFixtures } from "./fixtures.js";
-import { uuid } from "../lib/format.js";
+import { uuid, weekStartIST } from "../lib/format.js";
 import { freshSignIn } from "../lib/session.js";
+import { canMove, NEEDS_REASON, SALES_FEEDBACK, REASON_MAX, NOTE_MAX } from "../lib/leads.js";
 
 /** Demo sign-in: any address gets a "code"; the code is always 123456. Addresses starting "outsider" are not on
  *  the allowlist (to show that path). Asking again within 60 s answers like Supabase does. */
@@ -99,6 +100,12 @@ export function createDemoBackend() {
         if (p.comment_status === "failed") Object.assign(p, { comment_status: "posted", last_error: null });
       }
       db.jobs = db.jobs.filter((j) => j.kind !== "regenerate");
+    }
+  } catch { /* no URL */ }
+  // ?formats=all: the pre-v6 state with no format paused (every carousel, graphic and reel flow is reachable again).
+  try {
+    if (new URLSearchParams(window.location.search).get("formats") === "all") {
+      Object.assign(db.settings, { formats_paused: [], carousels_per_blog: 1, graphics_per_blog: 2, videos_per_blog: 1 });
     }
   } catch { /* no URL */ }
   // ?post=video: the first blog's LinkedIn post uses the reel, which still waits for the owner's voice (D7).
@@ -310,6 +317,71 @@ export function createDemoBackend() {
         return { removed: want, files: want.length, bytes, mb: Math.round((bytes / 1048576) * 100) / 100, media_removed_at: it.media_removed_at };
       }
       throw Object.assign(new Error(`the dashboard may not call ${action}`), { status: 403 });
+    },
+
+    /* ---- Leads (demo): the same rules as lead_set_status / lead_add_note / lead_delete, in memory. All names,
+       companies and links are fictional (example.com). ---- */
+    async fetchLeads() {
+      await wait(320);
+      const L = db.leads;
+      // leads_weekly: counts from the activity log by IST week (Monday), like the view.
+      const weeks = new Map();
+      for (const a of L.activity) {
+        const w = weekStartIST(a.created_at);
+        const r = weeks.get(w) || { week: w, reviewed: 0, handed_to_sales: 0, accepted: 0, rejected: 0, meetings_booked: 0, dismissed: 0, generated: 0 };
+        if (a.action === "loaded") r.generated += 1;
+        if (a.action === "status") {
+          const k = a.to_status === "meeting_booked" ? "meetings_booked" : a.to_status;
+          if (k in r && k !== "week" && k !== "generated") r[k] += 1;
+        }
+        weeks.set(w, r);
+      }
+      const weekly = [...weeks.values()].sort((a, b) => b.week.localeCompare(a.week)).slice(0, 8);
+      return clone({ companies: [...L.companies].sort((a, b) => b.score - a.score), contacts: L.contacts, evidence: L.evidence, weekly, weeklyFailed: false });
+    },
+    async fetchLeadActivity(companyId) {
+      await wait(180);
+      return clone(db.leads.activity.filter((a) => a.company_id === companyId).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    },
+    async leadSetStatus(companyId, to, reason = null) {
+      await wait(300);
+      const c = db.leads.companies.find((x) => x.id === companyId);
+      if (!c) throw new Error("lead not found");
+      const why = (reason || "").trim() || null;
+      if (why && why.length > REASON_MAX) throw new Error(`reason too long (${REASON_MAX} max)`);
+      if (!canMove(c.status, to)) throw new Error(`cannot move a lead from ${c.status} to ${to}`);
+      if (NEEDS_REASON.has(to) && !why) throw new Error("a reason is required");
+      const from = c.status;
+      Object.assign(c, { status: to, status_reason: NEEDS_REASON.has(to) ? why : null, updated_at: new Date().toISOString() });
+      db.leads.activity.push({ id: uuid(), company_id: c.id, actor: SALES_FEEDBACK.has(to) ? "sales" : "owner", action: "status", from_status: from, to_status: to, reason: why, created_at: new Date().toISOString() });
+      return { ok: true, from, to };
+    },
+    async leadAddNote(companyId, note, actor = "owner") {
+      await wait(250);
+      const v = String(note || "").trim();
+      if (!["owner", "sales"].includes(actor)) throw new Error("bad actor");
+      if (v.length < 2 || v.length > NOTE_MAX) throw new Error(`note must be 2 to ${NOTE_MAX} characters`);
+      if (!db.leads.companies.some((x) => x.id === companyId)) throw new Error("lead not found");
+      db.leads.activity.push({ id: uuid(), company_id: companyId, actor, action: "note", from_status: null, to_status: null, reason: v, created_at: new Date().toISOString() });
+      return { ok: true };
+    },
+    async leadDelete(companyId, contactId = null, reason = "owner_request") {
+      await wait(350);
+      if (!["owner_request", "subject_request"].includes(reason)) throw new Error("bad reason");
+      const L = db.leads;
+      if (!L.companies.some((x) => x.id === companyId)) throw new Error("lead not found");
+      if (contactId) {
+        const n = L.contacts.length;
+        L.contacts = L.contacts.filter((x) => !(x.id === contactId && x.company_id === companyId));
+        if (L.contacts.length === n) throw new Error("contact not found");
+        L.activity.push({ id: uuid(), company_id: companyId, actor: "owner", action: "contact_deleted", from_status: null, to_status: null, reason, created_at: new Date().toISOString() });
+      } else {
+        L.companies = L.companies.filter((x) => x.id !== companyId);
+        L.contacts = L.contacts.filter((x) => x.company_id !== companyId);
+        L.evidence = L.evidence.filter((x) => x.company_id !== companyId);
+        L.activity = L.activity.filter((x) => x.company_id !== companyId);
+      }
+      return { ok: true };
     },
 
     async setLinkedinPaused(paused) { await wait(200); li = { ...li, paused }; saveLi(li); return clone(li); },

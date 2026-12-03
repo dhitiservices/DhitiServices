@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, KeyRound, Link2, Unplug, AlertTriangle, ShieldCheck, Eye, EyeOff, RotateCw, Info, CheckCircle2, PartyPopper } from "lucide-react";
+import { Check, ExternalLink, KeyRound, Link2, Unplug, AlertTriangle, ShieldCheck, Eye, EyeOff, RotateCw, Info, CheckCircle2, PartyPopper, ChevronRight } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
 import { useToast } from "../Toast.jsx";
 import { Confirm } from "../Sheet.jsx";
@@ -288,10 +288,10 @@ export function LinkedInSettings() {
 
             {/* the five steps; folded away once connected */}
             {connected ? (
-              <details className="group px-5 py-4 sm:px-6 [&_summary::-webkit-details-marker]:hidden">
-                <summary className="flex cursor-pointer list-none items-center justify-between text-footnote font-semibold text-ink-soft hover:text-ink">
+              <details className="group px-5 py-1.5 sm:px-6 [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-callout font-semibold text-ink-soft hover:text-ink">
                   Setup steps (all done)
-                  <span className="text-ink-faint transition-transform group-open:rotate-45" aria-hidden>+</span>
+                  <ChevronRight className="h-4 w-4 text-ink-icon transition-transform group-open:rotate-90" aria-hidden />
                 </summary>
                 <div className="pt-4"><Steps s={s} st={st} keysSaved={keysSaved} unavailable={unavailable} connecting={connecting} connect={connect} selectOrg={selectOrg} picking={picking} onSaved={refresh} /></div>
               </details>

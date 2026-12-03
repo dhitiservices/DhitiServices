@@ -29,7 +29,7 @@ function Section({ icon: Icon, title, count, tone, children }) {
     <section className="mt-10">
       <div className="mb-4 flex items-center gap-2.5">
         <span className={cx("flex h-8 w-8 items-center justify-center rounded-[10px]", tones[tone])}><Icon className="h-4 w-4" strokeWidth={2.2} /></span>
-        <h2 className="text-title-2 font-bold">{title}</h2>
+        <h2 className="min-w-0 text-title-3 font-bold sm:text-title-2">{title}</h2>
         {count != null && <span className="tnum mt-0.5 text-body font-semibold text-ink-faint">{count}</span>}
       </div>
       {children}
@@ -73,9 +73,9 @@ export default function Research({ id }) {
                 <button
                   key={b.id}
                   onClick={() => navigate(`/research/${b.id}`, { replace: true })}
-                  className={cx("relative h-11 shrink-0 rounded-full px-3 lg:h-9 text-footnote font-semibold transition-colors", b.id === brief.id ? "text-canvas" : "text-ink-soft hover:bg-ink/[0.05]")}
+                  className={cx("relative h-11 shrink-0 rounded-full px-3 lg:h-9 text-footnote font-semibold transition-colors", b.id === brief.id ? "text-on-accent" : "text-ink-soft hover:bg-ink/[0.05]")}
                 >
-                  {b.id === brief.id && <motion.span layoutId="brief-pill" transition={spring} className="absolute inset-0 rounded-full bg-ink" />}
+                  {b.id === brief.id && <motion.span layoutId="brief-pill" transition={spring} className="absolute inset-0 rounded-full bg-accent" />}
                   <span className="relative">{formatDate(dateOnly(b.week_start), { day: "numeric", month: "short" })}</span>
                 </button>
               ))}

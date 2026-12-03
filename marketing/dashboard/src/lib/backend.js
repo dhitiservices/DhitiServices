@@ -188,6 +188,35 @@ export function createSupabaseBackend() {
       return data[0];
     },
 
+    /* ---- Leads (v6.1 Module 1, Sales Intelligence). Team read through RLS; every change goes through an RPC that
+       checks the move, logs it in lead_activity and never touches contact data it was not asked to. ---- */
+
+    /** Every lead with its contacts and evidence, plus the MEASURED weekly counts (null when the view failed). */
+    async fetchLeads() {
+      const [companies, contacts, evidence, weekly] = await Promise.all([
+        sb.from("companies").select("*").order("score", { ascending: false }).limit(1000).then(must),
+        sb.from("contacts").select("id,company_id,name,title,source_url,source_type,verified_on,lawful_basis,created_at").order("created_at", { ascending: true }).limit(5000).then(must),
+        sb.from("lead_evidence").select("*").order("idx", { ascending: true }).limit(10000).then(must),
+        attempt(sb.from("leads_weekly").select("*").order("week", { ascending: false }).limit(8)),
+      ]);
+      return { companies, contacts, evidence, weekly: weekly.data, weeklyFailed: weekly.failed };
+    },
+    /** A lead's history, newest first. */
+    async fetchLeadActivity(companyId) {
+      return must(await sb.from("lead_activity").select("id,company_id,actor,action,from_status,to_status,reason,created_at").eq("company_id", companyId).order("created_at", { ascending: false }).limit(200));
+    },
+    /** lead_set_status: the database checks the move and the reason (required for rejected and dismissed). */
+    async leadSetStatus(companyId, to, reason = null) {
+      return must(await sb.rpc("lead_set_status", { p_company: companyId, p_to: to, p_reason: reason || null }));
+    },
+    async leadAddNote(companyId, note, actor = "owner") {
+      return must(await sb.rpc("lead_add_note", { p_company: companyId, p_note: note, p_actor: actor }));
+    },
+    /** Deletes a whole company (contacts, evidence and history cascade) or, with contactId, one contact. */
+    async leadDelete(companyId, contactId = null, reason = "owner_request") {
+      return must(await sb.rpc("lead_delete", { p_company: companyId, p_contact: contactId || null, p_reason: reason }));
+    },
+
     /**
      * Calls the `engine` Edge Function as the signed-in owner: Authorization is the owner's access token (the
      * function checks it with auth.getUser and is_team()), apikey is the publishable key. Only the owner actions

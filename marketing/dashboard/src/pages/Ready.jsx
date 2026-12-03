@@ -7,7 +7,7 @@ import { PageHeader } from "../components/Shell.jsx";
 import { Button, CopyButton, Skeleton, EmptyState, Card, Chip, cx } from "../components/ui.jsx";
 import { PostedSheet } from "../components/ReviewSheets.jsx";
 import { ItemThumb } from "../components/ItemBits.jsx";
-import { TYPE_META, assetsFor, captionOf, byType, graphicKind, itemTitle } from "../lib/model.js";
+import { TYPE_META, assetsFor, captionOf, byType, graphicKind, itemTitle, pausedText } from "../lib/model.js";
 import { downloadMany, downloadName } from "../lib/media.js";
 import { formatDate, dateOnly, relative } from "../lib/format.js";
 import { autoPostOf, otherPostOf, socialStatus, FORMAT_LABEL } from "../lib/linkedin.js";
@@ -25,7 +25,8 @@ export default function Ready() {
   const d = useData();
   const loading = d.status === "loading";
   const [posting, setPosting] = useState(null);
-  const approved = useMemo(() => d.items.filter((i) => i.type !== "blog" && i.status === "approved").sort(byType), [d.items]);
+  // v6: paused formats (settings.formats_paused) are not offered for posting and never ask for a voice here.
+  const approved = useMemo(() => d.items.filter((i) => i.type !== "blog" && !d.paused?.has(i.type) && i.status === "approved").sort(byType), [d.items, d.paused]);
   // LinkedIn posts these by itself after the blog is live: never offer them for posting by hand (no double posts).
   const auto = useMemo(() => approved.filter((i) => autoPostOf(i, d.socialByBlog, d.items)), [approved, d.socialByBlog, d.items]);
   const byHand = useMemo(() => approved.filter((i) => !auto.includes(i)), [approved, auto]);
@@ -37,12 +38,12 @@ export default function Ready() {
   const autoRows = useMemo(() => {
     const rows = auto.map((item) => ({ item, post: autoPostOf(item, d.socialByBlog, d.items) }));
     for (const p of d.socialPosts) {
-      if (!p.needs_voiceover || ["cancelled", "published", "failed"].includes(p.status)) continue;
+      if (!p.needs_voiceover || d.paused?.has("video") || ["cancelled", "published", "failed"].includes(p.status)) continue;
       const reel = d.items.filter((i) => i.parent_id === p.blog_item_id && i.type === "video").sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0];
       if (reel && !rows.some((r) => r.item.id === reel.id)) rows.push({ item: reel, post: p });
     }
     return rows;
-  }, [auto, d.socialPosts, d.socialByBlog, d.items]);
+  }, [auto, d.socialPosts, d.socialByBlog, d.items, d.paused]);
   const voiceRows = autoRows.filter((r) => r.post.needs_voiceover);
   const autoOnly = autoRows.filter((r) => !r.post.needs_voiceover);
   const groups = useMemo(() => {
@@ -60,7 +61,9 @@ export default function Ready() {
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-[420px] rounded-2xl" />)}</div>
       ) : !byHand.length ? (
-        <Card><EmptyState icon={PackageOpen} title="Nothing to post by hand">Approved LinkedIn posts go out by themselves.</EmptyState></Card>
+        <Card><EmptyState icon={PackageOpen} title="Nothing to post by hand">
+          Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <span className="mt-1 block" data-testid="ready-paused">{pausedText(d.paused)}</span>}
+        </EmptyState></Card>
       ) : (
         <>
           {items.length > 0 && <HandSection title="Post these yourself" list={items} onPosted={setPosting} />}

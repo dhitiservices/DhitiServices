@@ -84,7 +84,8 @@ export default function Calendar() {
                   <span className={cx("tnum flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-callout font-bold", isToday ? "bg-accent text-on-accent" : past ? "text-ink-mute" : "text-ink")}>
                     {Number(day.ymd.slice(8))}
                   </span>
-                  {isPublish && <span className="ml-auto rounded-full bg-ok-tint px-2 py-0.5 text-caption font-semibold text-ok">Go-live day</span>}
+                  {/* Narrow desktop columns show a green dot only (the words stay for screen readers). */}
+                  {isPublish && <span className="ml-auto flex items-center gap-1 whitespace-nowrap rounded-full bg-ok-tint px-2 py-0.5 text-caption font-semibold text-ok md:px-1.5 md:py-1.5 2xl:px-2 2xl:py-0.5" title="Go-live day"><span className="hidden h-1.5 w-1.5 rounded-full bg-ok md:block 2xl:hidden" aria-hidden /><span className="md:sr-only 2xl:not-sr-only">Go-live day</span></span>}
                 </div>
                 <div className={cx("flex flex-1 flex-col gap-2", emptyWeek && "hidden")}>
                   {loading ? (
@@ -175,7 +176,8 @@ function pieceWords(items) {
 
 function TopicCard({ topic, onSkip }) {
   const d = useData();
-  const items = d.items.filter((i) => i.topic_id === topic.id && i.status !== "rejected");
+  // Paused formats (v6) are left out of the piece words and the approved count.
+  const items = d.items.filter((i) => i.topic_id === topic.id && i.status !== "rejected" && !d.paused?.has(i.type));
   const blog = items.find((i) => i.type === "blog");
   const skipped = topic.status === "skipped";
   return (
@@ -186,7 +188,7 @@ function TopicCard({ topic, onSkip }) {
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <div className="truncate pr-8 text-footnote text-ink-mute" title={topic.category || undefined}>{topic.category || "Blog idea"}</div>
+          <div className="line-clamp-2 break-words pr-8 text-footnote text-ink-mute lg:pr-7 lg:text-caption" title={topic.category || undefined}>{topic.category || "Blog idea"}</div>
           <button
             onClick={() => blog && navigate(`/review/${blog.id}`)}
             className={cx("mt-1 line-clamp-3 min-h-[44px] w-full text-left text-headline font-medium text-ink lg:min-h-0 lg:text-callout", blog && "hover:underline", skipped && "line-through")}
@@ -212,7 +214,8 @@ function TopicCard({ topic, onSkip }) {
         {blog ? <StatusChip map={ITEM_STATUS} status={blog.status} size="sm" /> : <StatusChip map={TOPIC_STATUS} status={topic.status} size="sm" />}
         {blog?.scheduled_for && blog.status === "approved" && <span className="tnum text-caption font-medium text-ink-mute">{formatTime(blog.scheduled_for)}</span>}
       </div>
-      {items.length > 0 && (
+      {/* v6 blogs only: a lone blog's "Blog · 0 of 1 approved" repeats the chip above, so it is left out */}
+      {items.length > 0 && !items.every((i) => i.type === "blog") && (
         <div className="mt-2.5 text-footnote text-ink-soft" data-testid="cal-pieces">
           <div>{pieceWords(items)}</div>
           <div className="text-ink-mute">{items.filter((i) => ["approved", "published"].includes(i.status)).length} of {items.length} approved</div>

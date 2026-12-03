@@ -554,7 +554,9 @@ export function buildFixtures() {
   ];
 
   const settings = {
-    blogs_per_week: 3, carousels_per_blog: 1, graphics_per_blog: 2, videos_per_blog: 1,
+    // v6 (3 Dec 2026): blogs only. Videos, graphics and carousels are paused, as on the live settings row.
+    blogs_per_week: 3, carousels_per_blog: 0, graphics_per_blog: 0, videos_per_blog: 0,
+    formats_paused: ["video", "graphic", "carousel"],
     publish_days: ["Monday", "Wednesday", "Friday"],
     audience: "Founders and operations heads at travel agencies, tour operators, TMCs, OTAs, travel-tech companies and hotels in India and abroad.",
     avoid_topics: ["Visa advice", "Pricing comparisons with named competitors"],

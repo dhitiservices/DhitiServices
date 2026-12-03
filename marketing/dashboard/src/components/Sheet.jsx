@@ -35,7 +35,7 @@ function useScrollLock(open) {
  * Modal surface: a centred dialog on desktop, a bottom sheet (drag down to dismiss) on phones.
  * Esc closes; focus moves into the sheet and returns to the trigger afterwards.
  */
-export function Sheet({ open, onClose, title, description, children, footer, width = 520, side = "auto", className, tone, icon: TitleIcon }) {
+export function Sheet({ open, onClose, title, description, children, footer, width = 520, side = "auto", className, tone, icon: TitleIcon, grouped }) {
   const mobile = useIsMobile();
   const asSheet = side === "bottom" || (side === "auto" && mobile);
   const panel = useRef(null);
@@ -103,7 +103,8 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
               onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 600) onClose?.(); }}
               className={cx(
                 "popover pointer-events-auto flex max-h-[calc(100dvh-48px)] w-full flex-col overflow-hidden outline-none",
-                asSheet ? "max-h-[92dvh] rounded-b-none rounded-t-[14px]" : "rounded-[20px]",
+                asSheet ? "max-h-[92dvh] rounded-b-none rounded-t-[16px]" : "rounded-[20px]",
+                grouped && "sheet-grouped",
                 tone === "danger" && "border-t-[3px] border-danger",
                 className,
               )}
@@ -111,7 +112,7 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
             >
               {asSheet && (
                 <div className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing" onPointerDown={(e) => drag.start(e)}>
-                  <div className="h-[5px] w-9 rounded-full bg-ink-icon/60" />
+                  <div className="h-[5px] w-9 rounded-full bg-ink-icon/50" />
                 </div>
               )}
               {(title || description) && (

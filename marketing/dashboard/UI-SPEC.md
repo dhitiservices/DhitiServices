@@ -1,4 +1,7 @@
-# Dhiti Studio: UI audit and redesign spec (v5.1)
+# Dhiti Studio: UI audit and redesign spec (v5.1, with the v6 Apple redesign in part V6)
+
+> **v6 (3 Dec 2026): read part V6 first.** It overrides the colour, radius, elevation and navigation parts of C, D and E
+> (warm cream canvas, ink as the action colour, flat page lists). Everything else in this file still holds.
 
 Owner brief: "make it much better, think like the best UI designer in the world". Apple x Stripe x Notion, SF Pro
 Display only, very simple English, easy flow, great on iPhone, owner-only app, nothing decorative that does not work.
@@ -1212,3 +1215,112 @@ Run on the demo build with the production CSP, desktop 1440x900 and iPhone 14 Pr
 13. **Reduced motion:** with `reducedMotion: "reduce"`, no element has a running CSS animation except spinners and
     progress bars.
 14. **Root checks:** root `npm run build` and `npm run test:blog` pass; dashboard `npm run build` emits no demo chunk.
+
+
+## V6. Apple redesign (3 Dec 2026)
+
+Owner brief: "app la Apple UI ne redesign mast". The app now follows Apple's own apps: iOS Settings, Notes and Health on
+iPhone; macOS System Settings on a desktop. Plain, very simple English. SF Pro Display only (owner OTFs in
+`public/fonts/`, gitignored), then `-apple-system`, `system-ui`.
+
+### V6.1 Tokens (`src/index.css`, `tailwind.config.js`)
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `canvas` | `#F2F2F7` (grouped background) | `#000000` (true black) | page background |
+| `surface` | `#FFFFFF` | `#1C1C1E` | grouped cells, cards, sheets (dark) |
+| `surface-raised` / `-3` | `#FFFFFF` | `#2C2C2E` | menus, cells inside a dark sheet, raised controls |
+| `sidebar` | `#E8E8ED` | `#161618` | desktop sidebar |
+| `ink` / `ink-soft` | `#1D1D1F` / `#3A3A3C` | `#F5F5F7` / `#D1D1D6` | text |
+| `ink-mute` | `#58585D` | `#A1A1A6` | secondary text (4.5:1+ on fills too) |
+| `ink-icon` | `#8E8E93` | `#6E6E73` | chevrons, icons, placeholders only |
+| `accent` | `#D10700` | `#D92314` | **tint fill** (Dhiti red): primary buttons, selected sidebar row, today, chosen days. White text 5.0:1+ |
+| `tint` | `#D10700` | `#FF6352` | tint as text and icons: back buttons, the active tab, plain buttons, search |
+| `danger` | `#C20600` | `#FF5A48` | something went wrong, delete |
+| `fill` / `fill-strong` | `rgb(118 118 128 / .12 / .20)` | `/ .24 / .32` | iOS system fills: segmented track, secondary buttons, pressed rows |
+| `--hairline` / `--separator` | `rgb(60 60 67 / .16 / .20)` | `rgb(84 84 88 / .5 / .65)` | separators (drawn at 0.5 px in lists) |
+| `switch-on` | `#34C759` | `#30D158` | the switch only (non-text) |
+| `glass` | `rgb(249 249 251 / .8)` | `rgb(22 22 24 / .8)` | bar material, `saturate(180%) blur(20px)` |
+
+Radii: `rounded-xl` 10 px (controls, buttons), `rounded-2xl` 12 px (grouped cells, cards), `rounded-3xl` 16 px (media),
+sheets 16 px top corners, dialogs 20 px. Cards have no outline or shadow: white on grey (light), `#1C1C1E` on black
+(dark), exactly like an inset grouped list. Red is the tint: Approve, Save and the chosen row are red; destructive rows
+are red text, and the final delete button keeps the danger top border on its sheet so the two never look the same.
+
+Motion: springs from `src/lib/motion.js` (`spring`, `softSpring`), `ease-spring` = `cubic-bezier(.32,.72,0,1)` for CSS.
+Only transform and opacity move. `MotionConfig reducedMotion="user"` and the `prefers-reduced-motion` block in
+`index.css` turn movement off.
+
+### V6.2 Chrome
+
+- **TopBar** (`components/Shell.jsx`, was MobileHeader): the iOS navigation bar. See-through at the top while the page
+  shows its large title (34 px bold, `PageHeader`); bar material and a 0.5 px separator as soon as content goes under
+  it; the small centred title fades in once the large title has scrolled away (40 px phone, 72 px desktop). On a
+  desktop it overlays the content column, takes no space and no clicks; it is off on the full-height Review and Live
+  viewers. Search (tint) is on the right on phones. Safe-area insets on top.
+- **Tab bar** (phone, < 1024 px): Today, Review, Calendar, Guides, More. Bar material, 50 px + safe area, the active
+  tab in the tint. Badges: red for the needs-you count, neutral otherwise.
+- **More sheet**: a grouped bottom sheet (grabber, drag down to close) with the other places as `ListRow`s in their
+  NAV groups, then the account and a red "Sign out" row.
+- **Sidebar** (desktop, 256 px): macOS System Settings. Grey sidebar, a rounded search field, rows of a 24 px coloured
+  `IconTile` + label, the chosen row filled with the tint and white text, four groups separated by space.
+
+NAV (`Shell.jsx`) has four groups: 0 Today, Review, Calendar, Guides & lessons; 1 To post, Live; 2 **Leads**, Research;
+3 Library, Settings. Each entry has a `tile` colour. Leads appears in the sidebar, the More sheet and search.
+
+### V6.3 Components (`components/List.jsx`, `components/ui.jsx`)
+
+- `List({ header, footer, children })`: an inset grouped section. Grey header text above, grey footer text below,
+  rows on one 12 px rounded white (dark `#1C1C1E`; `#2C2C2E` inside a sheet) card.
+- `ListRow({ icon, tile, leading, title, subtitle, detail, accessory, to, onClick, chevron, destructive, disabled })`:
+  44 px minimum (52 px with a subtitle). A link (`to`), a button (`onClick`) or static text. The separator is inset to
+  the text, 0.5 px. A chevron shows by itself on a row that navigates and has no accessory. `destructive` makes the
+  title red. Every interactive row must change real state or navigate.
+- `IconTile({ icon, tile, size })`: a lucide line icon (stroke 2) in white on a coloured rounded square, like iOS
+  Settings. Colours: red, orange, yellow, green, teal, blue, indigo, purple, pink, gray (`TILE`). Size 28 in lists,
+  24 in the sidebar, 22 in the desktop Settings index.
+- `Segmented`: the iOS segmented control. Grey 10 px track, white (dark `#636366`) thumb with a soft shadow that springs
+  between segments, hairline dividers between unselected segments, 44 px on phones, 32 px on a desktop.
+- `Switch`: iOS green when on. `EmptyState`: a 56 px grey icon square, a bold title, one or two short sentences.
+- `Sheet`: bottom sheet with grabber on phones, centred dialog on a desktop; `grouped` gives it the grey grouped
+  background so `List`s inside look like an iOS settings sheet.
+- `Button`: `primary` = tint fill, `secondary` = grey fill, `plain` = tint text, `destructive` = red fill (final delete
+  step only). 44 px high on phones.
+
+### V6.4 Patterns
+
+- Page = `PageHeader` (large title, one sentence) + `List`s or `Card`s on the grey canvas. Phone Settings is an index
+  of three `List` groups with coloured tiles, each section opening on its own page with a tint "< Settings" back button.
+- The phone Review queue is one inset grouped card per blog, separators inset past the thumbnail.
+- Back buttons and plain text buttons are tint coloured, never ink.
+- 44 px touch targets everywhere (`hit` class where the visual is smaller). No horizontal page scroll on an iPhone.
+
+### V6.5 Paused formats (blogs only)
+
+`settings.formats_paused` (an array of `video`, `graphic`, `carousel`; read from the normal settings load into
+`useData().paused`, a Set, and `isPaused(type)`) hides everything that makes, voices or uploads those formats:
+
+- Today and the Review badge: their pieces and failures never count or show (`reviewItems`, `needs.js`).
+- Review: left out of For you and In progress (still in Done and All). A paused piece shows "Reels are paused. Only
+  blogs for now." in its bar; Approve, Ask for changes, Add voice, Send voice, Try again and Bring it back are hidden
+  and their keys (A, Shift+A, R) show the same note instead; U does nothing. "Don't use it" stays.
+- Reel viewer: no voice step (no script card, no drop zone); the silent preview can still be watched and downloaded.
+- To post: paused pieces are not offered for posting and never ask for a voice; the empty state says which are paused.
+- Settings > Each week: the carousel, graphic and reel steppers are hidden, a "Paused · Blogs only" row explains it,
+  and "Every week you review" counts blogs only. Saving never touches `formats_paused` (it is not a form field).
+- Library: photos only (the file picker, drop zone, kind filter and copy), with one line saying why.
+- Demo: paused like the live row; `?demo=1&formats=all` shows the old all-formats state.
+
+### V6.6 Leads (stub, ready for the next build)
+
+Route `/leads` (and `/leads/:id`, passed to the page as `id`) renders `pages/Leads.jsx`: a large title, an
+`EmptyState` card ("No leads yet") and a static `List` "How it will work". The file's header comment says how to build
+the real page with `PageHeader`, `List` / `ListRow` (lead row: company as title, why it may need Dhiti as subtitle,
+`to={`/leads/${id}`}`), `Segmented`, `Chip`, `EmptyState` and `Sheet`; numbers labelled MEASURED / ESTIMATE /
+UNAVAILABLE; real data from Supabase only, never from git; nothing sent without the owner's approval.
+
+### V6.7 Checks
+
+`scratchpad/v6/ui-v6/shoot.cjs` serves `dist-demo`, signs in to the demo and shoots login, every page, a review item,
+the More sheet (phone) and search (desktop) at iPhone 15 (393x852) and 1440x900, light and dark, at device scale 1.
+It fails on console errors, horizontal scroll on the iPhone and axe-core serious or critical violations.

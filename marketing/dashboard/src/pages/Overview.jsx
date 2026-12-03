@@ -39,11 +39,12 @@ export default function Overview() {
       if (!when) continue;
       const ymd = new Date(when.getTime() + 330 * 60000).toISOString().slice(0, 10);
       if (ymd < today || ymd > horizon) continue;
-      const kids = d.items.filter((i) => i.topic_id === t.id && i.status !== "rejected");
+      // Paused formats (v6) are not counted: "1 of 1 approved", not "1 of 5".
+      const kids = d.items.filter((i) => i.topic_id === t.id && i.status !== "rejected" && !d.paused?.has(i.type));
       rows.push({ topic: t, blog, when, kids });
     }
     return rows.sort((a, b) => a.when - b.when).slice(0, 7);
-  }, [d.topics, d.items]);
+  }, [d.topics, d.items, d.paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextLive = useMemo(() => d.items
     .filter((i) => i.type === "blog" && i.status === "approved" && i.scheduled_for && new Date(i.scheduled_for) > now)
@@ -58,7 +59,7 @@ export default function Overview() {
     <div className="page">
       <div className="mb-4 lg:mb-6">
         <div className="text-footnote font-medium text-ink-mute">{formatLongDay(now)}</div>
-        <h1 className="text-title-1 font-bold text-ink lg:text-display">{greeting(now)}</h1>
+        <h1 className="text-title-l font-bold text-ink lg:text-display">{greeting(now)}</h1>
       </div>
 
       {/* With nothing else to do, a failure still gets its own notice; otherwise it is the card's first row. */}
@@ -232,7 +233,8 @@ function WeekRow({ row, first }) {
   const meta = blog ? ITEM_STATUS[blog.status] : { label: "Planned", tone: "neutral" };
   const rest = blog?.status === "approved" && blog.scheduled_for
     ? `goes live ${formatTime(blog.scheduled_for)}`
-    : kids.length ? `${approved} of ${kids.length} approved` : "nothing made yet";
+    // v6 blogs only: "0 of 1 approved" for the blog alone repeats its status, so say nothing more.
+    : kids.length && kids.every((i) => i.type === "blog") ? "" : kids.length ? `${approved} of ${kids.length} approved` : "nothing made yet";
   return (
     <li>
       <button
@@ -247,7 +249,7 @@ function WeekRow({ row, first }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-headline font-medium text-ink">{blog?.body?.frontmatter?.title || topic.title}</span>
-          <span className="mt-0.5 block truncate text-footnote text-ink-mute"><span className={cx("font-semibold", TONE_TEXT[meta?.tone] || "text-ink-soft")}>{meta?.label || "Planned"}</span> · {rest}</span>
+          <span className="mt-0.5 block truncate text-footnote text-ink-mute"><span className={cx("font-semibold", TONE_TEXT[meta?.tone] || "text-ink-soft")}>{meta?.label || "Planned"}</span>{rest && ` · ${rest}`}</span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-ink-icon" aria-hidden />
       </button>

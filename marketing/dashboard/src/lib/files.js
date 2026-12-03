@@ -9,6 +9,8 @@ export const ACCEPT = {
   video: { exts: ["mp4", "mov"], max: 500 * MB, label: "MP4 or MOV" },
 };
 export const ACCEPT_ATTR = ".jpg,.jpeg,.png,.webp,.heic,.heif,.mp3,.m4a,.wav,.mp4,.mov,image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,video/mp4,video/quicktime";
+/** v6: reels paused (settings.formats_paused has "video"): the library takes photos only. */
+export const PHOTO_ACCEPT_ATTR = ".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp";
 export const AUDIO_ACCEPT_ATTR = ".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav";
 
 const MIME = {

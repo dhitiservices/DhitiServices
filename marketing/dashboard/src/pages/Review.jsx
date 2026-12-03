@@ -36,9 +36,12 @@ import { FreeSpaceCard, MediaRemovedStage, SaveDeleteSheet } from "../components
 // Studio is working on: pieces sent back, pieces being made, a reel getting the owner's voice, and anything that went
 // wrong (each with its own chip, critique 2 #3). Done includes approved and live.
 const rendering = (i, jobs) => i.status === "awaiting_voiceover" && voiceoverState(i, jobs).state === "rendering";
+// v6: pieces of a paused format (settings.formats_paused) are left out of For you and In progress, so they never nag;
+// Done and All still list them.
+const live = (i, paused) => !paused?.has(i.type);
 const FILTERS = {
-  review: { label: "For you", test: (i, jobs) => i.status === "pending_review" || (i.status === "awaiting_voiceover" && !rendering(i, jobs)) },
-  changes: { label: "In progress", sub: "Studio is working on these.", test: (i, jobs) => i.status === "changes_requested" || i.status === "generating" || i.status === "failed" || rendering(i, jobs) },
+  review: { label: "For you", test: (i, jobs, paused) => live(i, paused) && (i.status === "pending_review" || (i.status === "awaiting_voiceover" && !rendering(i, jobs))) },
+  changes: { label: "In progress", sub: "Studio is working on these.", test: (i, jobs, paused) => live(i, paused) && (i.status === "changes_requested" || i.status === "generating" || i.status === "failed" || rendering(i, jobs)) },
   done: { label: "Done", test: (i) => i.status === "approved" || i.status === "published" },
   all: { label: "All", test: (i) => i.status !== "rejected" },
 };
@@ -92,12 +95,12 @@ export default function Review({ id, live: liveMode = false }) {
     if (f && FILTERS[f] && f !== filter) setFilterState(f);
   }, [urlFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const counts = useMemo(() => Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, d.items.filter((i) => f.test(i, d.jobs)).length])), [d.items, d.jobs]);
+  const counts = useMemo(() => Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, d.items.filter((i) => f.test(i, d.jobs, d.paused)).length])), [d.items, d.jobs, d.paused]);
 
   const groups = useMemo(() => {
     const test = FILTERS[filter].test;
     const map = new Map();
-    for (const it of d.items.filter((i) => test(i, d.jobs))) {
+    for (const it of d.items.filter((i) => test(i, d.jobs, d.paused))) {
       const key = it.topic_id || "none";
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(it);
@@ -109,7 +112,7 @@ export default function Review({ id, live: liveMode = false }) {
       })
       // In date order (critique 1 #18): the day the blog went live, else the day it goes live, else the planned day.
       .sort((a, b) => String(a.when || "9").localeCompare(String(b.when || "9")));
-  }, [d.items, d.jobs, d.topicById, filter]);
+  }, [d.items, d.jobs, d.topicById, d.paused, filter]);
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   // The viewer counts from where this visit started ("2 of 6"), so the number moves forward as pieces are done
   // (critique 1 #9). Pieces that leave the list keep their place; new ones are added at the end.
@@ -138,7 +141,7 @@ export default function Review({ id, live: liveMode = false }) {
   const nextAfter = (item, skip = []) => {
     const i = flat.findIndex((x) => x.id === item.id);
     const gone = new Set([item.id, ...skip]);
-    const ok = (x) => x && !gone.has(x.id) && FILTERS.review.test(x, d.jobs);
+    const ok = (x) => x && !gone.has(x.id) && FILTERS.review.test(x, d.jobs, d.paused);
     return flat.slice(i + 1).find(ok) || flat.slice(0, Math.max(0, i)).reverse().find(ok) || null;
   };
 
@@ -156,7 +159,7 @@ export default function Review({ id, live: liveMode = false }) {
 
   /** After an action: the next item that needs the owner, or the done screen when that was the last one. */
   const advanceFrom = (item, nextStatus, skip = []) => {
-    if (liveMode || FILTERS[filter].test({ ...item, status: nextStatus }, d.jobs)) return;
+    if (liveMode || FILTERS[filter].test({ ...item, status: nextStatus }, d.jobs, d.paused)) return;
     const n = nextAfter(item, skip);
     if (n) navigate(`/review/${n.id}${q(filter)}`, { replace: true });
     else { setDone(filter === "review"); navigate(`/review${q(filter)}`, { replace: true }); }
@@ -169,9 +172,12 @@ export default function Review({ id, live: liveMode = false }) {
     return toast({ tone: "neutral", title: `Can't ${verb} this ${TYPE_META[item.type]?.label.toLowerCase() || "one"}`, description: `It is ${ITEM_STATUS[item.status]?.label?.toLowerCase() || item.status}.`, duration: 2200 });
   };
   const [changesText, setChangesText] = useState("");
+  // v6: a paused format (settings.formats_paused) is not approved, remade or voiced; only "Don't use it" stays.
+  const pausedNote = (item) => toast({ tone: "neutral", title: `${TYPE_META[item.type]?.plural || "These"} are paused`, description: "Only blogs for now. You can turn them back on later.", duration: 2600 });
   const act = {
     approve: (item = sel) => {
       if (!item) return;
+      if (d.paused?.has(item.type)) return pausedNote(item);
       if (!canApprove(item)) return why(item, "approve");
       if (item.type === "blog") return setApproveOpen(true);
       advanceFrom(item, "approved");
@@ -180,6 +186,7 @@ export default function Review({ id, live: liveMode = false }) {
     /** A sent-back item: cancel the change request and use this version (the fix job then leaves it alone). */
     approveInstead: (item = sel) => {
       if (!item || item.status !== "changes_requested") return;
+      if (d.paused?.has(item.type)) return pausedNote(item);
       if (item.type === "blog") return setApproveOpen(true);
       setInsteadOpen(true);
     },
@@ -191,6 +198,7 @@ export default function Review({ id, live: liveMode = false }) {
     /** Shift+A: approve a blog at its default slot without opening the sheet, only when every fact is checked. */
     quickApprove: (item = sel) => {
       if (!item) return;
+      if (d.paused?.has(item.type)) return pausedNote(item);
       if (!canApprove(item)) return why(item, "approve");
       if (item.type !== "blog" || !factsClear(item.body)) return act.approve(item);
       const slot = defaultBlogSlot(item, d.topicById.get(item.topic_id));
@@ -200,7 +208,7 @@ export default function Review({ id, live: liveMode = false }) {
     // `socialLater`: the LinkedIn post waits for its carousel (pages not seen yet), so the carousel stays next.
     approveBlog: (iso, social, socialLater) => { advanceFrom(sel, "approved", social?.creativeId ? [social.creativeId] : []); d.actions.approve(sel, { scheduledFor: iso, social, socialLater }); },
     reject: (item = sel) => { if (!item) return; advanceFrom(item, "rejected"); d.actions.reject(item); },
-    changes: (text) => { if (!sel) return; if (!canChange(sel)) return why(sel, "send back"); setChangesText(typeof text === "string" ? text : ""); setChangesOpen(true); },
+    changes: (text) => { if (!sel) return; if (d.paused?.has(sel.type)) return pausedNote(sel); if (!canChange(sel)) return why(sel, "send back"); setChangesText(typeof text === "string" ? text : ""); setChangesOpen(true); },
     // Close and move on at once; the write runs in the background (it toasts and reverts on failure).
     submitChanges: (text) => { const item = sel; advanceFrom(item, "changes_requested"); d.actions.requestChanges(item, text).catch(() => {}); },
   };
@@ -216,7 +224,7 @@ export default function Review({ id, live: liveMode = false }) {
       r: () => act.changes(),
       i: () => (desktop ? setDetails((v) => !v) : false),
       u: () => {
-        if (!sel || sel.status !== "awaiting_voiceover" || voiceoverState(sel, d.jobs).state === "rendering") return false;
+        if (!sel || sel.status !== "awaiting_voiceover" || d.paused?.has(sel.type) || voiceoverState(sel, d.jobs).state === "rendering") return false;
         requestVoiceoverUpload();
       },
       e: () => {
@@ -265,7 +273,7 @@ export default function Review({ id, live: liveMode = false }) {
 
   const queue = (
     <div className="flex h-full flex-col">
-      <div className="px-4 pb-3 pt-2 md:px-6 lg:px-4 lg:pt-8">
+      <div className="px-4 pb-2 pt-2 md:px-6 lg:px-4 lg:pt-8">
         <div className="flex items-end justify-between">
           <h1 className="text-title-l font-bold">Review</h1>
           <span className="hidden items-center gap-1 pb-2 text-caption text-ink-mute lg:flex"><Kbd>J</Kbd><Kbd>K</Kbd> move</span>
@@ -293,12 +301,14 @@ export default function Review({ id, live: liveMode = false }) {
           groups.map((g) => (
             <div key={g.key} className="mb-2">
               {/* Opaque on every breakpoint, with a hairline: a sticky header never paints over a row (B1). */}
-              <div className="hairline-b sticky top-[calc(44px+env(safe-area-inset-top))] z-[2] flex min-h-[36px] items-center bg-canvas px-4 md:px-6 lg:top-0 lg:px-4" data-testid="group-header">
+              <div className="sticky top-[calc(44px+env(safe-area-inset-top))] z-[2] flex min-h-[36px] items-center bg-canvas px-8 md:px-10 lg:hairline-b lg:top-0 lg:px-4" data-testid="group-header">
                 <span className="tnum min-w-0 flex-1 truncate text-footnote font-semibold text-ink-soft" title={g.topic?.title || undefined}>
-                  {[g.when ? formatDate(g.when, { weekday: "short", day: "numeric", month: "short" }) : null, g.topic?.title].filter(Boolean).join(" · ") || "Other"}
+                  {/* a group of only the blog already shows its title in the row, so the header is just the date */}
+                  {[g.when ? formatDate(g.when, { weekday: "short", day: "numeric", month: "short" }) : null, g.items.every((i) => i.type === "blog") && g.when ? null : g.topic?.title].filter(Boolean).join(" · ") || "Other"}
                 </span>
               </div>
-              <div className="px-2 pt-1">
+              {/* Phone: one inset grouped card per blog (iOS lists); desktop: plain rows in the queue column. */}
+              <div className="mx-4 overflow-hidden rounded-2xl bg-surface md:mx-6 lg:mx-0 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:px-2 lg:pt-1 [&>button:first-child>.qsep]:hidden">
                 {g.items.map((it) => <QueueRow key={it.id} item={it} topic={g.topic} jobs={d.jobs} quiet={filter === "review"} active={desktop && it.id === sel?.id} onClick={() => open(it)} />)}
               </div>
             </div>
@@ -463,6 +473,9 @@ const canChange = (i) => ["pending_review", "awaiting_voiceover", "changes_reque
 
 /** The item's status chip; a reel getting the owner's voice shows that state instead of "Needs your voice". */
 function ItemStatus({ item, jobs, size = "sm" }) {
+  // v6: a paused format that is still waiting on the owner says "Paused", not "Needs your voice" or "Ready for you".
+  const { paused } = useData();
+  if (paused?.has(item.type) && ["pending_review", "awaiting_voiceover", "changes_requested", "failed", "generating"].includes(item.status)) return <Chip tone="neutral" size={size}>Paused</Chip>;
   const vo = voiceoverChip(item, jobs);
   return vo ? <Chip tone={vo.tone} pulse={vo.pulse} size={size}>{vo.label}</Chip> : <StatusChip map={ITEM_STATUS} status={item.status} size={size} />;
 }
@@ -501,11 +514,12 @@ function QueueRow({ item, topic, jobs, active, onClick, quiet }) {
       onClick={onClick}
       aria-current={active ? "true" : undefined}
       className={cx(
-        "group relative flex min-h-[68px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors lg:min-h-[60px]",
+        "group relative flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors lg:min-h-[60px] lg:rounded-xl lg:px-2 lg:py-2",
         active ? "bg-fill-strong" : "hover:bg-fill active:bg-fill-strong",
       )}
       data-testid="queue-row"
     >
+      <span className="qsep pointer-events-none absolute left-[84px] right-0 top-0 h-px bg-[var(--hairline)] lg:hidden" aria-hidden />
       {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
       <ItemThumb item={item} className="h-14 w-14" />
       <div className="min-w-0 flex-1">
@@ -667,7 +681,7 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
       {desktop ? (
         <div className="hairline-b z-20 flex h-[60px] shrink-0 items-center gap-2 bg-canvas px-4 xl:px-6">
           {liveView && (
-            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-xl pl-1 pr-3 text-callout font-semibold text-ink transition-colors hover:bg-fill" data-testid="back-to-live">
+            <button type="button" onClick={onBack} className="hit -ml-2 mr-1 flex h-10 shrink-0 items-center gap-0.5 rounded-xl pl-1 pr-3 text-callout font-semibold text-tint transition-colors hover:bg-fill" data-testid="back-to-live">
               <ChevronLeft className="h-5 w-5" strokeWidth={2} /> Live
             </button>
           )}
@@ -686,8 +700,8 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
           <ActionBar item={item} act={act} onPublish={onPublish} onPosted={onPosted} onMedia={onMedia} setEditing={setEditing} onChangeTime={changeTime} liProblem={liProblem} />
         </div>
       ) : (
-        <div className="glass glass-strong hairline-b z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
-          <button onClick={onBack} aria-label={liveView ? "Back to Live" : "Back"} className="flex h-11 w-11 items-center justify-center rounded-full text-ink active:bg-fill"><ChevronLeft className="h-7 w-7" strokeWidth={1.75} /></button>
+        <div className="glass shadow-[0_0.5px_0_var(--separator)] z-20 flex h-[calc(44px+env(safe-area-inset-top))] shrink-0 items-center px-1 pt-[env(safe-area-inset-top)]" {...swipe}>
+          <button onClick={onBack} aria-label={liveView ? "Back to Live" : "Back"} className="flex h-11 w-11 items-center justify-center rounded-full text-tint active:opacity-60"><ChevronLeft className="h-7 w-7" strokeWidth={2} /></button>
           <div className="tnum min-w-0 flex-1 truncate text-center text-headline font-semibold" data-testid="viewer-title">{label}</div>
           <span className="w-11 shrink-0" aria-hidden />
         </div>
@@ -767,7 +781,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   const auto = autoPostOf(item, d.socialByBlog, d.items);
   const autoLocked = auto && ["approved", "publishing", "published"].includes(auto.status);
   const blog = item.parent_id ? d.itemById.get(item.parent_id) : null;
-  const vo = s === "awaiting_voiceover" ? voiceoverState(item, d.jobs) : null;
+  const paused = !!d.paused?.has(item.type);
+  const vo = s === "awaiting_voiceover" && !paused ? voiceoverState(item, d.jobs) : null;
   const voBusy = vo?.state === "rendering";
   const voStage = useVoiceStage(item.id);
   const url = item.type === "blog" ? blogUrl(item) : item.published_url;
@@ -781,14 +796,14 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
     item.type === "blog" && reviewing(item) && { label: "Edit text", icon: Pencil, onClick: () => setEditing(true), kbd: compact ? undefined : "E" },
     s === "changes_requested" && item.feedback && { label: "Show my note", icon: MessageSquareWarning, onClick: () => document.getElementById("my-note")?.scrollIntoView({ block: "start" }) },
     // Sent back: Studio is fixing it, so the bar has no main button; using this version after all is in More.
-    s === "changes_requested" && { label: "Cancel my change request", icon: Undo2, onClick: () => act.approveInstead(item) },
+    s === "changes_requested" && !paused && { label: "Cancel my change request", icon: Undo2, onClick: () => act.approveInstead(item) },
     canPublishNow(item) && !checksBad && { label: "Put it live now", icon: Rocket, onClick: onPublish },
     item.type === "video" && video && !item.media_removed_at && { label: s === "awaiting_voiceover" ? "Download silent preview" : "Download", icon: Download, onClick: () => downloadPath(video.storage_path, downloadName(item.body?.slug || "reel", video, "reel")) },
     voBusy && { label: "Replace the recording", icon: Mic, onClick: () => requestVoiceoverUpload() },
     item.type !== "blog" && s === "approved" && !auto && { label: "I posted it", icon: Send, onClick: onPosted },
     auto && blog && !compact && { label: "Open the blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}?filter=all`) },
     s === "approved" && item.type === "blog" && !compact && { label: "Change time", icon: CalendarClock, onClick: onChangeTime },
-    ((s === "approved" && !autoLocked) || s === "rejected") && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
+    ((s === "approved" && !autoLocked) || (s === "rejected" && !paused)) && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
     canRemoveMedia(item, d.socialPosts) && { label: "Save a copy and delete files", icon: Trash2, onClick: onMedia },
     s === "published" && url && liProblem && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(url) },
     copyLink,
@@ -806,7 +821,10 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   let secondary = null;
   let primary = null;
   let state = null; // one line above the phone bar (desktop: beside the buttons)
-  if (s === "pending_review") {
+  if (paused && ["pending_review", "awaiting_voiceover", "changes_requested", "failed", "generating", "rejected"].includes(s)) {
+    // v6: paused format. No make, voice or approve buttons; "Don't use it" stays in More.
+    state = <Chip tone="neutral" data-testid="paused-state">{TYPE_META[item.type]?.plural || "This format"} are paused. Only blogs for now.</Chip>;
+  } else if (s === "pending_review") {
     secondary = changes;
     primary = (
       <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad} aria-describedby={checksBad ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>

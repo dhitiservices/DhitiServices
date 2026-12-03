@@ -31,47 +31,52 @@
 }
 
 @layer base {
-  /* UI-SPEC C.4. Light. Every text pair is WCAG AA on the surfaces it is used on. */
+  /* UI-SPEC C.4 + v6 Apple redesign (part V6). iOS/macOS system greys, Dhiti red as the tint. Every text pair is WCAG
+     AA on the surfaces it is used on (checked with axe in the v6 screenshot run). */
   :root {
     --brand: 238 8 0;          /* #EE0800 logo, needs-you dot */
     --brand-deep: 194 6 0;     /* #C20600 */
     --brand-bright: 255 51 34; /* #FF3322 */
     --brand-tint: 253 236 234;
-    --badge: 194 6 0;          /* #C20600 count badge, white text 6.3:1 */
-    --danger: 194 6 0;         /* danger text and icons, 5.9:1 on canvas */
+    --badge: 209 7 0;          /* #D10700 count badge, white text 5.6:1 */
+    --danger: 194 6 0;         /* danger text and icons, 5.6:1 on the grouped background */
     --danger-fill: 194 6 0;    /* the final delete button only */
     --danger-tint: 253 236 234;
-    --accent: 22 17 16;        /* primary button fill, selection, focus: ink acts */
+    --accent: 209 7 0;         /* v6 tint fill: primary buttons, selected rows, today. #D10700, white text 5.6:1 */
     --on-accent: 255 255 255;
-    --focus: 22 17 16;
+    --tint: 209 7 0;           /* v6 tint as text and icons (links, active tab), 5.0:1 on #F2F2F7 */
+    --focus: 209 7 0;
 
-    --ink: 22 17 16;           /* #161110 */
-    --ink-soft: 74 64 62;      /* #4A403E */
-    --ink-mute: 107 96 93;     /* #6B605D */
-    --ink-faint: 115 104 101;  /* #736865: still readable text (5.0:1 canvas) */
-    --ink-icon: 143 132 129;   /* #8F8481: icons and placeholders only */
+    --ink: 29 29 31;           /* #1D1D1F label */
+    --ink-soft: 58 58 60;      /* #3A3A3C */
+    --ink-mute: 88 88 93;      /* #58585D secondary label, 6.3:1 on #F2F2F7, 4.5:1+ on fills */
+    --ink-faint: 99 99 102;    /* #636366 still readable text */
+    --ink-icon: 142 142 147;   /* #8E8E93 icons, chevrons and placeholders only */
 
-    --canvas: 250 247 242;     /* #FAF7F2 */
-    --surface: 255 255 255;
+    --canvas: 242 242 247;     /* #F2F2F7 systemGroupedBackground */
+    --surface: 255 255 255;    /* grouped cells, cards */
     --surface-raised: 255 255 255;
-    --surface-sunken: 243 239 232; /* #F3EFE8 */
+    --surface-sunken: 238 238 243;
     --surface-3: 255 255 255;
-    --line: 232 226 218;
-    --line-strong: 214 206 197;
-    --shadow: 46 26 20;
+    --sidebar: 232 232 237;    /* desktop sidebar, like macOS System Settings */
+    --line: 229 229 234;
+    --line-strong: 209 209 214;
+    --shadow: 0 0 0;
+    --switch-on: 52 199 89;    /* iOS green #34C759 (non-text) */
 
-    --ok: 11 106 62;           --ok-tint: 231 243 236;
-    --warn: 134 78 0;          --warn-tint: 251 241 225;
-    --info: 28 92 200;         --info-tint: 232 239 251;
+    --ok: 11 106 62;           --ok-tint: 230 244 235;
+    --warn: 134 78 0;          --warn-tint: 252 242 226;
+    --info: 0 98 204;          --info-tint: 230 240 252;
     --violet: 98 64 196;
 
-    --glass: 250 247 242;
-    --glass-alpha: 0.97;
-    --hairline: rgb(22 17 16 / 0.08);
-    --hairline-strong: rgb(22 17 16 / 0.14);
-    --separator: rgb(22 17 16 / 0.14);
-    --fill: rgb(22 17 16 / 0.05);
-    --fill-strong: rgb(22 17 16 / 0.09);
+    --glass: 249 249 251;
+    --glass-alpha: 0.8;
+    --hairline: rgb(60 60 67 / 0.16);
+    --hairline-strong: rgb(60 60 67 / 0.24);
+    --separator: rgb(60 60 67 / 0.2);
+    --fill: rgb(118 118 128 / 0.12);
+    --fill-strong: rgb(118 118 128 / 0.2);
+    --seg-thumb: 255 255 255;
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --body-size: 17px;
     --body-line: 25px;
@@ -79,46 +84,51 @@
   }
   @media (min-width: 1024px) { :root { --body-size: 15px; --body-line: 22px; } }
 
+  /* True dark: black base, elevated greys for cells (#1C1C1E), raised controls (#2C2C2E) and sheets. */
   :root[data-theme="dark"] {
     --brand: 255 51 34;
     --brand-deep: 217 35 20;
     --brand-bright: 255 92 72;
-    --brand-tint: 60 18 16;
+    --brand-tint: 58 20 18;
     --badge: 217 35 20;        /* #D92314, white text 5.0:1 */
     --danger: 255 90 72;       /* #FF5A48 */
     --danger-fill: 217 35 20;
-    --danger-tint: 60 18 16;
-    --accent: 246 241 236;
-    --on-accent: 22 17 16;
-    --focus: 246 241 236;
+    --danger-tint: 58 20 18;
+    --accent: 217 35 20;       /* tint fill, white text 5.0:1 */
+    --on-accent: 255 255 255;
+    --tint: 255 99 82;         /* #FF6352 tint text, 4.7:1+ on #2C2C2E */
+    --focus: 255 99 82;
 
-    --ink: 246 241 236;
-    --ink-soft: 206 197 192;
-    --ink-mute: 173 163 156;   /* #ADA39C: 4.5:1+ on raised controls in sheets too */
-    --ink-faint: 173 163 156;
-    --ink-icon: 122 112 108;
+    --ink: 245 245 247;
+    --ink-soft: 209 209 214;
+    --ink-mute: 161 161 166;   /* #A1A1A6 4.9:1+ on fills over #1C1C1E */
+    --ink-faint: 161 161 166;
+    --ink-icon: 110 110 115;
 
-    --canvas: 16 12 12;
-    --surface: 26 21 20;
-    --surface-raised: 34 28 27;
-    --surface-sunken: 34 28 27;
-    --surface-3: 43 36 35;
-    --line: 46 39 38;
-    --line-strong: 64 55 53;
+    --canvas: 0 0 0;
+    --surface: 28 28 30;       /* #1C1C1E */
+    --surface-raised: 44 44 46;/* #2C2C2E */
+    --surface-sunken: 44 44 46;
+    --surface-3: 44 44 46;
+    --sidebar: 22 22 24;
+    --line: 44 44 46;
+    --line-strong: 58 58 60;
     --shadow: 0 0 0;
+    --switch-on: 48 209 88;
 
-    --ok: 52 199 123;          --ok-tint: 21 48 31;
+    --ok: 48 209 88;           --ok-tint: 18 48 28;
     --warn: 255 179 64;        --warn-tint: 58 42 16;
-    --info: 110 168 255;       --info-tint: 20 35 64;
+    --info: 100 170 255;       --info-tint: 18 36 64;
     --violet: 172 150 255;
 
-    --glass: 16 12 12;
-    --glass-alpha: 0.96;
-    --hairline: rgb(255 240 235 / 0.08);
-    --hairline-strong: rgb(255 240 235 / 0.14);
-    --separator: rgb(255 240 235 / 0.14);
-    --fill: rgb(255 240 235 / 0.07);
-    --fill-strong: rgb(255 240 235 / 0.12);
+    --glass: 22 22 24;
+    --glass-alpha: 0.8;
+    --hairline: rgb(84 84 88 / 0.5);
+    --hairline-strong: rgb(84 84 88 / 0.7);
+    --separator: rgb(84 84 88 / 0.65);
+    --fill: rgb(118 118 128 / 0.24);
+    --fill-strong: rgb(118 118 128 / 0.32);
+    --seg-thumb: 99 99 102;
     color-scheme: dark;
   }
 
@@ -145,6 +155,10 @@
   button { -webkit-tap-highlight-color: transparent; }
   :focus { outline: none; }
   :focus-visible { outline: 2px solid rgb(var(--focus)); outline-offset: 2px; }
+  /* v6: inside a clipping box (rounded cards, grouped lists, horizontal scrollers) the ring is drawn inside the
+     control, as macOS does in lists, so the box never cuts it off. */
+  :is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible { outline-offset: -2px; }
+  :is(.overflow-hidden, .overflow-x-auto, .overflow-auto, .list-cells) :focus-visible:is(.bg-accent, .text-on-accent) { outline-color: rgb(255 255 255 / 0.92); }
   img, video { -webkit-user-drag: none; }
   .tnum { font-variant-numeric: tabular-nums; }
 
@@ -167,27 +181,31 @@
   .hover-fill:hover { background-color: var(--fill); }
   .active-fill:active { background-color: var(--fill-strong); }
 
-  /* Phone top bar and tab bar only (UI-SPEC C.5): 97% / 96% so text under them is never readable. */
+  /* v6: Apple bar material for the top bar, tab bar and desktop toolbar: translucent, blurred and saturated. */
   .glass {
     background: rgb(var(--glass) / var(--glass-alpha));
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
   }
-  .glass-strong { --glass-alpha: 0.985; }
-  :root[data-theme="dark"] .glass-strong { --glass-alpha: 0.98; }
+  .glass-strong { --glass-alpha: 0.86; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { --glass-alpha: 0.97; } }
 
   /* Level 1 card */
+  /* v6: an inset grouped cell. White on the grey grouped background (light), #1C1C1E on black (dark): no outline. */
   .card {
     @apply rounded-2xl bg-surface;
-    box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgb(var(--shadow) / 0.04);
+    box-shadow: none;
   }
   .card-lift { box-shadow: 0 0 0 1px var(--separator), 0 8px 24px -8px rgb(var(--shadow) / 0.18); }
   /* Level 3 (sheets, dialogs, palette) */
   .popover {
     @apply rounded-2xl bg-surface;
-    box-shadow: 0 0 0 1px var(--separator), 0 24px 64px -16px rgb(var(--shadow) / 0.32);
+    box-shadow: 0 0 0 0.5px var(--separator), 0 24px 64px -16px rgb(var(--shadow) / 0.32);
   }
-  :root[data-theme="dark"] .popover { background: rgb(var(--surface-3)); }
+  /* Sheets are grouped screens: grey background (light) / elevated #1C1C1E (dark), white or #2C2C2E cells. */
+  .popover.sheet-grouped { background: rgb(var(--canvas)); }
+  :root[data-theme="dark"] .popover { background: rgb(var(--surface)); }
+  :root[data-theme="dark"] .popover .list-cells { background: rgb(var(--surface-raised)); }
   /* Level 2 (menus, toasts) */
   .raised { @apply bg-surface; box-shadow: 0 0 0 1px var(--separator), 0 8px 24px -8px rgb(var(--shadow) / 0.18); }
   :root[data-theme="dark"] .raised { background: rgb(var(--surface-raised)); }

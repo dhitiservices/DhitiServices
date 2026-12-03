@@ -21,7 +21,8 @@ export function useNeeds(d) {
     const posts = d.postsToOk || [];
     const ideas = d.guidesCount || 0;
     const store = storageState(d.storage, d.settings?.storage_sweep_live === true);
-    const failedItems = d.items.filter((i) => i.status === "failed");
+    // Paused formats (v6) never nag: their failures are not listed either.
+    const failedItems = d.items.filter((i) => i.status === "failed" && !d.paused?.has(i.type));
     const failedPosts = d.socialPosts.filter((p) => p.status === "failed" || (p.status === "published" && p.comment_status === "failed"));
     const rows = [];
     if (blogs.length) rows.push({ key: "blogs", icon: FileText, count: blogs.length, label: plural(blogs.length, "blog to read", "blogs to read"), to: `/review/${blogs[0].id}`, cta: blogs.length === 1 ? "Start with the blog" : "Start with the blogs", mins: 5 * blogs.length });
@@ -55,5 +56,5 @@ export function useNeeds(d) {
     const total = rows.reduce((t, r) => t + (r.count || 0), 0);
     const mins = rows.reduce((t, r) => t + r.mins, 0);
     return { rows, total, mins, failed };
-  }, [d.reviewItems, d.jobs, d.postsToOk, d.guidesCount, d.storage, d.settings, d.items, d.socialPosts]);
+  }, [d.reviewItems, d.jobs, d.postsToOk, d.guidesCount, d.storage, d.settings, d.items, d.socialPosts, d.paused]);
 }
