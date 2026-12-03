@@ -17,10 +17,11 @@ import matter from 'gray-matter';
 import { config, requireEnv, BLOG_CATEGORIES, STORAGE_LIMIT_BYTES, storageLevel, proposalFile, protectedWords, proposalLocationProblem, PROPOSAL_FILES, LESSON_SCOPES, MAX_PROPOSALS_PER_RETRO, CANDIDATE_MAX_CONFIDENCE, HOUSE_RULE_CONFIDENCE } from './config.js';
 import { log } from './log.js';
 import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage, weekStart, lineDiff, countOccurrences } from './util.js';
+import { planBlogSlot, slotDateOf, SLOT_STATUSES, dateWarnings, blogReadiness, blogReaderText } from './schedule.js';
 import * as store from './store.js';
 import { checkBlogText, checkBlogFile } from './blogcheck.js';
 import { getBrandContext } from './brand.js';
-import { verifyClaims, storedClaims, defaultSourcesDir, recordSource, sha256, mergeFactcheck, factcheckSheet, derivedTextErrors, creativeTextGroups, sourcePaths, SHA_RE } from './claims.js';
+import { verifyClaims, storedClaims, prepareClaims, defaultSourcesDir, recordSource, sha256, mergeFactcheck, factcheckSheet, derivedTextErrors, creativeTextGroups, sourcePaths, SHA_RE } from './claims.js';
 import { validateCaption, validateFirstComment, captionHouseChecks, validateReason, buildCommentary, commentText, normaliseCaption, socialClaimsErrors, SOCIAL_FORMATS } from './social.js';
 
 const HELP = `Dhiti marketing engine
@@ -36,6 +37,12 @@ const HELP = `Dhiti marketing engine
   check-blog <draft.md> [--slug <slug>] [--claims <claims.json> --meta <meta.json>] [--factcheck <factcheck.json>]
   factcheck-sheet --claims <claims.json> --out <sheet.json> [--md <draft.md> --meta <meta.json>]   the sheet the independent fact-checker fills in
   install-core                              after deploying the engine function: install the claims rules it is pinned to
+  slot --topic <id> [--item <blogId>]       the go-live day save-blog will use (write and date-check the draft for it)
+  slot --free <n>                           the next n free go-live days after today (planning)
+  reslot --pending [--dry-run] | reslot --item <blogId> [--dry-run]   give every blog waiting for review a safe go-live
+            slot (future, 10:00 IST on a publish day, one a day, settings.blogs_per_week a week); updates scheduled_for
+            and the topic's planned_publish_date; needs_resave lists blogs to re-save (written for another day, or a
+            page title without " | Dhiti")
   save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --cover <photo> --stock <stock.json> [--meta <meta.json>]
             [--item <id>] [--focus x,y] [--sources-dir <dir>] [--owner-note "<text shown to the owner above the post>"]
   save-social --blog <id> --format carousel|video|graphic --source-item <id> --caption <caption.txt>
@@ -75,7 +82,7 @@ const HELP = `Dhiti marketing engine
 // Args
 // =====================================================================================================================
 
-const BOOL_FLAGS = new Set(['dry-list', 'dry-run', 'items-only', 'check', 'help', 'keep-work', 'force-new', 'draft']);
+const BOOL_FLAGS = new Set(['dry-list', 'dry-run', 'items-only', 'check', 'help', 'keep-work', 'force-new', 'draft', 'pending']);
 
 /** Minimal parser: positionals, --key value, --key=value, boolean --flags. Repeated keys become arrays. */
 export function parseArgs(argv) {
@@ -231,7 +238,7 @@ async function openItem({ itemId, type, topicId, parentId, title }) {
         throw err;
       }
     }
-    return { item, version: (Number(item.version) || 1) + 1, isNew: false, prevStatus, prevBody: item.body || {} };
+    return { item, version: (Number(item.version) || 1) + 1, isNew: false, prevStatus, prevBody: item.body || {}, prevAssets: Array.isArray(item.assets) ? item.assets : [] };
   }
   const item = await store.insertItem({ type, topic_id: topicId ?? null, parent_id: parentId ?? null, title: title || '', status: 'generating', body: { generating: generatingMark() }, version: 1 });
   return { item, version: 1, isNew: true };
@@ -246,19 +253,99 @@ function generatingMark(prevStatus = null) {
 const RESTORABLE = new Set(['awaiting_voiceover', 'pending_review', 'changes_requested', 'failed']);
 
 /**
- * Marks a half-made item failed (new items), or puts a revision back in the status it had before (its previous
- * content and asset rows are untouched: replaceAssets only swaps rows once every new row exists).
+ * Marks a half-made item failed (new items), or puts a revision back exactly as it was before: its previous status and
+ * content first (restoreRevision, a write conditional on the item still being 'generating'), and only when that
+ * conditional write succeeded, its previous asset rows (when this run had already swapped them). A failed save never
+ * leaves an item in 'generating'.
+ *
+ * The order matters. When the final update_item reached the server but its answer was lost (a timeout or network
+ * error), the item is already pending_review with the NEW content and the NEW cover: restoreRevision then gets 409
+ * and the asset rows are left alone, so the item stays consistent. The server's update_item is itself conditional
+ * on the status it read, so a save still running on the server after our restore is refused (409) and cannot
+ * overwrite the restored version. A failure while putting the assets back is logged and reported; the status and
+ * content are already back.
  */
-async function failItem(ctx, err) {
+export async function failItem(ctx, err) {
   if (!ctx?.item) return;
+  if (ctx.isNew) {
+    try {
+      await store.updateItem(ctx.item.id, { status: 'failed', error: errorMessage(err) });
+    } catch (e) {
+      log.warn(`could not record the failure on item ${ctx.item.id}: ${e.message}`);
+    }
+    return;
+  }
+  let status = null;
   try {
-    if (ctx.isNew) await store.updateItem(ctx.item.id, { status: 'failed', error: errorMessage(err) });
-    else {
-      const status = RESTORABLE.has(ctx.prevStatus) ? ctx.prevStatus : 'pending_review';
-      await store.updateItem(ctx.item.id, { status, error: `revision v${ctx.version} failed: ${errorMessage(err)}`, ...(ctx.prevBody ? { body: ctx.prevBody } : {}) });
+    status = await restoreRevision(ctx.item, { prevStatus: ctx.prevStatus, body: ctx.prevBody, error: `revision v${ctx.version} failed: ${errorMessage(err)}` });
+    ctx.restoredStatus = status;
+  } catch (e) {
+    // 409: the item is no longer 'generating' (the save did reach the server, or another session finished it). Its
+    // content and assets belong together; nothing is changed.
+    log.warn(`could not put item ${ctx.item.id} back: ${e.message}`);
+    if (e.status === 409) ctx.saveLanded = true;
+    return;
+  }
+  try {
+    await restoreAssets(ctx);
+  } catch (e) {
+    ctx.assetRestoreError = e.message;
+    log.warn(`item ${ctx.item.id} is back in ${status} with its previous content, but its previous cover/media rows could not be put back: ${e.message}`);
+  }
+}
+
+/**
+ * The previous asset rows again (same stored files), when this run had already replaced them with new ones. Inserts
+ * every previous row first (removing the ones it inserted if one fails), then deletes this run's rows.
+ */
+async function restoreAssets(ctx) {
+  const added = ctx.newAssetRows || [];
+  const before = ctx.prevAssets || [];
+  if (!added.length || !before.length) return;
+  const back = [];
+  try {
+    for (const a of before) {
+      back.push(await store.insertAsset({ content_item_id: ctx.item.id, kind: a.kind, storage_path: a.storage_path, mime: a.mime, width: a.width ?? null, height: a.height ?? null, position: a.position ?? 0, meta: a.meta ?? {} }));
     }
   } catch (e) {
-    log.warn(`could not record the failure on item ${ctx.item.id}: ${e.message}`);
+    if (back.length) await store.deleteAssets(ctx.item.id, { ids: back.map((r) => r.id) }).catch((e2) => log.warn(`could not remove the partial asset rows: ${e2.message}`));
+    throw e;
+  }
+  await store.deleteAssets(ctx.item.id, { ids: added.map((r) => r.id) });
+  ctx.newAssetRows = [];
+  log(`item ${ctx.item.id}: previous ${back.length} asset row(s) restored`);
+}
+
+/**
+ * Puts an item that is in 'generating' back to the status it had before the revision (prevStatus, default
+ * pending_review) with its previous content, conditional on it still being 'generating'. Returns the status set.
+ *
+ * The engine server (v2.10.0) keeps the server's fact-list stamp through 'generating' when the content is unchanged
+ * and restores such a blog without re-checking it, so this always succeeds there. An older server re-checks the
+ * previous version; if that is refused (400: for example a fact list saved before the hash fixes), the blog goes to
+ * 'changes_requested' with its previous content and an engine note in `error`, so it stays in the dashboard and the
+ * next revisions run saves it again (playbook/revisions.md section 1). It is never left in 'generating'.
+ */
+export async function restoreRevision(item, { prevStatus, body, error }) {
+  const back = RESTORABLE.has(prevStatus) ? prevStatus : 'pending_review';
+  const content = Object.fromEntries(Object.entries(body || {}).filter(([k]) => k !== 'generating'));
+  const hasContent = Object.keys(content).length > 0;
+  if (!hasContent) {
+    await store.updateItem(item.id, { status: 'failed', error }, { expectStatus: 'generating' });
+    return 'failed';
+  }
+  try {
+    await store.updateItem(item.id, { status: back, body: content, error }, { expectStatus: 'generating' });
+    return back;
+  } catch (e) {
+    if (e.status !== 400) throw e; // 409: it changed meanwhile (another session finished it); never overwrite
+    const why = `${error}. The previous version could not be put back for review (${errorMessage(e).slice(0, 300)})`;
+    if (item.type === 'blog') {
+      await store.updateItem(item.id, { status: 'changes_requested', body: content, error: `${why}; the next revisions run saves it again` }, { expectStatus: 'generating' });
+      return 'changes_requested';
+    }
+    await store.updateItem(item.id, { status: 'failed', error: why }, { expectStatus: 'generating' });
+    return 'failed';
   }
 }
 
@@ -267,7 +354,7 @@ async function failItem(ctx, err) {
  * Order matters: upload every file, insert every new row, and only then delete the previous rows by id. A failure
  * part-way removes the rows this call inserted, so the item always keeps one complete set of assets.
  */
-async function replaceAssets(itemId, version, files) {
+async function replaceAssets(itemId, version, files, ctx = null) {
   const uploaded = [];
   for (const f of files) {
     const storagePath = `items/${itemId}/v${version}/${f.name}`;
@@ -295,6 +382,7 @@ async function replaceAssets(itemId, version, files) {
     const newIds = new Set(rows.map((r) => r.id));
     const oldIds = previous.map((a) => a.id).filter((id) => !newIds.has(id));
     if (oldIds.length) await store.deleteAssets(itemId, { ids: oldIds });
+    if (ctx) ctx.newAssetRows = rows; // a later failure puts the previous rows back (restoreAssets)
   } catch (err) {
     if (rows.length) await store.deleteAssets(itemId, { ids: rows.map((r) => r.id) }).catch((e) => log.warn(`could not remove the partial asset rows: ${e.message}`));
     throw err;
@@ -546,7 +634,7 @@ async function cmdCheckBlog({ pos, opts }) {
   const file = pos[0] || optStr(opts, 'md');
   if (!file) throw new UsageError('usage: check-blog <draft.md>');
   if (!existsSync(file)) throw new UsageError(`file not found: ${path.resolve(file)}`);
-  const r = await checkBlogFile(file, { slug: optStr(opts, 'slug') });
+  const r = await checkBlogFile(file, { slug: optStr(opts, 'slug'), strictPageTitle: true });
   const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
   const claimsFile = optStr(opts, 'claims');
   if (claimsFile) {
@@ -592,10 +680,11 @@ async function cmdFactcheckSheet({ opts }) {
   if (!Array.isArray(claims)) claims = claims?.claims;
   if (!Array.isArray(claims)) throw new UsageError('--claims must be a JSON array');
   const sheet = factcheckSheet(claims);
+  const prepWarnings = prepareClaims(claims).warnings;
   // With the draft, the sheet also shows what the engine found (loose matches, the worked dates, problems).
   const mdFile = optStr(opts, 'md');
   if (mdFile) {
-    const r = await checkBlogFile(path.resolve(mdFile), { slug: optStr(opts, 'slug') });
+    const r = await checkBlogFile(path.resolve(mdFile), { slug: optStr(opts, 'slug'), strictPageTitle: true });
     const meta = await readMeta(optStr(opts, 'meta'));
     const ledger = await verifyClaims(claims, { markdown: r.markdown, frontmatter: r.frontmatter, faq: faqOf(meta, r.frontmatter), sourcesDir: path.resolve(optStr(opts, 'sources-dir') || defaultSourcesDir()) });
     const byId = new Map(ledger.claims.map((c) => [c.id, c]));
@@ -612,7 +701,7 @@ async function cmdFactcheckSheet({ opts }) {
   }
   const out = optStr(opts, 'out');
   if (out) await fs.writeFile(path.resolve(out), JSON.stringify(sheet, null, 2));
-  return { claims: sheet.length, out: out ? path.resolve(out) : null, sheet: out ? undefined : sheet, how: 'for each row set verdict ("correct" | "wrong" | "unsure"), a short note on what you checked, and current: true for law claims once you searched for newer rules; keep id and claim_hash' };
+  return { claims: sheet.length, out: out ? path.resolve(out) : null, sheet: out ? undefined : sheet, ...(prepWarnings.length ? { warnings: prepWarnings } : {}), how: 'for each row set verdict ("correct" | "wrong" | "unsure"), a short note on what you checked, and current: true for law claims once you searched for newer rules; keep id and claim_hash' };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -755,13 +844,25 @@ async function cmdSaveBlog({ opts }) {
   let prev = null;
   if (itemId) prev = await store.getItem(itemId);
   const slug = optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
-  const check = await checkBlogText(text, { file: mdFile, slug });
+  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true });
   if (!check.passed) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);
     err.details = { passed: false, messages: check.messages, warnings: check.warnings, words: check.words, sections: check.sections, slug: check.slug };
     throw err;
   }
   const faq = faqOf(meta, extra);
+
+  // The go-live slot the owner's Approve will use as it is (schedule.js): never past, one blog a day, the weekly cap.
+  // The writer date-checks the post for one day (blog-writing.md 1.9: every deadline against the go-live day) and
+  // writes that day as `date`. A draft checked for another day is refused here, before anything is written: its
+  // deadlines may be wrong on the real go-live day. `cli.js slot --topic <id> [--item <id>]` prints this day first.
+  const slot = await blogSlot({ topic, selfId: itemId ?? null, prev });
+  if (check.frontmatter.date !== slot.date) {
+    const err = new UsageError(`go-live is ${slot.date} 10:00 IST${slot.moved ? ` (moved from ${slot.from || 'no planned date'}: ${slot.reason})` : ''}, but the draft was written for date "${check.frontmatter.date}". Redo the date check (blog-writing.md section 1, point 9) for ${slot.date}, set date: "${slot.date}" in the frontmatter, then run check-blog and the fact-check again for any sentence you change`);
+    err.details = { passed: false, slot: { date: slot.date, moved: slot.moved, reason: slot.reason, planned: slot.from }, draft_date: check.frontmatter.date };
+    throw err;
+  }
+  const slotDateWarnings = dateWarnings(blogReaderText({ frontmatter: check.frontmatter, markdown: check.markdown, meta: { faq } }), slot.date);
 
   // The claims ledger: no override. A wrong or unsourced fact never reaches the owner. The engine server repeats
   // this check with its own copies of the sources and refuses the save if anything differs.
@@ -779,16 +880,34 @@ async function cmdSaveBlog({ opts }) {
   if (clash) throw new UsageError(`slug "${check.slug}" is already used by blog item ${clash.id} (${clash.status}); pick another slug`);
 
   const cover = await makeCover(coverFile, optStr(opts, 'focus'));
-  const planned = topic.planned_publish_date || null;
-  const scheduledFor = planned ? istToUTC(planned, config.publishTimeIST) : null;
-  const frontmatter = { ...check.frontmatter, image: `${check.slug}.webp`, ...(planned ? { date: planned } : {}) };
+  const frontmatter = { ...check.frontmatter, image: `${check.slug}.webp`, date: slot.date };
+  const body = {
+    slug: check.slug,
+    frontmatter,
+    markdown: check.markdown,
+    word_count: check.words,
+    meta: {
+      primary_keyword: meta.primary_keyword ?? extra.primary_keyword ?? topic.primary_keyword ?? '',
+      secondary_keywords: Array.isArray(meta.secondary_keywords) ? meta.secondary_keywords : Array.isArray(extra.secondary_keywords) ? extra.secondary_keywords : topic.secondary_keywords ?? [],
+      faq,
+    },
+    sources: extractSources(check.markdown, meta.sources),
+    claims: storedClaims(ledger.claims),
+    claims_check: { passed: true, stats: ledger.stats, warnings: ledger.warnings, checked_at: new Date().toISOString() },
+    owner_note: ownerNote,
+    checks: { passed: true, messages: [], warnings: check.warnings, sections: check.sections, minutes: check.minutes, checked_at: new Date().toISOString() },
+    cover_stock: { id: stock[0].id, title: stock[0].title, provider: stock[0].provider, url_preview: stock[0].url_preview },
+  };
+  // Every source must be one the engine server fetched (it keeps them under sources/<sha256>/).
+  const notServer = ledger.claims.flatMap((c) => [c, ...(c.extra_quotes || [])]).filter((q) => q.sha256 && !q.source_text_path);
+  if (notServer.length) throw new UsageError(`${new Set(notServer.map((q) => q.source_url)).size} source(s) were not fetched by the engine server (for example ${notServer[0].source_url}); run fetch-source for them and check again`);
+  // The server's own check of this exact body BEFORE the item is touched: a refusal leaves the item (and a revision's
+  // previous version, still in Review) exactly as it was.
+  await serverPreflight(body);
 
   const ctx = await openItem({ itemId, type: 'blog', topicId, title: frontmatter.title });
   try {
     if (!ctx.isNew && ctx.item.topic_id && ctx.item.topic_id !== topicId) throw new UsageError(`item ${ctx.item.id} belongs to topic ${ctx.item.topic_id}, not ${topicId}`);
-    // Every source must be one the engine server fetched (it keeps them under sources/<sha256>/).
-    const notServer = ledger.claims.flatMap((c) => [c, ...(c.extra_quotes || [])]).filter((q) => q.sha256 && !q.source_text_path);
-    if (notServer.length) throw new UsageError(`${new Set(notServer.map((q) => q.source_url)).size} source(s) were not fetched by the engine server (for example ${notServer[0].source_url}); run fetch-source for them and check again`);
     const assets = await replaceAssets(ctx.item.id, ctx.version, [
       {
         name: 'cover.webp',
@@ -800,34 +919,25 @@ async function cmdSaveBlog({ opts }) {
         position: 0,
         meta: { stock, source: cover.source, alt: frontmatter.imageAlt },
       },
-    ]);
-    const body = {
-      slug: check.slug,
-      frontmatter,
-      markdown: check.markdown,
-      word_count: check.words,
-      meta: {
-        primary_keyword: meta.primary_keyword ?? extra.primary_keyword ?? topic.primary_keyword ?? '',
-        secondary_keywords: Array.isArray(meta.secondary_keywords) ? meta.secondary_keywords : Array.isArray(extra.secondary_keywords) ? extra.secondary_keywords : topic.secondary_keywords ?? [],
-        faq,
-      },
-      sources: extractSources(check.markdown, meta.sources),
-      claims: storedClaims(ledger.claims),
-      claims_check: { passed: true, stats: ledger.stats, warnings: ledger.warnings, checked_at: new Date().toISOString() },
-      owner_note: ownerNote,
-      checks: { passed: true, messages: [], warnings: check.warnings, sections: check.sections, minutes: check.minutes, checked_at: new Date().toISOString() },
-      cover_stock: { id: stock[0].id, title: stock[0].title, provider: stock[0].provider, url_preview: stock[0].url_preview },
-    };
+    ], ctx);
     const item = await store.updateItem(ctx.item.id, {
       title: frontmatter.title,
       status: 'pending_review',
       body,
       version: ctx.version,
-      scheduled_for: scheduledFor,
+      scheduled_for: slot.scheduled_for,
       feedback: null,
       error: null,
     });
-    if (topic.status === 'planned') await store.updateTopic(topicId, { status: 'producing' }).catch((e) => log.warn(`topic status: ${e.message}`));
+    const topicPatch = {
+      ...(topic.status === 'planned' ? { status: 'producing' } : {}),
+      ...(topic.planned_publish_date !== slot.date ? { planned_publish_date: slot.date } : {}),
+    };
+    if (Object.keys(topicPatch).length) await store.updateTopic(topicId, topicPatch).catch((e) => log.warn(`topic ${topicId}: ${e.message}`));
+    if (slot.moved) log.warn(`go-live moved to ${slot.date} 10:00 IST: ${slot.reason}`);
+    // A revision whose go-live day changed: the creatives already made for the old day are date-checked again.
+    const prevDay = prev ? slotDateOf(prev) : null;
+    const creatives = prev && prevDay !== slot.date ? await creativesToRecheck(ctx.item.id, slot.date) : [];
     return {
       id: item.id,
       version: item.version,
@@ -835,17 +945,162 @@ async function cmdSaveBlog({ opts }) {
       slug: body.slug,
       title: item.title,
       scheduled_for: item.scheduled_for,
+      slot: { date: slot.date, moved: slot.moved, reason: slot.reason, planned: slot.from },
       words: check.words,
       sections: check.sections,
       warnings: [...check.warnings, ...ledger.warnings],
+      date_warnings: slotDateWarnings,
+      ...(creatives.length ? { creatives_to_recheck: creatives } : {}),
       claims: ledger.stats,
       server_check: item.body?.claims_check?.server ?? null,
       assets: assetSummary(assets),
     };
   } catch (err) {
     await failItem(ctx, err);
+    if (ctx.restoredStatus) err.message = `${err.message} (item ${ctx.item.id} is back in ${ctx.restoredStatus}${ctx.assetRestoreError ? `; its previous cover could not be put back: ${ctx.assetRestoreError}` : ''})`;
+    else if (ctx.saveLanded) err.message = `${err.message} (the save may have reached the server: item ${ctx.item.id} is no longer generating; check it with "item --id ${ctx.item.id}" before saving again)`;
     throw err;
   }
+}
+
+/** Blog items that hold a go-live day (schedule.js SLOT_STATUSES), newest first. */
+const slotHolders = () => store.listItems({ type: 'blog', status: [...SLOT_STATUSES] }, { limit: 500 });
+
+/**
+ * The slot for a blog being saved: its current day (a revision) or the topic's planned day when that is still safe,
+ * else the next free publish day.
+ */
+async function blogSlot({ topic, selfId, prev }) {
+  const [settings, others] = await Promise.all([store.getSettings(), slotHolders()]);
+  const planned = (prev ? slotDateOf(prev) : null) || topic?.planned_publish_date || null;
+  return planBlogSlot({ planned, others, selfId, settings, now: new Date(), time: config.publishTimeIST });
+}
+
+/**
+ * The blog's creatives still waiting for the owner (pending_review, awaiting_voiceover, changes_requested), with the
+ * dated lines that fall before the blog's new go-live day: they were made and date-checked for the old day, so the
+ * run revises them (revisions.md) instead of leaving them in Review.
+ */
+async function creativesToRecheck(blogId, date) {
+  const kids = await store.listItems({ parent_id: blogId }).catch((e) => (log.warn(`creatives of ${blogId}: ${e.message}`), []));
+  return kids
+    .filter((k) => ['pending_review', 'awaiting_voiceover', 'changes_requested'].includes(k.status))
+    .map((k) => ({ id: k.id, type: k.type, status: k.status, title: k.title, date_warnings: dateWarnings(k.body || {}, date) }));
+}
+
+/** The engine server's read-only verdict on a blog body (verify_blog); refuses before anything is written. */
+export async function serverPreflight(body) {
+  let r;
+  try {
+    r = await store.verifyBlog(body);
+  } catch (err) {
+    if (store.isUnknownAction(err)) {
+      log.warn('the engine server has no verify_blog; skipping the pre-check');
+      return;
+    }
+    throw err;
+  }
+  if (r?.passed) return;
+  const msgs = r?.messages || [];
+  const err = new Error(`the engine server refused this version (nothing was changed; the item stays as it was): ${msgs.slice(0, 3).join(' | ')}${msgs.length > 3 ? ' | ...' : ''}`);
+  err.details = { passed: false, server: { messages: msgs, warnings: r?.warnings ?? [] } };
+  throw err;
+}
+
+// ---------------------------------------------------------------------------------------------
+// reslot: every blog waiting for review gets a safe go-live slot (daily run, PLAYBOOK section 6)
+// ---------------------------------------------------------------------------------------------
+
+async function cmdReslot({ opts }) {
+  ensureAuth();
+  const dryRun = opts['dry-run'] === true;
+  const only = optStr(opts, 'item') ? needUuid(opts, 'item') : null;
+  if (!only && opts.pending !== true) throw new UsageError('usage: reslot --pending [--dry-run]  |  reslot --item <blogId> [--dry-run]');
+  const [settings, blogs] = await Promise.all([store.getSettings(), slotHolders()]);
+  const now = new Date();
+  const byDate = (a, b) => String(a.scheduled_for ?? '9999').localeCompare(String(b.scheduled_for ?? '9999')) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''));
+  const waiting = blogs.filter((b) => b.status === 'pending_review').sort(byDate);
+  const todo = only ? waiting.filter((b) => b.id === only) : waiting;
+  if (only && !todo.length) throw new UsageError(`blog ${only} is not waiting for review (only pending_review blogs are re-slotted)`);
+  const held = blogs.filter((b) => !todo.includes(b));
+  const items = [];
+  const plan = (b) => planBlogSlot({ planned: slotDateOf(b), others: held, selfId: b.id, settings, now, time: config.publishTimeIST });
+  // Pass 1: blogs whose slot is still good keep it (earliest first), so a moved blog never pushes a good one out.
+  const moving = [];
+  for (const b of todo) {
+    const p = plan(b);
+    if (!p.moved && Date.parse(b.scheduled_for) === Date.parse(p.scheduled_for)) {
+      held.push(b);
+      items.push({ id: b.id, title: b.title, date: p.date, scheduled_for: b.scheduled_for, moved: false });
+    } else moving.push(b);
+  }
+  // Pass 2: the others move to the next free slot.
+  for (const b of moving) {
+    const p = plan(b);
+    const row = { id: b.id, title: b.title, from: b.scheduled_for ?? null, date: p.date, scheduled_for: p.scheduled_for, moved: true, reason: p.reason || 'the go-live time is not 10:00 IST' };
+    if (!dryRun) {
+      await store.updateItem(b.id, { scheduled_for: p.scheduled_for }, { expectStatus: 'pending_review' });
+      if (b.topic_id) {
+        const topic = await store.getTopic(b.topic_id).catch(() => null);
+        if (topic && topic.planned_publish_date !== p.date) await store.updateTopic(b.topic_id, { planned_publish_date: p.date }).catch((e) => log.warn(`topic ${b.topic_id}: ${e.message}`));
+      }
+    }
+    held.push({ ...b, scheduled_for: p.scheduled_for });
+    items.push(row);
+  }
+  // Audit: is every blog in Review safe to approve as it is on its go-live day? A blog written and date-checked for
+  // another day (a moved slot, or one that moved earlier) or with a page title that drops " | Dhiti" is listed in
+  // needs_resave; the run re-saves it through the revisions flow (revisions.md section 1) the same day. Its creatives
+  // still waiting for the owner are listed with the dated lines to re-check.
+  const needsResave = [];
+  for (const row of items) {
+    const b = todo.find((x) => x.id === row.id);
+    const r = blogReadiness(b, row.date);
+    row.date_warnings = r.date_warnings;
+    if (!r.problems.length) continue;
+    const creatives = slotDateOf(b) !== row.date || (b.body?.frontmatter?.date && b.body.frontmatter.date !== row.date) ? await creativesToRecheck(b.id, row.date) : [];
+    needsResave.push({ id: b.id, title: b.title, topic_id: b.topic_id ?? null, date: row.date, problems: r.problems, date_warnings: r.date_warnings, ...(creatives.length ? { creatives } : {}) });
+  }
+  return { moved: items.filter((i) => i.moved).length, kept: items.filter((i) => !i.moved).length, dry_run: dryRun, items, needs_resave: needsResave };
+}
+
+/**
+ * slot --topic <id> [--item <id>]: the go-live day save-blog will give a blog (read-only): write and date-check the
+ * draft for this day.
+ * slot --free <n>: the next n free go-live days after today for planning (planning.md section 5): publish days only,
+ * one blog a day, the weekly cap, counting blogs that hold a day and planned/producing/ready topics without one.
+ */
+async function cmdSlot({ opts }) {
+  ensureAuth();
+  if (opts.free !== undefined) {
+    const n = Number(opts.free);
+    if (!Number.isInteger(n) || n < 1 || n > 14) throw new UsageError('--free takes a count from 1 to 14');
+    const [settings, blogs, topics] = await Promise.all([store.getSettings(), slotHolders(), store.listRecentTopics(8)]);
+    const today = todayIST();
+    const withBlog = new Set(blogs.map((b) => b.topic_id).filter(Boolean));
+    const others = [...blogs];
+    for (const t of topics || []) {
+      if (['planned', 'producing', 'ready'].includes(t.status) && t.planned_publish_date && t.planned_publish_date > today && !withBlog.has(t.id)) {
+        others.push({ id: `topic:${t.id}`, type: 'blog', status: 'pending_review', title: t.title, scheduled_for: istToUTC(t.planned_publish_date, config.publishTimeIST) });
+      }
+    }
+    const from = new Date(istToUTC(addDays(today, 1), '00:00'));
+    const dates = [];
+    for (let i = 0; i < n; i++) {
+      const p = planBlogSlot({ planned: null, others, settings, now: from, time: config.publishTimeIST, leadHours: 0 });
+      dates.push(p.date);
+      others.push({ id: `free:${i}`, type: 'blog', status: 'pending_review', scheduled_for: p.scheduled_for });
+    }
+    return { dates };
+  }
+  const topicId = needUuid(opts, 'topic');
+  const itemId = optStr(opts, 'item') ? needUuid(opts, 'item') : null;
+  const topic = await store.getTopic(topicId);
+  if (!topic) throw new UsageError(`topic ${topicId} not found`);
+  const prev = itemId ? await store.getItem(itemId) : null;
+  if (itemId && !prev) throw new UsageError(`item ${itemId} not found`);
+  const slot = await blogSlot({ topic, selfId: itemId, prev });
+  return { date: slot.date, scheduled_for: slot.scheduled_for, moved: slot.moved, reason: slot.reason, planned: slot.from, how: `write and date-check the post for ${slot.date} (blog-writing.md section 1, point 9) and set date: "${slot.date}"; save-blog refuses a draft dated for another day` };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -935,36 +1190,6 @@ async function assertNoStockReuse(parent, itemId, stockAll) {
   }
   const clashes = [...mine].filter((id) => owners.has(id)).map((id) => `${id} (already used by ${owners.get(id)})`);
   if (clashes.length) throw new UsageError(`stock reuse inside one blog's set is not allowed: ${clashes.join(', ')}. Pick another photo or clip, or drop the photo.`);
-}
-
-const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
-const MONTH_INDEX = (m) => ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m.slice(0, 3).toLowerCase());
-
-/**
- * Date-bound copy check for creatives: a dated claim must still be true on the publish date. Warns about any
- * "<day> <Month>" without a year (ambiguous once the year turns) and any dated day before the publish date.
- */
-function dateWarnings(body, publishDate) {
-  const texts = [];
-  const walk = (v, k = '') => {
-    if (typeof v === 'string') { if (!/^(file|photo|clip|url|url_preview|source|title|note|focus)$/.test(k) && !/^(https?:|\/)/.test(v)) texts.push(v); }
-    else if (Array.isArray(v)) v.forEach((x) => walk(x, k));
-    else if (v && typeof v === 'object') for (const [kk, vv] of Object.entries(v)) if (kk !== 'stock') walk(vv, kk);
-  };
-  walk(body);
-  const pub = publishDate ? new Date(`${String(publishDate).slice(0, 10)}T00:00:00Z`) : null;
-  const out = new Set();
-  const re = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTHS})\\b(?:,?\\s+(\\d{4}))?`, 'gi');
-  for (const t of texts) {
-    for (const m of t.matchAll(re)) {
-      if (!m[3]) out.add(`"${m[0]}" has no year: say which year, or make the line evergreen ("the 14th of each month")`);
-      else if (pub) {
-        const d = new Date(Date.UTC(+m[3], MONTH_INDEX(m[2]), +m[1]));
-        if (d < pub) out.add(`"${m[0]}" is before the publish date ${pub.toISOString().slice(0, 10)}: make sure the copy treats it as past`);
-      }
-    }
-  }
-  return [...out];
 }
 
 /** Rebuilds a spec from a stored item body, downloading its stored sources (for re-renders). */
@@ -1176,7 +1401,7 @@ async function cmdMake(kind, { opts }) {
 
       const brand = await brandForRender();
       const { files, info } = await renderCreative(kind, body, { brand, stockAll, keepWork: Boolean(opts['keep-work']) });
-      const assets = await replaceAssets(ctx.item.id, ctx.version, files);
+      const assets = await replaceAssets(ctx.item.id, ctx.version, files, ctx);
       const saved = storedBody(kind, body, media, sources);
       if (kind === 'video' && info.duration) saved.duration = info.duration;
       if (stockAll.length) saved.stock = stockAll;
@@ -1484,25 +1709,21 @@ async function cmdSweep({ opts }) {
       failed.push({ id: r.id, type: r.type, reason: why, dry: true });
       continue;
     }
-    // A revision goes back to where it was (previous body and assets are intact); a new item fails.
-    const content = Object.fromEntries(Object.entries(r.body || {}).filter(([k]) => k !== 'generating'));
-    const back = RESTORABLE.has(g.prev_status) ? g.prev_status : null;
-    const prev = back && Object.keys(content).length ? { status: back, body: content } : { status: 'failed' };
+    // A revision goes back to where it was (previous body and assets are intact; restoreRevision); a new item fails.
+    // Conditional on the status read above: an item another session finished meanwhile is never overwritten.
     const msg = 'The session ended before this was finished. Ask for changes to make it again.';
-    // conditional on the status read above: an item another session finished meanwhile is never overwritten
-    let status = prev.status;
+    let status;
     try {
-      await store.updateItem(r.id, { ...prev, error: msg }, { expectStatus: 'generating' });
+      status = RESTORABLE.has(g.prev_status)
+        ? await restoreRevision(r, { prevStatus: g.prev_status, body: r.body, error: msg })
+        : (await store.updateItem(r.id, { status: 'failed', error: msg }, { expectStatus: 'generating' }), 'failed');
     } catch (e) {
       if (e.status === 409) {
         kept.push({ id: r.id, type: r.type, reason: 'it changed meanwhile' });
         continue;
       }
-      // a restore the server refuses (for example an old fact list) fails the item instead
-      if (e.status === 400 && prev.status !== 'failed') {
-        status = 'failed';
-        await store.updateItem(r.id, { status: 'failed', error: `${msg} (${e.message.slice(0, 300)})` }, { expectStatus: 'generating' }).catch((e2) => log.warn(`sweep ${r.id}: ${e2.message}`));
-      } else log.warn(`sweep ${r.id}: ${e.message}`);
+      log.warn(`sweep ${r.id}: ${e.message}`);
+      status = 'generating';
     }
     failed.push({ id: r.id, type: r.type, reason: why, status });
   }
@@ -2288,6 +2509,8 @@ const COMMANDS = {
   'fetch-source': cmdFetchSource,
   'factcheck-sheet': cmdFactcheckSheet,
   'install-core': cmdInstallCore,
+  reslot: cmdReslot,
+  slot: cmdSlot,
   'restore-sources': cmdRestoreSources,
   'save-social': cmdSaveSocial,
   social: cmdSocial,

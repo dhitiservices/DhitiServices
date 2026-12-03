@@ -804,7 +804,12 @@ Desktop `wide` dialog; phone `large` sheet.
    go-live days have an `ok` dot; the planned day has an `accent` ring. Legend under it in `caption ink-3`: "Green dot:
    a go-live day". (The red "Planned" dot goes.)
 3. "Time (India)": segmented "9:00 · 10:00 · 12:00 · Other" (Other opens a native time input).
-4. Summary well: "Goes live Mon 7 Dec at 10:00 am (India time)."
+4. Summary well: "Goes live Mon 7 Dec at 10:00 am (India time)." The sheet opens on the blog's `scheduled_for` when it
+   is ahead and its day is free; otherwise on the engine's slot rules (`src/lib/slots.js`, same as
+   `engine/src/schedule.js`: 10:00 on the next publish day that no other blog waiting, sent back, approved or live
+   holds, at most `blogs_per_week` a week). Shift+A uses the same default. A hand-picked day that another blog holds,
+   or a full week, shows a `warn-tint` note under the summary ("\"<title>\" already goes live on this day. Two blogs on
+   one day compete with each other. Pick another day, or approve anyway."); it never blocks Approve.
 5. LinkedIn row (only when connected): switch row "Also post on LinkedIn after it goes live", subline "As a carousel,
    with the blog link in the first comment." Approve is never disabled by the carousel (round 3). One `fill` note in the
    same place whatever the switch says (the sheet never jumps): switch off "Only the blog is approved. The LinkedIn

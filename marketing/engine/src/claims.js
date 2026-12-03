@@ -207,16 +207,23 @@ export async function resolveSource(dir, url, { sha } = {}) {
 export async function verifyClaims(claimsInput, { markdown, frontmatter = {}, faq = [], sourcesDir = defaultSourcesDir(), requireFactcheck = false } = {}) {
   const lexer = await markedLexer();
   const getSource = (url, { sha } = {}) => resolveSource(sourcesDir, url, { sha });
-  return core.verifyLedger(claimsInput, { markdown, frontmatter, faq, lexer, getSource, hash: (s) => sha256(s), requireFactcheck });
+  // Hash and check the claims in the form the server will store and re-check (prepareClaims).
+  const list = Array.isArray(claimsInput) ? claimsInput : Array.isArray(claimsInput?.claims) ? claimsInput.claims : null;
+  const prep = list ? prepareClaims(list) : { claims: claimsInput, warnings: [], errors: [] };
+  const r = await core.verifyLedger(prep.claims, { markdown, frontmatter, faq, lexer, getSource, hash: (s) => sha256(s), requireFactcheck });
+  if (prep.errors.length) Object.assign(r, { passed: false, messages: [...prep.errors, ...r.messages] });
+  r.warnings = [...prep.warnings, ...(r.warnings || [])];
+  r.prepared = prep.claims;
+  return r;
 }
 
 /** Merges fact-check verdicts ([{id, claim_hash, verdict, note, current?}]) into a claims list by id. */
 export function mergeFactcheck(claims, verdicts) {
   const list = Array.isArray(verdicts) ? verdicts : Array.isArray(verdicts?.verdicts) ? verdicts.verdicts : null;
   if (!list) throw new Error('factcheck must be a JSON array of {id, claim_hash, verdict, note, current?}');
-  const byId = new Map(list.filter((v) => v && v.id != null).map((v) => [String(v.id), v]));
+  const byId = new Map(list.filter((v) => v && v.id != null).map((v) => [String(v.id).trim(), v]));
   return claims.map((c) => {
-    const v = byId.get(String(c?.id));
+    const v = byId.get(String(c?.id ?? '').trim());
     if (!v) return c;
     return { ...c, factcheck: { verdict: v.verdict, note: v.note, current: v.current === true, claim_hash: v.claim_hash, checked_at: v.checked_at || new Date().toISOString() } };
   });
@@ -224,7 +231,7 @@ export function mergeFactcheck(claims, verdicts) {
 
 /** The sheet the independent fact-checker fills in: one row per claim with its hash and what to check. */
 export function factcheckSheet(claims) {
-  return claims.map((c) => ({
+  return prepareClaims(claims).claims.map((c) => ({
     id: c?.id,
     kind: c?.kind,
     claim_text: c?.claim_text,
@@ -242,3 +249,95 @@ export function factcheckSheet(claims) {
 const SOURCED_KINDS_LAWISH = (c) => core.SOURCED_KINDS.includes(c?.kind) && (c.kind === 'law' || core.LAW_NAME.test(String(c?.claim_text ?? '')) || core.extractTokens(normText(c?.claim_text ?? '')).some((t) => t.type === 'law' || t.type === 'id'));
 
 export const sourcesDirExists = (dir) => existsSync(manifestFile(dir));
+
+// =====================================================================================================================
+// The ledger as the server will see it (fact-check hashes that survive save and reload)
+// =====================================================================================================================
+
+/**
+ * Postgres jsonb stores object keys in its own order (shorter keys first by UTF-8 length, then bytewise), so a body
+ * read back from the database has its keys in that order whatever order they were written in. Returns the keys in
+ * that order.
+ */
+export function jsonbKeyOrder(keys) {
+  return [...keys].sort((a, b) => {
+    const x = Buffer.from(a, 'utf8');
+    const y = Buffer.from(b, 'utf8');
+    return x.length - y.length || Buffer.compare(x, y);
+  });
+}
+
+/** A JSON value with every object's keys in jsonb order (undefined values dropped, as JSON.stringify drops them). */
+export function jsonbOrdered(v) {
+  if (Array.isArray(v)) return v.map((x) => (x === undefined ? null : jsonbOrdered(x)));
+  if (!v || typeof v !== 'object') return v;
+  const out = {};
+  for (const k of jsonbKeyOrder(Object.keys(v).filter((k) => v[k] !== undefined))) out[k] = jsonbOrdered(v[k]);
+  return out;
+}
+
+// JavaScript always lists array-index keys ("0", "12") first, so an object with such keys cannot hold the jsonb order.
+const INDEX_KEY = /^(0|[1-9]\d{0,9})$/;
+function indexKeys(v, at, out = []) {
+  if (Array.isArray(v)) v.forEach((x, i) => indexKeys(x, `${at}[${i}]`, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) (INDEX_KEY.test(k) ? out.push(`${at}.${k}`) : 0, indexKeys(x, `${at}.${k}`, out));
+  return out;
+}
+
+/** normText / claim-text normalisation repeated until stable (the server normalises the stored text once more). */
+function fixpoint(fn, s, rounds = 6) {
+  let cur = s;
+  for (let i = 0; i < rounds; i++) {
+    const next = fn(cur);
+    if (next === cur) return next;
+    cur = next;
+  }
+  return cur;
+}
+const claimTextForm = (s) => normText(core.stripInlineMarkdown(s));
+
+/**
+ * The claims exactly as the engine server will hash them when it re-checks the saved blog (storedClaims, then a
+ * Postgres jsonb round trip, then ledgerInput). The fact-check sheet, check-blog and save-blog all hash this form, so
+ * a verdict given here is the verdict the server finds, on the first save and on every later re-check:
+ *   - derived.steps keys in jsonb order (jsonb reorders keys; the claim hash covers the steps as JSON);
+ *   - `note` is kept only on advice claims (the server stores no note on any other kind);
+ *   - `derived` and `extra_quotes` are kept only on sourced kinds (the server stores them only there);
+ *   - id and kind trimmed, claim_text, quotes and advice notes normalised the way the server stores them.
+ * Returns { claims, warnings, errors }; nothing is dropped silently (each drop is a warning).
+ */
+export function prepareClaims(list) {
+  const warnings = [];
+  const errors = [];
+  if (!Array.isArray(list)) return { claims: list, warnings, errors };
+  const claims = list.map((c, i) => {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return c;
+    const out = { ...c };
+    if (typeof out.id === 'string') out.id = out.id.trim();
+    if (typeof out.kind === 'string') out.kind = out.kind.trim();
+    const label = `claim ${out.id != null && out.id !== '' ? JSON.stringify(String(out.id)) : `#${i + 1}`}`;
+    const sourced = core.SOURCED_KINDS.includes(out.kind);
+    if (typeof out.claim_text === 'string') out.claim_text = fixpoint(claimTextForm, out.claim_text);
+    if (typeof out.quote === 'string') out.quote = fixpoint(normText, out.quote);
+    if (out.note !== undefined && out.kind !== 'advice') {
+      if (normText(String(out.note ?? ''))) warnings.push(`${label}: "note" removed (only advice claims keep a note; the server stores none for kind ${out.kind || '?'}, so its fact-check hash would not match). Put remarks for the fact-checker in the fact-check note instead`);
+      delete out.note;
+    } else if (typeof out.note === 'string') out.note = fixpoint(normText, out.note);
+    if (!sourced) {
+      for (const k of ['derived', 'extra_quotes']) {
+        if (out[k] === undefined) continue;
+        if (out[k] !== null) warnings.push(`${label}: "${k}" removed (only sourced claims, kind ${core.SOURCED_KINDS.join('/')}, keep it)`);
+        delete out[k];
+      }
+    } else if (Array.isArray(out.extra_quotes)) {
+      out.extra_quotes = out.extra_quotes.map((q) => (q && typeof q === 'object' && typeof q.quote === 'string' ? { ...q, quote: fixpoint(normText, q.quote) } : q));
+    }
+    if (sourced && out.derived && typeof out.derived === 'object' && out.derived.steps !== undefined) {
+      const bad = indexKeys(out.derived.steps, 'derived.steps');
+      if (bad.length) errors.push(`${label}: ${bad.join(', ')}: keys inside derived.steps must be names (op, fy, date, from, to, result ...), not numbers`);
+      out.derived = { ...out.derived, steps: jsonbOrdered(out.derived.steps) };
+    }
+    return out;
+  });
+  return { claims, warnings, errors };
+}

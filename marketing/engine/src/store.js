@@ -506,6 +506,23 @@ function socialTextChecks(row) {
   if (row.recommendation_reason != null && (typeof row.recommendation_reason !== 'string' || row.recommendation_reason.length > 500 || row.recommendation_reason.includes('\n'))) bad('recommendation_reason must be one line of at most 500 characters');
   if (row.scheduled_for != null && (typeof row.scheduled_for !== 'string' || Number.isNaN(Date.parse(row.scheduled_for)))) bad('scheduled_for must be an ISO timestamp or null');
 }
+/**
+ * Postgres jsonb keeps object keys in its own order (shorter first by UTF-8 length, then bytewise), so what the live
+ * server reads back is never in the order it was written. The mirror stores content_items.body the same way, so the
+ * key-order hazards of the live database show up in DRY_RUN too.
+ */
+function jsonbOrdered(v) {
+  if (Array.isArray(v)) return v.map((x) => (x === undefined ? null : jsonbOrdered(x)));
+  if (!v || typeof v !== 'object') return v;
+  const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort((a, b) => {
+    const x = Buffer.from(a, 'utf8');
+    const y = Buffer.from(b, 'utf8');
+    return x.length - y.length || Buffer.compare(x, y);
+  });
+  const out = {};
+  for (const k of keys) out[k] = jsonbOrdered(v[k]);
+  return out;
+}
 // ---- the accuracy gate (mirror of the engine function; claims-core.js runs in both) ----
 const { sha256Hex, localSourceLoader, markedLexer } = (() => {
   let lexer = null;
@@ -539,15 +556,46 @@ async function gateCreative(data, next) {
   const errs = core.derivedTextErrors(core.creativeTextGroups(next.type, next.body), parent.body.claims, { what: next.type });
   if (errs.length) bad(`facts check failed on the server (${errs.length} problem(s)): ${errs.slice(0, 4).join(' | ')}${errs.length > 4 ? ' | ...' : ''}`);
 }
+/** A blog body's content without the engine's working mark and the server's check (key order ignored). */
+function blogContentKey(b) {
+  if (!isObj(b)) return '';
+  const { generating, claims_check, ...rest } = b;
+  void generating;
+  void claims_check;
+  return core.canonicalJson(rest);
+}
+/** The current body carries the server's own valid stamp and `nextBody` has exactly its content (engine v2.10.0). */
+async function sameStampedContent(cur, nextBody) {
+  // Only a stamp written by the claims rules in force now (no older core version, no legacy hash) is carried over.
+  return isObj(cur?.body) && isObj(nextBody) && cur.body.claims_check?.server?.version === core.CORE_VERSION
+    && blogContentKey(cur.body) === blogContentKey(nextBody) && (await core.stampValid(cur.body, sha256Hex));
+}
 async function gateItemWrite(data, kind, cur, patch, { insert = false } = {}) {
   if (kind === 'publisher') return;
   const next = { ...(cur || {}), ...patch };
   if (next.type === 'blog') {
     const touches = insert || patch.status !== undefined || patch.body !== undefined;
     if (!touches) return;
-    if (next.status === 'pending_review') patch.body = await gateBlog(next, patch.body, { refuse: true });
+    const reviewStatus = next.status === 'pending_review' || next.status === 'changes_requested';
+    // v2.10.0: a revision that failed goes back exactly as it was, without a new check: the item is 'generating', it
+    // returns to the status its working mark recorded, and its content equals the current body, whose stamp the
+    // server itself wrote (kept through 'generating' below).
+    const restore = !insert && cur?.status === 'generating' && reviewStatus && isObj(cur.body?.generating) && cur.body.generating.prev_status === next.status
+      && (await sameStampedContent(cur, patch.body ?? cur.body));
+    if (restore) {
+      const { generating, ...content } = patch.body ?? cur.body;
+      void generating;
+      patch.body = { ...content, claims_check: cur.body.claims_check };
+    } else if (next.status === 'pending_review') patch.body = await gateBlog(next, patch.body, { refuse: true });
     else if (next.status === 'changes_requested' && patch.body !== undefined) patch.body = await gateBlog(next, patch.body, { refuse: false });
-    else if (patch.body !== undefined) patch.body = core.withoutStamp(patch.body);
+    else if (patch.body !== undefined) {
+      // Moving into 'generating' (or any other status) with the same content keeps the server's stamp; any change drops it.
+      patch.body = !insert && (await sameStampedContent(cur, patch.body)) ? { ...patch.body, claims_check: cur.body.claims_check } : core.withoutStamp(patch.body);
+      // prev_status is recorded from the real current status, never taken from the session.
+      if (!insert && next.status === 'generating' && cur?.status !== 'generating' && isObj(patch.body) && isObj(patch.body.generating)) {
+        patch.body = { ...patch.body, generating: { ...patch.body.generating, prev_status: cur?.status ?? null } };
+      }
+    }
     if (patch.body === undefined) delete patch.body;
   } else if (core.REVIEW_STATUSES.includes(next.status) && (insert || patch.status !== undefined || patch.body !== undefined)) {
     await gateCreative(data, next);
@@ -809,6 +857,7 @@ const localActions = {
     requireFk(data, 'topics', row.topic_id, 'topic_id');
     requireFk(data, 'content_items', row.parent_id, 'parent_id');
     await gateItemWrite(data, kind, null, row, { insert: true });
+    if (isObj(row.body)) row.body = jsonbOrdered(row.body);
     const inserted = insertRow(data, 'content_items', row);
     recordHistory(data, inserted, kind);
     return inserted;
@@ -830,6 +879,7 @@ const localActions = {
     // conditional write (sweep): only while the item is still in the expected status
     if (p.expect_status !== undefined && row.status !== p.expect_status) fail(409, `item ${id} is ${row.status}, not ${p.expect_status}; it changed meanwhile`);
     await gateItemWrite(data, kind, row, patch);
+    if (isObj(patch.body)) patch.body = jsonbOrdered(patch.body);
     const statusChanged = patch.status !== undefined && patch.status !== row.status;
     Object.assign(row, patch, { updated_at: nowISO() });
     if (statusChanged) recordHistory(data, row, kind);

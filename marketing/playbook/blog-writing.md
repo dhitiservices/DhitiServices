@@ -54,7 +54,9 @@ files in `content/blog/`). Match their rhythm: short paragraphs, plain sentences
    replaced. Worked examples ("filed on 5 July, it lands in June's GSTR-2B, issued 14 July") follow the source's
    cut-off rules exactly.
 9. **Date check against the publish date.** List every deadline, cut-off and "last chance" in the draft and
-   compute each one relative to `planned_publish_date`. If a deadline falls on or just before the publish date, the
+   compute each one relative to the go-live day: `node src/cli.js slot --topic <id>` (with `--item <id>` for a
+   revision) prints it; it is the topic's `planned_publish_date` unless that day has passed or is taken, and it is
+   the frontmatter `date` (`save-blog` refuses a draft dated for another day). If a deadline falls on or just before the publish date, the
    post says so with the year ("for 2025-26 invoices the cut-off is 30 November 2026, the day this guide was
    published") and then gives the next cycle with its year. Never give advice whose deadline has already passed on
    the publish date. Every date in the post carries its year unless it recurs ("the 14th of each month").
@@ -286,6 +288,9 @@ The email arrives on a Tuesday morning. ...
 - `seo_title` (only when `title` is longer than 57 characters, right after `title`): 42 to 57 characters, primary
   keyword first, the same promise as the title. The page `<title>` is `<seo_title> | Dhiti` and must be 30 to 65
   characters (`seo.md` section 3). The H1 keeps `title`. Omit the key when `title` is 57 characters or shorter.
+  `check-blog` and `save-blog` FAIL when `title` + " | Dhiti" is over 65 characters and there is no `seo_title`, and
+  when the `seo_title` has a number that the title and description do not (it adds no new facts). It is saved with
+  the post and published as the page `<title>`.
 - `description`: 130 to 155 characters (hard limit 160), says what the reader will learn, no quotes inside, no em
   dashes. It is the Google snippet: make it specific and worth clicking.
 - `category`: the topic's category (one of the six allowed).
@@ -293,7 +298,8 @@ The email arrives on a Tuesday morning. ...
 - `imageAlt`: written after you choose the cover photo, describing what is actually in it, in the house pattern
   "A [role] [doing a specific task] [context]", 70 to 120 characters.
 - `order`: `ctx` next order for the first blog of the run, +1 for each following blog (never reuse a number).
-- `date`: the topic's `planned_publish_date`.
+- `date`: the go-live day `node src/cli.js slot --topic <id>` prints (normally the topic's `planned_publish_date`),
+  quoted. The date check of section 1 point 9 is done for this day; `save-blog` refuses any other day.
 
 Also prepare `$WORK/<slug>/meta.json` (passed to `save-blog --meta`, and used by you for creatives):
 `{"primary_keyword":"","secondary_keywords":[],"faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
