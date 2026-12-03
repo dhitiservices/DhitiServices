@@ -227,3 +227,21 @@ begin
 end $$;
 revoke all on function public.digest_numbers(date, date) from public, anon;
 grant execute on function public.digest_numbers(date, date) to authenticated, service_role;
+
+-- One row per weekly brief, so "nothing material" (0 items) is told apart from "no brief yet".
+create table if not exists public.market_briefs (
+  id uuid primary key default gen_random_uuid(),
+  week_start date not null unique,
+  summary text not null check (length(summary) between 5 and 600),
+  item_count int not null check (item_count between 0 and 5),
+  nothing_material boolean not null,
+  changes_read int not null default 0,
+  created_at timestamptz not null default now(),
+  check (nothing_material = (item_count = 0))
+);
+alter table public.market_briefs enable row level security;
+revoke all on public.market_briefs from anon, authenticated;
+grant select on public.market_briefs to authenticated;
+grant all on public.market_briefs to service_role;
+drop policy if exists team_read on public.market_briefs;
+create policy team_read on public.market_briefs for select to authenticated using (public.is_team());
