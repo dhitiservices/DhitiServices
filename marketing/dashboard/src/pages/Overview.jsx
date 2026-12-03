@@ -9,7 +9,7 @@ import { KindLabel, weekWords } from "../components/Health.jsx";
 import { useNeeds, plural } from "../lib/needs.js";
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
-import { Button, Card, Skeleton, EmptyState, KindChip, cx } from "../components/ui.jsx";
+import { Button, Card, Skeleton, EmptyState, cx } from "../components/ui.jsx";
 import { Confirm } from "../components/Sheet.jsx";
 import { ITEM_STATUS } from "../lib/model.js";
 import { greeting, formatLongDay, formatDate, formatTime, dateOnly, addDays, todayIST, weekStartIST, weekRange } from "../lib/format.js";
@@ -19,9 +19,9 @@ import { List, ListRow } from "../components/List.jsx";
 import { AnimatedNumber, Sparkline } from "../components/Figures.jsx";
 import { AgentAvatar, PresenceStack } from "../components/Agent.jsx";
 import { useTeam, teamSummary, AGENT_BY_KEY } from "../lib/agents.js";
-import { useDigestNumbers } from "../components/Numbers.jsx";
+import { NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
 import { TodaySearch } from "../components/Shell.jsx";
-import { thisWeek, formatNumber, TODAY_KEYS, NUMBER_LABEL } from "../lib/market.js";
+import { thisWeek } from "../lib/market.js";
 import { storageState, scorecardRows, WARN_PCT, ALERT_PCT } from "../lib/learning.js";
 
 const n = plural;
@@ -106,7 +106,7 @@ export default function Overview() {
       {/* With nothing else to do, a failure still gets its own notice; otherwise it is the hero's first row. */}
       {!loading && needs.failed && !needs.rows.length && <ProblemNotice failed={needs.failed} />}
       {loading ? (
-        <Skeleton className="h-[420px] rounded-sheet lg:h-[288px] lg:rounded-hero" />
+        <Skeleton className="h-[440px] rounded-sheet lg:h-[300px] lg:rounded-hero" />
       ) : (
         <NeedsYou needs={needs} nextLive={nextLive} weeklyActive={weeklyActive} comingBlogs={comingBlogs} onRunWeekly={() => d.actions.runWeekly()} first={first} />
       )}
@@ -172,7 +172,7 @@ export default function Overview() {
 
 function SectionHead({ title, action }) {
   return (
-    <div className="mb-3 flex min-h-[28px] items-end justify-between gap-3 lg:mb-4">
+    <div className="mb-3 flex min-h-7 items-end justify-between gap-3 lg:mb-4">
       <h2 className="text-title-2 font-semibold text-ink">{title}</h2>
       {action}
     </div>
@@ -324,28 +324,9 @@ function ThisWeek({ backend }) {
   const week = useMemo(() => thisWeek(), []);
   const live = useDigestNumbers(backend, week.start, week.end);
   const failed = live.status === "error";
-  const m = live.data?.measured && typeof live.data.measured === "object" ? live.data.measured : {};
   return (
     <>
-      {live.status === "loading" ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4">{TODAY_KEYS.map(([k]) => <Skeleton key={k} className="h-[124px] rounded-card lg:h-[132px]" />)}</div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4" data-testid="today-week-tiles">
-          {TODAY_KEYS.map(([k, label]) => {
-            const v = failed ? null : m[k];
-            const kind = typeof v === "number" ? "measured" : "unavailable";
-            return (
-              <div key={k} className="card flex min-h-[124px] min-w-0 flex-col p-4 lg:min-h-[132px] lg:p-5" data-testid="number-tile" data-key={k} data-kind={kind}>
-                <div className="text-footnote font-medium text-ink-mute">{label}</div>
-                {kind === "measured"
-                  ? <AnimatedNumber value={formatNumber(v, NUMBER_LABEL[k]?.unit || "count")} format={asText} className="inline-block whitespace-nowrap [&_.anum-d]:overflow-clip num mt-1.5 text-num-l text-ink" />
-                  : <div className="num mt-1.5 text-num-l text-ink-mute">–</div>}
-                <div className="mt-auto pt-3"><KindChip kind={kind} /></div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <NumberTiles numbers={live.data} loading={live.status === "loading"} failed={failed} testid="today-week-tiles" className="lg:gap-4" />
       <p className="mt-3 text-footnote text-ink-mute">
         {failed ? "Couldn't count them right now, so they show as UNAVAILABLE." : `Counted now, ${weekRange(week.start)}. Leads found are not pipeline.`}
       </p>
@@ -391,7 +372,7 @@ function ScoreTile({ r, prev, open, onToggle }) {
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      className="card card-interactive flex min-h-[136px] min-w-0 flex-col items-start p-4 text-left lg:p-5"
+      className="card card-interactive flex min-h-36 min-w-0 flex-col items-start p-4 text-left lg:p-5"
       data-testid="score-tile"
       data-kind={r.kind}
     >
@@ -418,7 +399,7 @@ function ScoreTile({ r, prev, open, onToggle }) {
 function Scorecard({ loading, cards, failed }) {
   const [open, setOpen] = useState(null);
   if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers">Studio tries again in 30 seconds.</EmptyState></Card>;
-  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3 lg:gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[136px] rounded-card" />)}</div>;
+  if (loading || cards === null) return <div className="grid grid-cols-2 gap-3 lg:gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>;
   const rows = scorecardRows(cards);
   if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive every Monday, with the new blogs.</EmptyState></Card>;
   const week = rows.filter((r) => !r.window);
@@ -493,7 +474,7 @@ function StorageCard({ loading, usage, failed, live, onRetry }) {
           animate={{ x: `${width - 100}%` }}
           transition={{ duration: dur.settle, ease: easeDecel, delay: 0.36 }}
         />
-        {[WARN_PCT, ALERT_PCT].map((t) => <span key={t} className="absolute top-0 h-full w-[3px] -translate-x-1/2 bg-surface" style={{ left: `${t}%` }} aria-hidden />)}
+        {[WARN_PCT, ALERT_PCT].map((t) => <span key={t} className="absolute top-0 h-full w-[2px] -translate-x-1/2 bg-surface" style={{ left: `${t}%` }} aria-hidden />)}
       </div>
       <div className="relative mt-2 h-4 text-caption text-ink-mute" aria-hidden>
         <span className="absolute -translate-x-full whitespace-nowrap pr-1" style={{ left: `${WARN_PCT}%` }}>Warning</span>
@@ -595,11 +576,11 @@ function WeekRow({ row, first }) {
   const ok = blog?.status === "approved";
   return (
     <li className="relative">
-      {!first && <span className="pointer-events-none absolute left-[76px] right-0 top-0 h-px origin-top scale-y-50 bg-[var(--hairline)]" aria-hidden />}
+      {!first && <span className="pointer-events-none absolute left-20 right-0 top-0 h-px origin-top scale-y-50 bg-[var(--hairline)]" aria-hidden />}
       <button
         type="button"
         onClick={() => navigate(blog ? `/review/${blog.id}?filter=all` : "/calendar")}
-        className="flex min-h-[72px] w-full items-center gap-4 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:min-h-[68px]"
+        className="flex min-h-[72px] w-full items-center gap-5 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:min-h-[68px]"
         data-testid="week-row"
       >
         <span className={cx("flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-control", ok ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>

@@ -101,7 +101,7 @@ function TeamList({ ctx, failed, onRetry }) {
       <PageHeader
         title="AI Team"
         subtitle="Every AI helper working for Dhiti, what it did and what is waiting for you."
-        hero={loading ? <Skeleton className="h-[200px] rounded-card lg:h-[122px] lg:rounded-hero" /> : <TeamHero views={views} waiting={waiting} attention={attention} />}
+        hero={loading ? <Skeleton className="h-52 rounded-card lg:h-36 lg:rounded-hero" /> : <TeamHero views={views} waiting={waiting} attention={attention} />}
       />
 
       {failed && (
@@ -122,7 +122,7 @@ function TeamList({ ctx, failed, onRetry }) {
       )}
 
       {loading ? (
-        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[168px] rounded-card" />)}</div>
+        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-44 rounded-card" />)}</div>
       ) : (
         <section data-testid="team-list">
           <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
@@ -178,7 +178,7 @@ function FactTile({ f }) {
   const text = f.value == null ? null : String(f.value);
   const of = text && /^([\d.,]+) of ([\d.,]+)$/.exec(text);
   return (
-    <div className="card flex min-h-[124px] min-w-0 flex-col p-4 lg:p-5" data-kind={f.kind || undefined}>
+    <div className="card flex min-h-32 min-w-0 flex-col p-4 lg:p-5" data-kind={f.kind || undefined}>
       <div className="text-footnote font-medium text-ink-mute">{f.label}</div>
       {text == null ? <div className="num mt-1.5 text-num-l text-ink-mute">–</div>
         : of ? (
@@ -208,9 +208,9 @@ function Activity({ v }) {
         const body = (
           <>
             {/* the line runs from the first dot to the last */}
-            <span className={cx("absolute left-[23px] w-px bg-[var(--hairline-strong)]", i === 0 ? "top-[22px]" : "top-0", i === last ? "h-[22px]" : "bottom-0", last === 0 && "hidden")} aria-hidden />
-            <span className="absolute left-[19px] top-[18px] flex">
-              {x.tone === "active" ? <StatusDot status="working" size={9} ring="rgb(var(--surface))" /> : <span className={cx("h-[9px] w-[9px] rounded-full", DOT_TONE[x.tone] || "bg-ink-icon")} style={{ boxShadow: "0 0 0 3px rgb(var(--surface))" }} aria-hidden />}
+            <span className={cx("absolute left-6 w-px bg-[var(--hairline-strong)]", i === 0 ? "top-5" : "top-0", i === last ? "h-5" : "bottom-0", last === 0 && "hidden")} aria-hidden />
+            <span className="absolute left-5 top-4 flex">
+              {x.tone === "active" ? <StatusDot status="working" size={8} ring="rgb(var(--surface))" /> : <span className={cx("h-2 w-2 rounded-full", DOT_TONE[x.tone] || "bg-ink-icon")} style={{ boxShadow: "0 0 0 3px rgb(var(--surface))" }} aria-hidden />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-headline font-medium text-ink">{x.title}</span>
@@ -272,7 +272,7 @@ function AgentDetail({ agent, ctx, onRetry }) {
         </List>
       )}
 
-      {v.loading ? <Skeleton className="mb-8 h-[124px] rounded-card" /> : v.facts.length > 0 && (
+      {v.loading ? <Skeleton className="mb-8 h-32 rounded-card" /> : v.facts.length > 0 && (
         <section className="mb-8" data-testid="agent-facts">
           <GroupTitle>Now</GroupTitle>
           <div className={cx("grid grid-cols-2 gap-3", v.facts.length % 2 && "sm:grid-cols-3")}>
