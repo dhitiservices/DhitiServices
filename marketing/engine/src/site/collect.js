@@ -8,7 +8,8 @@
 // Collectors: crawl checks + uptime (crawl.js), PageSpeed Insights (psi.js), Search Console + GA4 (google.js).
 // Each runs isolated: one failing is recorded as that source's error and never stops the others. On Mondays (IST)
 // or with --report the weekly report is built (report.js). The ingest body is POSTed to the `site` edge function
-// unless --dry-run. Prints ONE short JSON summary on stdout (never a secret).
+// unless --dry-run. Prints ONE short JSON summary on stdout (never a secret, never an analytics number: the repo and
+// its Action logs are public).
 // Exit 0 when the run completed (sources may be not_connected or error); 1 on a crash or a failed ingest.
 //
 // Env: ENGINE_TOKEN (publisher or session engine token; required unless --dry-run), SITE_FUNCTION_URL (optional),
@@ -166,7 +167,8 @@ export function summarise(result, extra = {}) {
     metrics: body.metrics.length,
     issues: { total: body.issues.length, ...sev },
     checked: { check_keys: body.checked.check_keys.length, urls: body.checked.urls.length },
-    report: body.report ? { week_start: body.report.week_start, summary: body.report.data.summary } : null,
+    // The repo is public, so Action logs are public: never print analytics numbers here (they live only in Supabase).
+    report: body.report ? { week_start: body.report.week_start, nothing_material: body.report.data.nothing_material === true } : null,
     ...extra,
   };
 }

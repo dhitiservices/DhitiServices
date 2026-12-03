@@ -569,3 +569,12 @@ test('main: ingest POST carries the token headers, summary has no secrets, state
   await assert.rejects(main(['--base', BASE, '--canonical', CANON], { env: {}, fetchImpl: site.fetchImpl, stdout: { write() {} } }), /ENGINE_TOKEN is not set/);
   assert.throws(() => parseArgs(['--bogus']), /unknown option/);
 });
+
+test('summarise: the printed summary never carries the report text (public Action logs)', async () => {
+  const { summarise } = await import('../src/site/collect.js');
+  const body = { run: { trigger: 'schedule', ok: true, sources: {}, pages_checked: 1 }, metrics: [], issues: [], checked: { check_keys: [], urls: [] },
+    report: { week_start: '2026-11-30', data: { summary: 'Search clicks up 30% (50 to 65).', nothing_material: false } } };
+  const s = summarise({ body, day: '2026-11-30' });
+  assert.deepEqual(s.report, { week_start: '2026-11-30', nothing_material: false });
+  assert.doesNotMatch(JSON.stringify(s), /clicks|65/);
+});
