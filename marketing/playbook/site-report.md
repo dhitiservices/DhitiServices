@@ -32,6 +32,10 @@ detail ends with "sessions by country (reason) unavailable". The daily, landing-
 straight from GA4 by the `site-live` edge function every minute while the page is open (owner setup: section D of
 `marketing/GOOGLE-ACCESS.md`). It is MEASURED or UNAVAILABLE with the reason, never estimated, and nothing is stored.
 
+The weekly planning run reads the 7-day Search Console rows (`query_*_7d` and `page_*_7d`, newest day) through the
+engine's read-only `search_metrics` action and turns them into topic candidates and updates of live posts
+(`planning.md` section 0, `node src/cli.js search-insights`). It never writes to these tables.
+
 Run it locally (no Supabase write): `cd marketing/engine && node src/site/collect.js --dry-run --base <url>`
 (`--report` builds the weekly report, `--out body.json` saves the ingest body).
 

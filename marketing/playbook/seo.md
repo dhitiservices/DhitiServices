@@ -28,4 +28,9 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 
 ## 4. After publishing
 - The LinkedIn post links to the blog in the first comment (UTM tagged) to bring early visits.
+- Every week, before planning, `search-insights` reads Google Search Console (`planning.md` section 0): searches
+  with impressions and no dedicated post become topic candidates; a post with 100+ impressions and a CTR under 1%
+  gets a new `seo_title` and description; a post at position 8 to 20 gets a boost (a 40 to 60 word direct answer
+  near the top, more depth, more internal links). Each change is an update of the live post that the owner approves
+  in Review (`revisions.md` section 8). Only measured numbers; nothing is guessed when Search Console has no data.
 - Every 4 weeks the planning run lists posts older than 6 months whose rules or numbers may have changed and queues a refresh (re-verify claims, update the "As of" date and the `updated` frontmatter date, which the site uses as dateModified).

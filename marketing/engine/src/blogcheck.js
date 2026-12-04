@@ -24,7 +24,8 @@
 // API:
 //   checkBlogText(text, opts)  -> { passed, messages, warnings, words, sections, tables, minutes, slug, frontmatter, toc, markdown }
 //   checkBlogFile(file, opts)  -> same (reads the file; slug defaults from frontmatter.slug / image / file name)
-//   listExistingPosts(opts)    -> [{ slug, title, description, category, date, order, image, words, file }] (tolerant)
+//   listExistingPosts(opts)    -> [{ slug, title, seo_title, description, category, date, updated, order, image, words,
+//                                 file, raw, content }] (tolerant)
 //   siteSlugify(text)          -> the website's slug rule (heading ids)
 //   hrefScheme(href)           -> lowercase scheme a browser sees ('' relative, '//' protocol-relative)
 //   renderFrontmatter(fm)      -> YAML frontmatter block in the house format (quoted strings, int order,
@@ -35,7 +36,11 @@
 // opts: { repoRoot, slug, allowExisting: bool | 'same-content', existingSlugs, strictPageTitle (a title too long for
 //        " | Dhiti" without seo_title is an error, not a warning: the engine's pre-review checks), strictTables (more
 //        than MAX_TABLES tables, or a table that is not simple, is an error, not a warning: the same pre-review checks),
-//        strictLength (the house length rule is an error, not a warning: the same pre-review checks) }
+//        strictLength (the house length rule is an error, not a warning: the same pre-review checks),
+//        liveImage (an update of a live post, revisions.md section 8: the photo the live post already uses, which may
+//        be a shared site photo instead of "<slug>.webp") }
+// `updated` (optional, an update of a live post only): a quoted YYYY-MM-DD on or after `date`; the site uses it as
+// dateModified (scripts/build-blog.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -79,7 +84,7 @@ export const siteSlugify = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g,
 
 const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 'order', 'date'];
 /** Optional house keys that are validated here and kept through save and publish (renderFrontmatter writes them). */
-const OPTIONAL_KEYS = ['seo_title', 'length_reason'];
+const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated'];
 export const PAGE_TITLE_SUFFIX = ' | Dhiti';
 export const PAGE_TITLE_MIN = 30;
 export const PAGE_TITLE_MAX = 65;
@@ -233,9 +238,12 @@ export async function listExistingPosts({ repoRoot = config.repoRoot } = {}) {
       return {
         slug,
         title: data.title ?? '',
+        seo_title: typeof data.seo_title === 'string' ? data.seo_title : '',
         description: data.description ?? '',
         category: data.category ?? '',
         date: typeof data.date === 'string' ? data.date : data.date instanceof Date ? data.date.toISOString().slice(0, 10) : '',
+        updated: typeof data.updated === 'string' ? data.updated : data.updated instanceof Date ? data.updated.toISOString().slice(0, 10) : '',
+        length_reason: typeof data.length_reason === 'string' ? data.length_reason : '',
         order: data.order ?? null,
         image: data.image ?? '',
         imageAlt: data.imageAlt ?? '',
@@ -436,7 +444,8 @@ function deriveSlug(data, file, repoRoot) {
 
 /**
  * Frontmatter block in the house format (same key order and quoting as content/blog/*.md); seo_title right after
- * title and length_reason (an editor's note the page never shows) after date, each only when set.
+ * title, updated (an update of a live post) and length_reason (an editor's note the page never shows) after date, each
+ * only when set.
  */
 export function renderFrontmatter(fm) {
   const q = (v) => JSON.stringify(String(v ?? ''));
@@ -450,6 +459,7 @@ export function renderFrontmatter(fm) {
     `imageAlt: ${q(fm.imageAlt)}`,
     `order: ${Number.parseInt(fm.order, 10)}`,
     `date: ${q(fm.date)}`,
+    ...(fm.updated ? [`updated: ${q(fm.updated)}`] : []),
     ...(fm.length_reason ? [`length_reason: ${q(fm.length_reason)}`] : []),
     '---',
     '',
@@ -527,6 +537,12 @@ export async function checkBlogText(text, opts = {}) {
     const d = new Date(`${data.date}T00:00:00Z`);
     if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data.date) errors.push(`date ${data.date} is not a real calendar date`);
   }
+  if (data.updated !== undefined) {
+    const u = data.updated;
+    if (u instanceof Date) errors.push('updated must be quoted, e.g. updated: "2026-12-07" (unquoted YAML dates become Date objects)');
+    else if (typeof u !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(u) || Number.isNaN(Date.parse(`${u}T00:00:00Z`)) || new Date(`${u}T00:00:00Z`).toISOString().slice(0, 10) !== u) errors.push('updated must be a quoted real date like "2026-12-07"');
+    else if (typeof data.date === 'string' && u < data.date) errors.push(`updated ${u} is before date ${data.date}`);
+  }
   if (typeof data.description === 'string' && data.description.trim().length < 70) warnings.push(`description is short (${data.description.trim().length} chars); aim for 120-160`);
   if (typeof data.title === 'string') {
     if (data.title.length > 80) warnings.push(`title is ${data.title.length} chars; keep it under about 80`);
@@ -547,7 +563,7 @@ export async function checkBlogText(text, opts = {}) {
   else {
     if (!KEBAB.test(slug)) errors.push(`slug "${slug}" must be kebab-case (lowercase letters, digits, single hyphens)`);
     if (slug.length > 80) errors.push(`slug "${slug}" is longer than 80 characters`);
-    if (typeof data.image === 'string' && data.image && data.image !== `${slug}.webp`) {
+    if (typeof data.image === 'string' && data.image && data.image !== `${slug}.webp` && !(opts.liveImage && data.image === opts.liveImage)) {
       // Legacy posts already in content/blog may share site photos; every new post must use its own <slug>.webp.
       const inRepo = opts.file && path.resolve(path.dirname(opts.file)) === path.join(repoRoot, 'content', 'blog');
       (inRepo ? warnings : errors).push(`image must be "${slug}.webp" (got "${data.image}")`);

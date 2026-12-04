@@ -6,6 +6,12 @@
 //   4. commit "Blog: <title>" as Dhiti Marketing Bot, then `git pull --rebase` + `git push origin HEAD:main`
 //      with retries (GIT_PUSH=0 skips the pull/push; DRY_RUN pushes only with GIT_PUSH=1)
 //
+// An UPDATE of a live post (body.refresh, save-blog --refresh; revisions.md section 8) takes another path
+// (publishRefresh): it overwrites content/blog/<slug>.md only, and only while that file is still exactly the version
+// the update was written from (body.refresh.live.sha256); the date, order and photo stay as they are and `updated` is
+// set to today (IST). The commit is "Blog update: <title>". A live file that changed meanwhile is a permanent error:
+// the update is redone from the current post, never merged blindly.
+//
 //   assertPublishBranch(repoRoot?) -> refuses unless HEAD is the publish branch (config.gitBranch, "main") or a
 //                                    detached HEAD at <remote>/<branch>: a push must never carry other commits
 //   publishBlog({ item, cover, repoRoot?, push?, today?, beforePush?, deadline? }) ->
@@ -22,6 +28,7 @@ import { spawn } from 'node:child_process';
 import sharp from 'sharp';
 import { config } from '../config.js';
 import { log } from '../log.js';
+import { createHash } from 'node:crypto';
 import { sleep, todayIST } from '../util.js';
 import { checkBlogText, renderFrontmatter, listExistingPosts } from '../blogcheck.js';
 
@@ -186,10 +193,11 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
   const slug = String(body.slug || '').trim();
   const title = String(body.frontmatter?.title || item?.title || '').trim();
   if (!slug || !body.frontmatter || typeof body.markdown !== 'string') throw permanent(`item ${item?.id}: body must have slug, frontmatter and markdown`);
-  if (!Buffer.isBuffer(cover) || !cover.length) throw permanent(`item ${item?.id}: cover image is missing`);
   repoRoot = path.resolve(repoRoot);
   if (!existsSync(path.join(repoRoot, '.git'))) throw new Error(`REPO_ROOT ${repoRoot} is not a git checkout`);
   if (!existsSync(path.join(repoRoot, 'scripts', 'check-blog.mjs'))) throw new Error(`REPO_ROOT ${repoRoot} does not look like the website repo`);
+  if (body.refresh) return publishRefresh({ item, body, slug, title, repoRoot, push, today, beforePush, deadline });
+  if (!Buffer.isBuffer(cover) || !cover.length) throw permanent(`item ${item?.id}: cover image is missing`);
 
   const mdRel = `content/blog/${slug}.md`;
   const imgRel = `src/assets/photos/${slug}.webp`;
@@ -244,12 +252,21 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
   await fs.writeFile(mdFile, markdown);
   await fs.writeFile(imgFile, webp);
   const rels = [mdRel, imgRel];
+  const { commit, pushed } = await commitAndPush({ repoRoot, rels, slug, message: `Blog: ${title}`, push, beforePush, deadline });
+  return { slug, title, url: `${config.siteUrl}/blog/${slug}/`, commit, pushed, files: rels, alreadyPublished: false, date, order };
+}
+
+/**
+ * Runs the website's blog check, commits `rels` with `message` and (with `push`) pushes; any failure before the
+ * commit reverts the files, and a failure while pushing undoes our local commit so the next run starts clean.
+ */
+async function commitAndPush({ repoRoot, rels, slug, message, push, beforePush, deadline }) {
   let committed = false;
   try {
     const summary = await runSiteBlogCheck(repoRoot, { slug });
     log(`publish: website check passed (${summary})`);
     await git(repoRoot, ['add', '--', ...rels]);
-    await git(repoRoot, ['commit', '--no-verify', '--quiet', '-m', `Blog: ${title}`, '--', ...rels]);
+    await git(repoRoot, ['commit', '--no-verify', '--quiet', '-m', message, '--', ...rels]);
     committed = true;
   } catch (err) {
     log.warn(`publish: reverting ${rels.join(', ')}: ${err.message}`);
@@ -257,7 +274,7 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
     throw err;
   }
   const commit = (await git(repoRoot, ['rev-parse', 'HEAD'])).stdout.trim();
-  log(`publish: committed ${commit.slice(0, 10)} "Blog: ${title}"`);
+  log(`publish: committed ${commit.slice(0, 10)} "${message}"`);
 
   let pushed = false;
   if (push) {
@@ -270,7 +287,7 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
       if (committed) {
         const head = (await git(repoRoot, ['rev-parse', 'HEAD'], { allowFail: true })).stdout.trim();
         const headMsg = (await git(repoRoot, ['log', '-1', '--format=%s'], { allowFail: true })).stdout.trim();
-        if (head && headMsg === `Blog: ${title}`) await git(repoRoot, ['reset', '--hard', 'HEAD~1'], { allowFail: true });
+        if (head && headMsg === message) await git(repoRoot, ['reset', '--hard', 'HEAD~1'], { allowFail: true });
       }
       throw err;
     }
@@ -279,5 +296,77 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
     log('publish: push skipped (GIT_PUSH=0 or DRY_RUN)');
   }
   const finalCommit = (await git(repoRoot, ['rev-parse', 'HEAD'])).stdout.trim();
-  return { slug, title, url: `${config.siteUrl}/blog/${slug}/`, commit: pushed ? finalCommit : commit, pushed, files: rels, alreadyPublished: false, date, order };
+  return { commit: pushed ? finalCommit : commit, pushed };
+}
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+const fmValue = (text, key) => {
+  const m = new RegExp(`^${key}:\\s*(.+)$`, 'm').exec(text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '');
+  if (!m) return null;
+  const v = m[1].trim();
+  try {
+    return /^"/.test(v) ? JSON.parse(v) : v;
+  } catch {
+    return v.replace(/^"|"$/g, '');
+  }
+};
+
+/** Builds the markdown of an update: the approved text with the live post's date, order and photo, updated = today. */
+export function buildRefreshMarkdown(body, { date, order, image, updated }) {
+  const fm = { ...body.frontmatter, image, date, order, updated };
+  const md = String(body.markdown ?? '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/^\n+/, '');
+  return `${renderFrontmatter(fm)}\n${md.replace(/\s*$/, '')}\n`;
+}
+
+/**
+ * Publishes an approved update of a live post (body.refresh): only content/blog/<slug>.md changes. Refused (permanent)
+ * when the live file is gone or is no longer the version the update was written from.
+ */
+async function publishRefresh({ item, body, slug, title, repoRoot, push, today, beforePush, deadline }) {
+  const refresh = body.refresh;
+  if (refresh.slug !== slug) throw permanent(`item ${item?.id}: the update is for "${refresh.slug}" but its slug is "${slug}"`);
+  const liveSha = String(refresh.live?.sha256 || '');
+  if (!/^[0-9a-f]{64}$/.test(liveSha)) throw permanent(`item ${item?.id}: the update does not record which live version it was written from (body.refresh.live.sha256)`);
+  const mdRel = `content/blog/${slug}.md`;
+  const mdFile = path.join(repoRoot, mdRel);
+
+  if (push) await assertPublishBranch(repoRoot);
+  if (push) await pullRebase(repoRoot, deadline);
+  const dirty = (await git(repoRoot, ['status', '--porcelain', '--', mdRel])).stdout.trim();
+  if (dirty) throw new Error(`REPO_ROOT has uncommitted changes to ${mdRel}; refusing to publish over them`);
+
+  const current = await readOrNull(mdFile);
+  if (!current) throw permanent(`${mdRel} is not on ${config.gitBranch}: the post this update replaces is gone; nothing was published`);
+  const currentText = current.toString('utf8');
+  const url = `${config.siteUrl}/blog/${slug}/`;
+  if (sha256(current) !== liveSha) {
+    // Idempotency: an earlier run may have committed (and maybe pushed) this update but failed before marking it.
+    const bodyOnly = (t) => t.replace(/^---[\s\S]*?\n---\n/, '').trim();
+    const same = bodyOnly(currentText) === String(body.markdown).replace(/\r\n/g, '\n').trim()
+      && fmValue(currentText, 'title') === body.frontmatter.title
+      && (fmValue(currentText, 'seo_title') ?? '') === (body.frontmatter.seo_title ?? '')
+      && fmValue(currentText, 'description') === body.frontmatter.description;
+    if (same) {
+      log(`publish: ${mdRel} already contains this update; treating as published`);
+      let pushed = false;
+      if (push) pushed = await pushWithRetries(repoRoot, { deadline });
+      const commit = (await git(repoRoot, ['log', '-1', '--format=%H', '--', mdRel])).stdout.trim() || null;
+      return { slug, title, url, commit, pushed, files: [mdRel], alreadyPublished: true, date: fmValue(currentText, 'updated') || today, refresh: true };
+    }
+    throw permanent(`${mdRel} changed after this update was written (it is no longer the version the update was made from); nothing was published. Redo the update from the current post (revisions.md section 8)`);
+  }
+
+  // The live post's own date, order and photo stay; only the text and `updated` change.
+  const date = fmValue(currentText, 'date');
+  const order = Number.parseInt(fmValue(currentText, 'order'), 10);
+  const image = fmValue(currentText, 'image');
+  if (!date || !Number.isInteger(order) || !image) throw permanent(`${mdRel} has no readable date, order or image; fix the live post first`);
+  const updated = today < date ? date : today;
+  const markdown = buildRefreshMarkdown(body, { date, order, image, updated });
+  const pre = await checkBlogText(markdown, { repoRoot, slug, allowExisting: true, liveImage: image });
+  if (!pre.passed) throw permanent(`blog check failed: ${pre.messages.join('; ')}`);
+
+  await fs.writeFile(mdFile, markdown);
+  const { commit, pushed } = await commitAndPush({ repoRoot, rels: [mdRel], slug, message: `Blog update: ${title}`, push, beforePush, deadline });
+  return { slug, title, url, commit, pushed, files: [mdRel], alreadyPublished: false, date: updated, order, refresh: true };
 }

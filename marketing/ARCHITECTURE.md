@@ -573,3 +573,33 @@ Everything is set before a blog reaches Review, so Approve with the defaults is 
   section 1); creatives go to `failed`. `sweep` uses the same restore. The DRY_RUN mirror now stores
   `content_items.body` in jsonb key order, like the live database. Deploy: redeploy the `engine` function only
   (`CORE_SHA256` is unchanged, so no `install-core`).
+
+## Search Console in planning (owner step 3, 4 Dec 2026) — engine API 2.11.0, claims-core unchanged (4.2.0)
+
+- **Read access**: `search_metrics {day?}` (session tokens only, read only) returns the site report's 7-day Search
+  Console rows from `metrics_daily` (source `gsc`, metrics `query_{impressions,clicks,ctr,position}_7d` and
+  `page_{...}_7d`) for one day, by default the newest. Mirrored by the DRY_RUN store (`seed_metrics_daily` seeds it in
+  tests). No new table or migration. Until the function is deployed, the session reads the same rows with the
+  Supabase connector and passes them with `--rows`.
+- **`cli.js search-insights`** (`engine/src/search-insights.js`, pure): (a) `topic_candidates`: non-brand phrases of
+  at most 10 words with 5+ impressions and no dedicated post (matching rule in `playbook/planning.md` section 0:
+  content words, covered when every query word is in one target's slug, title, seo_title or primary keyword, or a
+  2+ word primary keyword is inside the query; `close` = 2+ shared words and two thirds of the query); (b) `low_ctr`:
+  live posts with 100+ impressions and CTR under 1%; (c) `boost`: live posts at average position 8 to 20 with 20+
+  impressions; `this_run`: at most 2 updates a run, most impressions first. Page URL variants
+  (`/blog/<slug>/index.html`) are merged (impressions and clicks summed, CTR recomputed, position weighted). Posts live
+  less than the window, updated inside it, or with an open update are skipped with the reason. Phrases that read like
+  prompts to an AI assistant are skipped as data. Every number is measured; no data means nothing to act on.
+- **Update of a live post** (`save-blog --refresh <slug>`): a new blog item (`body.refresh = {slug, reasons, live:
+  {sha256, date, order, image, title, seo_title, description, words}, search}`) that waits in Review like any blog,
+  with an automatic owner note (the measured numbers, old and new page title and description, word counts). It keeps
+  the live post's `date`, `order` and photo (stored unchanged as its `blog_cover`) and sets `updated` (the site's
+  dateModified) to its go-live day. The approval mechanism is the existing blog Review (Approve / Request changes /
+  Reject, revisions flow, publisher), not `playbook_proposals` (those only edit playbook files): the owner already
+  reviews post text there, the claims gate and fact-check apply unchanged, and nothing new is needed in the
+  dashboard. Updates hold no go-live day and do not count toward `blogs_per_week` (`schedule.js` and
+  `dashboard/src/lib/slots.js`, parity-tested); their go-live is the next 10:00 IST at least 2 h ahead. One open
+  update per post. The publisher (`publish/blog.js publishRefresh`) writes only `content/blog/<slug>.md`, only while
+  its sha256 is still `body.refresh.live.sha256` (otherwise a permanent error and nothing changes), sets `updated` to
+  the publish day, and commits "Blog update: <title>"; it is idempotent. Deploy: redeploy the `engine` function only
+  (`CORE_SHA256` is unchanged, so no `install-core`).

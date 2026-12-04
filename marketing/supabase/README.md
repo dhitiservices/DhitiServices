@@ -125,6 +125,7 @@ the `awaiting_voiceover` item status, the `render_video` job kind, `list_jobs`, 
 | `upsert_scorecard` | session | `{week_start: "YYYY-MM-DD", metrics}` | row |
 | `list_history` | session | `{content_item_id?, since?, status?, include_body?=true, limit?=100}` | `content_history` rows, oldest first |
 | `list_blog_metrics` (2.8.0) | session | `{source? ("gsc"\|"linkedin", or an array), window_days? (7\|30\|90), content_item_id?, limit?=500}` | `blog_metrics` rows, newest first |
+| `search_metrics` (2.11.0) | session | `{day?: "YYYY-MM-DD"}` | `{day, metrics, rows: [{day, metric, dimension, value, kind}]}`: the 7-day Search Console query and page rows of `metrics_daily` (source `gsc`) for that day, by default the newest; `{day: null, rows: []}` when there are none. Read only (engine `search-insights`, planning.md section 0) |
 
 `context` also returns `lessons` (status `active`: confirmed by the owner, highest confidence first, at most 25; a
 house rule when its confidence is 0.5 or more), `candidate_lessons` (the sessions' own suggestions, never rules, at

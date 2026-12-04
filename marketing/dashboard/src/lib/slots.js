@@ -5,7 +5,9 @@
 //   - 10:00 IST on a day at least LEAD_MIN minutes ahead;
 //   - one blog per IST day: other blogs waiting for review, sent back, approved or published hold their days;
 //   - at most settings.blogs_per_week (default 3) blogs per Monday-Sunday IST week;
-//   - a moved blog goes to the next day in settings.publish_days (default Monday, Wednesday, Friday).
+//   - a moved blog goes to the next day in settings.publish_days (default Monday, Wednesday, Friday);
+//   - an update of a live post (body.refresh: a Search Console low-CTR or boost update) is not a new post: it holds
+//     no day, does not count toward the weekly cap, and may go live on any day.
 // Pure and self-contained (no React, no imports), so the engine's tests can load it with node.
 
 export const SLOT_STATUSES = Object.freeze(["pending_review", "changes_requested", "approved", "published"]);
@@ -26,6 +28,9 @@ const dayName = (ymd) => DAY_NAMES[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
 const weekStart = (ymd) => addDays(ymd, -((new Date(`${ymd}T00:00:00Z`).getUTCDay() + 6) % 7));
 /** YYYY-MM-DD + HH:MM read as IST -> ISO instant. */
 export const istSlot = (ymd, time = "10:00") => new Date(`${ymd}T${time}:00+05:30`).toISOString();
+
+/** True for an update of a live post (engine save-blog --refresh). */
+export const isRefresh = (item) => Boolean(item?.body?.refresh && typeof item.body.refresh === "object" && item.body.refresh.slug);
 
 /** IST calendar day an item holds: the day it went live (published), else its scheduled_for. null when unknown. */
 export function slotDateOf(item) {
@@ -48,13 +53,14 @@ export function slotRules(settings = {}) {
  * max(planned, today) that passes the same tests. Returns { date, scheduled_for, moved, reason } or null when no
  * day in `horizonDays` is free.
  */
-export function planBlogSlot({ planned = null, others = [], selfId = null, settings = {}, now = new Date(), time = "10:00", leadMin = LEAD_MIN, horizonDays = 180 } = {}) {
-  const { days, perWeek } = slotRules(settings);
+export function planBlogSlot({ planned = null, others = [], selfId = null, settings = {}, now = new Date(), time = "10:00", leadMin = LEAD_MIN, horizonDays = 180, refresh = false } = {}) {
+  const { days: publishDays, perWeek } = slotRules(settings);
+  const days = refresh ? new Set(DAY_NAMES.map((d) => d.toLowerCase())) : publishDays;
   const earliest = now.getTime() + leadMin * 60000;
   const holder = new Map();
   const perWeekCount = new Map();
   for (const it of others || []) {
-    if (!it || (selfId && it.id === selfId) || (it.type && it.type !== "blog") || !SLOT_STATUSES.includes(it.status)) continue;
+    if (!it || (selfId && it.id === selfId) || (it.type && it.type !== "blog") || !SLOT_STATUSES.includes(it.status) || isRefresh(it)) continue;
     const d = slotDateOf(it);
     if (!d) continue;
     if (!holder.has(d)) holder.set(d, it.title || "another blog");
@@ -62,13 +68,14 @@ export function planBlogSlot({ planned = null, others = [], selfId = null, setti
   }
   const why = (d) => {
     if (Date.parse(istSlot(d, time)) < earliest) return "its planned time has passed";
+    if (refresh) return null;
     if (holder.has(d)) return `"${holder.get(d)}" already goes live that day`;
     if ((perWeekCount.get(weekStart(d)) || 0) >= perWeek) return `that week already has ${perWeek} blogs`;
     return null;
   };
   const plannedOk = typeof planned === "string" && YMD.test(planned);
   if (plannedOk && !why(planned)) return { date: planned, scheduled_for: istSlot(planned, time), moved: false, reason: null };
-  const reason = plannedOk ? why(planned) : "it has no planned day";
+  const reason = plannedOk ? why(planned) : refresh ? "the update has no go-live day yet" : "it has no planned day";
   const today = istDate(now.getTime());
   const start = plannedOk && planned > today ? planned : today;
   for (let i = 0; i <= horizonDays; i++) {
@@ -86,7 +93,7 @@ export function defaultBlogSlot(item, topic, { items = [], settings = {}, now = 
   const ms = item?.scheduled_for ? Date.parse(item.scheduled_for) : NaN;
   const ahead = Number.isFinite(ms) && ms > now.getTime() + LEAD_MIN * 60000;
   const planned = ahead ? istDate(ms) : topic?.planned_publish_date || null;
-  const p = planBlogSlot({ planned, others: items, selfId: item?.id, settings, now });
+  const p = planBlogSlot({ planned, others: items, selfId: item?.id, settings, now, refresh: isRefresh(item) });
   if (p && !p.moved && ahead) return item.scheduled_for; // keep the exact time the engine set
   return p ? p.scheduled_for : istSlot(addDays(istDate(now.getTime()), 1));
 }
@@ -97,13 +104,13 @@ export function defaultBlogSlot(item, topic, { items = [], settings = {}, now = 
  */
 export function slotClash(iso, item, { items = [], settings = {} } = {}) {
   const ms = iso ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(ms)) return null;
+  if (!Number.isFinite(ms) || isRefresh(item)) return null;
   const d = istDate(ms);
   const { perWeek } = slotRules(settings);
   let same = null;
   let week = 0;
   for (const it of items || []) {
-    if (!it || it.id === item?.id || (it.type && it.type !== "blog") || !SLOT_STATUSES.includes(it.status)) continue;
+    if (!it || it.id === item?.id || (it.type && it.type !== "blog") || !SLOT_STATUSES.includes(it.status) || isRefresh(it)) continue;
     const od = slotDateOf(it);
     if (!od) continue;
     if (od === d && !same) same = it;

@@ -23,6 +23,7 @@ import * as cfg from './config.js';
 import * as logmod from './log.js';
 import * as socialRules from './social.js';
 import * as core from './claims-core.js';
+import { GSC_INSIGHT_METRICS } from './search-insights.js';
 
 // =====================================================================================================================
 // Configuration
@@ -244,6 +245,7 @@ const IDEMPOTENT = new Set([
   'list_runs', 'get_social_post', 'list_social_posts', 'update_social_post',
   // v5: the sweep is idempotent by contract; reads; conditional / keyed writes
   'storage_sweep', 'storage_usage', 'list_history', 'list_lessons', 'list_proposals', 'list_blog_metrics', 'update_lesson', 'mark_proposal_applied', 'upsert_scorecard',
+  'search_metrics',
 ]);
 const RETRY_STATUS_ANY = new Set([408, 425, 429, 500, 502, 503, 504, 546]);
 const RETRY_STATUS_UNSENT = new Set([429, 503]); // the gateway refused before the function ran
@@ -358,6 +360,8 @@ const TABLE_DEFAULTS = {
   scorecards: () => ({ metrics: {}, created_at: nowISO() }),
   storage_purges: () => ({ actor: 'sweep', content_item_id: null, paths: [], bytes: 0, run_id: null, created_at: nowISO() }),
   blog_metrics: () => ({ clicks: null, impressions: null, ctr: null, position: null, reactions: null, comments: null, shares: null, measured_at: nowISO() }),
+  // v6.2 site report (written by the `site` function; read here through search_metrics, owner step 3)
+  metrics_daily: () => ({ kind: 'measured', run_id: null, collected_at: nowISO() }),
 };
 // LINKEDIN.md 2.5: what a session may do with social_posts (the owner approves in the dashboard; the linkedin
 // function publishes).
@@ -1338,6 +1342,32 @@ const localActions = {
       && (item === undefined || r.content_item_id === item));
   },
 
+  /**
+   * Search Console rows for planning (owner step 3): the 7-day query_* and page_* rows of metrics_daily (source gsc)
+   * for one day, by default the newest day that has them. Read only. -> {day, metrics, rows: [{day, metric, dimension,
+   * value, kind}]}; {day: null, rows: []} when the site report has stored none yet.
+   */
+  search_metrics(p, k, data) {
+    if (k === 'publisher') fail(403, 'publisher tokens may not call search_metrics');
+    if (p.day !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(p.day))) bad('day must be YYYY-MM-DD');
+    const mine = data.metrics_daily.filter((r) => r.source === 'gsc' && GSC_INSIGHT_METRICS.includes(r.metric));
+    const day = p.day ?? mine.map((r) => r.day).sort().at(-1) ?? null;
+    const rows = day ? mine.filter((r) => r.day === day).map((r) => ({ day: r.day, metric: r.metric, dimension: r.dimension ?? '', value: r.value, kind: r.kind })) : [];
+    return { day: rows.length ? day : null, metrics: [...GSC_INSIGHT_METRICS], rows };
+  },
+
+  // DRY_RUN only: metrics_daily rows as the `site` function stores them (tests). Upsert on (day, source, metric, dimension).
+  seed_metrics_daily(p, k, data) {
+    if (!Array.isArray(p.rows)) bad('rows must be an array');
+    for (const r of p.rows) {
+      const row = { day: String(r.day), source: String(r.source ?? 'gsc'), metric: String(r.metric), dimension: String(r.dimension ?? ''), value: r.value, kind: r.kind ?? 'measured' };
+      const at = data.metrics_daily.findIndex((x) => x.day === row.day && x.source === row.source && x.metric === row.metric && x.dimension === row.dimension);
+      if (at >= 0) data.metrics_daily.splice(at, 1);
+      insertRow(data, 'metrics_daily', row);
+    }
+    return { rows: p.rows.length };
+  },
+
   // DRY_RUN only: the owner's Approve / Reject in the dashboard (the live API has no such action for sessions).
   decide_proposal(p, k, data) {
     const id = uuid(p.id);
@@ -1783,6 +1813,16 @@ export const listBlogMetrics = ({ source, window_days, content_item_id } = {}) =
 export function decideProposal(id, status) {
   if (!isDryRun()) return Promise.reject(new EngineError('decide_proposal', 0, 'only the owner decides, in the dashboard'));
   return engineCall('decide_proposal', { id: idOf(id), status });
+}
+/**
+ * Search Console rows for planning (search-insights): the 7-day query and page rows of metrics_daily for `day`, by
+ * default the newest day that has them. -> {day, metrics, rows}.
+ */
+export const searchMetrics = ({ day } = {}) => engineCall('search_metrics', day ? { day } : {});
+/** DRY_RUN only: metrics_daily rows as the site report stores them (tests). */
+export function seedMetricsDaily(rows) {
+  if (!isDryRun()) return Promise.reject(new EngineError('seed_metrics_daily', 0, 'DRY_RUN only'));
+  return engineCall('seed_metrics_daily', { rows });
 }
 /** DRY_RUN only: a blog_metrics row (tests). */
 export function seedBlogMetric(row) {

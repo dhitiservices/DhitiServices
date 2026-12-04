@@ -63,7 +63,8 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 The trigger prompt names the mode:
 
 - **`MODE: weekly`** (weekly schedule): run sections 1 (with 1.7: lessons and approved playbook updates), 2, 3, 4,
-  5, then R (revisions waiting), then 6 (which ends with the sweep, the scorecard and the retro).
+  5, then the Search Console updates (section 3, `revisions.md` section 8), then R (revisions waiting), then 6
+  (which ends with the sweep, the scorecard and the retro).
 - **`MODE: revisions`** (daily schedule): run section 1, then R. Then, if `ctx.json` has a queued `run_weekly` job
   (the owner pressed "Run now"), claim it and run sections 2 to 5 as well (section 0.2). Then 6.
 - No mode in the prompt: treat it as `revisions`. Additionally run the weekly pipeline only if a batch is overdue:
@@ -301,7 +302,14 @@ months unless evergreen; every claim with source URLs. Write `$WORK/brief.json` 
 
 ## 3. Planning
 
-Read `playbook/planning.md` and follow it: exactly `settings.blogs_per_week` topics, scored for buyer intent,
+First run `node src/cli.js search-insights --out "$WORK/search-insights.json"` (`planning.md` section 0): what
+Google Search Console measured for the site over the last 7 days. Its `topic_candidates` (searches with impressions
+and no dedicated post) join the planning candidates; they are never topics on their own and never published without
+the owner. Its `this_run` (at most 2 live posts: `low_ctr` = a new page title and description, `boost` = more depth,
+a direct answer near the top, more internal links) are done after section 5, each as an update of the live post that
+waits in Review (`revisions.md` section 8). No Search Console rows: say so in the run log and plan as usual.
+
+Then read `playbook/planning.md` and follow it: exactly `settings.blogs_per_week` topics, scored for buyer intent,
 funnel mix (problem-aware, solution-aware, decision/ROI or how-to), no duplicates with existing posts or recent
 topics, primary + secondary keywords, Dhiti service fit, category, `planned_publish_date` on the next free
 `publish_days`. Write `$WORK/topics.json`, save with `node src/cli.js save-topics "$WORK/topics.json"`, record each
@@ -617,6 +625,9 @@ node src/cli.js context                                   -> ctx.json
 node src/cli.js run start --kind weekly|jobs              -> {id}
 node src/cli.js save-brief brief.json                     -> {id}
 node src/cli.js save-topics topics.json                   -> [{id,title}]
+node src/cli.js search-insights --out F [--rows rows.json] -> Search Console: topic_candidates, low_ctr, boost, this_run (planning.md section 0)
+node src/cli.js slot --refresh SLUG [--item ID]           -> the go-live day of an update of a live post (set it as `updated`)
+node src/cli.js save-blog --refresh SLUG --reason low_ctr|boost --insights F --md F --claims F --factcheck F [--meta F] [--item ID]  -> an update in Review (revisions.md section 8)
 node src/cli.js topic --id ID --status producing|ready|failed
 node src/cli.js fetch-source URL [URL ...]                 -> the server fetches it; copy in $WORK/sources (sha256 + text)
 node src/cli.js restore-sources --item BLOG_ID            -> the server-fetched sources of a saved blog (revisions)
@@ -642,13 +653,15 @@ node src/cli.js run finish --id ID --status succeeded|failed --log run-log.md
 ```
 
 `$WORK` layout: `ctx.json`, `run.json`, `state.json`, `run-log.md`, `credits.jsonl`, `library.json`, `brief.json`,
-`proposals-applied.json`, `publish.json`, `sweep.json`, `reslot-start.json`, `reslot.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
+`proposals-applied.json`, `publish.json`, `search-insights.json`, `gsc-rows.json` (only when read with the connector), `sweep.json`, `reslot-start.json`, `reslot.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
 `topics.json`, `stock/<id>.<ext>`, `sources/` (local copies of the server-fetched sources: `manifest.json`, raw files, `<sha>.txt`),
 `prev/` (previews and contact sheets), `<slug>/` (draft, `claims.json`, `factcheck-sheet.json`, `factcheck.json`, `factcheck.md`, `meta.json`, stock.json,
-specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions).
+specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions), `upd/<slug>/` (updates of live posts).
 
 Fixed (2026-12-01, engine v2.7.0, claims-core 4.2.0): the server stamp hashes canonical sorted-key JSON, so stored blogs keep a valid stamp and no manual stamp workaround is needed.
 v5.1 (engine 2.8.0): lessons saved by a run are candidates until the owner confirms them; protected text and
 `<!-- protected -->` blocks guard playbook updates and lessons; one playbook update per verified commit; the storage
 clean-up deletes only when the owner turned on "Automatic clean-up"; video LinkedIn posts may wait for the voiceover;
 missing scorecard numbers say "not connected" / "not measured"; section 6 step 0 publishes every due blog.
+Search Console in planning (4 Dec 2026, engine 2.11.0): `search-insights` before planning; low-CTR and boost posts
+are updated as new blog items in Review (`save-blog --refresh`), published over the live file only after approval.

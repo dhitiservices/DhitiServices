@@ -137,7 +137,9 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule 
    day when that is still safe, else the next free slot. The draft's frontmatter `date` must be that day: check it
    first with `node src/cli.js slot --topic "<topic_id>" --item "<id>"` and date-check the post for it
    (`blog-writing.md` section 1 point 9); `save-blog` refuses a draft dated for another day and prints the day.
-   Never set `scheduled_for` by hand. If a later step fails, the item goes back to its previous status with its previous content and cover
+   Never set `scheduled_for` by hand. An item whose `body.refresh` is set is an update of a live post: save it with
+   `--refresh "<body.refresh.slug>" --item "<id>"` instead of `--topic`, and without `--cover` / `--stock` (section 8).
+   If a later step fails, the item goes back to its previous status with its previous content and cover
    (never left in `generating`).
 6. Consistency: if the revision removed or changed a fact that a derived item (carousel, graphic, reel) of this
    blog still uses, and that derived item is `pending_review` or `awaiting_voiceover`, revise it too (same rules)
@@ -216,3 +218,60 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js job finish --id "<
 
 A job is `done` only when the new version is saved. Every claimed job ends `done` or `failed` before the run
 finishes; never leave one `running`.
+
+## 8. Updates to a live post (Search Console: low CTR and boost)
+
+`search-insights` (`planning.md` section 0) lists in `this_run` at most 2 live posts to update this run. An update
+is a new blog item that waits in Review like any blog. The live page does not change until the owner approves it
+and the publisher puts it live. It keeps the post's address, `date`, `order` and photo; only the text, the page
+title, the description and the `updated` date change. Only one update of a post can be open at a time.
+
+1. Start from the live file, not from memory:
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && mkdir -p "$WORK/upd/<slug>" && cp "$REPO/content/blog/<slug>.md" "$WORK/upd/<slug>/<slug>.md" && node src/cli.js slot --refresh "<slug>"
+   ```
+   `slot --refresh` prints the go-live day of the update. Set `updated: "<that day>"` right after `date` in the
+   frontmatter. Leave `date`, `order` and `image` exactly as they are.
+2. Make the change the list asks for:
+   - **`low_ctr`**: write a NEW `seo_title` (42 to 57 characters, the primary keyword first, same promise as the
+     title, no new claims) and a NEW `description` (130 to 155 characters: who it is for and what they get, with the
+     keyword). Use the search phrases in `covered_queries` that point at this post to see what people searched
+     for. Say plainly what the reader gets; no clickbait. The post text stays as it is unless a sentence is wrong
+     or out of date.
+   - **`boost`**: add a 40 to 60 word direct answer to the post's main question near the top (the first paragraph
+     of the first `##` section is the usual place; `facts.first_section_paragraph` shows what is there now), add
+     depth where the post is thin (a worked example, a check, a step the reader is missing), and add 2 to 4
+     internal links to related posts with descriptive anchor text (`facts.link_suggestions` lists candidates;
+     link only where it helps the reader). `facts.words` and `facts.words_room` show the room left.
+   - A post in both lists gets both changes in one update.
+3. The update is checked like a new post, in full:
+   - The claims ledger covers every factual sentence of the whole post, not only the new ones. Older posts were
+     written before the ledger: build `claims.json` from scratch (`blog-writing.md` section 1b), fetch every
+     source again with `fetch-source`, and check that each rule is still current. A sentence you cannot source is
+     cut or rewritten.
+   - The length rule (`blog-writing.md` section 9): 1,200 to 1,500 words of body text. Many older posts are under
+     1,200 words; a boost brings them into range with real substance, and a low-CTR update of a short post needs
+     the same before `save-blog` accepts it.
+   - The full editing pass from `blog-editing.md`: lint, `check-blog`, the rubric, and the independent fact-check of
+     every claim. Run the check with the live post's rules:
+     ```bash
+     source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js check-blog "$WORK/upd/<slug>/<slug>.md" --refresh "<slug>" --reason "<low_ctr|boost|low_ctr,boost>" --claims "$WORK/upd/<slug>/claims.json" --meta "$WORK/upd/<slug>/meta.json"
+     ```
+4. Save it for Review:
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --refresh "<slug>" --reason "<low_ctr|boost|low_ctr,boost>" --insights "$WORK/search-insights.json" --md "$WORK/upd/<slug>/<slug>.md" --claims "$WORK/upd/<slug>/claims.json" --factcheck "$WORK/upd/<slug>/factcheck.json" --meta "$WORK/upd/<slug>/meta.json" | tee "$WORK/upd/<slug>/saved.json"
+   ```
+   No `--cover` or `--stock`: the update keeps the live photo. `save-blog` refuses an update that changes the date,
+   order or photo, that changes nothing, a low-CTR update without a new `seo_title` and description, and a second
+   open update of the same post. It writes a note the owner reads above the post: that this is an update of a
+   live page, the measured numbers, the old and new page title and description, and the word count before and
+   after. Add `--owner-note "<text>"` only for something the owner must decide.
+5. The owner approves, rejects or asks for changes in Review. A change request is revised like any blog (section
+   3), saved with `save-blog --refresh "<slug>" --item "<id>"` (the reasons and numbers stay with the item). The
+   publisher writes the approved update over `content/blog/<slug>.md` only if the live file is still the version the
+   update was made from. If the post changed in between, the publish is refused and nothing changes: start a new
+   update from the current post.
+
+Updates never take a new-post day and do not count toward `blogs_per_week`, and they get no new carousels,
+graphics, reels or LinkedIn post. Never edit `content/blog/*.md` on the
+website directly for these: an update reaches the site only through Review and the publisher.
