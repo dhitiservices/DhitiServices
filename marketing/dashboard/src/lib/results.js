@@ -5,22 +5,17 @@ import { todayIST, formatDate, dateOnly, plural } from "./format.js";
 /** The first month the results view offers (Search Console and GA4 daily numbers start on 17 Nov 2026). */
 export const RESULTS_FIRST_MONTH = "2026-11-01";
 
-const ymParts = (ymd) => { const [y, m, d] = String(ymd).slice(0, 10).split("-").map(Number); return { y, m, d }; };
-const pad = (n) => String(n).padStart(2, "0");
-
 /** The first day (YYYY-MM-01) of the month that holds `ymd`. */
 export const monthOf = (ymd) => `${String(ymd).slice(0, 7)}-01`;
-/** The month `n` months after (or before, n < 0) the month of `ymd`, as YYYY-MM-01. */
-export function addMonths(ymd, n) {
-  const { y, m } = ymParts(ymd);
-  const i = y * 12 + (m - 1) + n;
-  return `${Math.floor(i / 12)}-${pad((i % 12) + 1)}-01`;
+/** The first day of the month `n` months after (n < 0: before) the month of `ymd`, or with `last`, that month's last
+ *  day (YYYY-MM-DD; UTC dates, so no time zone moves the day). */
+export function addMonths(ymd, n, last) {
+  const d = new Date(monthOf(ymd));
+  d.setUTCMonth(d.getUTCMonth() + n + (last ? 1 : 0), last ? 0 : 1);
+  return d.toISOString().slice(0, 10);
 }
 /** Last day (YYYY-MM-DD) of the month of `ymd`. */
-export function monthEnd(ymd) {
-  const { y, m } = ymParts(ymd);
-  return `${y}-${pad(m)}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
-}
+export const monthEnd = (ymd) => addMonths(ymd, 0, 1);
 /** "December 2026" */
 export const monthLabel = (ymd) => formatDate(dateOnly(ymd), { month: "long", year: "numeric" });
 /** "Dec" */
@@ -31,11 +26,8 @@ export const dayLabel = (ymd) => formatDate(dateOnly(ymd));
 /** The months the picker offers, newest first: this month (India time) back to the first results month. */
 export function resultsMonths(today = todayIST()) {
   const out = [];
-  const first = RESULTS_FIRST_MONTH;
-  let m = monthOf(today);
-  if (m < first) return [m];
-  while (m >= first) { out.push(m); m = addMonths(m, -1); }
-  return out;
+  for (let m = monthOf(today); m >= RESULTS_FIRST_MONTH; m = addMonths(m, -1)) out.push(m);
+  return out.length ? out : [monthOf(today)];
 }
 
 /**

@@ -23,7 +23,7 @@ const STEPS = [
   { block: "visits", title: "Key actions on the website (Google Analytics key events)", tiles: [["key_events", "Key actions"]],
     source: "Google Analytics key events: actions on the website, not inquiries or deals." },
   { block: "leads", title: "Leads", tiles: [["found", "Companies found"], ["reviewed", "Reviewed by you"], ["handed_to_sales", "Handed to Sales"], ["meeting_booked", "Meetings booked"]],
-    source: "The Leads page: companies found, and moves made this month. Found leads are not sales pipeline." },
+    source: "Companies found, and moves made in the month. Found leads are not sales pipeline." },
 ];
 
 export default function Results({ backend }) {
@@ -102,7 +102,7 @@ function Funnel({ data, today }) {
         return (
           <Step key={k} n={k + 1} title={s.title} note={note} careful={careful} source={s.source} last={k === STEPS.length - 1} testid={`results-step-${k + 1}`}>
             {s.tiles.map(([key, label]) => (
-              <StatTile key={key} label={label} value={val(key)} missingText={cov ? "Not measured yet" : "Not started yet"}
+              <StatTile key={key} label={label} value={val(key)} missingText={`N${why.slice(1)} yet`}
                 delta={change(val(key), prevOff ? null : num(pb[key]), pm, why, !careful)} testid="results-tile" data-key={key} />
             ))}
             {s.block === "google" && (
