@@ -53,6 +53,12 @@ quotes from Dhiti's leaders, or headcounts other than the above. If an example w
 labelled illustrative example about a generic business ("an illustrative 60-room hotel", "a mid-sized travel
 company"), never about a Dhiti client.
 
+**Rules and regulations** (DGCA, GST, IATA/BSP, RBI or any law): state a rule only from the official page that sets
+it (`*.gov.in`, `*.nic.in`, `rbi.org.in`, `iata.org`), fetched by the engine, never from a news story, a blog or a
+summary. Never invent a rule change: a rule changed only when the official page says so in words you can quote.
+These posts are re-checked every 60 days (`revisions.md` section 9), and a changed rule reaches the site only after
+the owner approves the old and the new text.
+
 ## 2. Who we write for
 
 Founders, finance leads and operations heads at travel agencies, TMCs, tour operators, OTAs, DMCs, travel-tech

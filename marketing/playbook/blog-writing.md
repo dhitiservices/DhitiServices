@@ -344,6 +344,11 @@ The email arrives on a Tuesday morning. ...
   quoted. The date check of section 1 point 9 is done for this day; `save-blog` refuses any other day.
 - `updated` (only in an update of a live post, `revisions.md` section 8): the go-live day `slot --refresh` prints,
   quoted, right after `date`. `date`, `order` and `image` stay as they are live. A new post never has `updated`.
+- `last_checked` (only in a regulation re-check, `revisions.md` section 9; after `date` and `updated`): the quoted day
+  the post's rules were last re-checked against their official sources. A new post leaves it out (its `date` is its
+  first check).
+- `regulation` (optional, unquoted `true` or `false`, after `last_checked`): marks a post as a regulation post
+  (60-day re-check) or not, when the word rule of `revisions.md` section 9 gets it wrong. Usually left out.
 - `length_reason` (only when the body is over 1,500 words, last key, after `date`, and `updated` when set): the sentence of section 9
   saying why the topic needs the extra words. It is saved with the post and stays in the published file for later
   refreshes, but the page never shows it.

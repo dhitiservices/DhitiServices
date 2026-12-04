@@ -607,5 +607,18 @@ Everything is set before a blog reaches Review, so Approve with the defaults is 
   without a `published_url` (`cli.js publishedPatch`): the live address stays with the item that first published the
   post, so the `metrics` function (one item per `published_url`) and the scorecard count each post once. Length: an
   update must meet the house length rule unless its body text is exactly the live text (`blogcheck` option
-  `liveBody`; then a warning). Reasons are `low_ctr` and `boost` only (a scheduled refresh is owner step 4). Deploy: redeploy the `engine` function only
+  `liveBody`; then a warning). Reasons are `low_ctr`, `boost` and `regulation` (below). Deploy: redeploy the `engine` function only
   (`CORE_SHA256` is unchanged, so no `install-core`).
+- **Regulation re-check** (owner step 4, `src/regulation.js`, `playbook/revisions.md` section 9): a regulation post
+  (frontmatter `regulation: true`, or DGCA/GST/IATA/BSP/RBI/FEMA/TDS/income tax in its title, seo_title,
+  description, slug or a heading, or a law word in its title, seo_title, description or slug; `regulation: false`
+  overrides) is due 60 days after its last check (the latest of `last_checked`, `updated`, `date`); other posts keep
+  about 6 months (183 days). `regulation-due` lists them (at most 3 a run, an engine default). The re-check is saved
+  with `save-blog --refresh <slug> --reason regulation --recheck recheck.json`: every rule with its old text, status,
+  new text (changed only), official source (https on `*.gov.in`, `*.nic.in`, `rbi.org.in`, `iata.org`, fetched by the
+  engine in the last 7 days, the quote found on it) is checked and stored as `body.refresh.regulation`; the owner note
+  shows OLD / NEW / official link per changed rule. No changed rule = a check-only update (`body.refresh.check_only`):
+  the text, meta and `updated` must stay as live and only `last_checked` changes; the publisher keeps `updated` and
+  commits "Blog check: <title> (rules unchanged)". Same Review, same publisher, nothing published before approval;
+  no new table, no migration, no engine function change. New frontmatter keys (`blogcheck`): `last_checked` (quoted
+  date, not before `date`) and `regulation` (unquoted boolean), both kept through save and publish.

@@ -24,8 +24,8 @@
 // API:
 //   checkBlogText(text, opts)  -> { passed, messages, warnings, words, sections, tables, minutes, slug, frontmatter, toc, markdown }
 //   checkBlogFile(file, opts)  -> same (reads the file; slug defaults from frontmatter.slug / image / file name)
-//   listExistingPosts(opts)    -> [{ slug, title, seo_title, description, category, date, updated, order, image, words,
-//                                 file, raw, content }] (tolerant)
+//   listExistingPosts(opts)    -> [{ slug, title, seo_title, description, category, date, updated, last_checked,
+//                                 regulation (true | false | null), order, image, words, file, raw, content }] (tolerant)
 //   siteSlugify(text)          -> the website's slug rule (heading ids)
 //   hrefScheme(href)           -> lowercase scheme a browser sees ('' relative, '//' protocol-relative)
 //   renderFrontmatter(fm)      -> YAML frontmatter block in the house format (quoted strings, int order,
@@ -43,6 +43,9 @@
 //        rule is a warning even with strictLength) }
 // `updated` (optional, an update of a live post only): a quoted YYYY-MM-DD on or after `date`; the site uses it as
 // dateModified (scripts/build-blog.mjs).
+// `last_checked` (optional): a quoted YYYY-MM-DD on or after `date`, the day the rules the post states were last
+// re-checked against their official sources (src/regulation.js, revisions.md section 9). `regulation` (optional):
+// true or false, unquoted; marks a post as a regulation post (60-day re-check) or not, overriding the word rule.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -86,7 +89,8 @@ export const siteSlugify = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g,
 
 const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 'order', 'date'];
 /** Optional house keys that are validated here and kept through save and publish (renderFrontmatter writes them). */
-const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated'];
+const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated', 'last_checked'];
+const ymdOf = (v) => (typeof v === 'string' ? v : v instanceof Date ? v.toISOString().slice(0, 10) : '');
 export const PAGE_TITLE_SUFFIX = ' | Dhiti';
 export const PAGE_TITLE_MIN = 30;
 export const PAGE_TITLE_MAX = 65;
@@ -248,6 +252,8 @@ export async function listExistingPosts({ repoRoot = config.repoRoot } = {}) {
         category: data.category ?? '',
         date: typeof data.date === 'string' ? data.date : data.date instanceof Date ? data.date.toISOString().slice(0, 10) : '',
         updated: typeof data.updated === 'string' ? data.updated : data.updated instanceof Date ? data.updated.toISOString().slice(0, 10) : '',
+        last_checked: ymdOf(data.last_checked),
+        regulation: typeof data.regulation === 'boolean' ? data.regulation : null,
         length_reason: typeof data.length_reason === 'string' ? data.length_reason : '',
         order: data.order ?? null,
         image: data.image ?? '',
@@ -449,8 +455,8 @@ function deriveSlug(data, file, repoRoot) {
 
 /**
  * Frontmatter block in the house format (same key order and quoting as content/blog/*.md); seo_title right after
- * title, updated (an update of a live post) and length_reason (an editor's note the page never shows) after date, each
- * only when set.
+ * title, updated (an update of a live post), last_checked, regulation (unquoted true/false) and length_reason (an
+ * editor's note the page never shows) after date, each only when set.
  */
 export function renderFrontmatter(fm) {
   const q = (v) => JSON.stringify(String(v ?? ''));
@@ -465,6 +471,8 @@ export function renderFrontmatter(fm) {
     `order: ${Number.parseInt(fm.order, 10)}`,
     `date: ${q(fm.date)}`,
     ...(fm.updated ? [`updated: ${q(fm.updated)}`] : []),
+    ...(fm.last_checked ? [`last_checked: ${q(fm.last_checked)}`] : []),
+    ...(typeof fm.regulation === 'boolean' ? [`regulation: ${fm.regulation}`] : []),
     ...(fm.length_reason ? [`length_reason: ${q(fm.length_reason)}`] : []),
     '---',
     '',
@@ -548,6 +556,13 @@ export async function checkBlogText(text, opts = {}) {
     else if (typeof u !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(u) || Number.isNaN(Date.parse(`${u}T00:00:00Z`)) || new Date(`${u}T00:00:00Z`).toISOString().slice(0, 10) !== u) errors.push('updated must be a quoted real date like "2026-12-07"');
     else if (typeof data.date === 'string' && u < data.date) errors.push(`updated ${u} is before date ${data.date}`);
   }
+  if (data.last_checked !== undefined) {
+    const u = data.last_checked;
+    if (u instanceof Date) errors.push('last_checked must be quoted, e.g. last_checked: "2026-12-07" (unquoted YAML dates become Date objects)');
+    else if (typeof u !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(u) || Number.isNaN(Date.parse(`${u}T00:00:00Z`)) || new Date(`${u}T00:00:00Z`).toISOString().slice(0, 10) !== u) errors.push('last_checked must be a quoted real date like "2026-12-07"');
+    else if (typeof data.date === 'string' && u < data.date) errors.push(`last_checked ${u} is before date ${data.date}`);
+  }
+  if (data.regulation !== undefined && typeof data.regulation !== 'boolean') errors.push('regulation must be true or false, unquoted (regulation: true)');
   if (typeof data.description === 'string' && data.description.trim().length < 70) warnings.push(`description is short (${data.description.trim().length} chars); aim for 120-160`);
   if (typeof data.title === 'string') {
     if (data.title.length > 80) warnings.push(`title is ${data.title.length} chars; keep it under about 80`);
@@ -697,6 +712,7 @@ export async function checkBlogText(text, opts = {}) {
   for (const key of REQUIRED_KEYS) if (data[key] !== undefined) frontmatter[key] = data[key] instanceof Date ? data[key].toISOString().slice(0, 10) : data[key];
   // Optional keys travel with the post only when valid (an invalid one is an error above, so the post cannot pass).
   for (const key of OPTIONAL_KEYS) if (typeof data[key] === 'string' && data[key].trim()) frontmatter[key] = data[key].trim();
+  if (typeof data.regulation === 'boolean') frontmatter.regulation = data.regulation;
 
   return {
     passed: errors.length === 0,

@@ -9,7 +9,8 @@
 // An UPDATE of a live post (body.refresh, save-blog --refresh; revisions.md section 8) takes another path
 // (publishRefresh): it overwrites content/blog/<slug>.md only, and only while that file is still exactly the version
 // the update was written from (body.refresh.live.sha256); the date, order and photo stay as they are and `updated` is
-// set to today (IST). The commit is "Blog update: <title>". A live file that changed meanwhile is a permanent error:
+// set to today (IST). The commit is "Blog update: <title>". A check-only update (body.refresh.check_only: a regulation
+// re-check that found no change) changes only last_checked and keeps `updated`; its commit is "Blog check: <title>". A live file that changed meanwhile is a permanent error:
 // the update is redone from the current post, never merged blindly.
 //
 //   assertPublishBranch(repoRoot?) -> refuses unless HEAD is the publish branch (config.gitBranch, "main") or a
@@ -345,7 +346,8 @@ async function publishRefresh({ item, body, slug, title, repoRoot, push, today, 
     const same = bodyOnly(currentText) === String(body.markdown).replace(/\r\n/g, '\n').trim()
       && fmValue(currentText, 'title') === body.frontmatter.title
       && (fmValue(currentText, 'seo_title') ?? '') === (body.frontmatter.seo_title ?? '')
-      && fmValue(currentText, 'description') === body.frontmatter.description;
+      && fmValue(currentText, 'description') === body.frontmatter.description
+      && (fmValue(currentText, 'last_checked') ?? '') === (body.frontmatter.last_checked ?? '');
     if (same) {
       log(`publish: ${mdRel} already contains this update; treating as published`);
       let pushed = false;
@@ -356,17 +358,20 @@ async function publishRefresh({ item, body, slug, title, repoRoot, push, today, 
     throw permanent(`${mdRel} changed after this update was written (it is no longer the version the update was made from); nothing was published. Redo the update from the current post (revisions.md section 8)`);
   }
 
-  // The live post's own date, order and photo stay; only the text and `updated` change.
+  // The live post's own date, order and photo stay; only the text and `updated` change. A check-only update (a
+  // regulation re-check that found no change, revisions.md section 9) keeps `updated` too: only last_checked changes.
+  const checkOnly = refresh.check_only === true;
   const date = fmValue(currentText, 'date');
   const order = Number.parseInt(fmValue(currentText, 'order'), 10);
   const image = fmValue(currentText, 'image');
   if (!date || !Number.isInteger(order) || !image) throw permanent(`${mdRel} has no readable date, order or image; fix the live post first`);
-  const updated = today < date ? date : today;
+  const updated = checkOnly ? fmValue(currentText, 'updated') || undefined : today < date ? date : today;
   const markdown = buildRefreshMarkdown(body, { date, order, image, updated });
   const pre = await checkBlogText(markdown, { repoRoot, slug, allowExisting: true, liveImage: image });
   if (!pre.passed) throw permanent(`blog check failed: ${pre.messages.join('; ')}`);
 
   await fs.writeFile(mdFile, markdown);
-  const { commit, pushed } = await commitAndPush({ repoRoot, rels: [mdRel], slug, message: `Blog update: ${title}`, push, beforePush, deadline });
-  return { slug, title, url, commit, pushed, files: [mdRel], alreadyPublished: false, date: updated, order, refresh: true };
+  const message = checkOnly ? `Blog check: ${title} (rules unchanged)` : `Blog update: ${title}`;
+  const { commit, pushed } = await commitAndPush({ repoRoot, rels: [mdRel], slug, message, push, beforePush, deadline });
+  return { slug, title, url, commit, pushed, files: [mdRel], alreadyPublished: false, date: checkOnly ? today : updated, order, refresh: true };
 }

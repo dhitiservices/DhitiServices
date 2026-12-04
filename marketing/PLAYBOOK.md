@@ -89,8 +89,8 @@ taken dates) and compare them with `ctx.recent_topics`:
 - Topics with status `ready` (or resumed ones) already cover some dates: plan only the missing number of topics
   (planning's date rule then fills the free dates).
 - All dates are covered by `ready` topics: the batch is already done. Do not plan new topics. In `MODE: weekly`,
-  still run `search-insights` and start its `this_run` updates (section 3, first paragraph; `revisions.md`
-  section 8), then R and 6. In any other mode, run R and 6.
+  still run `search-insights` and `regulation-due` and start their `this_run` updates and re-checks (section 3,
+  first paragraph; `revisions.md` sections 8 and 9), then R and 6. In any other mode, run R and 6.
 - Nothing covered: run the full weekly pipeline (sections 2 to 5).
 
 ### 0.2 `run_weekly` jobs
@@ -314,6 +314,12 @@ and no dedicated post) join the planning candidates; they are never topics on th
 the owner. Its `this_run` (at most 2 live posts: `low_ctr` = a new page title and description, `boost` = more depth,
 a direct answer near the top, 1 or 2 more internal links, up to 4 in all) are done after section 5 (in `MODE:
 weekly` only, section 0), each as an update of the live post that waits in Review (`revisions.md` section 8). No Search Console rows: say so in the run log and plan as usual.
+
+Then run `node src/cli.js regulation-due --out "$WORK/regulation-due.json"` (`planning.md` section 0b): posts about
+DGCA, GST, IATA/BSP, RBI or any law are re-checked every 60 days against the official sources only. Its `this_run`
+(at most 3) is re-checked after the Search Console updates (`MODE: weekly` only), each saved for Review with
+`revisions.md` section 9: a changed rule is an update with the old text, the new text and the official link; no
+change is a check-only update that sets only `last_checked`. Never invent a rule change.
 
 Then read `playbook/planning.md` and follow it: exactly `settings.blogs_per_week` topics, scored for buyer intent,
 funnel mix (problem-aware, solution-aware, decision/ROI or how-to), no duplicates with existing posts or recent
@@ -634,8 +640,10 @@ node src/cli.js save-brief brief.json                     -> {id}
 node src/cli.js save-topics topics.json                   -> [{id,title}]
 node src/cli.js search-insights --out F [--rows rows.json] -> Search Console: topic_candidates, low_ctr, boost, this_run (planning.md section 0)
 node src/cli.js slot --refresh SLUG [--item ID]           -> the go-live day of an update of a live post (set it as `updated`)
-node src/cli.js check-blog draft.md --refresh SLUG [--reason low_ctr|boost] --claims F --meta F  -> the checks for an update of a live post
+node src/cli.js check-blog draft.md --refresh SLUG [--reason low_ctr|boost|regulation] [--recheck F] --claims F --meta F  -> the checks for an update of a live post
 node src/cli.js save-blog --refresh SLUG --reason low_ctr|boost --insights F --md F --claims F --factcheck F [--meta F] [--item ID]  -> an update in Review (revisions.md section 8)
+node src/cli.js regulation-due --out F [--max 3]          -> regulation posts due for their 60-day re-check: due, this_run, other_posts_due (revisions.md section 9)
+node src/cli.js save-blog --refresh SLUG --reason regulation --recheck F --md F --claims F --factcheck F [--meta F]  -> a re-check in Review (changed rules: old/new text and official link; or check-only: last_checked)
 node src/cli.js topic --id ID --status producing|ready|failed
 node src/cli.js fetch-source URL [URL ...]                 -> the server fetches it; copy in $WORK/sources (sha256 + text)
 node src/cli.js restore-sources --item BLOG_ID            -> the server-fetched sources of a saved blog (revisions)
@@ -661,10 +669,10 @@ node src/cli.js run finish --id ID --status succeeded|failed --log run-log.md
 ```
 
 `$WORK` layout: `ctx.json`, `run.json`, `state.json`, `run-log.md`, `credits.jsonl`, `library.json`, `brief.json`,
-`proposals-applied.json`, `publish.json`, `search-insights.json`, `gsc-rows.json` (only when read with the connector), `sweep.json`, `reslot-start.json`, `reslot.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
+`proposals-applied.json`, `publish.json`, `search-insights.json`, `regulation-due.json`, `gsc-rows.json` (only when read with the connector), `sweep.json`, `reslot-start.json`, `reslot.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
 `topics.json`, `stock/<id>.<ext>`, `sources/` (local copies of the server-fetched sources: `manifest.json`, raw files, `<sha>.txt`),
 `prev/` (previews and contact sheets), `<slug>/` (draft, `claims.json`, `factcheck-sheet.json`, `factcheck.json`, `factcheck.md`, `meta.json`, stock.json,
-specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions), `upd/<slug>/` (updates of live posts).
+specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions), `upd/<slug>/` (updates of live posts and regulation re-checks, with `recheck.json`).
 
 Fixed (2026-12-01, engine v2.7.0, claims-core 4.2.0): the server stamp hashes canonical sorted-key JSON, so stored blogs keep a valid stamp and no manual stamp workaround is needed.
 v5.1 (engine 2.8.0): lessons saved by a run are candidates until the owner confirms them; protected text and
@@ -675,3 +683,6 @@ Search Console in planning (4 Dec 2026, engine 2.11.0): `search-insights` before
 are updated as new blog items in Review (`save-blog --refresh`), published over the live file only after approval.
 A published update gets no `published_url` of its own: the address and its Search Console numbers stay with the item
 that first put the post live, so the scorecard counts each post once.
+Regulation re-checks (4 Dec 2026, owner step 4): posts about DGCA, GST, IATA/BSP, RBI or any law are re-checked every
+60 days (`regulation-due`, `revisions.md` section 9; other posts keep about 6 months). A changed rule is an update in
+Review with the old text, the new text and the official link; no change is a check-only update (`last_checked`).

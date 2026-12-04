@@ -38,6 +38,14 @@ It returns three lists. Every number in them is measured by Google over the 7 da
 one update). Do them after the new blogs and their creatives (PLAYBOOK sections 4 and 5), with `revisions.md`
 section 8. The others come back next week while the numbers still say so. Write the summary lines in the run log.
 
+### 0b. Regulation posts due (owner rule, 4 Dec 2026)
+
+Then run `node src/cli.js regulation-due --out "$WORK/regulation-due.json"`. Posts about DGCA, GST, IATA/BSP, RBI or
+any law are re-checked 60 days after their last check (the rule that makes a post a regulation post is in
+`revisions.md` section 9). Its `this_run` (at most 3) is re-checked after the section 0 updates, with `revisions.md`
+section 9. A due post is never a reason to plan a new post on the same rule: hard filter 1 still applies. Write the
+due slugs and `other_posts_due` (posts past the general refresh of about 6 months) in the run log.
+
 The 5-impression floor for phrases, the 20-impression floor for a boost and the limit of 2 updates a run are the
 engine's defaults, not owner rules: one or two searches say nothing, and each update is a full re-check of a live
 post. The owner can change them (`--min-query-impressions`, `--min-boost-impressions`, `--max-updates`).

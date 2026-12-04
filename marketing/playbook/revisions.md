@@ -219,7 +219,7 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js job finish --id "<
 A job is `done` only when the new version is saved. Every claimed job ends `done` or `failed` before the run
 finishes; never leave one `running`.
 
-## 8. Updates to a live post (Search Console: low CTR and boost)
+## 8. Updates to a live post (Search Console: low CTR and boost; regulation re-checks use the same path, section 9)
 
 `search-insights` (`planning.md` section 0) lists in `this_run` at most 2 live posts to update this run. An update
 is a new blog item that waits in Review like any blog. The live page does not change until the owner approves it
@@ -280,3 +280,70 @@ title, the description and the `updated` date change. Only one update of a post 
 Updates never take a new-post day and do not count toward `blogs_per_week`, and they get no new carousels,
 graphics, reels or LinkedIn post. Never edit `content/blog/*.md` on the
 website directly for these: an update reaches the site only through Review and the publisher.
+
+## 9. Regulation posts: re-check every 60 days (owner rule, 4 Dec 2026)
+
+Posts about DGCA, GST, IATA/BSP, RBI or any law go out of date when the rule changes. Each one is re-checked 60
+days after its last check; every other post keeps the general refresh of about 6 months (`seo.md`). Only the weekly
+run does this, after the Search Console updates of section 8.
+
+**Which posts are regulation posts** (`src/regulation.js`, the engine applies it):
+- frontmatter `regulation: true` makes a post one, and `regulation: false` makes it not one (this wins over the
+  words below; set it when the words get a post wrong, as a normal update in Review);
+- otherwise a post is one when DGCA, GST (CGST, IGST, SGST), IATA, BSP, RBI, FEMA, TDS or "income tax" is in its
+  title, `seo_title`, description, slug or a `##`/`###` heading, or a law word (law, regulation, regulatory,
+  circular, notification, gazette, statute, statutory; "Act" with a capital A) is in its title, `seo_title`,
+  description or slug. "Rule" alone does not count: "field rules", "fare rules" and "matching rules" are operations
+  words, not law.
+
+**The last check** is the latest of `last_checked` (a re-check), `updated` (an update, which re-verifies every claim)
+and `date`.
+
+1. List what is due:
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js regulation-due --out "$WORK/regulation-due.json" | jq '{this_run, waiting, due: [.due[] | {slug, due_on, why}]}'
+   ```
+   `this_run` is at most 3 posts, the most overdue first (an engine default, `--max`, not an owner rule: each one
+   fetches every official source again). The rest wait for next week. A post with an open update is skipped: that
+   update re-verifies every claim. `other_posts_due` lists the other posts past about 6 months (the general
+   refresh, `seo.md`); write their slugs in the run log, nothing more.
+2. For each post in `this_run`, start from the live file (`mkdir -p "$WORK/upd/<slug>" && cp "$REPO/content/blog/<slug>.md" "$WORK/upd/<slug>/<slug>.md"`).
+   List every rule the post states (`rule_sentences` is a starting point, not the full list: read the whole post).
+   For each rule, find the OFFICIAL page that sets it and fetch it with `fetch-source`: `*.gov.in` and `*.nic.in`
+   (DGCA, CBIC and the GST portal, Income Tax, MCA, the Gazette, India Code), `rbi.org.in`, `iata.org` (BSP). A
+   news story, a blog, a consultant's summary or a search snippet is never the source for a rule. Read what the page
+   says the rule is now.
+3. Write `$WORK/upd/<slug>/recheck.json`:
+   ```json
+   {"slug": "<slug>", "checked_on": "<today>", "live_sha256": "<live_sha256 from regulation-due>",
+    "rules": [{"rule": "<short name>", "status": "unchanged", "old_text": "<the sentence exactly as the live post says it>",
+               "source_url": "<official page>", "source_title": "<its title>", "quote": "<the words on that page that state the rule now>"},
+              {"rule": "<short name>", "status": "changed", "old_text": "<the sentence on the live post>", "new_text": "<the sentence as the update says it>",
+               "source_url": "<official page>", "source_title": "<its title>", "quote": "<the words on that page that state the new rule>"}]}
+   ```
+   Never invent a change. A rule is `changed` only when the official page, fetched in this run, says something
+   different from the post, and the `quote` shows it. If the official page cannot be fetched or does not settle it,
+   the rule is not changed: write in the run log which rule could not be checked and why, and tell the owner. The
+   engine refuses a source that is not official, not fetched in the last 7 days, or without the quote on it, and an
+   `old_text` that is not on the live page.
+4. Build the claims ledger for the whole post and run the full editing pass, exactly as section 8 step 3 (fetch every
+   source again, the independent fact-check of every claim). Then:
+   - **A rule changed**: rewrite each changed sentence (the `new_text`, word for word), and anything else the change
+     makes wrong. Set `updated` to the day `slot --refresh "<slug>"` prints and `last_checked: "<checked_on>"`. Keep
+     `date`, `order`, `image` and `regulation` as they are live.
+   - **Nothing changed**: change nothing in the post except `last_checked: "<checked_on>"` (no `updated`: the text
+     did not change). This is a check-only update.
+5. Check and save it for Review (add `boost` or `low_ctr` and `--insights` only when section 8 also lists the post;
+   then it is one update, never a check-only one):
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js check-blog "$WORK/upd/<slug>/<slug>.md" --refresh "<slug>" --reason regulation --recheck "$WORK/upd/<slug>/recheck.json" --claims "$WORK/upd/<slug>/claims.json" --meta "$WORK/upd/<slug>/meta.json"
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --refresh "<slug>" --reason regulation --recheck "$WORK/upd/<slug>/recheck.json" --md "$WORK/upd/<slug>/<slug>.md" --claims "$WORK/upd/<slug>/claims.json" --factcheck "$WORK/upd/<slug>/factcheck.json" --meta "$WORK/upd/<slug>/meta.json" | tee "$WORK/upd/<slug>/saved.json"
+   ```
+   The owner note says what the owner is approving: for each changed rule, the OLD text, the NEW text and the
+   official link; for a check-only update, the rules checked and their links. `save-blog` refuses an update where a
+   `new_text` is not in the post, an `old_text` is still in it, or `last_checked` is not the re-check day, and a
+   check-only update that changes anything but `last_checked`.
+6. The owner approves, rejects or asks for changes in Review, as in section 8 step 5 (a revision with `--item`
+   keeps the re-check record). Nothing reaches the site before approval. The publisher writes the approved file:
+   a rule update also sets `updated`; a check-only update changes only `last_checked` (commit "Blog check: ...").
+   A rejected re-check makes the post due again next week.
