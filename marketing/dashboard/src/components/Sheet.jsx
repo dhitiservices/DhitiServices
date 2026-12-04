@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useDragControls } from "framer-motion";
-import { X } from "lucide-react";
-import { spring, softSpring } from "../lib/motion.js";
+import { AnimatePresence, m as motion } from "framer-motion";
+import { X, Trash2 } from "lucide-react";
+import { softSpring, dur, easeDecel, easeAccel } from "../lib/motion.js";
+import { startDrag } from "../lib/drag.js";
 import { cx, IconButton, Button } from "./ui.jsx";
 
 function useIsMobile() {
@@ -17,6 +18,8 @@ function useIsMobile() {
   return m;
 }
 export { useIsMobile };
+
+const SCRIM_BLUR = { backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" };
 
 let openCount = 0;
 function useScrollLock(open) {
@@ -39,7 +42,9 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
   const mobile = useIsMobile();
   const asSheet = side === "bottom" || (side === "auto" && mobile);
   const panel = useRef(null);
-  const drag = useDragControls();
+  const dragBox = useRef(null);
+  // Drag the grabber (or the title) down to close, as on iOS: 110 px or a quick flick.
+  const grab = (e) => startDrag(e, dragBox.current, { follow: (d) => (d > 0 ? d : d * 0.08), onEnd: ({ offset, velocity }) => { if (offset > 110 || velocity > 600) { closeRef.current?.(); return true; } return false; } });
   useScrollLock(open);
   // Callers pass inline arrows, so onClose changes on every parent render (every data poll). Keep the latest one in a
   // ref and run the focus effect only when `open` changes; otherwise each poll would blur the field being typed in.
@@ -78,65 +83,64 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[70]" initial="closed" animate="open" exit="closed">
+          {/* Scrim: blurred on desktop only (DESIGN-V7 2.6, blur-scrim); a phone gets a plain dim. Inline, so the
+              blur costs no CSS and is never on a phone (at most two blur layers there: top bar and tab bar). */}
           <motion.div
-            className="absolute inset-0 bg-[#161110]/[0.32] backdrop-blur-[8px] dark:bg-black/[0.56]"
+            className="absolute inset-0 bg-[var(--scrim)]"
+            style={mobile ? undefined : SCRIM_BLUR}
             variants={{ open: { opacity: 1 }, closed: { opacity: 0 } }}
             transition={{ duration: 0.22 }}
             onClick={onClose}
           />
           <div className={cx("pointer-events-none absolute inset-0 flex", asSheet ? "items-end" : "items-center justify-center p-6")}>
-            <motion.div
-              ref={panel}
-              tabIndex={-1}
-              role="dialog"
-              aria-modal="true"
-              aria-label={typeof title === "string" ? title : undefined}
-              variants={asSheet
-                ? { open: { y: 0 }, closed: { y: "100%" } }
-                : { open: { opacity: 1, scale: 1, y: 0 }, closed: { opacity: 0, scale: 0.96, y: 8 } }}
-              transition={asSheet ? softSpring : spring}
-              drag={asSheet ? "y" : false}
-              dragControls={drag}
-              dragListener={false}
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0, bottom: 0.6 }}
-              onDragEnd={(_, info) => { if (info.offset.y > 110 || info.velocity.y > 600) onClose?.(); }}
-              className={cx(
-                "popover pointer-events-auto flex max-h-[calc(100dvh-48px)] w-full flex-col overflow-hidden outline-none",
-                asSheet ? "max-h-[92dvh] rounded-b-none rounded-t-[16px]" : "rounded-[20px]",
-                grouped && "sheet-grouped",
-                tone === "danger" && "border-t-[3px] border-danger",
-                className,
-              )}
-              style={asSheet ? undefined : { maxWidth: width }}
-            >
-              {asSheet && (
-                <div className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing" onPointerDown={(e) => drag.start(e)}>
-                  <div className="h-[5px] w-9 rounded-full bg-ink-icon/50" />
-                </div>
-              )}
-              {(title || description) && (
-                <div className={cx("flex items-start gap-3 px-5", asSheet ? "pb-3 pt-1" : "pb-3 pt-5")} onPointerDown={asSheet ? (e) => drag.start(e) : undefined}>
-                  <div className="min-w-0 flex-1">
-                    {title && (
-                      <h2 className="flex items-start gap-2 text-title-2 font-bold text-ink">
-                        {TitleIcon && <TitleIcon className={cx("mt-1 h-5 w-5 shrink-0", tone === "danger" ? "text-danger" : "text-ink-mute")} aria-hidden />}
-                        <span className="min-w-0">{title}</span>
-                      </h2>
-                    )}
-                    {description && <p className="mt-1 text-callout text-ink-mute">{description}</p>}
+            <div ref={dragBox} className={cx("flex w-full", !asSheet && "justify-center")}>
+              <motion.div
+                ref={panel}
+                tabIndex={-1}
+                role="dialog"
+                aria-modal="true"
+                aria-label={typeof title === "string" ? title : undefined}
+                variants={asSheet
+                  ? { open: { y: 0, transition: softSpring }, closed: { y: "100%", transition: { duration: dur.standard, ease: easeAccel } } }
+                  : { open: { opacity: 1, scale: 1, transition: { duration: dur.standard, ease: easeDecel } }, closed: { opacity: 0, scale: 0.96, transition: { duration: 0.16, ease: easeAccel } } }}
+                className={cx(
+                  "popover pointer-events-auto flex w-full flex-col overflow-hidden outline-none",
+                  asSheet ? "max-h-[92dvh]" : "max-h-[calc(100dvh-48px)]",
+                  asSheet ? "rounded-b-none rounded-t-sheet" : "rounded-sheet",
+                  grouped && "sheet-grouped",
+                  tone === "danger" && "border-t-[3px] border-danger",
+                  className,
+                )}
+                style={asSheet ? undefined : { maxWidth: width }}
+              >
+                {asSheet && (
+                  <div className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing" onPointerDown={grab}>
+                    <div className="h-[5px] w-9 rounded-full bg-fill-strong" />
                   </div>
-                  {!asSheet && <IconButton icon={X} label="Close" size="sm" onClick={onClose} className="-mr-1.5 -mt-1" />}
-                </div>
-              )}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
-              {footer && (
-                <div className={cx("hairline-t flex items-center justify-end gap-2 px-4 pt-3", asSheet ? "pb-[calc(12px+var(--safe-bottom))] [&>button]:h-[50px] [&>button]:flex-1 [&>button]:text-headline" : "pb-3 sm:px-5")}>
-                  {footer}
-                </div>
-              )}
-              {!footer && asSheet && <div className="h-[var(--safe-bottom)] shrink-0" />}
-            </motion.div>
+                )}
+                {(title || description) && (
+                  <div className={cx("flex items-start gap-3", asSheet ? "touch-none px-5 pb-3 pt-1" : "px-6 pb-4 pt-6")} onPointerDown={asSheet ? grab : undefined}>
+                    <div className="min-w-0 flex-1">
+                      {title && (
+                        <h2 className="flex items-start gap-2 text-title-2 font-semibold text-ink md:text-title-1">
+                          {TitleIcon && <TitleIcon className={cx("mt-1 h-5 w-5 shrink-0", tone === "danger" ? "text-danger" : "text-ink-mute")} aria-hidden />}
+                          <span className="min-w-0">{title}</span>
+                        </h2>
+                      )}
+                      {description && <p className="mt-1.5 text-callout text-ink-mute">{description}</p>}
+                    </div>
+                    {!asSheet && <IconButton icon={X} label="Close" size="sm" onClick={onClose} className="-mr-2 -mt-1" />}
+                  </div>
+                )}
+                <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5", asSheet ? "px-5" : "px-6")}>{children}</div>
+                {footer && (
+                  <div className={cx("hairline-t flex items-center justify-end gap-2 px-4 pt-3", asSheet ? "pb-[calc(12px+var(--safe-bottom))] [&>button]:h-[52px] [&>button]:flex-1 [&>button]:text-headline" : "pb-4 sm:px-6")}>
+                    {footer}
+                  </div>
+                )}
+                {!footer && asSheet && <div className="h-[var(--safe-bottom)] shrink-0" />}
+              </motion.div>
+            </div>
           </div>
         </motion.div>
       )}
@@ -145,21 +149,28 @@ export function Sheet({ open, onClose, title, description, children, footer, wid
   );
 }
 
-/** Small confirm dialog. Neutral: Cancel (secondary) and the action (primary, ink). Never red: reversible choices. */
-export function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = "Confirm", children }) {
+/**
+ * Small confirm dialog: Cancel (secondary) and the action (primary, the one red on the sheet). tone="danger" (optional)
+ * makes it the final step of a destructive flow (3.1, 3.7): the 3 px danger edge and a flat destructive button with an
+ * icon (`confirmIcon`, a trash can by default), never the red gradient.
+ */
+export function Confirm({ open, onClose, onConfirm, title, description, confirmLabel = "Confirm", children, tone, confirmIcon }) {
   const [busy, setBusy] = useState(false);
+  const danger = tone === "danger";
   return (
     <Sheet
       open={open}
       onClose={onClose}
       title={title}
       description={description}
+      tone={tone}
       width={440}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button
-            variant="primary"
+            variant={danger ? "destructive" : "primary"}
+            icon={danger ? confirmIcon || Trash2 : undefined}
             data-autofocus
             disabled={busy}
             loading={busy}

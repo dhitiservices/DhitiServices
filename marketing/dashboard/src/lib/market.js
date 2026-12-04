@@ -135,8 +135,8 @@ export const NUMBER_GROUPS = [
     ["blogs_approved", "Blogs approved"],
     ["blogs_waiting_review", "Blogs waiting for review", { now: true }],
   ] },
-  { key: "leads", label: "Leads (found, not pipeline)", rows: [
-    ["leads_generated", "Leads found (not pipeline)"],
+  { key: "leads", label: "Leads", rows: [
+    ["leads_generated", "Leads found"],
     ["leads_reviewed", "Leads you reviewed"],
     ["leads_handed_to_sales", "Leads handed to Sales"],
     ["leads_accepted_by_sales", "Leads Sales accepted"],

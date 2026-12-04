@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Lock } from "lucide-react";
 import { IDLE_MS, IDLE_WARN_MS, HIDDEN_MS, markActive, lastActive, markHidden, hiddenSince, clearHidden } from "../lib/session.js";
 import { spring } from "../lib/motion.js";
@@ -82,7 +82,7 @@ export function IdleLock({ onExpire }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 12, transition: { duration: 0.16 } }}
           transition={spring}
-          className="raised fixed inset-x-0 z-[90] mx-auto w-[calc(100%-32px)] max-w-[440px] rounded-2xl p-4 bottom-[calc(96px+var(--safe-bottom))] lg:bottom-6"
+          className="raised fixed inset-x-0 z-[90] mx-auto w-[calc(100%-32px)] max-w-[440px] rounded-control p-4 bottom-[calc(96px+var(--safe-bottom))] lg:bottom-6"
         >
           <div className="flex items-start gap-3">
             <Lock className="mt-0.5 h-5 w-5 shrink-0 text-ink-mute" strokeWidth={1.75} />
@@ -92,8 +92,8 @@ export function IdleLock({ onExpire }) {
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <button onClick={() => expire.current?.("manual")} className="h-11 rounded-xl bg-fill text-callout font-semibold text-ink hover:bg-fill-strong">Sign out</button>
-            <button onClick={stay} className="h-11 rounded-xl bg-accent text-callout font-semibold text-on-accent" autoFocus>Stay signed in</button>
+            <button onClick={() => expire.current?.("manual")} className="h-11 rounded-control bg-fill text-callout font-semibold text-ink hover:bg-fill-strong">Sign out</button>
+            <button onClick={stay} className="h-11 rounded-control bg-accent text-callout font-semibold text-on-accent" autoFocus>Stay signed in</button>
           </div>
         </motion.div>
       )}

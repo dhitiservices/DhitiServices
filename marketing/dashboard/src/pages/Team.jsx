@@ -1,36 +1,46 @@
-// AI Team (v6.6; UI-SPEC "V6.6 AI Team"). Every AI helper working for Dhiti, what it did and what is waiting for the
-// owner, from the registry in lib/agents.js and the rows already in Supabase.
+// AI Team (v6.6; UI-SPEC "V6.6 AI Team"; looks: DESIGN-V7 6.3). Every AI helper working for Dhiti, what it did and what
+// is waiting for the owner, from the registry in lib/agents.js and the rows already in Supabase.
 //
-// /team: one row per helper: status chip, "Waiting for you: N" (links to Review, Leads, Website or Market), last run.
-// /team/:key: what it does, when it runs, what it reads, facts (MEASURED / UNAVAILABLE), the last 10 things it did
-// and what it costs (UNAVAILABLE unless a run recorded a cost). Read only: nothing is started or sent from here.
+// /team: "the team at work": the nine helpers' faces with their status dots and three figures (Active, Waiting for
+// you, Need attention), then one card per helper: status, "Waiting for you: N" (links to Review, Leads, Website or
+// Market), last run. /team/:key: what it does, when it runs, what it reads, facts as tiles (MEASURED / UNAVAILABLE),
+// the last 10 things it did as a timeline and what it costs (UNAVAILABLE unless a run recorded a cost). Read only:
+// nothing is started or sent from here.
 import { useMemo } from "react";
-import { Bot, ChevronLeft, ChevronRight, RotateCcw, Clock, BookOpen, CalendarClock, AlertTriangle } from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, RotateCcw, Clock, CalendarClock, AlertTriangle } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
-import { List, ListRow, IconTile } from "../components/List.jsx";
-import { Button, Chip, EmptyState, Card, Skeleton, KindChip, cx } from "../components/ui.jsx";
+import { List, ListRow } from "../components/List.jsx";
+import { AgentAvatar, StatusDot } from "../components/Agent.jsx";
+import { AnimatedNumber, StatTile } from "../components/Figures.jsx";
+import { Button, Chip, EmptyState, Card, Skeleton, KindChip, SectionTitle, useMedia, cx } from "../components/ui.jsx";
 import { relative, formatDateTime } from "../lib/format.js";
 import { AGENTS, AGENT_BY_KEY, AGENT_STATUS, agentView, useTeam } from "../lib/agents.js";
 
+const asText = (v) => String(v);
+
 function StateChip({ state, size = "sm" }) {
   const m = AGENT_STATUS[state] || AGENT_STATUS.working;
-  return <Chip size={size} tone={m.tone}>{m.label}</Chip>;
+  // A calm chip: words in ink, the state in its 6 px dot (red only for a helper that really failed, 8.1).
+  return <Chip size={size} tone={m.tone} quiet dot>{m.label}</Chip>;
 }
 
+/** "Waiting for you: 2 >": a neutral chip with the 6 px red dot (3.3); the link opens what waits. */
 function WaitingBadge({ w, className }) {
   if (!w?.count) return null;
   return (
     <Link
       to={w.to}
-      className={cx("inline-flex min-h-[44px] items-center gap-1 rounded-full text-footnote font-semibold text-tint hover:underline lg:min-h-[32px]", className)}
+      className={cx("group/w inline-flex min-h-[44px] items-center lg:min-h-[32px]", className)}
       data-testid="agent-waiting"
       aria-label={`Waiting for you: ${w.count} ${w.label}. Open`}
     >
-      <span className="tnum inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-badge px-1.5 text-caption font-bold text-white" aria-hidden>{w.count}</span>
-      <span aria-hidden>Waiting for you</span>
-      <ChevronRight className="h-4 w-4" aria-hidden />
+      <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-fill pl-2.5 pr-1.5 text-footnote font-semibold text-ink transition-colors duration-quick group-hover/w:bg-fill-strong" aria-hidden>
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink-soft" />
+        <span>Waiting for you: <span className="tnum">{w.count}</span></span>
+        <ChevronRight className="h-4 w-4 text-ink-mute transition-transform duration-quick group-hover/w:translate-x-0.5" />
+      </span>
     </Link>
   );
 }
@@ -43,6 +53,45 @@ export default function Team({ id }) {
   return <TeamList ctx={ctx} failed={failed} onRetry={load} />;
 }
 
+/* ------------------------------------------------------------------ the hero: the team at work */
+function Figure({ value, label }) {
+  return (
+    <div className="min-w-0">
+      <AnimatedNumber value={value} className="num text-num-l text-ink lg:text-num-xl" />
+      <div className="mt-0.5 text-footnote font-medium text-ink-mute lg:mt-1">{label}</div>
+    </div>
+  );
+}
+
+function TeamHero({ views, waiting, attention }) {
+  const active = views.filter((x) => !["planned", "paused"].includes(x.v.state)).length;
+  return (
+    <div className="card p-5 lg:glass-card lg:rounded-hero lg:p-8" data-testid="team-summary">
+      <div className="flex items-center gap-6 lg:gap-8">
+        {/* All nine, each with its status dot (working ones pulse). Decorative: every helper's card below says it in words. */}
+        <ul className="grid shrink-0 grid-cols-3 gap-3 lg:flex" aria-hidden>
+          {views.map(({ a, v }) => (
+            <li key={a.key} className="group relative flex justify-center">
+              <span className="max-lg:hidden"><AgentAvatar agent={a} size={56} status={v.loading ? undefined : v.state} /></span>
+              <span className="lg:hidden"><AgentAvatar agent={a} size={48} status={v.loading ? undefined : v.state} /></span>
+              <span className="pointer-events-none absolute left-1/2 top-full z-10 mt-2 -translate-x-1/2 whitespace-nowrap rounded-tag bg-ink px-2 py-1 text-caption font-semibold text-canvas opacity-0 transition-opacity duration-quick group-hover:opacity-100 max-lg:hidden">
+                {a.nick || a.name}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="grid min-w-0 flex-1 gap-4 lg:ml-auto lg:flex lg:flex-none lg:gap-8 lg:border-l lg:border-[var(--hairline)] lg:pl-8">
+          <Figure value={active} label="Active" />
+          {/* Counts are ink: the red stays on the dot of a helper that really failed (8.1). */}
+          <Figure value={waiting} label="Open items" />
+          <Figure value={attention.length} label="Need attention" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ the list */
 function TeamList({ ctx, failed, onRetry }) {
   const views = AGENTS.map((a) => ({ a, v: agentView(a, ctx) }));
   const waiting = views.reduce((t, x) => t + (x.v.waiting?.count || 0), 0);
@@ -50,81 +99,135 @@ function TeamList({ ctx, failed, onRetry }) {
   const loading = ctx.status === "loading";
   return (
     <div className="page" data-testid="team-page">
-      <div className="mx-auto max-w-[880px]">
-        <PageHeader title="AI Team" subtitle="Every AI helper working for Dhiti, what it did and what is waiting for you." />
+      <PageHeader
+        title="AI Team"
+        subtitle="Every AI helper working for Dhiti, what it did and what is waiting for you."
+        hero={loading ? <Skeleton className="h-52 rounded-card lg:h-36 lg:rounded-hero" /> : <TeamHero views={views} waiting={waiting} attention={attention} />}
+      />
 
-        {!loading && (
-          <div className="card mb-8 grid grid-cols-3 px-2 py-3" data-testid="team-summary">
-            {[
-              [views.filter((x) => !["planned", "paused"].includes(x.v.state)).length, "Active"],
-              [waiting, "Waiting for you"],
-              [attention.length, "Need attention"],
-            ].map(([n, label]) => (
-              <div key={label} className="min-w-0 px-1 text-center">
-                <div className={cx("tnum text-title-2 font-bold", label === "Need attention" && n ? "text-danger" : "text-ink")}>{n}</div>
-                <div className="text-caption text-ink-mute">{label}</div>
-              </div>
-            ))}
+      {failed && (
+        <div className="mb-6 flex items-center gap-3 rounded-card bg-warn-tint px-4 py-3 text-callout text-ink" role="status">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-warn" aria-hidden />
+          <span className="flex-1">Couldn't load leads, website checks, market, reports and the clean-up log. Their numbers show as UNAVAILABLE.</span>
+          <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onRetry}>Try again</Button>
+        </div>
+      )}
+
+      {/* On a phone what waits for the owner comes first, one tap each (never on top of a card). */}
+      {!loading && waiting > 0 && (
+        <List header="Waiting for you" className="sm:hidden" data-testid="team-waiting">
+          {views.filter((x) => x.v.waiting?.count > 0).map(({ a, v }) => (
+            <ListRow key={a.key} leading={<AgentAvatar agent={a} size={32} />} title={`${v.waiting.count} ${v.waiting.label}`} subtitle={a.name} to={v.waiting.to} testid="agent-waiting-row" />
+          ))}
+        </List>
+      )}
+
+      {loading ? (
+        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-44 rounded-card" />)}</div>
+      ) : (
+        <section data-testid="team-list">
+          {/* What needs the owner first: needs attention, waiting, working, then the rest. 9 = 3 x 3 from 1280 px; in two
+              columns the odd last card spans the row, so there is no orphan. */}
+          <div className="grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+            {[...views].sort((x, y) => (ORDER[x.v.state] ?? 9) - (ORDER[y.v.state] ?? 9)).map(({ a, v }) => <AgentCard key={a.key} a={a} v={v} />)}
           </div>
-        )}
-        {failed && (
-          <div className="mb-6 flex items-center gap-3 rounded-2xl bg-warn-tint px-4 py-3 text-callout text-ink" role="status">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-warn" aria-hidden />
-            <span className="flex-1">Couldn't load leads, website checks, market, reports and the clean-up log. Their numbers show as UNAVAILABLE.</span>
-            <Button size="sm" variant="secondary" icon={RotateCcw} onClick={onRetry}>Try again</Button>
-          </div>
-        )}
+        </section>
+      )}
+    </div>
+  );
+}
 
-        {loading ? (
-          <div className="space-y-px overflow-hidden rounded-2xl">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[76px] rounded-none" />)}</div>
-        ) : (
-          <List footer="Helpers are listed in the order they were added. Open one to see what it did lately." data-testid="team-list">
-            {views.map(({ a, v }) => (
-              // A stretched link: the whole row opens the helper; the "Waiting for you" link sits above it.
-              <div key={a.key} className="relative flex items-stretch transition-colors duration-100 hover:bg-fill active:bg-fill-strong" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
-                <span className="flex shrink-0 py-3 pl-4"><IconTile icon={a.icon} tile={a.tile} size={32} /></span>
-                <span className="relative flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-3 pl-3 pr-4">
-                  <span className="row-sep pointer-events-none absolute inset-x-0 top-0 hidden h-px bg-[var(--hairline)] [transform:scaleY(0.5)] [transform-origin:top]" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <Link to={`/team/${a.key}`} className="block text-body font-semibold text-ink after:absolute after:inset-0 after:content-[''] focus-visible:underline" data-testid="agent-link">
-                      {a.name}{a.nick && <span className="font-normal text-ink-mute"> · {a.nick}</span>}<span className="sr-only">: {AGENT_STATUS[v.state].label}</span>
-                    </Link>
-                    <span className="mt-0.5 block text-footnote text-ink-mute">{a.does}</span>
-                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      {v.state === "waiting" && v.waiting?.count > 0 ? (
-                        <>
-                          <Chip size="sm" tone="brand" className="sm:hidden">Waiting for you: {v.waiting.count}</Chip>
-                          <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
-                        </>
-                      ) : <StateChip state={v.state} />}
-                      <span className="text-footnote text-ink-mute" data-testid="agent-last">
-                        {v.loading ? "Loading…" : ["paused", "setup", "attention", "planned"].includes(v.state) && v.note ? v.note : v.last ? `${v.last.label} ${relative(v.last.at)}` : v.note || a.schedule}
-                      </span>
-                      {v.state !== "waiting" && v.waiting?.count > 0 && (
-                        <>
-                          <span className="text-footnote font-semibold text-ink sm:hidden">· {v.waiting.count} waiting for you</span>
-                          <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
-                        </>
-                      )}
-                    </span>
-                  </span>
-                  <ChevronRight className="-mr-1 h-[18px] w-[18px] shrink-0 text-ink-icon" strokeWidth={2.25} aria-hidden />
-                </span>
-              </div>
-            ))}
-          </List>
-        )}
+const ORDER = { attention: 0, waiting: 1, setup: 2, working: 3, paused: 4, planned: 5 };
 
-        {/* On a phone the "Waiting for you" links get their own rows (one tap each, never on top of a row). */}
-        {!loading && waiting > 0 && (
-          <List header="Waiting for you" className="mt-8 sm:hidden" data-testid="team-waiting">
-            {views.filter((x) => x.v.waiting?.count > 0).map(({ a, v }) => (
-              <ListRow key={a.key} icon={a.icon} tile={a.tile} title={`${v.waiting.count} ${v.waiting.label}`} subtitle={a.name} to={v.waiting.to} testid="agent-waiting-row" />
-            ))}
-          </List>
+/** One helper. A stretched link: the whole card opens the helper; the "Waiting for you" link sits above it. */
+function AgentCard({ a, v }) {
+  const waitingNow = v.state === "waiting" && v.waiting?.count > 0;
+  const lastWords = v.loading ? "Loading…" : ["paused", "setup", "attention", "planned"].includes(v.state) && v.note ? v.note : v.last ? `${v.last.label} ${relative(v.last.at)}` : v.note || a.schedule;
+  return (
+    <div className="card card-interactive flex min-w-0 flex-col p-4 lg:p-5 lg:last:odd:col-span-2 xl:last:odd:col-span-1" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
+      <div className="flex items-start gap-3.5">
+        <AgentAvatar agent={a} size={40} />
+        <div className="min-w-0 flex-1 pt-0.5">
+          <Link to={`/team/${a.key}`} className="block text-title-3 font-semibold text-ink after:absolute after:inset-0 after:rounded-card after:content-['']" data-testid="agent-link">
+            {a.name}<span className="sr-only">: {AGENT_STATUS[v.state].label}</span>
+          </Link>
+          {a.nick && <div className="text-footnote text-ink-mute">{a.nick}</div>}
+        </div>
+        <ChevronRight className="mt-2 h-[18px] w-[18px] shrink-0 text-ink-icon" strokeWidth={2.25} aria-hidden />
+      </div>
+      <p className="mt-2.5 line-clamp-3 text-callout text-ink-soft lg:line-clamp-none">{a.does}</p>
+      <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-4">
+        {waitingNow ? (
+          <>
+            <Chip size="sm" tone="neutral" dot className="sm:hidden">Waiting for you: {v.waiting.count}</Chip>
+            <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
+          </>
+        ) : <StateChip state={v.state} />}
+        <span className="tnum min-w-0 text-footnote text-ink-mute" data-testid="agent-last">{lastWords}</span>
+        {v.state !== "waiting" && v.waiting?.count > 0 && (
+          <>
+            <span className="text-footnote font-semibold text-ink sm:hidden">· {v.waiting.count} waiting for you</span>
+            <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
+          </>
         )}
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ one helper */
+const NUMERIC = /^[\d.,]+%?$/;
+/** A fact as a tile (the one StatTile anatomy): counts in the numeral voice ("4 of 5": the 4 large), times and plans in
+ *  words. A missing value says so in words, never a dash. */
+function FactTile({ f }) {
+  const text = f.value == null ? null : String(f.value);
+  const of = text && /^([\d.,]+) of ([\d.,]+)$/.exec(text);
+  const figure = text == null || NUMERIC.test(text) ? undefined : of ? (
+    <span className="mt-1 block text-ink">
+      <AnimatedNumber value={of[1]} format={asText} className="num text-num-l" />{" "}
+      <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
+    </span>
+  ) : <span className="mt-1.5 text-title-3 font-semibold text-ink">{text}</span>;
+  return <StatTile label={f.label} value={text} format={asText} figure={figure} sub={f.sub} kind={f.kind} missingText="Not recorded yet" className="min-h-32" data-kind={f.kind || undefined} />;
+}
+
+// A failed run is amber here: red on a helper page is only the "Needs attention" dot of a helper that failed (8.1).
+const DOT_TONE = { danger: "bg-warn", ok: "bg-ok" };
+
+/** What it did lately, as a timeline: a dot per thing in its tone on a hairline, newest first. */
+function Activity({ v }) {
+  if (v.loading) return <Card className="p-4"><Skeleton className="h-10" /></Card>;
+  if (!v.activity.length) return <Card className="px-4 py-4 text-body text-ink-mute">Nothing yet.</Card>;
+  const last = v.activity.length - 1;
+  return (
+    <Card as="ol" className="overflow-hidden py-1.5">
+      {v.activity.map((x, i) => {
+        const body = (
+          <>
+            {/* the line runs from the first dot to the last */}
+            <span className={cx("absolute left-6 w-px bg-[var(--hairline-strong)]", i === 0 ? "top-5" : "top-0", i === last ? "h-5" : "bottom-0", last === 0 && "hidden")} aria-hidden />
+            <span className="absolute left-5 top-4 flex">
+              {x.tone === "active" ? <StatusDot status="working" size={8} ring="rgb(var(--surface))" /> : <span className={cx("h-2 w-2 rounded-full", DOT_TONE[x.tone] || "bg-ink-icon")} style={{ boxShadow: "0 0 0 3px rgb(var(--surface))" }} aria-hidden />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-headline font-medium text-ink">{x.title}</span>
+              {x.sub && <span className="tnum mt-0.5 block text-footnote text-ink-mute">{x.sub}</span>}
+              <span className="tnum mt-0.5 block text-footnote text-ink-mute sm:hidden">{formatDateTime(x.at)}</span>
+            </span>
+            <span className="tnum mt-0.5 shrink-0 text-footnote text-ink-mute max-sm:hidden">{formatDateTime(x.at)}</span>
+            {x.to && <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-ink-icon" strokeWidth={2.25} aria-hidden />}
+          </>
+        );
+        const cls = "relative flex min-h-[56px] items-start gap-3 py-2.5 pl-12 pr-4";
+        return (
+          <li key={i}>
+            {x.to
+              ? <Link to={x.to} className={cx(cls, "transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill")} data-testid="agent-activity-row">{body}</Link>
+              : <div className={cls} data-testid="agent-activity-row">{body}</div>}
+          </li>
+        );
+      })}
+    </Card>
   );
 }
 
@@ -138,75 +241,106 @@ function AgentDetail({ agent, ctx, onRetry }) {
     );
   }
   const v = agentView(agent, ctx);
+  const unavailable = v.facts.some((f) => f.kind === "unavailable");
+  // From 1280 px the page gets a right rail (the facts and the cost), like Lead detail; below it, one column.
+  const wide = useMedia("(min-width: 1280px)");
+  const facts = v.loading ? <Skeleton className="mb-10 h-32 rounded-card" /> : v.facts.length > 0 && (
+    <section className={SECTION} data-testid="agent-facts">
+      <SectionTitle>Now</SectionTitle>
+      <div className={cx("grid grid-cols-2 gap-3", !wide && v.facts.length % 2 && "sm:grid-cols-3")}>
+        {v.facts.map((f) => <FactTile key={f.label} f={f} />)}
+      </div>
+      {unavailable && (
+        <p className="mt-2 px-4 text-footnote text-ink-mute">
+          <button type="button" onClick={onRetry} className="hit font-semibold text-ink underline underline-offset-2">Try loading again</button>
+        </p>
+      )}
+    </section>
+  );
+  const cost = (
+    <section className={SECTION}>
+      <SectionTitle>What it costs</SectionTitle>
+      <List footer={v.cost.note} className="!mb-0" data-testid="agent-cost">
+        {v.cost.rows.length ? v.cost.rows.map((r) => (
+          <ListRow key={r.label} title={r.label} accessory={<span className="flex shrink-0 items-center gap-2"><span className="tnum text-body text-ink-mute">{r.value}</span><KindChip kind="measured" /></span>} />
+        )) : <ListRow title="Cost" subtitle="Not recorded yet" accessory={<KindChip kind="unavailable" />} />}
+      </List>
+    </section>
+  );
   return (
     <div className="page page-read" data-testid="team-page" data-agent={agent.key}>
       <Back />
-      <header className="mb-6 flex items-start gap-4">
-        <IconTile icon={agent.icon} tile={agent.tile} size={56} />
+      <header className="mb-6 flex items-start gap-4 lg:mb-8 lg:gap-5">
+        <AgentAvatar agent={agent} size={64} className="mt-1" />
         <div className="min-w-0 flex-1">
-          {agent.subtitle && <div className="text-footnote font-semibold text-ink-mute">{agent.subtitle}</div>}
-          <h1 className="break-words text-title-1 font-bold text-ink" data-testid="agent-name">{agent.name}</h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2" data-testid="agent-state"><StateChip state={v.state} size="md" /></div>
+          {agent.module && <div className="eyebrow-caps mb-1.5">{agent.module}</div>}
+          <h1 className="break-words font-display text-display-m text-ink" data-testid="agent-name">{agent.name}</h1>
+          {agent.subtitle && <div className="mt-1 text-callout text-ink-mute">{agent.subtitle}</div>}
+          <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="agent-state"><StateChip state={v.state} size="md" /></div>
         </div>
       </header>
-      <p className="mb-6 text-body text-ink-soft">{agent.does}</p>
-      {v.note && <p className={cx("mb-6 rounded-2xl px-4 py-3 text-callout", v.state === "attention" ? "bg-danger-tint text-ink" : "bg-fill text-ink")} data-testid="agent-note">{v.note}</p>}
+      <div className="read-grid">
+        <div className="min-w-0">
+          <p className="mb-6 text-body text-ink-soft lg:mb-8">{agent.does}</p>
+          {v.note && (
+            <p className={cx("mb-8 rounded-card px-4 py-3 text-callout text-ink", v.state === "attention" ? "bg-danger-tint" : "bg-fill")} data-testid="agent-note">
+              {/* The note says where to fix it, so it is the way there (never a dead end). */}
+              {v.noteTo ? <Link to={v.noteTo} className="hit underline decoration-1 underline-offset-2">{v.note}</Link> : v.note}
+            </p>
+          )}
 
-      {v.waiting?.count > 0 && (
-        <List>
-          <ListRow icon={agent.icon} tile="red" title={<span className="font-semibold">Waiting for you: {v.waiting.count}</span>} subtitle={`${v.waiting.count} ${v.waiting.label}`} to={v.waiting.to} testid="agent-waiting-row" />
-        </List>
-      )}
-
-      {v.loading ? <Skeleton className="mb-8 h-40 rounded-2xl" /> : v.facts.length > 0 && (
-        <List header="Now" data-testid="agent-facts" footer={v.facts.some((f) => f.kind === "unavailable") ? <button type="button" onClick={onRetry} className="hit text-tint">Try loading again</button> : null}>
-          {v.facts.map((f) => (
-            <ListRow
-              key={f.label}
-              title={f.label}
-              subtitle={f.sub}
-              accessory={<span className="flex shrink-0 items-center gap-2">{f.value != null && <span className="tnum text-body text-ink-mute">{f.value}</span>}{f.kind && <KindChip kind={f.kind} />}</span>}
-            />
-          ))}
-        </List>
-      )}
-
-      <List header="How it works">
-        <ListRow icon={CalendarClock} tile="gray" title="When it runs" subtitle={agent.schedule} />
-        {agent.reads.length > 0 && <ListRow icon={BookOpen} tile="gray" title="What it reads to show this page" subtitle={agent.reads.join(" · ")} />}
-        {v.last && <ListRow icon={Clock} tile="gray" title={v.last.label} subtitle={formatDateTime(v.last.at)} detail={relative(v.last.at)} />}
-      </List>
-
-      {agent.status !== "planned" && (
-        <List header="What it did lately" footer={v.activity.length ? "The last 10 things, newest first." : null} data-testid="agent-activity">
-          {v.loading ? <div className="px-4 py-3"><Skeleton className="h-10" /></div>
-            : v.activity.length ? v.activity.map((x, i) => (
+          {v.waiting?.count > 0 && (
+            <List>
               <ListRow
-                key={i}
-                leading={<span className={cx("mt-[9px] h-2.5 w-2.5 rounded-full", x.tone === "danger" ? "bg-danger" : x.tone === "ok" ? "bg-ok" : "bg-ink-icon")} aria-hidden />}
-                title={x.title}
-                subtitle={[x.sub, formatDateTime(x.at)].filter(Boolean).join(" · ")}
-                to={x.to || undefined}
-                testid="agent-activity-row"
+                leading={<AgentAvatar agent={agent} size={32} />}
+                title={<span className="font-semibold">Waiting for you: {v.waiting.count}</span>}
+                subtitle={`${v.waiting.count} ${v.waiting.label}`}
+                to={v.waiting.to}
+                testid="agent-waiting-row"
               />
-            )) : <ListRow title={<span className="text-ink-mute">Nothing yet.</span>} />}
-        </List>
-      )}
+            </List>
+          )}
 
-      <List header="What it costs" footer={v.cost.note} data-testid="agent-cost">
-        {v.cost.rows.length ? v.cost.rows.map((r) => (
-          <ListRow key={r.label} title={r.label} accessory={<span className="flex shrink-0 items-center gap-2"><span className="tnum text-body text-ink-mute">{r.value}</span><KindChip kind="measured" /></span>} />
-        )) : <ListRow title="Cost" accessory={<span className="flex shrink-0 items-center gap-2"><span className="text-body text-ink-mute">–</span><KindChip kind="unavailable" /></span>} />}
-      </List>
+          {!wide && facts}
+
+          <section className={SECTION}>
+            <SectionTitle>How it works</SectionTitle>
+            <List className="!mb-0">
+              <ListRow icon={CalendarClock} tile="gray" title="When it runs" subtitle={agent.schedule} />
+              {v.last && <ListRow icon={Clock} tile="gray" title={v.last.label} subtitle={formatDateTime(v.last.at)} detail={relative(v.last.at)} />}
+            </List>
+            {agent.reads.length > 0 && (
+              <details className="group mt-2 px-4 text-footnote text-ink-mute">
+                <summary className="hit inline-flex cursor-pointer list-none items-center gap-1 rounded-tag py-1 font-semibold text-ink-soft hover:text-ink">
+                  <ChevronRight className="h-4 w-4 transition-transform duration-quick group-open:rotate-90" aria-hidden /> Details
+                </summary>
+                <p className="mt-1">What it reads to show this page: {agent.reads.join(" · ")}</p>
+              </details>
+            )}
+          </section>
+
+          {agent.status !== "planned" && (
+            <section className={SECTION} data-testid="agent-activity">
+              <SectionTitle>What it did lately</SectionTitle>
+              <Activity v={v} />
+              {v.activity.length > 0 && <p className="mt-2 px-4 text-footnote text-ink-mute">The last 10 things, newest first.</p>}
+            </section>
+          )}
+
+          {!wide && cost}
+        </div>
+        {wide && <aside className="read-rail">{facts}{cost}</aside>}
+      </div>
     </div>
   );
 }
+// Sections on a detail page: 40 px apart on a phone, 56 px on a desktop (one rhythm with Today and Lead detail).
+const SECTION = "mb-10 lg:mb-14";
 
 function Back() {
   return (
-    <button type="button" onClick={() => navigate("/team")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-xl pr-3 text-body text-tint active:opacity-60" data-testid="team-back">
+    <button type="button" onClick={() => navigate("/team")} className="-ml-2 mb-4 flex h-11 items-center gap-0.5 rounded-control pr-3 text-body font-medium text-ink-soft hover:text-ink active:opacity-60" data-testid="team-back">
       <ChevronLeft className="h-7 w-7" strokeWidth={2} aria-hidden /> AI Team
     </button>
   );
 }
-

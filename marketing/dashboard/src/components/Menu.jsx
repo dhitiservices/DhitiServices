@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { spring } from "../lib/motion.js";
 import { cx, Kbd } from "./ui.jsx";
 
@@ -47,13 +47,13 @@ export function Menu({ trigger, items, align = "right", side = "bottom", classNa
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.1 } }}
             transition={spring}
             style={{ transformOrigin: `${side === "top" ? "bottom" : "top"} ${align === "right" ? "right" : "left"}` }}
-            className={cx("raised absolute z-50 min-w-[240px] rounded-xl p-1.5", side === "top" ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+6px)]", align === "right" ? "right-0" : "left-0")}
+            className={cx("raised absolute z-50 min-w-[240px] rounded-control p-1.5", side === "top" ? "bottom-[calc(100%+8px)]" : "top-[calc(100%+6px)]", align === "right" ? "right-0" : "left-0")}
             role="menu"
             ref={menuRef}
           >
             {items.filter(Boolean).map((it, i) =>
               it === "divider" ? (
-                <div key={i} className="mx-2 my-1 h-px bg-ink/[0.07]" />
+                <div key={i} className="mx-2 my-1 h-px bg-fill-strong" />
               ) : (
                 <button
                   key={it.label}
@@ -62,7 +62,7 @@ export function Menu({ trigger, items, align = "right", side = "bottom", classNa
                   disabled={it.disabled}
                   onClick={() => { setOpen(false); it.onClick(); }}
                   className={cx(
-                    "flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-callout font-medium outline-none transition-colors disabled:opacity-40 lg:h-9 lg:text-footnote",
+                    "flex h-11 w-full items-center gap-3 rounded-control px-3 text-left text-callout font-medium outline-none transition-colors disabled:opacity-40 lg:h-9 lg:text-footnote",
                     it.danger ? "text-danger hover:bg-danger-tint focus-visible:bg-danger-tint" : "text-ink hover:bg-fill focus-visible:bg-fill-strong",
                   )}
                 >

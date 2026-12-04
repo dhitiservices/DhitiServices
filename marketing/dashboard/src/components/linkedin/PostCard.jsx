@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import {
   Globe2, ChevronLeft, ChevronRight, Check, X, AlertTriangle, ExternalLink,
   RotateCcw, Sparkles, Link2, Pause, Unplug, Rocket, Undo2, FileText, Mic,
@@ -100,7 +100,7 @@ function PageLogo({ url, size = 48 }) {
   const [bad, setBad] = useState(false);
   const ok = url && !bad && (/^\/(?!\/)/.test(url) || /^https:\/\/media\.licdn\.com\//.test(url));
   return (
-    <span className="relative inline-flex shrink-0 overflow-hidden rounded-[6px] bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.08)]" style={{ width: size, height: size }}>
+    <span className="relative inline-flex shrink-0 overflow-hidden rounded-tag bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.08)]" style={{ width: size, height: size }}>
       <img src={ok ? url : "/brand/dhiti-mark.webp"} onError={() => setBad(true)} alt="" className="h-full w-full scale-[1.12] object-cover" draggable={false} referrerPolicy="no-referrer" />
     </span>
   );
@@ -114,7 +114,7 @@ export function DocumentPages({ item, title }) {
   useEffect(() => setI(0), [item.id]);
   const n = Math.min(i, Math.max(0, slides.length - 1));
   useEffect(() => { if (slides.length) markPageSeen(item.id, n); }, [item.id, n, slides.length]);
-  if (!slides.length) return <div className="flex aspect-[4/5] items-center justify-center bg-ink/[0.04] text-footnote text-ink-mute">No pages yet</div>;
+  if (!slides.length) return <div className="flex aspect-[4/5] items-center justify-center bg-fill text-footnote text-ink-mute">No pages yet</div>;
   return (
     <div className="relative bg-[#1d2226]">
       <div className="flex items-center gap-2 bg-black/80 px-3 py-2 text-caption font-semibold text-white">
@@ -128,10 +128,10 @@ export function DocumentPages({ item, title }) {
             <SignedImage path={slides[n].storage_path} alt={`Page ${n + 1} of ${slides.length}`} className="h-full w-full" />
           </motion.div>
         </AnimatePresence>
-        <button type="button" onClick={() => setI(Math.max(0, n - 1))} disabled={n === 0} aria-label="Previous page" className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-opacity disabled:opacity-0">
+        <button type="button" onClick={() => setI(Math.max(0, n - 1))} disabled={n === 0} aria-label="Previous page" className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white transition-opacity disabled:opacity-0">
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <button type="button" onClick={() => setI(Math.min(slides.length - 1, n + 1))} disabled={n >= slides.length - 1} aria-label="Next page" className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur transition-opacity disabled:opacity-0">
+        <button type="button" onClick={() => setI(Math.min(slides.length - 1, n + 1))} disabled={n >= slides.length - 1} aria-label="Next page" className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white transition-opacity disabled:opacity-0">
           <ChevronRight className="h-5 w-5" />
         </button>
       </div>
@@ -162,7 +162,7 @@ export function LinkedInPreview({ caption, comment, link, format, item, title, o
   const [more, setMore] = useState(false);
   const { head, tail } = useMemo(() => seeMoreCut(caption), [caption]);
   return (
-    <div className="mx-auto w-full max-w-[555px] overflow-hidden rounded-[10px] bg-surface-raised text-callout leading-[20px] text-ink shadow-[0_0_0_1px_var(--hairline-strong),0_1px_2px_rgb(var(--shadow)/0.06),0_14px_36px_-18px_rgb(var(--shadow)/0.3)] dark:bg-[#1d2226]" data-testid="li-preview">
+    <div className="mx-auto w-full max-w-[555px] overflow-hidden rounded-control bg-surface-raised text-callout leading-[20px] text-ink shadow-[0_0_0_1px_var(--hairline-strong),0_1px_2px_rgb(var(--shadow)/0.06),0_14px_36px_-18px_rgb(var(--shadow)/0.3)] dark:bg-[#1d2226]" data-testid="li-preview">
       <div className="flex items-start gap-2.5 px-4 pb-2 pt-3">
         <PageLogo url={logoUrl} />
         <div className="min-w-0 flex-1">
@@ -185,10 +185,10 @@ export function LinkedInPreview({ caption, comment, link, format, item, title, o
       <div className="mx-4 border-b border-[color:var(--hairline)] py-2 text-caption text-ink-mute">First comment</div>
       <div className="flex gap-2 px-4 pb-4 pt-3" data-testid="li-comment-preview">
         <PageLogo url={logoUrl} size={32} />
-        <div className="min-w-0 flex-1 rounded-[10px] rounded-tl-none bg-ink/[0.045] px-3 py-2 dark:bg-white/[0.06]">
+        <div className="min-w-0 flex-1 rounded-control rounded-tl-none bg-fill px-3 py-2 dark:bg-fill">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-footnote font-semibold text-ink">{orgName}</span>
-            <span className="rounded-[4px] bg-ink/[0.07] px-1 text-caption font-semibold text-ink-soft">Author</span>
+            <span className="rounded-[4px] bg-fill-strong px-1 text-caption font-semibold text-ink-soft">Author</span>
           </div>
           <p className="mt-0.5 whitespace-pre-wrap break-words text-footnote leading-[18px] text-ink-soft">
             {comment?.trim() || <span className="text-ink-faint">No comment text yet</span>}
@@ -296,7 +296,7 @@ function Card({ post, blog }) {
     const href = safeHref(post.post_url);
     actions = (
       <>
-        {href && <a href={href} target="_blank" rel="noopener noreferrer" className="hit inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-callout font-semibold text-info transition-colors hover:bg-info-tint"><ExternalLink className="h-4 w-4" /> See it on LinkedIn</a>}
+        {href && <a href={href} target="_blank" rel="noopener noreferrer" className="hit inline-flex h-10 items-center gap-2 rounded-control px-3.5 text-callout font-semibold text-info transition-colors hover:bg-info-tint"><ExternalLink className="h-4 w-4" /> See it on LinkedIn</a>}
         <span className="flex-1" />
         {post.comment_status === "failed" && <Button variant="primary" icon={RotateCcw} onClick={() => d.actions.retryComment(post)}>Try again</Button>}
       </>
@@ -315,22 +315,22 @@ function Card({ post, blog }) {
         </div>
         <p className="relative mt-1.5 text-footnote text-ink-mute">{status.text}{post.status === "published" && post.published_at ? ` Posted ${relative(post.published_at)}.` : ""}</p>
         {post.status === "failed" && post.last_error && (
-          <div className="relative mt-3 flex items-start gap-2 rounded-xl bg-danger-tint px-3.5 py-2.5 text-footnote font-medium text-danger" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{post.last_error}</div>
+          <div className="relative mt-3 flex items-start gap-2 rounded-control bg-warn-tint px-3.5 py-2.5 text-footnote font-medium text-ink" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-warn" />{post.last_error}</div>
         )}
         {post.status === "published" && post.comment_status === "failed" && (
-          <div className="relative mt-3 flex items-start gap-2 rounded-xl bg-warn/[0.1] px-3.5 py-2.5 text-footnote font-medium text-warn" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{post.last_error || "The comment with the blog link did not go out."} Tap Try again to send it.</div>
+          <div className="relative mt-3 flex items-start gap-2 rounded-control bg-warn/[0.1] px-3.5 py-2.5 text-footnote font-medium text-warn" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{post.last_error || "The comment with the blog link did not go out."} Tap Try again to send it.</div>
         )}
         {notConnected && !["published", "cancelled"].includes(post.status) && (
-          <button type="button" onClick={() => navigate("/settings#linkedin")} className="relative mt-3 flex w-full items-center gap-2.5 rounded-xl bg-ink/[0.045] px-3.5 py-2.5 text-left text-footnote font-medium text-ink-soft transition-colors hover:bg-ink/[0.07]">
+          <button type="button" onClick={() => navigate("/settings#linkedin")} className="relative mt-3 flex w-full items-center gap-2.5 rounded-control bg-fill px-3.5 py-2.5 text-left text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong">
             <Unplug className="h-4 w-4 shrink-0" /><span className="flex-1">LinkedIn is not connected yet. Approved posts wait until you connect.</span><span className="font-semibold text-ink">Connect →</span>
           </button>
         )}
         {!notConnected && conn?.paused && post.status === "approved" && (
-          <div className="relative mt-3 flex items-center gap-2.5 rounded-xl bg-ink/[0.045] px-3.5 py-2.5 text-footnote font-medium text-ink-soft"><Pause className="h-4 w-4 shrink-0" />LinkedIn posting is paused in Settings. This waits until you turn it back on.</div>
+          <div className="relative mt-3 flex items-center gap-2.5 rounded-control bg-fill px-3.5 py-2.5 text-footnote font-medium text-ink-soft"><Pause className="h-4 w-4 shrink-0" />LinkedIn posting is paused in Settings. This waits until you turn it back on.</div>
         )}
       </div>
 
-      <div className="bg-ink/[0.025] px-3 py-6 sm:px-6">
+      <div className="bg-fill px-3 py-6 sm:px-6">
         <LinkedInPreview caption={view.caption} comment={view.first_comment} link={link} format={view.format} item={opt?.item} title={blog.body?.frontmatter?.title || blog.title} orgName={orgName} logoUrl={conn?.org_logo_url} />
       </div>
 
@@ -351,9 +351,9 @@ function Card({ post, blog }) {
                   disabled={!canEdit || !o.ok}
                   onClick={() => setDraft((x) => ({ ...x, format: o.format }))}
                   className={cx(
-                    "relative flex min-h-[56px] flex-col items-start justify-center rounded-xl px-3.5 py-2.5 text-left transition-[box-shadow,background-color]",
-                    on ? "bg-surface shadow-[0_0_0_2px_rgb(var(--accent))] dark:bg-surface-raised" : "bg-fill hover:bg-fill-strong",
-                    (!canEdit || !o.ok) && !on && "cursor-not-allowed opacity-60 hover:bg-ink/[0.04]",
+                    "relative flex min-h-[56px] flex-col items-start justify-center rounded-control px-3.5 py-2.5 text-left transition-colors",
+                    on ? "bg-surface shadow-ring-accent dark:bg-surface-raised" : "bg-fill hover:bg-fill-strong",
+                    (!canEdit || !o.ok) && !on && "cursor-not-allowed opacity-60 hover:bg-fill",
                   )}
                 >
                   <span className="flex w-full items-center gap-1.5">
@@ -390,7 +390,7 @@ function Card({ post, blog }) {
         ) : null}
 
         {voice && (
-          <div className="flex items-start gap-3 rounded-xl bg-warn-tint px-4 py-3" role="note" data-testid="li-needs-voice">
+          <div className="flex items-start gap-3 rounded-control bg-warn-tint px-4 py-3" role="note" data-testid="li-needs-voice">
             <Mic className="mt-0.5 h-5 w-5 shrink-0 text-warn" aria-hidden />
             <div className="min-w-0 flex-1">
               <div className="text-callout font-semibold text-ink">Record your voice first</div>

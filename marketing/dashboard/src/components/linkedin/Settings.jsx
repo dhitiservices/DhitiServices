@@ -4,6 +4,8 @@ import { useData } from "../../lib/store.jsx";
 import { useToast } from "../Toast.jsx";
 import { Confirm } from "../Sheet.jsx";
 import { Button, Card, CopyButton, Skeleton, Switch, cx } from "../ui.jsx";
+import { AgentAvatar } from "../Agent.jsx";
+import { AGENT_BY_KEY } from "../../lib/agents-registry.js";
 import { formatDateTime, relative } from "../../lib/format.js";
 import { navigate } from "../../lib/router.jsx";
 import { expiryWords, warningText, friendlyError, RETURN_REASON, CLIENT_ID_RE, CLIENT_SECRET_RE, REDIRECT_URI } from "../../lib/linkedin.js";
@@ -30,11 +32,11 @@ const takeReturnOnce = () => { if (RET.v === undefined) RET.v = takeReturn(); re
 function Step({ n, done, active, title, children }) {
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
-      <span className="absolute left-[15px] top-9 h-[calc(100%-36px)] w-px bg-ink/[0.08] [li:last-child>&]:hidden" aria-hidden />
+      <span className="absolute left-[15px] top-10 h-[calc(100%-44px)] w-px bg-fill-strong [li:last-child>&]:hidden" aria-hidden />
       <span
         className={cx(
           "relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-footnote font-bold transition-colors",
-          done ? "bg-ok text-white" : active ? "bg-ink text-canvas" : "bg-ink/[0.06] text-ink-mute",
+          done ? "bg-ok-tint text-ok" : active ? "bg-ink text-surface shadow-sm" : "bg-fill text-ink-mute",
         )}
         aria-hidden
       >
@@ -52,11 +54,11 @@ function Step({ n, done, active, title, children }) {
 
 function Banner({ tone = "amber", title, children, action }) {
   return (
-    <div className={cx("flex flex-col gap-3 rounded-2xl px-4 py-3.5 sm:flex-row sm:items-center", tone === "red" ? "bg-danger-tint " : tone === "ok" ? "bg-ok/[0.08] shadow-[inset_0_0_0_1px_rgb(var(--ok)/0.16)]" : tone === "info" ? "bg-ink/[0.045]" : "bg-warn/[0.09] shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]")} role={tone === "red" ? "alert" : "status"}>
+    <div className={cx("flex flex-col gap-3 rounded-control px-4 py-3.5 sm:flex-row sm:items-center", tone === "red" ? "bg-surface-sunken/70 shadow-hair" : tone === "ok" ? "bg-ok/[0.08] shadow-[inset_0_0_0_1px_rgb(var(--ok)/0.16)]" : tone === "info" ? "bg-fill" : "bg-warn/[0.09] shadow-[inset_0_0_0_1px_rgb(var(--warn)/0.18)]")} role={tone === "red" ? "alert" : "status"}>
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
         {tone === "ok" ? <PartyPopper className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> : tone === "info" ? <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-mute" /> : <AlertTriangle className={cx("mt-0.5 h-4 w-4 shrink-0", tone === "red" ? "text-danger" : "text-warn")} />}
         <div className="min-w-0">
-          <div className={cx("text-footnote font-semibold", tone === "red" ? "text-danger" : tone === "ok" ? "text-ok" : tone === "info" ? "text-ink" : "text-warn")}>{title}</div>
+          <div className={cx("text-footnote font-semibold", tone === "ok" ? "text-ok" : tone === "red" || tone === "info" ? "text-ink" : "text-warn")}>{title}</div>
           {children && <div className="mt-0.5 text-footnote text-ink-soft">{children}</div>}
         </div>
       </div>
@@ -100,7 +102,7 @@ function KeysForm({ status, onSaved, disabled }) {
 
   if (!open) {
     return (
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-ink/[0.035] px-3.5 py-2.5">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-fill px-3.5 py-2.5">
         <ShieldCheck className="h-4 w-4 text-ok" />
         <span className="min-w-0 flex-1 text-footnote text-ink-soft">
           <span className="font-semibold text-ink">Secret saved</span>{status?.app_saved_at ? ` ${relative(status.app_saved_at)}` : ""}. Client ID <span className="tnum font-medium text-ink">{status?.client_id}</span>.
@@ -110,7 +112,7 @@ function KeysForm({ status, onSaved, disabled }) {
     );
   }
   return (
-    <form onSubmit={submit} className="mt-3 space-y-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--hairline-strong)]" autoComplete="off" data-testid="li-keys-form">
+    <form onSubmit={submit} className="mt-3 space-y-3 rounded-control bg-surface p-4 shadow-hair-strong" autoComplete="off" data-testid="li-keys-form">
       <p className="text-footnote text-ink-mute">Find both on LinkedIn: your app, then the <span className="font-semibold text-ink-soft">Auth</span> tab. Paste them here only, never in a chat or email.</p>
       <label className="block">
         <span className="mb-1.5 block text-footnote font-semibold text-ink-soft">Client ID</span>
@@ -136,14 +138,14 @@ function KeysForm({ status, onSaved, disabled }) {
             placeholder={saved ? "Paste a new secret to replace the saved one" : ""}
             aria-invalid={secret && !secretOk ? true : undefined}
           />
-          <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-mute hover:bg-ink/[0.05] hover:text-ink" aria-label={show ? "Hide secret" : "Show secret"} aria-pressed={show}>
+          <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-tag text-ink-mute hover:bg-fill hover:text-ink" aria-label={show ? "Hide secret" : "Show secret"} aria-pressed={show}>
             {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </span>
         <span className="mt-1 block text-caption text-ink-mute">Sent only to our LinkedIn service and locked away. It is never shown again.</span>
         {secret && !secretOk && <span className="mt-1 block text-caption font-medium text-danger">That doesn't look like a Client Secret (8 or more characters, no spaces).</span>}
       </label>
-      {err && <div className="flex items-start gap-2 rounded-xl bg-danger-tint px-3.5 py-2.5 text-footnote font-medium text-danger" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{err}</div>}
+      {err && <div className="flex items-start gap-2 rounded-control bg-danger-tint px-3.5 py-2.5 text-footnote font-medium text-danger" role="alert"><AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />{err}</div>}
       <div className="flex items-center justify-end gap-2">
         {saved && <Button type="button" variant="ghost" onClick={() => { setSecret(""); setOpen(false); }}>Cancel</Button>}
         <Button type="submit" variant="primary" icon={KeyRound} loading={busy} disabled={disabled || !idOk || !secretOk || busy}>Save keys</Button>
@@ -227,29 +229,31 @@ export function LinkedInSettings() {
 
   return (
     <section id="linkedin" className="scroll-mt-20" aria-labelledby="li-settings-title" data-testid="li-settings" data-state={unavailable ? "unavailable" : st}>
-      <h2 id="li-settings-title" className="mb-3 text-title-2 font-bold">LinkedIn</h2>
+      <h2 id="li-settings-title" className="mb-3 text-title-2 font-semibold text-ink">LinkedIn</h2>
       <Card className="overflow-hidden">
         {loading && !s ? (
-          <div className="space-y-3 p-5"><Skeleton className="h-6 w-56" /><Skeleton className="h-4 w-80" /><Skeleton className="h-32 rounded-2xl" /></div>
+          <div className="space-y-3 p-5"><Skeleton className="h-6 w-56" /><Skeleton className="h-4 w-80" /><Skeleton className="h-32 rounded-control" /></div>
         ) : (
           <>
             {/* top: who we're connected to, or what this does */}
             <div className="relative overflow-hidden px-5 py-5 sm:px-6">
-              <div className={cx("pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b to-transparent", connected ? "from-ok/[0.07]" : "from-info/[0.06]")} aria-hidden />
               {connected ? (
                 <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3">
                   <OrgLogo url={s?.org?.logo_url} />
                   {/* The name wraps; on a phone, Disconnect drops to its own row so the name is never cut. */}
                   <div className="min-w-[170px] flex-1">
                     <div className="flex items-start gap-2 text-headline font-semibold text-ink" data-testid="li-connected-title"><CheckCircle2 className="mt-[3px] h-[18px] w-[18px] shrink-0 text-ok" /> <span className="min-w-0 break-words">Connected to {s?.org?.name || "your page"}</span></div>
-                    <div className="mt-0.5 text-footnote text-ink-mute" data-testid="li-expiry">{expiry || "Connected"}{s?.paused ? " · Posting is paused" : ""}</div>
+                    <div className="mt-1 text-footnote text-ink-mute" data-testid="li-expiry">{expiry || "Connected"}{s?.paused ? " · Posting is paused" : ""}</div>
                   </div>
-                  <Button variant="danger" icon={Unplug} className="w-full sm:w-auto" onClick={() => { setForget(false); setConfirm(true); }}>Disconnect</Button>
+                  <Button variant="danger" icon={Unplug} className="max-sm:!hidden" onClick={() => { setForget(false); setConfirm(true); }}>Disconnect</Button>
                 </div>
               ) : (
                 <div className="relative">
-                  <div className="text-headline font-semibold text-ink">{needsReconnect ? "The LinkedIn link has ended" : "Post every blog on the Dhiti Services page"}</div>
-                  <p className="mt-1 max-w-[560px] text-footnote text-ink-mute">
+                  <div className="flex items-center gap-3">
+                    <AgentAvatar agent={AGENT_BY_KEY.linkedin} size={40} />
+                    <div className="min-w-0 text-headline font-semibold text-ink">{needsReconnect ? "The LinkedIn link has ended" : "Post every blog on the Dhiti Services page"}</div>
+                  </div>
+                  <p className="mt-2 max-w-[560px] text-footnote text-ink-mute">
                     {needsReconnect
                       ? "Approved posts wait safely. You tap the button, then Allow on LinkedIn."
                       : "After a blog goes live, its LinkedIn post goes out on the page, with the blog link in the first comment. Nothing posts without your Approve."}
@@ -277,8 +281,9 @@ export function LinkedInSettings() {
             </div>
 
             {connected && (
-              <div className="mt-4 flex items-center justify-between gap-4 border-y border-[color:var(--hairline)] px-5 py-4 sm:px-6">
-                <div>
+              <div className="mt-5 flex items-center justify-between gap-3.5 border-y border-[color:var(--hairline)] px-5 py-4 sm:px-6">
+                <AgentAvatar agent={AGENT_BY_KEY.linkedin} size={40} status={s?.paused ? "paused" : warnings.length ? undefined : "working"} className="self-start" />
+                <div className="min-w-0 flex-1">
                   <div className="text-body font-semibold text-ink">Pause LinkedIn posting</div>
                   <div className="mt-0.5 text-footnote text-ink-mute">Nothing posts while this is on. Approved posts wait.</div>
                 </div>
@@ -293,10 +298,15 @@ export function LinkedInSettings() {
                   Setup steps (all done)
                   <ChevronRight className="h-4 w-4 text-ink-icon transition-transform group-open:rotate-90" aria-hidden />
                 </summary>
-                <div className="pt-4"><Steps s={s} st={st} keysSaved={keysSaved} unavailable={unavailable} connecting={connecting} connect={connect} selectOrg={selectOrg} picking={picking} onSaved={refresh} /></div>
+                <div className="pb-4 pt-3"><Steps s={s} st={st} keysSaved={keysSaved} unavailable={unavailable} connecting={connecting} connect={connect} selectOrg={selectOrg} picking={picking} onSaved={refresh} /></div>
               </details>
             ) : (
               <div className="px-5 pb-6 pt-5 sm:px-6"><Steps s={s} st={st} keysSaved={keysSaved} unavailable={unavailable} connecting={connecting} connect={connect} selectOrg={selectOrg} picking={picking} onSaved={refresh} /></div>
+            )}
+            {connected && (
+              <div className="hairline-t px-5 py-4 sm:hidden">
+                <Button variant="danger" icon={Unplug} className="w-full" onClick={() => { setForget(false); setConfirm(true); }}>Disconnect</Button>
+              </div>
             )}
           </>
         )}
@@ -309,10 +319,11 @@ export function LinkedInSettings() {
         description="Nothing posts on LinkedIn until you connect again. Approved posts wait. Blogs still go live on the website."
         confirmLabel="Disconnect"
         tone="danger"
+        confirmIcon={Unplug}
         onConfirm={disconnect}
       >
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-ink/[0.04] p-3 text-footnote text-ink-soft">
-          <input type="checkbox" checked={forget} onChange={(e) => setForget(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#C20600]" />
+        <label className="flex cursor-pointer items-start gap-3 rounded-control bg-fill p-3 text-footnote text-ink-soft">
+          <input type="checkbox" checked={forget} onChange={(e) => setForget(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#15161A] dark:accent-[#F6F1EC]" />
           <span>Also delete my app keys (Client ID and Secret)</span>
         </label>
       </Confirm>
@@ -324,7 +335,7 @@ function OrgLogo({ url }) {
   const [bad, setBad] = useState(false);
   const ok = url && !bad && (/^\/(?!\/)/.test(url) || /^https:\/\/media\.licdn\.com\//.test(url));
   return (
-    <span className="relative inline-flex h-14 w-14 shrink-0 overflow-hidden rounded-[14px] bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_6px_18px_-8px_rgb(var(--shadow)/0.35)]">
+    <span className="relative inline-flex h-14 w-14 shrink-0 overflow-hidden rounded-control bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_6px_18px_-8px_rgb(var(--shadow)/0.35)]">
       <img src={ok ? url : "/brand/dhiti-mark.webp"} onError={() => setBad(true)} alt="" className="h-full w-full scale-[1.12] object-cover" referrerPolicy="no-referrer" draggable={false} />
     </span>
   );
@@ -339,11 +350,11 @@ function Steps({ s, st, keysSaved, unavailable, connecting, connect, selectOrg, 
     <ol data-testid="li-steps">
       <Step n={1} done={keysSaved} active={step === 1} title="Create the app">
         On LinkedIn Developers, create a <b className="font-semibold text-ink-soft">new</b> app for the {b("Dhiti Services")} page. Don't add any other products to it first. For the privacy link, use {b("dhitiservices.com/privacy/")}. Then, in its {b("Auth")} tab, add this link under Redirect URLs:
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-ink/[0.04] p-2 pl-3">
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-control bg-fill p-2 pl-3">
           <code className="min-w-0 flex-1 break-all font-sans text-caption font-medium text-ink">{redirect}</code>
           <CopyButton text={redirect} label="Copy" />
         </div>
-        <a href={DEV_PORTAL} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-footnote font-semibold text-info hover:underline">Open LinkedIn Developers <ExternalLink className="h-3.5 w-3.5" /></a>
+        <a href={DEV_PORTAL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1 text-footnote font-semibold text-ink underline lg:mt-2 lg:min-h-0 decoration-ink/30 underline-offset-2 hover:decoration-ink">Open LinkedIn Developers <ExternalLink className="h-3.5 w-3.5" /></a>
       </Step>
       <Step n={2} done={keysSaved} active={step === 1} title="Verify the app with the Dhiti page">
         In the app's {b("Settings")} tab, find {b("LinkedIn Page")} and tap {b("Verify")}. Open the link it gives you while signed in as a super admin of the Dhiti page, and approve it. The page then shows {b("Verified")}. LinkedIn checks this before it gives access.
@@ -361,7 +372,7 @@ function Steps({ s, st, keysSaved, unavailable, connecting, connect, selectOrg, 
             <span>Your account looks after more than one page. Pick Dhiti Services.</span>
             <div className="mt-3 space-y-2" role="list">
               {(s?.org_candidates || []).map((o) => (
-                <div key={o.org_urn} role="listitem" className="flex items-center gap-3 rounded-xl bg-surface p-3 shadow-[0_0_0_1px_var(--hairline-strong)]">
+                <div key={o.org_urn} role="listitem" className="flex items-center gap-3 rounded-control bg-surface p-3 shadow-hair-strong">
                   <span className="min-w-0 flex-1 truncate text-footnote font-semibold text-ink">{o.org_name}</span>
                   <Button size="sm" variant={/dhiti services/i.test(o.org_name) ? "primary" : "secondary"} onClick={() => selectOrg(o.org_urn)} loading={picking === o.org_urn} disabled={!!picking}>Use this page</Button>
                 </div>
@@ -379,7 +390,7 @@ function Steps({ s, st, keysSaved, unavailable, connecting, connect, selectOrg, 
               <Button variant="primary" icon={Link2} onClick={connect} loading={connecting} disabled={!keysSaved || unavailable || connecting} data-testid="li-connect">
                 Connect LinkedIn
               </Button>
-              {!keysSaved && <span className="ml-3 text-caption text-ink-faint">Paste your keys first.</span>}
+              {!keysSaved && <span className="ml-3 text-caption text-ink-mute">Paste your keys first.</span>}
             </div>
           </>
         )}

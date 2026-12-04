@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, FileDown, Download } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
 import { assetsFor } from "../../lib/model.js";
@@ -7,6 +7,8 @@ import { downloadPath, downloadMany, downloadName } from "../../lib/media.js";
 import { useHotkeys } from "../../lib/hotkeys.js";
 import { spring } from "../../lib/motion.js";
 import { SignedImage } from "../Media.jsx";
+import { Glide } from "../Glide.jsx";
+import { startDrag } from "../../lib/drag.js";
 import { Button, CopyButton, Segmented, EmptyState, cx } from "../ui.jsx";
 import { MetaSection, CaptionBox, Hashtags, useAutoPost, AutoPostNote } from "./Meta.jsx";
 import { markPageSeen } from "../../lib/linkedin.js";
@@ -33,7 +35,7 @@ export function CarouselStage({ item }) {
   return (
     <div className="mx-auto flex w-full max-w-[560px] flex-col items-center">
       <div className="relative w-full">
-        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-surface-sunken">
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-control bg-surface-sunken">
           <AnimatePresence initial={false} custom={dir}>
             <motion.div
               key={index}
@@ -47,16 +49,20 @@ export function CarouselStage({ item }) {
               animate="center"
               exit="exit"
               transition={spring}
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.18}
-              onDragEnd={(_, info) => {
-                if (info.offset.x < -60 || info.velocity.x < -400) go(1);
-                else if (info.offset.x > 60 || info.velocity.x > 400) go(-1);
-              }}
+              onPointerDown={(e) => startDrag(e, e.currentTarget.firstElementChild, {
+                axis: "x",
+                follow: (d) => d * 0.18,
+                onEnd: ({ offset, velocity }) => {
+                  if (offset < -60 || velocity < -400) go(1);
+                  else if (offset > 60 || velocity > 400) go(-1);
+                  return false;
+                },
+              })}
               className="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
             >
-              <SignedImage path={slides[index]?.storage_path} className="h-full w-full" eager alt={`Slide ${index + 1}`} />
+              <div className="h-full w-full">
+                <SignedImage path={slides[index]?.storage_path} className="h-full w-full" eager alt={`Slide ${index + 1}`} />
+              </div>
             </motion.div>
           </AnimatePresence>
         </div>
@@ -72,8 +78,8 @@ export function CarouselStage({ item }) {
       <div className="no-scrollbar mt-4 hidden max-w-full gap-2 overflow-x-auto px-1 py-1 lg:flex">
         {slides.map((s, i) => (
           <button key={s.id} onClick={() => setIndex([i, i > index ? 1 : -1])} className="relative shrink-0" aria-label={`Slide ${i + 1}`}>
-            <SignedImage path={s.storage_path} className={cx("h-[60px] w-12 rounded-lg transition-opacity", i === index ? "opacity-100" : "opacity-55 hover:opacity-90")} />
-            {i === index && <motion.span layoutId={`slide-ring-${item.id}`} transition={spring} className="absolute -inset-[3px] rounded-[11px] ring-2 ring-accent" />}
+            <SignedImage path={s.storage_path} className={cx("h-[60px] w-12 rounded-tag transition-opacity", i === index ? "opacity-100" : "opacity-55 hover:opacity-90")} />
+            {i === index && <Glide id={`slide-ring-${item.id}`} className="absolute -inset-[3px] rounded-[11px] shadow-[0_0_0_2px_rgb(var(--ink))]" />}
           </button>
         ))}
       </div>

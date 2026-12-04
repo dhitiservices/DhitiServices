@@ -126,7 +126,7 @@ export function WavePlayer({ file, path, url: directUrl, bars = 56, label = "Voi
   const failed = signed.error || wave?.failed;
 
   return (
-    <div ref={box} className={cx("flex h-12 items-center gap-3 rounded-2xl bg-surface pl-1.5 pr-3.5 shadow-[0_0_0_1px_var(--hairline)]", className)}>
+    <div ref={box} className={cx("flex h-12 items-center gap-3 rounded-control bg-surface pl-1.5 pr-3.5 shadow-hair", className)}>
       {src && (
         <audio
           ref={audio}

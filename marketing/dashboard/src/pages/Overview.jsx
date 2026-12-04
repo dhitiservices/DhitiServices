@@ -1,21 +1,31 @@
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, Bot, Radar, Lightbulb } from "lucide-react";
-import { StorageMeter, Scorecard, weekWords } from "../components/Health.jsx";
+// Today (DESIGN-V7 6.2): "the morning brief". The long date, the Fraunces greeting with the red full stop, then the warm
+// ink hero with what needs the owner (the count, its minutes, the one action and the rows), then a bento of what is
+// coming up and how the week is going. Numbers settle in (AnimatedNumber: the DOM text is always the true value).
+// First sight in a session gets a short choreography (2.9); later visits only the page fade.
+import { useMemo, useRef, useState } from "react";
+import { m as motion } from "framer-motion";
+import { ArrowRight, Telescope, CheckCircle2, CalendarClock, AlertCircle, ChevronRight, Play, BarChart3, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { KindLabel, StorageMeter, weekWords } from "../components/Health.jsx";
 import { useNeeds, plural } from "../lib/needs.js";
 import { useData } from "../lib/store.jsx";
 import { navigate, Link } from "../lib/router.jsx";
 import { Button, Card, Skeleton, EmptyState, cx } from "../components/ui.jsx";
 import { Confirm } from "../components/Sheet.jsx";
-import { ITEM_STATUS } from "../lib/model.js";
 import { greeting, formatLongDay, formatDate, formatTime, dateOnly, addDays, todayIST, weekStartIST, weekRange } from "../lib/format.js";
-import { spring } from "../lib/motion.js";
+import { easeDecel, dur } from "../lib/motion.js";
+import { usePointerLight } from "../lib/pointer.js";
 import { List, ListRow } from "../components/List.jsx";
-import { useTeam, teamSummary } from "../lib/agents.js";
+import { CalmStatus, DateTile } from "../components/ItemBits.jsx";
+import { AnimatedNumber, Sparkline } from "../components/Figures.jsx";
+import { AgentAvatar, PresenceStack } from "../components/Agent.jsx";
+import { useTeam, teamSummary, AGENT_BY_KEY, AGENTS } from "../lib/agents.js";
 import { NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
+import { TodaySearch } from "../components/Shell.jsx";
 import { thisWeek } from "../lib/market.js";
+import { scorecardRows } from "../lib/learning.js";
 
 const n = plural;
+const asText = (v) => String(v);
 
 /** "Monday's blog goes live at 10:00 am." */
 function nextWords(item) {
@@ -23,12 +33,30 @@ function nextWords(item) {
   return `Next: ${formatDate(item.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(item.scheduled_for)}.`;
 }
 
+/** First sight in this session (2.9): true once, then false for every later visit. Private windows: no choreography. */
+function useFirstSight() {
+  const [first] = useState(() => {
+    try {
+      const seen = sessionStorage.getItem("dhiti.today.seen");
+      sessionStorage.setItem("dhiti.today.seen", "1");
+      return !seen;
+    } catch { return false; }
+  });
+  return first;
+}
+
+/** Entrance props for a block: rise + fade at `delay` seconds on first sight, nothing otherwise (the page fade). */
+const arrive = (on, delay, y = 8, duration = dur.standard) => (on
+  ? { initial: { opacity: 0, y }, animate: { opacity: 1, y: 0 }, transition: { duration, ease: easeDecel, delay } }
+  : {});
+
 export default function Overview() {
   const d = useData();
   const loading = d.status === "loading";
   const now = new Date();
   const needs = useNeeds(d);
   const live = d.settings?.storage_sweep_live === true;
+  const first = useFirstSight();
 
   // "Coming up": from today to the Sunday of next week, so the whole next go-live week shows (critique 1 #6).
   const week = useMemo(() => {
@@ -60,26 +88,36 @@ export default function Overview() {
   const brief = d.briefs[0];
   // One AI Team load for the Team and Market cards (v6.10).
   const { team, failed: teamFailed } = useTeam(d.backend);
+  // Bento tiles arrive 30 ms apart from 320 ms (max 8), on first sight only.
+  const tile = (i) => arrive(first, 0.32 + Math.min(i, 7) * 0.03);
 
   return (
-    <div className="page">
-      <div className="mb-4 lg:mb-6">
-        <div className="text-footnote font-medium text-ink-mute">{formatLongDay(now)}</div>
-        <h1 className="text-title-l font-bold text-ink lg:text-display">{greeting(now)}</h1>
-      </div>
+    <div className="page -mt-11 lg:mt-0">
+      <motion.header className="mb-5 lg:mb-8" {...arrive(first, 0, 0)}>
+        <div className="flex min-h-[20px] items-center justify-between gap-2">
+          <span className="eyebrow-caps">{formatLongDay(now)}</span>
+          <TodaySearch className="-my-3" />
+        </div>
+        <h1 className="mt-1.5 font-display text-display-m text-ink lg:mt-2 lg:text-display-l">
+          {greeting(now)}<span className="text-brand" aria-hidden="true">.</span>
+        </h1>
+      </motion.header>
 
-      {/* With nothing else to do, a failure still gets its own notice; otherwise it is the card's first row. */}
+      {/* With nothing else to do, a failure still gets its own notice; otherwise it is the hero's first row. */}
       {!loading && needs.failed && !needs.rows.length && <ProblemNotice failed={needs.failed} />}
       {loading ? (
-        <Skeleton className="h-[280px] rounded-3xl" />
+        <Skeleton className="h-[440px] rounded-sheet lg:h-[300px] lg:rounded-hero" />
       ) : (
-        <NeedsYou needs={needs} nextLive={nextLive} weeklyActive={weeklyActive} comingBlogs={comingBlogs} onRunWeekly={() => d.actions.runWeekly()} />
+        <NeedsYou needs={needs} nextLive={nextLive} weeklyActive={weeklyActive} comingBlogs={comingBlogs} onRunWeekly={() => d.actions.runWeekly()} first={first} />
       )}
 
-      <div className="mt-8 grid grid-cols-1 gap-8 lg:mt-12 lg:grid-cols-12 lg:gap-12">
-        <div className="min-w-0 space-y-8 lg:col-span-7 lg:space-y-12">
-          <section>
-            <SectionHead title="Coming up" action={<Link to="/calendar" className="hit inline-flex items-center gap-1 text-callout font-semibold text-ink hover:underline">Calendar <ArrowRight className="h-4 w-4" /></Link>} />
+      {/* The bento: what is coming, how the week is going and the team on the left; research, market and storage on the
+          right (storage last: the least interesting fact for a leader), so the two columns end together. The scorecard
+          spans the full width below. */}
+      <div className="mt-10 grid grid-cols-1 gap-10 lg:mt-14 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-14">
+        <div className="min-w-0 space-y-10 lg:col-span-7 lg:space-y-14">
+          <motion.section {...tile(0)}>
+            <SectionHead title="Coming up" action={<MoreLink to="/calendar">Calendar</MoreLink>} />
             {loading ? (
               <Card className="space-y-2 p-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[60px]" />)}</Card>
             ) : week.length ? (
@@ -89,46 +127,46 @@ export default function Overview() {
             ) : (
               <Card><EmptyState icon={CalendarClock} title="Nothing planned yet">New blogs arrive on Monday morning.</EmptyState></Card>
             )}
-          </section>
+          </motion.section>
 
-          <section data-testid="today-week">
-            <SectionHead title="This week so far" action={<Link to="/reports" className="hit inline-flex items-center gap-1 text-callout font-semibold text-ink hover:underline">Reports <ArrowRight className="h-4 w-4" /></Link>} />
+          <motion.section data-testid="today-week" {...tile(2)}>
+            <SectionHead title="This week so far" action={<MoreLink to="/reports">Reports</MoreLink>} />
             <ThisWeek backend={d.backend} />
-          </section>
-
-          <section>
-            <SectionHead title={numbersTitle(d.scorecards)} action={weekWords(d.scorecards) ? <span className="tnum text-footnote font-medium text-ink-mute">{weekWords(d.scorecards)}</span> : null} />
-            <Scorecard loading={loading} cards={d.scorecards} failed={d.learningFailed && d.scorecards === null} />
-          </section>
+          </motion.section>
+          {!loading && (
+            <motion.section {...tile(4)}>
+              <SectionHead title="AI Team" />
+              <TeamCard d={d} team={team} failed={teamFailed} needsTotal={needs.total} />
+            </motion.section>
+          )}
         </div>
 
-        <div className="min-w-0 space-y-8 lg:col-span-5 lg:space-y-12">
-          <section>
-            <SectionHead title="Storage" />
-            <StorageMeter loading={loading} usage={d.storage} failed={d.storageFailed} live={live} onRetry={d.actions.reload} compact />
-          </section>
-          <section>
+        <div className="min-w-0 space-y-10 lg:col-span-5 lg:space-y-14">
+          <motion.section {...tile(1)}>
             <SectionHead title="Latest research" />
             <ResearchCard loading={loading} brief={brief} />
-          </section>
+          </motion.section>
           {!loading && (
-            <section>
+            <motion.section {...tile(3)}>
               <SectionHead title="Market" />
               <MarketCard team={team} failed={teamFailed} />
-            </section>
+            </motion.section>
           )}
-          {!loading && (
-            <section>
-              <SectionHead title="AI Team" />
-              <TeamCard d={d} team={team} failed={teamFailed} />
-            </section>
-          )}
+          <motion.section {...tile(6)}>
+            <SectionHead title="Storage" />
+            <StorageMeter compact loading={loading} usage={d.storage} failed={d.storageFailed} live={live} onRetry={d.actions.reload} />
+          </motion.section>
         </div>
+
+        <motion.section className="min-w-0 lg:col-span-12" {...tile(7)}>
+          <SectionHead title={numbersTitle(d.scorecards)} action={weekWords(d.scorecards) ? <span className="tnum text-footnote font-medium text-ink-mute">{weekWords(d.scorecards)}</span> : null} />
+          <Scorecard loading={loading} cards={d.scorecards} failed={d.learningFailed && d.scorecards === null} />
+        </motion.section>
       </div>
 
-      <div className="mt-6 lg:mt-10">
-        <Link to="/settings#runs" className="hit inline-flex items-center gap-1 rounded-lg py-2 text-callout font-semibold text-ink hover:underline">
-          See what Studio did lately <ArrowRight className="h-4 w-4" />
+      <div className="mt-10 lg:mt-14">
+        <Link to="/settings#runs" className="hit group inline-flex items-center gap-1 rounded-tag py-2 text-callout font-semibold text-ink-soft hover:text-ink">
+          See what Studio did lately <ArrowRight className="h-4 w-4 transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden />
         </Link>
       </div>
     </div>
@@ -137,10 +175,19 @@ export default function Overview() {
 
 function SectionHead({ title, action }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="text-title-2 font-bold text-ink">{title}</h2>
+    <div className="mb-3 flex min-h-7 items-end justify-between gap-3 lg:mb-4">
+      <h2 className="text-title-2 font-semibold text-ink">{title}</h2>
       {action}
     </div>
+  );
+}
+
+/** "Calendar ->": links are ink with an arrow (2.2), never red. */
+function MoreLink({ to, children }) {
+  return (
+    <Link to={to} className="hit group inline-flex items-center gap-1 rounded-tag text-callout font-semibold text-ink-soft hover:text-ink">
+      {children} <ArrowRight className="h-4 w-4 transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden />
+    </Link>
   );
 }
 
@@ -150,7 +197,7 @@ function ProblemNotice({ failed }) {
     <button
       type="button"
       onClick={() => navigate(failed.to)}
-      className="mb-3 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-danger-tint px-4 py-3 text-left transition-opacity hover:opacity-90"
+      className="mb-4 flex min-h-[56px] w-full items-center gap-3 rounded-card bg-danger-tint px-4 py-3 text-left transition-opacity hover:opacity-90"
       data-testid="needs-failed"
     >
       <AlertCircle className="h-5 w-5 shrink-0 text-danger" strokeWidth={1.75} aria-hidden />
@@ -174,59 +221,26 @@ function numbersTitle(cards) {
   return "Weekly scorecard";
 }
 
-/** v6.11: this week's counts from digest_numbers (Monday to Sunday, IST), all MEASURED. Leads are "found". */
-function ThisWeek({ backend }) {
-  const week = useMemo(() => thisWeek(), []);
-  const live = useDigestNumbers(backend, week.start, week.end);
-  return (
-    <>
-      <NumberTiles numbers={live.data} loading={live.status === "loading"} failed={live.status === "error"} testid="today-week-tiles" />
-      <p className="mt-2 text-footnote text-ink-mute">
-        {live.status === "error" ? "Couldn't count them right now, so they show as UNAVAILABLE." : `Counted now, ${weekRange(week.start)}. Leads found are not pipeline.`}
-      </p>
-    </>
-  );
-}
-
-/** v6.10: what Scout left for the owner: new opportunities and suggested competitors, each a link to the Market page. */
-function MarketCard({ team, failed }) {
-  const comps = team?.competitors;
-  const opps = team?.opportunities;
-  if (!team && !failed) return <Card className="p-4"><Skeleton className="h-11" /></Card>;
-  if (failed || comps?.failed || opps?.failed) {
-    return (
-      <List className="!mb-0" data-testid="today-market">
-        <ListRow icon={Radar} tile="teal" title="Market" subtitle="Couldn't check Scout's ideas right now." to="/market" testid="today-market-row" />
-      </List>
-    );
-  }
-  const fresh = opps.rows.filter((o) => o.status === "new").length;
-  const proposed = comps.rows.filter((c) => c.status === "proposed").length;
-  return (
-    <List className="!mb-0" data-testid="today-market">
-      {!fresh && !proposed ? (
-        <ListRow icon={Radar} tile="teal" title="Nothing new from Scout" subtitle="New ideas come with the Monday brief." to="/market" testid="today-market-row" />
-      ) : (
-        <>
-          {fresh > 0 && <ListRow icon={Lightbulb} tile="yellow" title={n(fresh, "new opportunity", "new opportunities")} subtitle="Blog topics and lead searches to use or dismiss" to="/market" testid="today-market-opps" />}
-          {proposed > 0 && <ListRow icon={Radar} tile="teal" title={n(proposed, "suggested competitor", "suggested competitors")} subtitle="Waiting for you to confirm or reject" to="/market#competitors" testid="today-market-comps" />}
-        </>
-      )}
-    </List>
-  );
-}
-
-function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
+/* ------------------------------------------------------------------ the hero */
+function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly, first: firstSight }) {
   const [ask, setAsk] = useState(false);
+  const ref = useRef(null);
+  usePointerLight(ref);
   const { rows, total, mins, failed } = needs;
+  const enter = firstSight
+    ? { initial: { opacity: 0, y: 12, scale: 0.985 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { duration: dur.hero, ease: easeDecel, delay: 0.08 } }
+    : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: dur.standard, ease: easeDecel } };
+
   if (!rows.length) {
     return (
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="card p-5 lg:p-7" data-testid="next-step" data-state="caught-up">
-        <div className="flex items-start gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ok-tint text-ok"><CheckCircle2 className="h-6 w-6" strokeWidth={1.75} /></span>
+      <motion.div {...enter} className="hero-cream relative overflow-hidden rounded-sheet p-5 lg:rounded-hero lg:p-8" data-testid="next-step" data-state="caught-up">
+        <div className="flex items-start gap-4 lg:items-center lg:gap-5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-control bg-ok-tint text-ok shadow-xs lg:h-14 lg:w-14 lg:rounded-card">
+            <CheckCircle2 className="h-6 w-6 lg:h-7 lg:w-7" strokeWidth={1.75} aria-hidden />
+          </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-title-2 font-bold text-ink">You're done for today</h2>
-            <p className="mt-1 text-callout text-ink-mute">{weeklyActive ? "Studio is making new blogs now. They show up here when they're ready." : nextWords(nextLive)}</p>
+            <h2 className="text-hero-line font-semibold text-ink">You're done for today</h2>
+            <p className="mt-1 text-body text-ink-soft">{weeklyActive ? "Studio is making new blogs now. They show up here when they're ready." : nextWords(nextLive)}</p>
             {!comingBlogs && !weeklyActive && (
               <Button variant="secondary" icon={Play} className="mt-4" onClick={() => setAsk(true)}>Make this week's blogs now</Button>
             )}
@@ -244,108 +258,271 @@ function NeedsYou({ needs, nextLive, weeklyActive, comingBlogs, onRunWeekly }) {
     );
   }
   const first = rows[0];
-  const headline = total ? `${n(total, "thing needs", "things need")} you` : "Something needs a look";
   return (
     <motion.section
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={spring}
-      className={cx("mesh-ink relative overflow-hidden rounded-3xl p-5 text-white shadow-lift lg:p-7", failed && "mesh-plain")}
+      ref={ref}
+      {...enter}
+      className="hero-ink relative overflow-hidden rounded-sheet p-5 lg:rounded-hero lg:p-8"
       data-testid="next-step"
       data-state={first.key}
       aria-labelledby="needs-title"
     >
-      <h2 id="needs-title" className="text-title-1 font-bold" data-testid="needs-count" data-count={total}>{headline}</h2>
-      {mins > 0 && <p className="mt-1 text-callout text-white/75">About {mins} {mins === 1 ? "minute" : "minutes"}</p>}
-      {/* The main action sits right under the headline, so it is on the first screen of a phone (critique 1 #7). */}
-      <Button variant="inverse" size="lg" iconRight={ArrowRight} onClick={() => navigate(first.to)} className="mt-4 w-full lg:w-auto" data-testid="next-step-cta">
-        {first.cta}
-      </Button>
-      {/* A failure is the first row, named for the exact problem, but not part of the headline count (critique 2 #13). */}
-      {failed && (
-        <button type="button" onClick={() => navigate(failed.to)} className="mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-2xl bg-white/[0.1] px-3 text-left transition-colors hover:bg-white/[0.14]" data-testid="needs-failed">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-danger-fill"><AlertCircle className="h-5 w-5" strokeWidth={2} aria-hidden /></span>
-          <span className="min-w-0 flex-1 py-2">
-            <span className="block text-headline font-semibold">{failed.label}</span>
-            <span className="block text-footnote font-medium text-white/75">{failed.action}</span>
-          </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-white/60" aria-hidden />
-        </button>
-      )}
-      <ul className={cx("grid gap-x-6", failed ? "mt-2" : "mt-4", rows.length >= 4 && "lg:grid-cols-2")}>
-        {rows.map((r) => (
-          <li key={r.key}>
-            <button type="button" onClick={() => navigate(r.to)} className="flex min-h-[56px] w-full items-center gap-3 border-t border-white/[0.12] text-left transition-colors hover:bg-white/[0.04]" data-testid={`needs-${r.key}`}>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.12] text-white"><r.icon className="h-5 w-5" strokeWidth={1.75} /></span>
-              <span className="min-w-0 flex-1 text-headline font-medium">{r.label}</span>
-              <ChevronRight className="h-5 w-5 shrink-0 text-white/60" aria-hidden />
+      <span className="pointer-light" aria-hidden />
+      <div className="relative grid gap-5 lg:grid-cols-5 lg:gap-10">
+        <div className="flex min-w-0 flex-col lg:col-span-2">
+          {/* One heading, two looks: the count in the numeral voice and its sentence. textContent stays "4 things need you". */}
+          {/* Inline, not flex: the space between the spans stays real text (innerText and the accessible name keep it). */}
+          <h2 id="needs-title" data-testid="needs-count" data-count={total}>
+            {total ? (
+              <>
+                <AnimatedNumber value={total} className="num mr-1 text-num-hero lg:mb-3 lg:mr-0 lg:block" />{" "}
+                <span className="text-hero-line font-semibold">{total === 1 ? "thing needs" : "things need"} you</span>
+              </>
+            ) : <span className="text-hero-line font-semibold">Something needs a look</span>}
+          </h2>
+          {mins > 0 && <p className="mt-1.5 text-headline opacity-80 lg:mt-2">About {mins} {mins === 1 ? "minute" : "minutes"}</p>}
+          {/* The main action sits right under the headline, so it is on the first screen of a phone (critique 1 #7). */}
+          <div className="mt-5 lg:mt-auto lg:pt-8">
+            <Button variant="inverse" size="lg" iconRight={ArrowRight} onClick={() => navigate(first.to)} className="w-full lg:w-auto" data-testid="next-step-cta">
+              {first.cta}
+            </Button>
+          </div>
+        </div>
+
+        <div className="min-w-0 space-y-2 lg:col-span-3 lg:flex lg:flex-col lg:justify-end">
+          {/* A failure is the first row, named for the exact problem, but not part of the headline count (critique 2 #13).
+              Its icon is the one red thing in the hero. */}
+          {failed && (
+            <button type="button" onClick={() => navigate(failed.to)} className={HERO_ROW} data-testid="needs-failed">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-red-400/15 text-red-400"><AlertCircle className="h-5 w-5" strokeWidth={2} aria-hidden /></span>
+              <span className="min-w-0 flex-1 py-2.5">
+                <span className="block text-headline font-semibold">{failed.label}</span>
+                <span className="block text-footnote font-medium opacity-80">{failed.action}</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 opacity-60" aria-hidden />
             </button>
-          </li>
-        ))}
-      </ul>
+          )}
+          <ul className="space-y-2">
+            {rows.map((r) => (
+              <li key={r.key}>
+                <button type="button" onClick={() => navigate(r.to)} className={HERO_ROW} data-testid={`needs-${r.key}`}>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-white/10"><r.icon className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
+                  <span className="min-w-0 flex-1 py-2.5 text-headline font-medium">{r.label}</span>
+                  <ChevronRight className="h-5 w-5 shrink-0 opacity-60" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </motion.section>
   );
 }
+// Glass rows inside the ink hero: a faint white fill and edge; hover brightens the fill.
+const HERO_ROW = "flex min-h-[56px] w-full items-center gap-3 rounded-card border border-white/10 bg-white/5 px-3 text-left transition-colors duration-quick hover:bg-white/10 active:bg-white/15";
 
-const TONE_TEXT = { brand: "text-ink", ok: "text-ok", warn: "text-warn", danger: "text-danger", info: "text-info", neutral: "text-ink-mute", active: "text-ink-soft" };
+/* ------------------------------------------------------------------ this week (digest numbers) */
+/** v6.11: this week's counts from digest_numbers (Monday to Sunday, IST), all MEASURED. Leads are "found". */
+function ThisWeek({ backend }) {
+  const week = useMemo(() => thisWeek(), []);
+  const live = useDigestNumbers(backend, week.start, week.end);
+  const failed = live.status === "error";
+  return (
+    <>
+      <NumberTiles numbers={live.data} loading={live.status === "loading"} failed={failed} testid="today-week-tiles" className="tile-rail edge-fade lg:gap-4" />
+      <p className="mt-3 text-footnote text-ink-mute">
+        {failed ? "Couldn't count them right now, so they show as UNAVAILABLE." : `Counted now, ${weekRange(week.start)}.`}
+      </p>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ scorecard */
+/** Last week in words and in the tone of the change: "Better than last week (0.9)" (critique 2 #12). */
+function Change({ r }) {
+  const t = r.trend;
+  if (!t) return <span className="text-footnote text-ink-mute">{r.change}</span>;
+  const words = t.dir === "same" ? "Same as last week" : t.good ? "Better than last week" : "Worse than last week";
+  const Arrow = t.dir === "up" ? ArrowUpRight : t.dir === "down" ? ArrowDownRight : null;
+  return (
+    <span className={cx("inline-flex items-start gap-1 text-footnote", t.good === true ? "font-medium text-ok" : t.good === false ? "font-medium text-warn" : "text-ink-mute")} data-testid="score-change">
+      {Arrow && <Arrow className="mt-[2px] h-3.5 w-3.5 shrink-0" strokeWidth={2.25} aria-hidden />}
+      <span className="text-balance">{words} <span className="tnum whitespace-nowrap font-normal text-ink-mute">({t.prev})</span></span>
+    </span>
+  );
+}
+
+/** "3 of 4": the counted part in the numeral voice, "of 4" quieter. Plain values settle in as they are. */
+function Figure({ value, suffix }) {
+  const of = /^(\S+) of (\S+)$/.exec(String(value));
+  return (
+    <span className="mt-1.5 block text-ink">
+      {of ? (
+        <>
+          <AnimatedNumber value={of[1]} format={asText} className="num text-num-l" />{" "}
+          <span className="tnum ml-0.5 text-headline font-medium text-ink-mute">of {of[2]}</span>
+        </>
+      ) : <AnimatedNumber value={value} format={asText} className="num text-num-l" />}
+      {suffix && <>{" "}<span className="ml-0.5 text-footnote font-medium text-ink-mute">{suffix}</span></>}
+    </span>
+  );
+}
+
+function ScoreTile({ r, prev, open, onToggle }) {
+  const spark = r.window && r.trend && Number.isFinite(prev) && Number.isFinite(Number(r.metric?.value)) ? [prev, Number(r.metric.value)] : null;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="card card-interactive flex min-h-36 min-w-0 flex-col items-start p-4 text-left lg:p-5"
+      data-testid="score-tile"
+      data-kind={r.kind}
+    >
+      <span className="line-clamp-2 min-h-[36px] text-footnote font-medium text-ink-mute">{r.label}</span>
+      {r.value !== null ? (
+        <span className="flex w-full items-end justify-between gap-2">
+          <Figure value={r.value} suffix={r.suffix} />
+          {spark && <Sparkline values={spark} className="mb-1.5 shrink-0" />}
+        </span>
+      // A missing number says why in words, with no dash glyph and no second label (6.17, critique v7 #24).
+      ) : <span className="mt-1.5 text-headline text-ink-mute">{r.change}</span>}
+      {r.value !== null && <span className="mt-auto pt-3"><Change r={r} /></span>}
+      {/* Every number is measured unless it says otherwise: the label shows only for the exceptions. */}
+      {r.kind !== "Measured" && r.value !== null && <span className="pt-2"><KindLabel kind={r.kind} /></span>}
+      {open && r.note && <span className="mt-2 text-footnote text-ink-soft">{r.note}</span>}
+    </button>
+  );
+}
 
 /**
- * "Ready for you · 1 of 5 approved": counts pieces in words. No chip at the end (UI-SPEC E.2, critique 2 #5): the
- * subline's first words carry the status in its tone colour, and the title may use two lines.
+ * UI-SPEC E.2: the week's tiles (2 columns), then the 30-day numbers in their own row, "Last 30 days". Tiles are
+ * measured unless a label says Estimate, Not connected or Not measured. Tap: the note.
+ */
+function Scorecard({ loading, cards, failed }) {
+  const [open, setOpen] = useState(null);
+  if (failed) return <Card><EmptyState icon={BarChart3} title="Couldn't load the numbers">Studio tries again in 30 seconds.</EmptyState></Card>;
+  if (loading || cards === null) return <div className="tile-rail grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-card" />)}</div>;
+  const rows = scorecardRows(cards);
+  if (!rows.length) return <Card><EmptyState icon={BarChart3} title="No weekly numbers yet">They arrive every Monday, with the new blogs.</EmptyState></Card>;
+  const week = rows.filter((r) => !r.window);
+  const month = rows.filter((r) => r.window);
+  const prevOf = (key) => { const v = cards?.[1]?.metrics?.[key]?.value; return v == null || v === "" ? NaN : Number(v); };
+  const tile = (r) => <ScoreTile key={r.key} r={r} prev={prevOf(r.key)} open={open === r.key} onToggle={() => setOpen(open === r.key ? null : r.key)} />;
+  return (
+    <div data-testid="scorecard">
+      <p className="-mt-1 mb-3 text-footnote text-ink-mute lg:mb-4">Measured from Studio's own records, unless a number says otherwise.</p>
+      <div className="tile-rail edge-fade grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{week.map(tile)}</div>
+      {month.length > 0 && (
+        <>
+          <h3 className="mb-3 mt-8 text-title-3 font-semibold text-ink lg:mb-4">Last 30 days</h3>
+          <div className="tile-rail edge-fade grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">{month.map(tile)}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ research, market, AI Team */
+function ResearchCard({ loading, brief }) {
+  if (loading) return <Card className="p-5 lg:p-6"><Skeleton className="h-4 w-40" /><Skeleton className="mt-4 h-6 w-4/5" /><Skeleton className="mt-3 h-10" /></Card>;
+  if (!brief) return <Card><EmptyState icon={Telescope} title="No research yet">Every Monday Studio reads the news and forums, then writes a short report here.</EmptyState></Card>;
+  const lead = brief.trends?.[0]?.title;
+  return (
+    <Card as="button" onClick={() => navigate(`/research/${brief.id}`)} className="group flex w-full flex-col p-5 text-left card-interactive lg:p-6">
+      <span className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><Telescope className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden /></span>
+        <span className="tnum text-footnote font-semibold text-ink-mute">For blogs going live {weekRange(brief.week_start)}</span>
+      </span>
+      {lead && <span className="mt-4 text-title-3 font-semibold text-ink">{lead}</span>}
+      <span className={cx("line-clamp-3 text-callout text-ink-soft", lead ? "mt-1.5" : "mt-4")}>{brief.summary}</span>
+      <span className="mt-4 inline-flex items-center gap-1 text-callout font-semibold text-ink">Read it <ArrowRight className="h-4 w-4 transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden /></span>
+    </Card>
+  );
+}
+
+/** v6.10: what Scout left for the owner: new opportunities and suggested competitors, each a link to the Market page. */
+function MarketCard({ team, failed }) {
+  const comps = team?.competitors;
+  const opps = team?.opportunities;
+  const scout = <AgentAvatar agent={AGENT_BY_KEY["market-watch"]} size={32} />;
+  if (!team && !failed) return <Card className="p-4"><Skeleton className="h-11" /></Card>;
+  if (failed || comps?.failed || opps?.failed) {
+    return (
+      <List className="!mb-0" data-testid="today-market">
+        <ListRow leading={scout} title="Market" subtitle="Couldn't check Scout's ideas right now." to="/market" testid="today-market-row" />
+      </List>
+    );
+  }
+  const fresh = opps.rows.filter((o) => o.status === "new").length;
+  const proposed = comps.rows.filter((c) => c.status === "proposed").length;
+  return (
+    <List className="!mb-0" data-testid="today-market">
+      {!fresh && !proposed ? (
+        <ListRow leading={scout} title="Nothing new from Scout" subtitle="New ideas come with the Monday brief." to="/market" testid="today-market-row" />
+      ) : (
+        <>
+          {fresh > 0 && <ListRow leading={scout} title={n(fresh, "new opportunity", "new opportunities")} subtitle="Blog topics and lead searches to use or dismiss" to="/market" testid="today-market-opps" />}
+          {proposed > 0 && <ListRow leading={scout} title={n(proposed, "suggested competitor", "suggested competitors")} subtitle="Waiting for you to confirm or reject" to="/market#competitors" testid="today-market-comps" />}
+        </>
+      )}
+    </List>
+  );
+}
+
+/** v6.6: one card for the whole AI Team: the helpers' faces, what is waiting for the owner, and who needs attention. */
+function TeamCard({ d, team, failed, needsTotal = 0 }) {
+  const sum = useMemo(() => teamSummary({ ...d, team, teamFailed: failed }), [d, team, failed]);
+  // The team-wide figure is a scope ("open items"), not a second inbox: the hero above is what needs the owner today.
+  const words = sum.loading
+    ? "Checking your helpers…"
+    : [sum.waiting ? `${n(sum.waiting, "open item", "open items")} across ${n(AGENTS.length, "helper", "helpers")}, ${needsTotal} waiting for you today` : "Nothing waiting for you",
+      sum.attention.length ? `${sum.attention.join(", ")} ${sum.attention.length === 1 ? "needs" : "need"} attention` : "No problems"].join(" · ");
+  return (
+    <div data-testid="today-team">
+      <Link to="/team" className="card card-interactive group flex items-center gap-4 p-4 lg:p-5" data-testid="today-team-row">
+        <span className="min-w-0 flex-1">
+          <PresenceStack size={28} className="mb-3" />
+          <span className="block text-headline font-semibold text-ink">See every helper</span>
+          <span className="mt-0.5 block text-footnote text-ink-mute">{words}</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-ink-icon transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden />
+      </Link>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ coming up */
+/**
+ * "Ready for you · 1 of 5 approved": the status is the same calm chip as Review, Calendar and Research (a grey dot for
+ * "Ready for you", ok and warn dots for the rest), then the counts in words. Every date tile is neutral.
  */
 function WeekRow({ row, first }) {
   const { topic, blog, when, kids } = row;
   const approved = kids.filter((i) => ["approved", "published"].includes(i.status)).length;
-  const meta = blog ? ITEM_STATUS[blog.status] : { label: "Planned", tone: "neutral" };
   const rest = blog?.status === "approved" && blog.scheduled_for
     ? `goes live ${formatTime(blog.scheduled_for)}`
     // v6 blogs only: "0 of 1 approved" for the blog alone repeats its status, so say nothing more.
     : kids.length && kids.every((i) => i.type === "blog") ? "" : kids.length ? `${approved} of ${kids.length} approved` : "nothing made yet";
   return (
-    <li>
+    <li className="relative">
+      {!first && <span className="pointer-events-none absolute left-20 right-0 top-0 h-px origin-top scale-y-50 bg-[var(--hairline)]" aria-hidden />}
       <button
         type="button"
         onClick={() => navigate(blog ? `/review/${blog.id}?filter=all` : "/calendar")}
-        className={cx("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-fill active:bg-fill-strong lg:min-h-[60px]", !first && "hairline-t")}
+        className="flex min-h-[72px] w-full items-center gap-5 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:min-h-[68px]"
         data-testid="week-row"
       >
-        <span className={cx("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl", blog?.status === "approved" ? "bg-ok-tint text-ok" : "bg-fill text-ink")}>
-          <span className="text-caption font-semibold leading-3">{formatDate(when, { weekday: "short" })}</span>
-          <span className="tnum text-headline font-bold leading-5">{formatDate(when, { day: "numeric" })}</span>
-        </span>
+        <DateTile date={when} />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-headline font-medium text-ink">{blog?.body?.frontmatter?.title || topic.title}</span>
-          <span className="mt-0.5 block truncate text-footnote text-ink-mute"><span className={cx("font-semibold", TONE_TEXT[meta?.tone] || "text-ink-soft")}>{meta?.label || "Planned"}</span>{rest && ` · ${rest}`}</span>
+          <span className="mt-1 flex min-w-0 items-center gap-2">
+            <CalmStatus status={blog ? blog.status : "planned"} />
+            {rest && <span className="tnum truncate text-footnote text-ink-mute">{rest}</span>}
+          </span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-ink-icon" aria-hidden />
       </button>
     </li>
-  );
-}
-
-function ResearchCard({ loading, brief }) {
-  if (loading) return <Card className="p-5"><Skeleton className="h-4 w-32" /><Skeleton className="mt-4 h-16" /></Card>;
-  if (!brief) return <Card><EmptyState icon={Telescope} title="No research yet">Every Monday Studio reads the news and forums, then writes a short report here.</EmptyState></Card>;
-  return (
-    <Card as="button" onClick={() => navigate(`/research/${brief.id}`)} className="group flex w-full flex-col p-4 text-left transition-shadow hover:card-lift lg:p-6">
-      <span className="tnum text-footnote font-semibold text-ink-mute">For blogs going live {weekRange(brief.week_start)}</span>
-      <span className="mt-2 line-clamp-2 text-callout text-ink-soft">{brief.summary}</span>
-      <span className="mt-3 inline-flex items-center gap-1 text-callout font-semibold text-ink">Read it <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
-    </Card>
-  );
-}
-
-
-/** v6.6: one row for the whole AI Team: what is waiting for the owner across every helper, and who needs attention. */
-function TeamCard({ d, team, failed }) {
-  const sum = useMemo(() => teamSummary({ ...d, team, teamFailed: failed }), [d, team, failed]);
-  const words = sum.loading
-    ? "Checking your helpers…"
-    : [sum.waiting ? `${n(sum.waiting, "thing", "things")} waiting for you across the team` : "Nothing waiting for you",
-      sum.attention.length ? `${sum.attention.join(", ")} ${sum.attention.length === 1 ? "needs" : "need"} attention` : "No problems"].join(" · ");
-  return (
-    <List className="!mb-0" data-testid="today-team">
-      <ListRow icon={Bot} tile="red" title="See every helper" subtitle={words} to="/team" testid="today-team-row" />
-    </List>
   );
 }

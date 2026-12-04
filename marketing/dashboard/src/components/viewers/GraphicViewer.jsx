@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { Download, Square, RectangleHorizontal } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
 import { assetsFor, captionOf, graphicKind } from "../../lib/model.js";
 import { downloadPath, downloadName } from "../../lib/media.js";
-import { spring } from "../../lib/motion.js";
 import { SignedImage } from "../Media.jsx";
 import { Button, CopyButton, Segmented, EmptyState } from "../ui.jsx";
 import { MetaSection, MetaRow, CaptionBox, Hashtags, useAutoPost, AutoPostNote } from "./Meta.jsx";
@@ -30,13 +29,13 @@ export function GraphicStage({ item, variant, setVariant }) {
         layoutId={`gv-${item.id}`}
         label="Shape" options={[{ value: "square", label: "Square", icon: Square }, { value: "landscape", label: "Wide", icon: RectangleHorizontal }]}
       />
-      <motion.div layout transition={spring} className={variant === "landscape" ? "w-full" : "w-full max-w-[520px]"}>
+      <motion.div className={variant === "landscape" ? "w-full" : "w-full max-w-[520px]"}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={asset.id} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}>
             <SignedImage
               path={asset.storage_path}
               eager
-              className={`w-full rounded-2xl ${variant === "landscape" ? "aspect-[1200/627]" : "aspect-square"}`}
+              className={`w-full rounded-control ${variant === "landscape" ? "aspect-[1200/627]" : "aspect-square"}`}
             />
           </motion.div>
         </AnimatePresence>

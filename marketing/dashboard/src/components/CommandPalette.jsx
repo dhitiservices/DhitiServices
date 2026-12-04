@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m as motion } from "framer-motion";
 import { Search, CornerDownLeft, Play, Sun, Moon, ArrowRight } from "lucide-react";
 import { NAV, useTheme } from "./Shell.jsx";
 import { navigate } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
 import { TYPE_META, ITEM_STATUS, itemTitle, pieceTitle } from "../lib/model.js";
-import { spring } from "../lib/motion.js";
+import { softSpring, dur, easeDecel, easeAccel } from "../lib/motion.js";
 import { cx, Kbd } from "./ui.jsx";
+import { AgentAvatar } from "./Agent.jsx";
+import { AGENT_BY_KEY } from "../lib/agents-registry.js";
+
+// Desktop scrim blur (2.6 blur-scrim), inline so it costs no CSS and never runs on a phone.
+const SCRIM_BLUR = { backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" };
 
 const norm = (s) => String(s || "").toLowerCase();
 function score(text, q) {
@@ -51,7 +56,7 @@ export function CommandPalette({ open, onClose }) {
     const out = [];
     const pages = NAV.map((n) => ({ id: `nav:${n.to}`, group: "Go to", label: n.label, icon: n.icon, run: () => navigate(n.to), s: score(n.label, q) }));
     const acts = [
-      { id: "act:run", group: "Actions", label: "Make this week's blogs now", icon: Play, run: () => data.actions.runWeekly(), s: score("make this week blogs now run weekly", q) },
+      { id: "act:run", group: "Actions", label: "Make this week's blogs now", icon: Play, agent: "blog-writer", run: () => data.actions.runWeekly(), s: score("make this week blogs now run weekly", q) },
       { id: "act:light", group: "Actions", label: "Use the light look", icon: Sun, run: () => setTheme("light"), s: score("light theme appearance", q) },
       { id: "act:dark", group: "Actions", label: "Use the dark look", icon: Moon, run: () => setTheme("dark"), s: score("dark theme appearance", q) },
     ];
@@ -98,33 +103,34 @@ export function CommandPalette({ open, onClose }) {
       {open && (
         <div className={cx("fixed inset-0 z-[75] flex justify-center", touch ? "items-end" : "items-start px-3 pt-[12vh] sm:px-6")}>
           <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}
-            className="absolute inset-0 bg-[#120d0c]/30 dark:bg-black/55"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+            className="absolute inset-0 bg-[var(--scrim)]"
+            style={touch ? undefined : SCRIM_BLUR}
             onClick={onClose}
           />
+          {/* 3.7 dialog: phone bottom sheet (softSpring in, 240 ms out); desktop fades and scales up from .96 in 240 ms. */}
           <motion.div
-            initial={touch ? { y: "100%" } : { opacity: 0, scale: 0.97, y: -6 }}
-            animate={touch ? { y: 0 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={touch ? { y: "100%", transition: { duration: 0.24, ease: [0.4, 0, 1, 1] } } : { opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
-            transition={spring}
+            initial={touch ? { y: "100%" } : { opacity: 0, scale: 0.96 }}
+            animate={touch ? { y: 0, transition: softSpring } : { opacity: 1, scale: 1, transition: { duration: dur.standard, ease: easeDecel } }}
+            exit={touch ? { y: "100%", transition: { duration: dur.standard, ease: easeAccel } } : { opacity: 0, scale: 0.98, transition: { duration: 0.12, ease: easeAccel } }}
             className={cx(
-              "popover relative w-full overflow-hidden",
-              touch ? "flex h-[92dvh] flex-col rounded-b-none rounded-t-[14px] pb-[var(--safe-bottom)]" : "max-w-[620px] !bg-surface-raised/95 backdrop-blur-2xl",
+              "popover relative flex w-full flex-col overflow-hidden",
+              touch ? "h-[92dvh] rounded-b-none rounded-t-sheet pb-[var(--safe-bottom)]" : "max-w-[600px]",
             )}
             role="dialog"
             aria-modal="true"
             aria-label="Command menu"
           >
-            {touch && <div className="flex justify-center pb-1 pt-2.5" aria-hidden><div className="h-[5px] w-9 rounded-full bg-ink-icon/60" /></div>}
-            <div className={cx("hairline-b flex items-center gap-3", touch ? "pl-4 pr-1" : "px-4")}>
-              <Search className="h-[18px] w-[18px] text-ink-mute" strokeWidth={2} />
+            {touch && <div className="flex justify-center pb-1 pt-2.5" aria-hidden><div className="h-[5px] w-9 rounded-full bg-fill-strong" /></div>}
+            <div className={cx("hairline-b flex shrink-0 items-center gap-3", touch ? "pl-4 pr-1" : "pl-5 pr-4")}>
+              <Search className="h-5 w-5 shrink-0 text-ink-mute" strokeWidth={1.75} aria-hidden />
               <input
                 autoFocus
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={onKey}
                 placeholder="Search blogs, posts and pages"
-                className="h-[54px] min-w-0 flex-1 bg-transparent text-headline tracking-[-0.01em] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none"
+                className="h-[52px] min-w-0 flex-1 bg-transparent text-title-3 text-ink outline-none placeholder:text-ink-mute focus-visible:outline-none lg:h-14"
                 aria-label="Search"
                 role="combobox"
                 aria-expanded={results.length > 0}
@@ -133,11 +139,11 @@ export function CommandPalette({ open, onClose }) {
                 aria-activedescendant={results[index] ? `cmdk-opt-${index}` : undefined}
               />
               {touch ? (
-                <button type="button" onClick={onClose} className="h-11 shrink-0 rounded-xl px-3 text-callout font-semibold text-ink active:bg-fill">Cancel</button>
+                <button type="button" onClick={onClose} className="h-11 shrink-0 rounded-control px-3 text-callout font-semibold text-ink active:bg-fill">Cancel</button>
               ) : <Kbd>esc</Kbd>}
             </div>
             <div ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" className={cx("overflow-y-auto overscroll-contain p-2", touch ? "min-h-0 flex-1" : "max-h-[min(420px,60vh)]")}>
-              {results.length === 0 && <div className="px-3 py-10 text-center text-body text-ink-mute">No matches for “{q}”</div>}
+              {results.length === 0 && <div className="px-3 py-12 text-center text-body text-ink-mute">No matches for “{q}”</div>}
               {results.map((r, i) => {
                 const header = r.group !== lastGroup ? r.group : null;
                 lastGroup = r.group;
@@ -145,7 +151,7 @@ export function CommandPalette({ open, onClose }) {
                 const active = i === index;
                 return (
                   <div key={r.id} role="presentation">
-                    {header && <div role="presentation" className="px-3 pb-1 pt-2.5 text-footnote font-semibold text-ink-mute">{header}</div>}
+                    {header && <div role="presentation" className={cx("px-3 pb-1.5 text-footnote font-semibold text-ink-mute", i ? "pt-3" : "pt-1.5")}>{header}</div>}
                     <button
                       id={`cmdk-opt-${i}`}
                       role="option"
@@ -154,11 +160,15 @@ export function CommandPalette({ open, onClose }) {
                       data-index={i}
                       onMouseMove={() => !touch && setIndex(i)}
                       onClick={() => run(r)}
-                      className={cx("relative flex w-full items-center gap-3 rounded-xl px-3 text-left transition-colors duration-100", r.sub ? (touch ? "min-h-[60px] py-2" : "min-h-[52px] py-1.5") : touch ? "h-[52px]" : "h-11", active && !touch ? "bg-ink/[0.06]" : "bg-transparent", touch && "active:bg-fill")}
+                      className={cx("relative flex w-full items-center gap-3 rounded-control px-3 text-left transition-colors duration-100", r.sub ? (touch ? "min-h-[60px] py-2" : "min-h-[52px] py-1.5") : touch ? "h-[52px]" : "h-11", active && !touch ? "bg-fill-strong" : "bg-transparent", touch && "active:bg-fill")}
                     >
-                      <span className={cx("relative flex h-7 w-7 items-center justify-center rounded-lg", active && !touch ? "bg-accent text-on-accent" : "bg-fill text-ink-soft")}>
-                        <Icon className="h-[15px] w-[15px]" strokeWidth={2.1} />
-                      </span>
+                      {r.agent && AGENT_BY_KEY[r.agent] ? (
+                        <AgentAvatar agent={AGENT_BY_KEY[r.agent]} size={28} />
+                      ) : (
+                        <span className={cx("relative flex h-7 w-7 shrink-0 items-center justify-center rounded-tag transition-colors duration-100", active && !touch ? "bg-surface text-ink shadow-xs" : "bg-fill text-ink-soft")} aria-hidden>
+                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                        </span>
+                      )}
                       <span className="relative min-w-0 flex-1">
                         <span className="block truncate text-body font-medium text-ink">{r.label}</span>
                         {r.sub && <span className="block truncate text-footnote text-ink-mute">{r.sub}</span>}
@@ -169,7 +179,7 @@ export function CommandPalette({ open, onClose }) {
                 );
               })}
             </div>
-            <div className={cx("hairline-t items-center gap-4 px-4 py-2.5 text-caption text-ink-mute", touch ? "hidden" : "hidden sm:flex")}>
+            <div className={cx("hairline-t shrink-0 items-center gap-4 bg-surface-sunken/40 px-5 py-2.5 text-caption text-ink-mute", touch ? "hidden" : "hidden sm:flex")}>
               <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
               <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> open</span>
               <span className="ml-auto flex items-center gap-1.5">Review shortcuts: <Kbd>J</Kbd><Kbd>K</Kbd><Kbd>A</Kbd><Kbd>R</Kbd></span>

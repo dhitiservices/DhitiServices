@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
   Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge, Radar, Newspaper,
 } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
-import { spring } from "../lib/motion.js";
 import { relative } from "../lib/format.js";
 import { MOD } from "../lib/hotkeys.js";
 import { cx, Kbd, Avatar, Logo, Segmented, CountBadge } from "./ui.jsx";
 import { Sheet } from "./Sheet.jsx";
-import { IconTile, List, ListRow } from "./List.jsx";
+import { List, ListRow } from "./List.jsx";
+import { Glide } from "./Glide.jsx";
+import { PresenceStack } from "./Agent.jsx";
 
 // UI-SPEC E.0 + V6.4: four groups, like the sections of iOS Settings. Group 0 holds the places that can need the owner
 // (the phone tab bar is group 0 plus More). Badges: Review = needs-you pieces (red); Guides & lessons and To post are
@@ -37,6 +37,8 @@ export const NAV = [
   { to: "/settings", label: "Settings", icon: Settings2, group: 3, tile: "gray" },
 ];
 const GROUPS = [0, 1, 2, 3];
+/** v7: the four groups are labelled (visual only in the sidebar; list headers in the More sheet). */
+const GROUP_LABEL = ["Daily", "Publishing", "Insights", "Workspace"];
 
 export const isActive = (to, pathname) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
 
@@ -47,7 +49,7 @@ const darkMq = typeof window !== "undefined" ? window.matchMedia("(prefers-color
 function applyTheme() {
   const dark = themeValue === "dark" || (themeValue === "system" && darkMq?.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#000000" : "#F2F2F7"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#131012" : "#F7F3EF"));
 }
 darkMq?.addEventListener("change", applyTheme);
 function setThemeValue(t) {
@@ -102,58 +104,73 @@ export function OfflineBanner() {
   );
 }
 
-/* ------------------------------------------------------------------ sidebar (desktop, UI-SPEC D.15 + V6.4) */
-// macOS System Settings: a grey sidebar, a rounded search field, rows with coloured icon squares, the chosen row filled
-// with the tint (Dhiti red) and white text.
+/** Which helper a Studio run belongs to (shared data only: the AI Team load stays lazy, UI-SPEC V6.6). */
+const RUN_HELPER = { weekly: "blog-writer", jobs: "blog-writer", manual: "blog-writer", publish: "publisher" };
+function useWorkingNow() {
+  const { runs = [] } = useData();
+  return new Set(runs.filter((r) => r.status === "running").map((r) => RUN_HELPER[r.kind] || r.kind)).size;
+}
+
+/* ------------------------------------------------------------------ sidebar (desktop, DESIGN-V7 4.1) */
+// Translucent over the static ambient layer (no blur needed: nothing scrolls under it). Labelled groups, quiet line
+// icons, and a white raised pill that glides to the active item: ink, not red.
 export function Sidebar({ onSearch, onSignOut, demo }) {
   const { pathname } = useLocation();
   const data = useData();
   const [theme, setTheme] = useTheme();
   const ready = data.status === "ready";
+  const working = useWorkingNow();
+  // A short window can still scroll the nav: keep the current page's row in view (critique v7 #1).
+  const navRef = useRef(null);
+  useEffect(() => { navRef.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" }); }, [pathname]);
 
   return (
-    <aside className="hairline-r sticky top-0 z-30 hidden h-dvh w-[256px] shrink-0 flex-col bg-sidebar lg:flex">
-      <div className="flex h-14 items-center gap-2.5 px-5 pt-1">
+    <aside className="hairline-r sticky top-0 z-30 hidden h-dvh w-[264px] shrink-0 flex-col bg-sidebar/55 dark:bg-sidebar/60 lg:flex">
+      <div className="flex h-14 shrink-0 items-center gap-2.5 px-5">
         <Logo className="h-[22px]" />
-        <span className="mt-[3px] text-footnote font-semibold text-ink-mute">Studio</span>
+        <span className="mt-[3px] text-caption font-semibold text-ink-mute">Studio</span>
       </div>
 
       <div className="px-3">
         <button
           onClick={onSearch}
-          className="flex h-8 w-full items-center gap-2 rounded-[8px] bg-fill px-2.5 text-callout text-ink-mute transition-colors hover:bg-fill-strong"
+          className="flex h-9 w-full items-center gap-2 rounded-control bg-surface px-2.5 text-callout text-ink-mute shadow-card transition-shadow duration-quick hover:shadow-[0_0_0_var(--hair-w)_var(--separator),var(--shadow-sm)] dark:bg-fill"
         >
-          <Search className="h-4 w-4" strokeWidth={2} />
+          <Search className="h-4 w-4 text-ink-icon" strokeWidth={2} />
           <span className="flex-1 text-left">Search</span>
           <Kbd>{MOD === "⌘" ? "⌘K" : "Ctrl K"}</Kbd>
         </button>
       </div>
 
-      <nav className="mt-3 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio">
+      <nav ref={navRef} className="nav-fade mt-1 min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio" data-glide>
         {GROUPS.map((g) => (
-          <div key={g} className={g ? "mt-3.5" : ""}>
+          <div key={g}>
+            <div className="mb-1 mt-3 px-2.5 text-caption font-semibold text-ink-mute" aria-hidden>{GROUP_LABEL[g]}</div>
             {NAV.filter((n) => n.group === g).map((n) => {
               const active = isActive(n.to, pathname);
               const count = ready && n.badge ? data[n.badge] : 0;
+              const team = n.to === "/team";
               return (
                 <Link
                   key={n.to}
                   to={n.to}
                   aria-current={active ? "page" : undefined}
+                  data-testid={team ? "sidebar-team" : undefined}
+                  title={team ? (working ? `${working} ${working === 1 ? "helper" : "helpers"} working now` : "See what each helper did") : undefined}
                   className={cx(
-                    "group relative flex h-9 items-center gap-2.5 rounded-[8px] px-2 text-callout transition-colors",
-                    active ? "text-on-accent" : "text-ink",
+                    "group relative flex h-8 items-center gap-2.5 rounded-control px-2.5 text-callout transition-colors duration-quick",
+                    active ? "font-semibold text-ink" : "font-medium text-ink-soft hover:text-ink",
                   )}
                 >
-                  {active && <motion.span layoutId="nav-active" transition={spring} className="absolute inset-0 rounded-[8px] bg-accent" />}
-                  {!active && <span className="absolute inset-0 rounded-[8px] transition-colors group-hover:bg-fill" />}
-                  <IconTile icon={n.icon} tile={n.tile} size={24} className={cx("relative", active && "shadow-[0_0_0_1px_rgb(255_255_255/0.35)]")} />
+                  {active
+                    ? <Glide id="nav-active" className="absolute inset-0 rounded-control bg-surface shadow-sm dark:bg-surface-raised dark:shadow-card" />
+                    : <span className="absolute inset-0 rounded-control transition-colors duration-quick group-hover:bg-fill" />}
+                  <n.icon className={cx("relative h-[18px] w-[18px] shrink-0", active ? "text-ink" : "text-ink-mute")} strokeWidth={1.75} aria-hidden />
                   <span className="relative flex-1 truncate">{n.label}</span>
-                  {count > 0 && (
-                    active
-                      ? <span className="tnum relative min-w-[20px] rounded-full bg-white/25 px-1.5 text-center text-caption font-bold leading-5 text-white" aria-label={`${count} waiting`}>{count}</span>
-                      : <CountBadge count={count} urgent={n.urgent} className="relative" label={`${count} waiting`} />
-                  )}
+                  {count > 0 && <CountBadge count={count} urgent={n.urgent} className="relative" label={`${count} waiting`} />}
+                  {/* v7: the helpers' presence sits in the AI Team row itself (no separate card: the nav never scrolls
+                      at 1280x800). Visual only; the title and the More sheet say who is working in words. */}
+                  {team && <PresenceStack max={3} size={18} className="relative" ring="rgb(var(--surface))" />}
                 </Link>
               );
             })}
@@ -161,7 +178,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
         ))}
       </nav>
 
-      <div className="hairline-t space-y-3 px-4 py-4">
+      <div className="hairline-t space-y-2.5 px-4 py-3">
         <div className="flex items-center justify-between gap-2">
           <SyncBadge />
           <Segmented size="sm" value={theme} onChange={setTheme} layoutId="theme-seg" label="Theme" options={THEME_OPTIONS.map((o) => ({ value: o.value, icon: o.icon, label: "", ariaLabel: `${o.label} theme` }))} />
@@ -172,7 +189,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
             <div className="truncate text-footnote font-semibold text-ink">{data.user?.email?.split("@")[0] || "Owner"}</div>
             <div className="truncate text-caption text-ink-mute">{demo ? "Sample data" : data.user?.email}</div>
           </div>
-          <button onClick={onSignOut} title={demo ? "Sign out of demo" : "Sign out"} aria-label="Sign out" className="hit rounded-lg p-2 text-ink-mute transition-colors hover:bg-fill hover:text-ink">
+          <button onClick={onSignOut} title={demo ? "Sign out of demo" : "Sign out"} aria-label="Sign out" className="hit rounded-control p-2 text-ink-mute transition-colors hover:bg-fill hover:text-ink">
             <LogOut className="h-4 w-4" />
           </button>
         </div>
@@ -181,46 +198,89 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
   );
 }
 
-/* ------------------------------------------------------------------ top bar and tab bar (UI-SPEC D.14 + V6.2) */
+/* ------------------------------------------------------------------ top bar and tab bar (DESIGN-V7 4.2, 4.3) */
 const TABS = ["/", "/review", "/calendar", "/lessons"];
 
-function useScrollY(threshold) {
-  const [past, setPast] = useState(false);
+/*
+ * Phone Today (DESIGN-V7 4.2): no empty bar at the top. The search button sits at the end of the date eyebrow row
+ * (<TodaySearch/>, rendered by the page) until the greeting scrolls away; then the bar shows with its own button.
+ * A tiny shared store says which one is out, so exactly one search button is ever rendered.
+ */
+const bar = { titled: false, onSearch: null, inline: 0, subs: new Set() };
+const setBar = (patch) => { Object.assign(bar, patch); bar.subs.forEach((f) => f()); };
+const subscribeBar = (f) => { bar.subs.add(f); return () => bar.subs.delete(f); };
+
+/** The page's own search button on its title row (phone only; Today's eyebrow row, every PageHeader's title row). While
+ *  one is mounted the bar holds no button until the title scrolls away. Same accessible name as the bar's. */
+export function TodaySearch({ className }) {
+  const titled = useSyncExternalStore(subscribeBar, () => bar.titled, () => false);
+  useEffect(() => { setBar({ inline: bar.inline + 1 }); return () => setBar({ inline: bar.inline - 1 }); }, []);
+  if (titled) return null;
+  return (
+    <button onClick={() => bar.onSearch?.()} aria-label="Search" className={cx("-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition-colors active:bg-fill lg:hidden", className)}>
+      <Search className="h-[22px] w-[22px]" strokeWidth={1.9} />
+    </button>
+  );
+}
+
+/** under: content has moved under the bar. titled: the page's large title has scrolled away under it. */
+function useBarState() {
+  const [state, setState] = useState({ under: false, titled: false });
   useEffect(() => {
-    const on = () => setPast(window.scrollY > threshold);
-    on();
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const bar = document.querySelector("[data-topbar]");
+      const h = bar ? bar.getBoundingClientRect().height : 44;
+      const t = document.querySelector("main h1");
+      const under = window.scrollY > 2;
+      // Measured, not hard-coded: the small title shows once the large title's bottom is behind the bar.
+      const titled = t ? t.getBoundingClientRect().bottom < h : window.scrollY > 56;
+      setState((s) => (s.under === under && s.titled === titled ? s : { under, titled }));
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(read); };
+    read();
     window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
-  }, [threshold]);
-  return past;
+    window.addEventListener("resize", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); cancelAnimationFrame(raf); };
+  }, []);
+  return state;
 }
 
 /**
- * The iOS navigation bar. At the top it is see-through and the page shows its large title. As soon as content moves
- * under it, it turns into the blurred bar material with a hairline; once the large title has scrolled away (40 px on
- * a phone, 72 px on a desktop) the small centred title fades in. On a desktop it is a toolbar over the content column
- * that takes no space and no clicks (the sidebar has search); `desktop={false}` hides it there (Review fills the window).
+ * The navigation bar. At the top it is see-through and the page shows its large title. As soon as content moves
+ * under it, it turns into the blurred bar material with a hairline; once the large title has scrolled away the small
+ * title fades in. On a desktop it is a toolbar over the content column that takes no space and no clicks (the sidebar
+ * has search); `desktop={false}` hides it there (Review fills the window).
  */
 export function TopBar({ title, onSearch, desktop = true }) {
-  const under = useScrollY(2);
-  const mobile = typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
-  const titled = useScrollY(mobile ? 40 : 72);
+  const { under, titled } = useBarState();
+  const inline = useSyncExternalStore(subscribeBar, () => bar.inline > 0, () => false);
+  useEffect(() => { setBar({ onSearch }); }, [onSearch]);
+  useEffect(() => { setBar({ titled }); }, [titled]);
+  // While the page shows its own search on the title row (Today, every PageHeader), the bar takes no taps until the
+  // title has gone. Its room is given back by the page (-mt-11 on Today and on PageHeader), so nothing shifts.
+  const quiet = inline && !titled;
   return (
     <header
+      data-topbar
       className={cx(
-        "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none",
-        "lg:pointer-events-none lg:-mb-[52px] lg:h-[52px] lg:px-6",
+        "sticky top-0 z-30 flex h-[calc(44px+env(safe-area-inset-top))] items-center gap-2 px-2 pt-[env(safe-area-inset-top)] transition-colors duration-200 motion-reduce:transition-none",
+        "lg:pointer-events-none lg:-mb-14 lg:h-14 lg:px-6",
         !desktop && "lg:hidden",
-        under ? "glass shadow-[0_0.5px_0_var(--separator)]" : "bg-canvas lg:bg-transparent",
+        quiet && "pointer-events-none",
+        under && !quiet ? "glass shadow-bar" : "bg-transparent",
       )}
     >
       <span className="w-11 shrink-0 lg:hidden" aria-hidden />
-      <span className={cx("flex-1 truncate text-center text-headline font-semibold text-ink transition-[opacity,transform] duration-200 ease-spring motion-reduce:translate-y-0 motion-reduce:transition-none", titled ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0")} aria-hidden={!titled}>
+      <span className={cx("flex-1 truncate text-center text-headline font-semibold text-ink transition-[opacity,transform] duration-standard ease-spring motion-reduce:translate-y-0 motion-reduce:transition-none", titled ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0")} aria-hidden={!titled}>
         {title}
       </span>
-      <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full text-tint active:bg-fill lg:hidden">
-        <Search className="h-[22px] w-[22px]" strokeWidth={2} />
-      </button>
+      {quiet ? <span className="w-11 shrink-0 lg:hidden" aria-hidden /> : (
+        <button onClick={onSearch} aria-label="Search" className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors active:bg-fill lg:hidden">
+          <Search className="h-[22px] w-[22px]" strokeWidth={1.9} />
+        </button>
+      )}
     </header>
   );
 }
@@ -230,8 +290,9 @@ export const MobileHeader = TopBar;
 function Item({ active, icon: Icon, label, count, urgent, onClick, to, badgeLabel }) {
   const inner = (
     <>
+      {active && <Glide id="tab-active" className="absolute left-1/2 top-1/2 h-[52px] w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fill-strong" />}
       <span className="relative">
-        <Icon className={cx("h-[26px] w-[26px] transition-colors", active ? "text-tint" : "text-ink-mute")} strokeWidth={active ? 2.1 : 1.75} />
+        <Icon className={cx("h-6 w-6 transition-colors", active ? "text-ink" : "text-ink-mute")} strokeWidth={active ? 2 : 1.75} />
         {count > 0 && (
           // Opaque, above and to the right of the glyph (never over it): the neutral fill is layered on the canvas
           // colour so the icon can't show through (critique 1 #24).
@@ -240,14 +301,15 @@ function Item({ active, icon: Icon, label, count, urgent, onClick, to, badgeLabe
           </span>
         )}
       </span>
-      <span className={cx("mt-px text-caption font-semibold", active ? "text-tint" : "text-ink-mute")}>{label}</span>
+      <span className={cx("relative mt-0.5 text-caption font-semibold", active ? "text-ink" : "text-ink-mute")}>{label}</span>
       {badgeLabel && <span className="sr-only">{badgeLabel}</span>}
     </>
   );
-  const cls = "flex h-[50px] flex-1 flex-col items-center justify-center active:opacity-60";
+  const cls = "relative flex h-full flex-1 flex-col items-center justify-center transition-opacity active:opacity-60";
   return to ? <Link to={to} className={cls} aria-current={active ? "page" : undefined}>{inner}</Link> : <button onClick={onClick} className={cls} aria-expanded={active || undefined}>{inner}</button>;
 }
 
+/** iPhone: a floating glass capsule that sits in the home-indicator area, like iOS 26. */
 export function TabBar({ onSignOut, demo }) {
   const { pathname } = useLocation();
   const data = useData();
@@ -257,10 +319,18 @@ export function TabBar({ onSignOut, demo }) {
   const inMore = !tabs.some((t) => isActive(t.to, pathname));
   const waiting = ready ? data.readyCount : 0;
   const rest = NAV.filter((n) => !TABS.includes(n.to));
+  const working = useWorkingNow();
+  // The phone Review / Live viewer (/review/:id, /published/:id) covers the bar completely: drop its blur there so the
+  // viewer's own toolbar stays one of at most 2 blur layers on a phone screen (8). Same look, no backdrop-filter.
+  const covered = /^\/(review|published)\/[^/]+/.test(pathname);
 
   return (
     <>
-      <nav className="glass fixed inset-x-0 bottom-0 z-40 flex px-1 pb-[var(--safe-bottom)] shadow-[0_-0.5px_0_var(--separator)] lg:hidden" aria-label="Studio">
+      <nav
+        className={cx(covered ? "glass-solid" : "glass glass-strong", "fixed inset-x-3 bottom-[max(8px,calc(var(--safe-bottom)-12px))] z-40 flex h-16 rounded-[32px] px-1.5 shadow-[0_0_0_1px_rgb(255_255_255/0.6),var(--shadow-lg)] dark:shadow-hair-lg lg:hidden")}
+        aria-label="Studio"
+        data-glide
+      >
         {tabs.map((t) => {
           const count = ready && t.badge ? data[t.badge] : 0;
           return <Item key={t.to} to={t.to} icon={t.icon} label={t.short || t.label} active={isActive(t.to, pathname)} count={count} urgent={t.urgent} badgeLabel={count ? `, ${count} waiting` : null} />;
@@ -270,15 +340,18 @@ export function TabBar({ onSignOut, demo }) {
       <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More" grouped>
         {/* Group 0 holds the tabs; what is left of it (AI Team) is the first group here. */}
         {GROUPS.filter((g) => rest.some((n) => n.group === g)).map((g) => (
-          <List key={g} className="!mb-6">
+          <List key={g} header={GROUP_LABEL[g]} className="!mb-6">
             {rest.filter((n) => n.group === g).map((n) => {
               const count = ready && n.badge ? data[n.badge] : 0;
+              const team = n.to === "/team";
               return (
                 <ListRow
                   key={n.to}
-                  icon={n.icon}
+                  icon={team ? undefined : n.icon}
+                  leading={team ? <span className="flex h-8 items-center"><PresenceStack max={3} ring="rgb(var(--surface-3))" /></span> : undefined}
                   tile={n.tile}
                   title={n.label}
+                  subtitle={team && working ? `${working} ${working === 1 ? "helper" : "helpers"} working now` : undefined}
                   detail={count > 0 ? `${count} waiting` : null}
                   onClick={() => { setMore(false); navigate(n.to); }}
                   aria-current={isActive(n.to, pathname) ? "page" : undefined}
@@ -289,24 +362,35 @@ export function TabBar({ onSignOut, demo }) {
         ))}
         <List footer={<SyncBadge />}>
           <ListRow leading={<Avatar email={data.user?.email} size={30} />} title={demo ? "Sample data" : data.user?.email} />
-          <ListRow title="Sign out" destructive onClick={onSignOut} chevron={false} />
+          <ListRow title="Sign out" onClick={onSignOut} chevron={false} />
         </List>
       </Sheet>
     </>
   );
 }
 
-/* ------------------------------------------------------------------ page header */
-export function PageHeader({ title, subtitle, eyebrow, actions, className }) {
+/* ------------------------------------------------------------------ page header (DESIGN-V7 4.4) */
+/**
+ * The page's one Fraunces moment: a large serif title (34 phone / 44 desktop) that scrolls away under the TopBar,
+ * which then shows the same title small. eyebrow: only when it carries information (a date, a module, a range).
+ * hero (optional): a hero or glass card rendered under the header. size="detail": the 34 px title on every width
+ * (detail and reading pages, section 10).
+ */
+export function PageHeader({ title, subtitle, eyebrow, actions, className, hero, size }) {
   return (
-    // v6: the large title (34 px bold). It scrolls away under the TopBar, which then shows the same title small.
-    <div className={cx("mb-7 flex flex-col gap-4 lg:mb-9 lg:flex-row lg:items-end lg:justify-between", className)}>
-      <div className="min-w-0">
-        {eyebrow && <div className="mb-0.5 text-footnote font-semibold text-ink-mute">{eyebrow}</div>}
-        <h1 className="text-title-l font-bold text-ink">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-2xl text-body text-ink-mute">{subtitle}</p>}
+    <>
+      <div className={cx("-mt-11 mb-6 flex flex-col gap-4 md:mb-8 lg:mb-10 lg:mt-0 lg:flex-row lg:items-end lg:justify-between", hero && "!mb-6 lg:!mb-8", className)}>
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0">
+            {eyebrow && <div className="eyebrow-caps mb-2">{eyebrow}</div>}
+            <h1 className={cx("font-display text-display-m text-ink", size !== "detail" && "lg:text-display-l")}>{title}</h1>
+            {subtitle && <p className="mt-2 max-w-[60ch] text-body text-ink-mute">{subtitle}</p>}
+          </div>
+          <TodaySearch className="mt-0.5" />
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
-    </div>
+      {hero && <div className="mb-8 lg:mb-10">{hero}</div>}
+    </>
   );
 }

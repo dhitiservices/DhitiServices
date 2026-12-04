@@ -99,8 +99,8 @@ export function duration(start, end) {
 
 export function greeting(now = new Date()) {
   const h = Number(fmt({ hour: "numeric", hour12: false }).format(now));
-  if (h < 5) return "Working late";
-  if (h < 12) return "Good morning";
+  // Neutral at night too: "Working late" read as a judgement when the owner opens Studio in the evening.
+  if (h >= 5 && h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";
 }

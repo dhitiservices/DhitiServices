@@ -1,7 +1,9 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
+import { AnimatePresence, m as motion, useAnimationControls } from "framer-motion";
 import { ArrowLeft, Info, RotateCw, Lock, Eye, EyeOff } from "lucide-react";
-import { Button, Spinner, cx } from "../components/ui.jsx";
+import { AppMark, Button, Spinner, cx } from "../components/ui.jsx";
+import { AmbientShapes } from "../components/Ambient.jsx";
+import { usePointerLight } from "../lib/pointer.js";
 import { DEMO_AVAILABLE } from "../lib/config.js";
 import { ease } from "../lib/motion.js";
 import {
@@ -55,10 +57,10 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
   useEffect(() => { if (!disabled) focus(Math.max(0, digits.findIndex((d) => !d))); }, [disabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="flex items-center justify-center gap-2" role="group" aria-label="6-digit code">
+    <div className="flex items-center justify-center gap-1 sm:gap-2" role="group" aria-label="6-digit code">
       {digits.map((d, i) => (
         <Fragment key={i}>
-          {i === CODE_LENGTH / 2 && <span className="h-[2px] w-2 shrink-0 rounded-full bg-ink/20" aria-hidden />}
+          {i === CODE_LENGTH / 2 && <span className="h-[2px] w-2 shrink-0 rounded-full bg-ink/25 sm:w-2.5" aria-hidden />}
           <input
             ref={(el) => (refs.current[i] = el)}
             value={d}
@@ -79,7 +81,7 @@ function CodeInput({ value, onChange, onComplete, disabled, invalid }) {
               fill(i, v.length === 2 && d ? v.replace(d, "") || v[1] : v);
             }}
             className={cx(
-              "code-box tnum h-14 w-full min-w-0 max-w-[46px] rounded-xl bg-surface text-center text-title-2 font-bold text-ink caret-ink outline-none transition-[box-shadow,background-color] duration-150 sm:max-w-[48px]",
+              "code-box num num-tab h-14 w-full min-w-[44px] max-w-[46px] rounded-control bg-surface text-center text-[28px] leading-8 text-ink caret-ink outline-none transition-colors duration-150 dark:bg-fill lg:h-[60px] lg:max-w-[52px]",
               invalid ? "code-box-invalid" : d ? "code-box-filled" : "",
               disabled && "opacity-60",
             )}
@@ -98,7 +100,7 @@ function Notice({ tone = "info", children }) {
       exit={{ opacity: 0 }}
       role={tone === "error" ? "alert" : "status"}
       className={cx(
-        "flex items-start gap-2.5 rounded-xl px-4 py-3 text-callout font-medium",
+        "flex items-start gap-2.5 rounded-control px-4 py-3 text-callout font-medium text-left",
         tone === "error" ? "bg-danger-tint text-danger" : "bg-fill text-ink-soft",
       )}
     >
@@ -205,24 +207,38 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
   const signingIn = busy && step === "code";
 
   const [showPw, setShowPw] = useState(false);
+  const card = useRef(null);
+  usePointerLight(card, { tilt: 1.5 });
   const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 
-  // UI-SPEC E.1: get in fast. One static brand wash, a centred column, no marketing.
+  // UI-SPEC E.1 + DESIGN-V7 6.1: get in fast. The owner's video, translated: soft orbs and a glass token drifting
+  // behind one card (real glass on desktop, solid on phones), the website's red eyebrow and red full stop.
   return (
-    <div className="signin-wash relative flex min-h-dvh flex-col bg-canvas">
-      <main className="flex flex-1 justify-center px-4 pb-10 pt-[calc(72px+env(safe-area-inset-top))] lg:items-center lg:pt-10">
-        <div className="w-full max-w-[400px]">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
+      <AmbientShapes variant="auth" />
+      <main className="relative flex flex-1 flex-col items-center px-4 pb-8 pt-[calc(40px+env(safe-area-inset-top))] lg:justify-center lg:py-12">
+        <div
+          ref={card}
+          className="relative w-full max-w-[440px] rounded-sheet bg-surface p-6 shadow-hair-lg glass-blur-lg lg:rounded-hero lg:p-10"
+        >
+          <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden><span className="pointer-light" /></span>
+          <div className="relative">
           <AnimatePresence mode="wait" initial={false}>
             {step === "email" ? (
               <motion.div key="email" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease }}>
-                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-[16px]" draggable={false} />
-                <h1 className="mt-6 text-title-1 font-bold text-ink">Sign in to Studio</h1>
-                <p className="mt-2 text-callout text-ink-mute">
+                <AppMark size={56} elevated />
+                <div className="mt-6 text-eyebrow font-semibold text-tint">DHITI STUDIO</div>
+                <h1 className="mt-2 font-display text-display-m text-ink lg:text-display-xl">
+                  Sign in to Studio<span className="text-brand" aria-hidden>.</span>
+                </h1>
+                <p className="mt-3 text-body text-ink-mute">
                   {backend.auth.signInWithPassword ? "Use your password, or leave it empty and we'll email you a code." : "We'll email you a 6-digit code."}
                 </p>
-                <form onSubmit={submitEmail} className="mt-6 space-y-3" noValidate>
+                <form onSubmit={submitEmail} className="mt-7 space-y-3" noValidate>
                   <AnimatePresence initial={false}>{notice && !error && <Notice key="notice" tone="info">{notice}</Notice>}</AnimatePresence>
+                  <label htmlFor="login-email-input" className="block text-footnote font-semibold text-ink-soft">Email</label>
                   <input
+                    id="login-email-input"
                     ref={emailRef}
                     type="email"
                     name="email"
@@ -235,8 +251,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                     placeholder="Email"
                     value={email}
                     onChange={(e) => { setEmail(e.target.value); if (error) setError(null); }}
-                    className="input h-[50px] rounded-xl px-4 text-headline"
-                    aria-label="Email"
+                    className="input !mt-1.5 h-[52px] px-4 text-headline"
                     aria-invalid={!!error || undefined}
                   />
                   {backend.auth.signInWithPassword && (
@@ -248,16 +263,16 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                         placeholder="Password (optional)"
                         value={password}
                         onChange={(e) => { setPassword(e.target.value); if (error) setError(null); }}
-                        className="input h-[50px] rounded-xl pl-4 pr-12 text-headline"
+                        className="input h-[52px] pl-4 pr-12 text-headline"
                         aria-label="Password"
                       />
-                      <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-ink-mute hover:text-ink">
+                      <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-control text-ink-mute hover:text-ink">
                         {showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                       </button>
                     </div>
                   )}
                   <AnimatePresence initial={false}>{error && <Notice key="err" tone="error">{error}</Notice>}</AnimatePresence>
-                  <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>
+                  <Button type="submit" variant="primary" size="lg" className="!mt-5 w-full" loading={busy}>
                     {busy ? (password ? "Signing in…" : "Sending…") : (password ? "Sign in" : "Email me a code")}
                   </Button>
                   {DEMO_AVAILABLE && !demo && (
@@ -272,9 +287,10 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
               </motion.div>
             ) : (
               <motion.div key="code" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease }}>
-                <img src="/brand/app-icon-180.png" alt="" width={64} height={64} className="h-16 w-16 rounded-[16px]" draggable={false} />
-                <h1 className="mt-6 text-title-1 font-bold text-ink">Check your email</h1>
-                <p className="mt-2 text-callout text-ink-mute">
+                <AppMark size={56} elevated />
+                <div className="mt-6 text-eyebrow font-semibold text-tint">DHITI STUDIO</div>
+                <h1 className="mt-2 font-display text-display-m text-ink lg:text-display-l">Check your email</h1>
+                <p className="mt-3 text-body text-ink-mute">
                   If <span className="font-semibold text-ink" data-testid="login-email">{email}</span> has access, a 6-digit code is on its way. It works for 10 minutes.
                 </p>
 
@@ -295,7 +311,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                       ) : null}
                     </AnimatePresence>
                   </div>
-                  <button type="submit" className="sr-only" tabIndex={-1}>Verify code</button>
+                  <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true">Verify code</button>
                 </form>
 
                 <div className="mt-1 flex flex-col items-start gap-1">
@@ -305,7 +321,7 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
                     onClick={() => send(email, { resend: true })}
                     disabled={left > 0 || busy || verifying}
                     aria-live="polite"
-                    className="-ml-3"
+                    className={cx("-ml-3", left > 0 && !busy && !verifying && "disabled:!opacity-100 disabled:text-ink-mute")}
                   >
                     {left > 0 ? <span>Resend in <span className="tnum">{mmss}</span></span> : "Resend code"}
                   </Button>
@@ -335,11 +351,11 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
               </motion.div>
             )}
           </AnimatePresence>
-
-          <p className="mt-10 flex items-center gap-1.5 text-footnote text-ink-mute">
-            <Lock className="h-4 w-4 shrink-0" /> Private workspace. Only approved accounts can sign in.
-          </p>
+          </div>
         </div>
+        <p className="relative mt-6 flex items-center gap-1.5 text-caption text-ink-mute sm:text-footnote">
+          <Lock className="h-3.5 w-3.5 shrink-0" /> Private workspace. Only approved accounts can sign in.
+        </p>
       </main>
     </div>
   );

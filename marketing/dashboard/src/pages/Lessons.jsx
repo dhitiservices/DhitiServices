@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Lightbulb, Lock, Check, X, ChevronRight, RotateCcw, ChevronDown, AlertTriangle, Info } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation, Link } from "../lib/router.jsx";
@@ -10,6 +10,7 @@ import { SCOPE_LABEL, PROPOSAL_STATUS, LESSON_STATUS, PROTECTED_NOTE, confidence
 import { TYPE_META, itemTitle } from "../lib/model.js";
 import { formatDate, relative } from "../lib/format.js";
 import { list, listItem } from "../lib/motion.js";
+import { AnimatedNumber } from "../components/Figures.jsx";
 
 const day = (v) => formatDate(v, { day: "numeric", month: "short" });
 const HOW_KEY = "dhiti.how-guides.seen";
@@ -45,17 +46,18 @@ export default function Lessons() {
         {d.learningFailed && d.lessons === null && d.proposals === null ? (
           <Card><EmptyState icon={AlertTriangle} title="Couldn't load guides and lessons">Check your internet. Studio tries again every 30 seconds.</EmptyState></Card>
         ) : loading ? (
-          <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}</div>
+          <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 rounded-control" />)}</div>
         ) : (
           <div className="space-y-10">
             <section data-testid="suggestions">
-              <h2 className="text-title-2 font-bold text-ink">Suggestions from your reviews{suggestions.length ? ` (${suggestions.length})` : ""}</h2>
+              <h2 className="text-title-2 font-semibold text-ink">Suggestions from your reviews{suggestions.length ? <>{" "}<AnimatedNumber value={suggestions.length} className="tnum ml-1 font-medium text-ink-mute" /></> : null}</h2>
               <p className="mt-1 text-callout text-ink-mute">Studio noticed these in your reviews. Nothing is used until you approve it.</p>
               {suggestions.length ? (
                 <motion.ol variants={list} initial="initial" animate="animate" className="mt-4 space-y-4">
-                  {suggestions.map((x) => (x.kind === "change"
-                    ? <ProposalCard key={x.p.id} p={x.p} lessons={lessons} />
-                    : <LessonCard key={x.l.id} l={x.l} />))}
+                  {/* One red per screen (6.10): only the first suggestion's Approve is primary; the rest are secondary. */}
+                  {suggestions.map((x, k) => (x.kind === "change"
+                    ? <ProposalCard key={x.p.id} p={x.p} lessons={lessons} lead={k === 0} />
+                    : <LessonCard key={x.l.id} l={x.l} lead={k === 0} />))}
                 </motion.ol>
               ) : (
                 <Card className="mt-4"><EmptyState icon={Lightbulb} title="Nothing waiting">Studio suggests changes on Mondays when it sees a pattern in your reviews.</EmptyState></Card>
@@ -63,10 +65,10 @@ export default function Lessons() {
             </section>
 
             <section data-testid="lessons-following">
-              <h2 className="text-title-2 font-bold text-ink">Studio follows these ({following.length})</h2>
+              <h2 className="text-title-2 font-semibold text-ink">Studio follows these{" "}<AnimatedNumber value={following.length} className="tnum ml-1 font-medium text-ink-mute" /></h2>
               <p className="mt-1 text-callout text-ink-mute">Lessons you approved.</p>
               {following.length ? (
-                <ol className="mt-4 space-y-3">{following.map((l) => <LessonCard key={l.id} l={l} />)}</ol>
+                <ol className="card mt-4 overflow-hidden">{following.map((l, k) => <LessonCard key={l.id} l={l} row={k > 0 ? "rest" : "first"} />)}</ol>
               ) : <p className="mt-3 text-callout text-ink-mute">None yet.</p>}
             </section>
 
@@ -74,7 +76,7 @@ export default function Lessons() {
               <section className="space-y-2">
                 {decided.length > 0 && (
                   <div>
-                    <button type="button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone} className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-1 text-callout font-semibold text-ink-soft hover:text-ink">
+                    <button type="button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone} className="flex min-h-[44px] items-center gap-1.5 rounded-tag px-1 text-callout font-semibold text-ink-soft hover:text-ink">
                       <ChevronDown className={cx("h-4 w-4 transition-transform", showDone && "rotate-180")} /> Earlier guide changes ({decided.length})
                     </button>
                     {showDone && <ol className="mt-3 space-y-4">{decided.map((p) => <ProposalCard key={p.id} p={p} lessons={lessons} />)}</ol>}
@@ -82,10 +84,10 @@ export default function Lessons() {
                 )}
                 {retired.length > 0 && (
                   <div>
-                    <button type="button" onClick={() => setShowRetired((v) => !v)} aria-expanded={showRetired} className="flex min-h-[44px] items-center gap-1.5 rounded-lg px-1 text-callout font-semibold text-ink-soft hover:text-ink">
+                    <button type="button" onClick={() => setShowRetired((v) => !v)} aria-expanded={showRetired} className="flex min-h-[44px] items-center gap-1.5 rounded-tag px-1 text-callout font-semibold text-ink-soft hover:text-ink">
                       <ChevronDown className={cx("h-4 w-4 transition-transform", showRetired && "rotate-180")} /> Lessons not used ({retired.length})
                     </button>
-                    {showRetired && <ol className="mt-3 space-y-3">{retired.map((l) => <LessonCard key={l.id} l={l} />)}</ol>}
+                    {showRetired && <ol className="card mt-3 overflow-hidden">{retired.map((l, k) => <LessonCard key={l.id} l={l} row={k > 0 ? "rest" : "first"} />)}</ol>}
                   </div>
                 )}
               </section>
@@ -113,17 +115,17 @@ function HowItWorks() {
   const toggle = () => setOpen((v) => { try { localStorage.setItem(HOW_KEY, v ? "closed" : "open"); } catch { /* private mode */ } return !v; });
   useEffect(() => { try { if (!localStorage.getItem(HOW_KEY)) localStorage.setItem(HOW_KEY, "closed"); } catch { /* private mode */ } }, []);
   return (
-    <Card className="mb-8 overflow-hidden" data-testid="protected-note">
-      <button type="button" onClick={toggle} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-left">
-        <Info className="h-5 w-5 shrink-0 text-ink-mute" strokeWidth={1.75} />
-        <span className="flex-1 text-callout font-semibold text-ink">How this works</span>
-        <ChevronDown className={cx("h-5 w-5 text-ink-mute transition-transform", open && "rotate-180")} />
+    <Card className="mb-10 overflow-hidden" data-testid="protected-note">
+      <button type="button" onClick={toggle} aria-expanded={open} className="flex min-h-[56px] w-full items-center gap-3 px-4 text-left transition-colors duration-100 hover:bg-[var(--hover)] lg:px-5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><Info className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden /></span>
+        <span className="flex-1 text-headline font-semibold text-ink">How this works</span>
+        <ChevronDown className={cx("h-5 w-5 text-ink-icon transition-transform duration-standard ease-spring motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
       </button>
       {open && (
-        <div className="px-4 pb-4 pl-12 text-callout text-ink-soft">
+        <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24 }} className="px-4 pb-5 pl-[60px] text-callout text-ink-soft lg:pl-[64px] lg:pr-6">
           <p>Studio follows writing guides for your blogs, pictures and reels. When your reviews show a pattern, it suggests a change to a guide or a lesson to follow. You decide.</p>
-          <p className="mt-2 flex items-start gap-2 font-medium text-ink"><Lock className="mt-0.5 h-4 w-4 shrink-0" /> {PROTECTED_NOTE}</p>
-        </div>
+          <p className="mt-3 flex items-start gap-2 rounded-control bg-surface-sunken px-3 py-2.5 font-medium text-ink"><Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {PROTECTED_NOTE}</p>
+        </motion.div>
       )}
     </Card>
   );
@@ -134,7 +136,7 @@ function Diff({ before, after, decided }) {
   const parts = useMemo(() => diffWords(before, after), [before, after]);
   const most = useMemo(() => changedShare(before, after, parts) > 0.5, [before, after, parts]);
   const plain = decided || most;
-  const box = cx("min-w-0 whitespace-pre-wrap break-words rounded-[10px] bg-surface-sunken px-4 py-3 text-callout", decided ? "text-ink-mute" : "text-ink-soft");
+  const box = cx("min-w-0 flex-1 whitespace-pre-wrap break-words rounded-control bg-surface-sunken px-4 py-3 text-callout leading-[22px]", decided ? "text-ink-mute" : "text-ink-soft");
   const side = (keep, mark) => parts.filter((x) => x.type !== keep && x.side !== keep).map((x, i) => (x.type === mark
     ? (mark === "del"
       ? <del key={i} className="diff-del"><span className="sr-only">[removed: </span>{x.text}<span className="sr-only">]</span></del>
@@ -144,11 +146,11 @@ function Diff({ before, after, decided }) {
     <div>
       {most && !decided && <p className="mb-2 text-footnote text-ink-mute">Most of this text changes.</p>}
       <div className="grid gap-3 lg:grid-cols-2">
-        <div>
+        <div className="flex flex-col">
           <div className="mb-1.5 text-footnote font-semibold text-ink-mute">Now</div>
           <div className={box} data-testid="diff-before">{plain ? before.replace(/\n+$/, "") : side("add", "del")}</div>
         </div>
-        <div>
+        <div className="flex flex-col">
           <div className="mb-1.5 text-footnote font-semibold text-ink-mute">After the change</div>
           <div className={box} data-testid="diff-after">{plain ? after.replace(/\n+$/, "") : side("del", "add")}</div>
         </div>
@@ -157,7 +159,7 @@ function Diff({ before, after, decided }) {
   );
 }
 
-function ProposalCard({ p, lessons }) {
+function ProposalCard({ p, lessons, lead }) {
   const d = useData();
   const [ask, setAsk] = useState(false);
   const basedOn = (p.lesson_ids || []).map((id) => lessons.find((l) => l.id === id)).filter(Boolean);
@@ -167,7 +169,7 @@ function ProposalCard({ p, lessons }) {
     <motion.li variants={listItem} className="card overflow-hidden" data-testid="proposal" data-status={p.status}>
       <div className="flex items-start gap-3 px-4 pb-3 pt-4 lg:px-6 lg:pt-6">
         <div className="min-w-0 flex-1">
-          <h3 className={cx("text-headline font-semibold", pendingState ? "text-ink" : "text-ink-soft")}>{p.section ? `${guide}: ${p.section}` : guide}</h3>
+          <h3 className={cx("text-title-3 font-semibold", pendingState ? "text-ink" : "text-ink-soft")}>{p.section ? `${guide}: ${p.section}` : guide}</h3>
           {/* On a phone the status sits on this line, so the title doesn't wrap around it (critique 2 #8). */}
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-ink-mute">
             {!pendingState && <span className="sm:hidden"><StatusChip map={PROPOSAL_STATUS} status={p.status} size="sm" /></span>}
@@ -195,11 +197,11 @@ function ProposalCard({ p, lessons }) {
         )}
       </div>
       {pendingState && (
-        <div className="hairline-t px-4 py-3 sm:flex sm:items-center sm:gap-2 lg:px-6">
+        <div className="hairline-t bg-[var(--hover)] px-4 py-3 sm:flex sm:items-center sm:gap-2 lg:px-6 lg:py-4">
           <p className="mb-3 text-footnote text-ink-mute sm:mb-0 sm:mr-auto">Only this text changes. Nothing else in the guide.</p>
           <Decision>
             <Button variant="secondary" icon={X} onClick={() => d.actions.decideProposal(p, "rejected").catch(() => {})} data-testid="proposal-reject">No thanks</Button>
-            <Button variant="primary" icon={Check} onClick={() => setAsk(true)} data-testid="proposal-approve">Approve</Button>
+            <Button variant={lead ? "primary" : "secondary"} icon={Check} onClick={() => setAsk(true)} data-testid="proposal-approve">Approve</Button>
           </Decision>
         </div>
       )}
@@ -220,7 +222,11 @@ function Decision({ children }) {
   return <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">{children}</div>;
 }
 
-function LessonCard({ l }) {
+/**
+ * A lesson. A suggestion (candidate) is its own card with No thanks / Approve. Lessons Studio follows, and ones not
+ * used, are rows inside one grouped card (`row`), with the sources and the one quiet action on the same line.
+ */
+function LessonCard({ l, lead, row }) {
   const d = useData();
   const sources = (l.source_item_ids || []).map((id) => d.itemById.get(id)).filter(Boolean);
   const n = (l.source_item_ids || []).length;
@@ -235,35 +241,48 @@ function LessonCard({ l }) {
     : status === "active"
       ? `${scope} · approved ${day(l.updated_at || l.created_at)} · ${seen}`
       : `${scope} · ${seen}`;
+  const links = sources.length > 0 && (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {sources.map((it) => {
+        const Icon = TYPE_META[it.type]?.icon;
+        return (
+          <Link key={it.id} to={`/review/${it.id}?filter=all`} data-testid="lesson-source" className="hit inline-flex h-11 max-w-full items-center gap-1.5 rounded-full bg-fill px-3.5 lg:h-8 lg:px-3 text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong hover:text-ink">
+            {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-ink-mute" aria-hidden />}
+            <span className="truncate">{it.type === "blog" ? itemTitle(it) : `${TYPE_META[it.type]?.label} · ${itemTitle(d.itemById.get(it.parent_id)) || itemTitle(it)}`}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
+          </Link>
+        );
+      })}
+    </div>
+  );
   return (
-    <motion.li variants={listItem} className={cx("card p-4 lg:p-6", muted && "opacity-90")} data-testid="lesson" data-status={status}>
-      <h3 className={cx("text-headline font-semibold", muted ? "text-ink-mute" : "text-ink")}>{l.rule}</h3>
-      <p className="mt-1 text-footnote text-ink-mute" data-testid="lesson-confidence">{meta}</p>
+    <motion.li
+      variants={listItem}
+      className={cx(row ? "relative px-4 py-4 lg:px-6 lg:py-5" : "card p-4 lg:p-6", muted && "opacity-90")}
+      data-testid="lesson"
+      data-status={status}
+    >
+      {row === "rest" && <span className="pointer-events-none absolute left-4 right-0 top-0 hairline-t lg:left-6" aria-hidden />}
+      <h3 className={cx(row ? "text-headline" : "text-title-3", "font-semibold", muted ? "text-ink-mute" : "text-ink")}>{l.rule}</h3>
+      <p className="tnum mt-1 text-footnote text-ink-mute" data-testid="lesson-confidence">{meta}</p>
       {l.evidence && <p className="mt-2 text-callout text-ink-soft">{l.evidence}</p>}
-      {sources.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {sources.map((it) => {
-            const Icon = TYPE_META[it.type]?.icon;
-            return (
-              <Link key={it.id} to={`/review/${it.id}?filter=all`} data-testid="lesson-source" className="hit inline-flex h-11 max-w-full items-center gap-1.5 rounded-full bg-fill px-3.5 lg:h-8 lg:px-3 text-footnote font-medium text-ink-soft transition-colors hover:bg-fill-strong hover:text-ink">
-                {Icon && <Icon className="h-3.5 w-3.5 shrink-0 text-ink-mute" />}
-                <span className="truncate">{it.type === "blog" ? itemTitle(it) : `${TYPE_META[it.type]?.label} · ${itemTitle(d.itemById.get(it.parent_id)) || itemTitle(it)}`}</span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
-              </Link>
-            );
-          })}
+      {status === "candidate" ? (
+        <>
+          {links && <div className="mt-3">{links}</div>}
+          <div className="mt-4">
+            <Decision>
+              <Button variant="secondary" icon={X} onClick={() => d.actions.setLessonStatus(l, "retired")} data-testid="lesson-dismiss">No thanks</Button>
+              <Button variant={lead ? "primary" : "secondary"} icon={Check} onClick={() => d.actions.setLessonStatus(l, "active")} data-testid="lesson-confirm">Approve</Button>
+            </Decision>
+          </div>
+        </>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          {links || <span />}
+          {status === "active" && <Button variant="plain" size="sm" icon={X} onClick={() => d.actions.setLessonStatus(l, "retired")} data-testid="lesson-stop" className="-mr-2 ml-auto">Stop following</Button>}
+          {status === "retired" && <Button variant="plain" size="sm" icon={RotateCcw} onClick={() => d.actions.setLessonStatus(l, "active")} className="-mr-2 ml-auto">Follow again</Button>}
         </div>
       )}
-      <div className="mt-4">
-        {status === "candidate" && (
-          <Decision>
-            <Button variant="secondary" icon={X} onClick={() => d.actions.setLessonStatus(l, "retired")} data-testid="lesson-dismiss">No thanks</Button>
-            <Button variant="primary" icon={Check} onClick={() => d.actions.setLessonStatus(l, "active")} data-testid="lesson-confirm">Approve</Button>
-          </Decision>
-        )}
-        {status === "active" && <div className="flex justify-end"><Button variant="plain" icon={X} onClick={() => d.actions.setLessonStatus(l, "retired")} data-testid="lesson-stop">Stop following</Button></div>}
-        {status === "retired" && <div className="flex justify-end"><Button variant="plain" icon={RotateCcw} onClick={() => d.actions.setLessonStatus(l, "active")}>Follow again</Button></div>}
-      </div>
     </motion.li>
   );
 }

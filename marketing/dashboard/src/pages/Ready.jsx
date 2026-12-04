@@ -1,16 +1,17 @@
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Send, Download, Eye, PackageOpen, Linkedin, Info } from "lucide-react";
+import { AnimatePresence, m as motion } from "framer-motion";
+import { Send, Download, Linkedin } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { Button, CopyButton, Skeleton, EmptyState, Card, Chip, cx } from "../components/ui.jsx";
+import { AgentAvatar } from "../components/Agent.jsx";
+import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { PostedSheet } from "../components/ReviewSheets.jsx";
 import { ItemThumb } from "../components/ItemBits.jsx";
 import { TYPE_META, assetsFor, captionOf, byType, graphicKind, itemTitle, pausedText } from "../lib/model.js";
 import { downloadMany, downloadName } from "../lib/media.js";
-import { formatDate, dateOnly, relative } from "../lib/format.js";
-import { autoPostOf, otherPostOf, socialStatus, FORMAT_LABEL } from "../lib/linkedin.js";
+import { autoPostOf, otherPostOf } from "../lib/linkedin.js";
 import { spring } from "../lib/motion.js";
 
 function filesFor(assets, item, base) {
@@ -56,14 +57,15 @@ export default function Ready() {
     <div className="page">
       <PageHeader title="To post" subtitle="What you post by hand, and what posts by itself." />
       {!loading && (byHand.length > 0 || autoRows.length > 0) && (
-        <p className="-mt-4 mb-6 flex items-start gap-2 text-callout text-ink-mute lg:-mt-6"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Approved LinkedIn posts go out by themselves after the blog is live.</p>
+        <p className="-mt-2 mb-8 flex items-start gap-2 text-callout text-ink-mute lg:-mt-4 lg:mb-10"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Approved LinkedIn posts go out by themselves after the blog is live.</p>
       )}
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-[420px] rounded-2xl" />)}</div>
+        <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">{[0, 1].map((i) => <Skeleton key={i} className="h-[520px] rounded-card" />)}</div>
       ) : !byHand.length ? (
-        <Card><EmptyState icon={PackageOpen} title="Nothing to post by hand">
-          Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <span className="mt-1 block" data-testid="ready-paused">{pausedText(d.paused)}</span>}
-        </EmptyState></Card>
+        // The common case now (DESIGN-V7 6.5): the empty-state token with the Send glyph, two still orbs behind it.
+        <EmptyState icon={Send} title="Nothing to post by hand" shapes className="py-16 lg:py-24">
+          Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <> <span data-testid="ready-paused">{pausedText(d.paused)}</span></>}
+        </EmptyState>
       ) : (
         <>
           {items.length > 0 && <HandSection title="Post these yourself" list={items} onPosted={setPosting} />}
@@ -74,27 +76,39 @@ export default function Ready() {
       )}
       {/* D7: a LinkedIn video post that needs the owner's voice first is the one thing here that needs the owner, so
           it gets its own heading first (critique 2 #4). */}
-      {!loading && voiceRows.length > 0 && <AutoSection title="Waiting for your voice" note="Record your voice on the reel. Then approve its LinkedIn post." rows={voiceRows} testid="ready-voice" />}
-      {!loading && autoOnly.length > 0 && <AutoSection title="Posts by itself on LinkedIn" note="You don't need to do anything here." rows={autoOnly} testid="ready-auto" />}
+      {!loading && voiceRows.length > 0 && <AutoSection title="Waiting for your voice" note="Record your voice on the reel. Then approve its LinkedIn post." rows={voiceRows} testid="ready-voice" agent="media-maker" />}
+      {!loading && autoOnly.length > 0 && <AutoSection title="Posts by itself on LinkedIn" note="You don't need to do anything here." rows={autoOnly} testid="ready-auto" agent="linkedin" />}
       <PostedSheet open={!!posting} onClose={() => setPosting(null)} item={posting} onSubmit={(url) => d.actions.markPosted(posting, url)} />
     </div>
   );
 }
 
-function AutoSection({ title, note, rows, testid }) {
+/** A section heading: the helper that does this work (avatar, decorative), the title and one plain line. */
+function SectionHead({ title, note, agent }) {
+  return (
+    <div className="flex items-start gap-3">
+      {agent && <AgentAvatar agent={AGENT_BY_KEY[agent]} size={28} className="mt-px" />}
+      <div className="min-w-0">
+        <h2 className="text-title-2 font-semibold text-ink">{title}</h2>
+        {note && <p className="mt-1 text-callout text-ink-mute">{note}</p>}
+      </div>
+    </div>
+  );
+}
+
+function AutoSection({ title, note, rows, testid, agent }) {
   const d = useData();
   return (
-    <section className="mb-10" data-testid={testid}>
-      <h2 className="text-title-2 font-bold">{title}</h2>
-      <p className="mt-1 text-callout text-ink-mute">{note}</p>
-      <Card className="mt-3 overflow-hidden">
+    <section className="mb-12" data-testid={testid}>
+      <SectionHead title={title} note={note} agent={agent} />
+      <Card className="mt-4 overflow-hidden">
         {rows.map(({ item, post }, k) => {
           const T = TYPE_META[item.type];
           return (
-            <button key={item.id} type="button" onClick={() => navigate(post.needs_voiceover ? `/review/${item.id}` : `/review/${item.id}?filter=all`)} className={cx("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-fill", k > 0 && "hairline-t")}>
+            <button key={item.id} type="button" onClick={() => navigate(post.needs_voiceover ? `/review/${item.id}` : `/review/${item.id}?filter=all`)} className={cx("flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-quick hover:bg-fill active:bg-fill-strong", k > 0 && "hairline-t")}>
               <ItemThumb item={item} className={item.type === "graphic" ? "h-11 w-11" : "h-[50px] w-10"} />
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-headline font-medium text-ink"><Linkedin className="h-4 w-4 text-info" />{T.label}{item.type === "graphic" && item.body?.kind ? ` · ${graphicKind(item.body.kind)}` : ""}</span>
+                <span className="flex items-center gap-1.5 text-headline font-semibold text-ink"><Linkedin className="h-4 w-4 text-info" aria-hidden />{T.label}{item.type === "graphic" && item.body?.kind ? ` · ${graphicKind(item.body.kind)}` : ""}</span>
                 <span className="block truncate text-footnote text-ink-mute">{d.topicById.get(item.topic_id)?.title || ""}</span>
               </span>
               {post.needs_voiceover ? <Chip tone="warn" size="sm">Record your voice</Chip>
@@ -109,34 +123,47 @@ function AutoSection({ title, note, rows, testid }) {
   );
 }
 
+/** Caption text as LinkedIn shows it: hashtags in LinkedIn blue. */
+function Rich({ text }) {
+  return String(text).split(/(#[A-Za-z][A-Za-z0-9]*)/g).map((p, i) => (p.startsWith("#") ? <span key={i} className="font-semibold text-info">{p}</span> : p));
+}
+
 function HandSection({ title, note, list, onPosted, testid, optional }) {
   const d = useData();
   return (
-    <section className="mb-10" data-testid={testid}>
-      <h2 className="text-title-2 font-bold">{title}</h2>
-      {note && <p className="mt-1 text-callout text-ink-mute">{note}</p>}
-      <motion.div layout className="mt-3 grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+    <section className="mb-12" data-testid={testid}>
+      <SectionHead title={title} note={note} />
+      <motion.div layout className="mt-4 grid gap-4 lg:gap-5 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
         <AnimatePresence>
-          {list.map((item) => {
+          {list.map((item, k) => {
             const topic = d.topicById.get(item.topic_id);
             const base = item.body?.slug || topic?.primary_keyword || topic?.title || item.type;
             const files = filesFor(d.assets, item, base);
             const name = item.type === "graphic" && item.body?.kind ? `${graphicKind(item.body.kind)} graphic` : TYPE_META[item.type].label;
+            const text = item.body?.caption_linkedin || item.body?.caption || "";
             return (
-              <motion.div key={item.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={spring} className="card flex flex-col overflow-hidden" data-testid="topost-card">
-                <button onClick={() => navigate(`/review/${item.id}?filter=done`)} aria-label={`Open ${name.toLowerCase()} for ${topic?.title || "this blog"}`} className="block bg-surface-sunken p-4">
-                  <ItemThumb item={item} className={cx("mx-auto rounded-2xl", item.type === "graphic" ? "aspect-square w-[64%]" : "aspect-[4/5] w-[56%]")} />
+              // A preview of the post as it will look on LinkedIn: the page's mark and name, the text, then the media.
+              <motion.div key={item.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={spring} className="card flex flex-col overflow-hidden" data-testid="topost-card">
+                <div className="flex items-center gap-3 px-4 pt-4">
+                  <img src="/brand/dhiti-mark.webp" alt="" className="h-10 w-10 shrink-0 rounded-tag bg-white object-cover shadow-mark" draggable={false} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-callout font-semibold text-ink">{name}</div>
+                    <div className="truncate text-footnote text-ink-mute">For: {itemTitle(d.itemById.get(item.parent_id), topic) || topic?.title || "–"}</div>
+                  </div>
+                  <Linkedin className="h-5 w-5 shrink-0 text-info" aria-hidden />
+                </div>
+                <p className={cx("mt-3 line-clamp-4 whitespace-pre-line break-words px-4 text-callout", text ? "text-ink" : "text-ink-mute")}>{text ? <Rich text={text} /> : "No text yet"}</p>
+                <button onClick={() => navigate(`/review/${item.id}?filter=done`)} aria-label={`Open ${name.toLowerCase()} for ${topic?.title || "this blog"}`} className="group mt-3 block overflow-hidden bg-surface-sunken">
+                  <ItemThumb item={item} radius="rounded-none" className={cx("w-full transition-transform duration-emphasis ease-standard group-hover:scale-[1.02]", item.type === "graphic" ? "aspect-square" : "aspect-[4/5]")} />
                 </button>
-                <div className="flex flex-1 flex-col p-4">
-                  <div className="text-headline font-semibold text-ink">{name}</div>
-                  <div className="truncate text-footnote text-ink-mute">For: {itemTitle(d.itemById.get(item.parent_id), topic) || topic?.title || "—"}</div>
-                  <p className="mt-2 line-clamp-3 flex-1 text-callout text-ink-soft">{item.body?.caption_linkedin || item.body?.caption || "No text yet"}</p>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="mt-auto p-3">
+                  <div className="grid grid-cols-2 gap-2">
                     <Button icon={Download} onClick={() => downloadMany(files)} disabled={!files.length} className="max-lg:h-[50px]">Save</Button>
                     <CopyButton text={captionOf(item)} label="Copy text" size="md" className="max-lg:h-[50px]" />
                   </div>
-                  {/* Optional posts get a quiet button: nothing here is required (critique 2 #4). */}
-                  <Button variant={optional ? "secondary" : "primary"} icon={Send} className="mt-2 w-full max-lg:h-[50px]" onClick={() => onPosted(item)}>I posted it</Button>
+                  {/* One red per screen (DESIGN-V7 8.1): only the first post to make is primary; optional posts are
+                      always quiet, since nothing there is required (critique 2 #4). */}
+                  <Button variant={!optional && k === 0 ? "primary" : "secondary"} icon={Send} className="mt-2 w-full max-lg:h-[50px]" onClick={() => onPosted(item)}>I posted it</Button>
                 </div>
               </motion.div>
             );

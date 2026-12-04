@@ -7,6 +7,13 @@
 [build.environment]
   NODE_VERSION = "20"
 
+# A missing hashed file (an old tab after a deploy) fails as a clean 404, not as index.html with a text/html type, so
+# the app's error boundary can say "Studio was updated" (v7 perf review #2). Default (no force): real files still win.
+[[redirects]]
+  from = "/assets/*"
+  to = "/404.html"
+  status = 404
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

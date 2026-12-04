@@ -203,14 +203,14 @@ export function SaveDeleteSheet({ open, onClose, item }) {
       <div data-testid="media-sheet" data-step={step}>
         {state.status === "loading" && <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>}
         {state.status === "error" && (
-          <div className="rounded-xl bg-danger-tint p-4 text-callout text-ink-soft" role="alert">
+          <div className="rounded-control bg-danger-tint p-4 text-callout text-ink-soft" role="alert">
             <div className="font-semibold text-ink">Couldn't load the files</div>
             <p className="mt-0.5">{state.error}</p>
             <Button size="sm" className="mt-3" icon={RotateCw} onClick={load}>Try again</Button>
           </div>
         )}
         {ready && !files.length && (
-          <p className="rounded-xl bg-fill p-4 text-callout text-ink-soft">No files are stored for this {label}. Nothing to delete.</p>
+          <p className="rounded-control bg-fill p-4 text-callout text-ink-soft">No files are stored for this {label}. Nothing to delete.</p>
         )}
         {ready && files.length > 0 && (
           <>
@@ -221,7 +221,7 @@ export function SaveDeleteSheet({ open, onClose, item }) {
               </div>
             )}
             {step === "save" && !desktopSaveAll && files.length > 1 && <p className="-mt-1 mb-3 text-footnote text-ink-mute">On iPhone, save each file.</p>}
-            <ul className="overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--hairline)] dark:bg-surface-raised" aria-label="Stored files">
+            <ul className="overflow-hidden rounded-control bg-surface shadow-hair dark:bg-surface-raised" aria-label="Stored files">
               {files.map((f, i) => {
                 const I = iconFor(f.path);
                 const isSaved = saved.has(f.path);
@@ -252,14 +252,14 @@ export function SaveDeleteSheet({ open, onClose, item }) {
                 {allSaved ? (
                   <p className="mt-3 flex items-center gap-2 text-callout font-medium text-ok" data-testid="media-saved-line"><Check className="h-4 w-4" /> You saved a copy at {savedAt ? new Date(savedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "—"}.</p>
                 ) : (
-                  <div className="mt-3 flex flex-col gap-2.5 rounded-xl bg-warn-tint px-4 py-3 sm:flex-row sm:items-center" data-testid="media-no-copy">
+                  <div className="mt-3 flex flex-col gap-2.5 rounded-control bg-warn-tint px-4 py-3 sm:flex-row sm:items-center" data-testid="media-no-copy">
                     <p className="min-w-0 flex-1 text-callout text-ink-soft">
                       {savedCount ? `You saved ${savedCount} of ${files.length} files. The other ${files.length - savedCount} will be gone for good.` : "You haven't saved a copy. These files will be gone for good."}
                     </p>
                     <Button size="sm" variant="secondary" onClick={() => setStep("save")} className="shrink-0" data-testid="media-save-rest">{savedCount ? "Save the rest" : "Save a copy"}</Button>
                   </div>
                 )}
-                <label className="mt-4 flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl px-1 text-callout font-medium text-ink">
+                <label className="mt-4 flex min-h-[44px] cursor-pointer items-center gap-3 rounded-control px-1 text-callout font-medium text-ink">
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#161110] dark:accent-[#F6F1EC]" data-testid="media-agree" />
                   I understand these files can't be brought back
                 </label>
@@ -267,7 +267,7 @@ export function SaveDeleteSheet({ open, onClose, item }) {
             )}
           </>
         )}
-        {error && <p className="mt-3 rounded-xl bg-danger-tint px-4 py-3 text-callout text-danger" role="alert">{error}</p>}
+        {error && <p className="mt-3 rounded-control bg-danger-tint px-4 py-3 text-callout text-danger" role="alert">{error}</p>}
       </div>
     </Sheet>
   );
@@ -297,7 +297,7 @@ export function FreeSpaceCard({ item, onOpen, className = "mt-10" }) {
     <div className={cx("cq mx-auto max-w-[680px]", className)}>
       <div className="card cq-row p-4 lg:p-6" data-testid="media-card">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-fill text-ink-soft"><HardDrive className="h-5 w-5" strokeWidth={1.75} /></span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-fill text-ink-soft"><HardDrive className="h-5 w-5" strokeWidth={1.75} /></span>
           <div className="min-w-0 flex-1">
             <div className="text-headline font-semibold text-ink">Free up space</div>
             <p className="mt-0.5 text-callout text-ink-mute">{when ? `Posted ${day(when)}. ` : ""}Save a copy, then delete the files{size ? ` to free ${mb(size)}` : ""}.</p>
@@ -305,7 +305,7 @@ export function FreeSpaceCard({ item, onOpen, className = "mt-10" }) {
         </div>
         <div className="cq-actions">
           <Button variant="secondary" icon={Download} onClick={() => onOpen()} data-testid="media-open">Save a copy</Button>
-          <Button variant="danger" icon={Trash2} onClick={() => onOpen()} data-testid="media-remove-open">Delete files…</Button>
+          <Button variant="secondary" icon={Trash2} onClick={() => onOpen()} data-testid="media-remove-open">Delete files…</Button>
         </div>
       </div>
     </div>
@@ -317,8 +317,8 @@ export function MediaRemovedStage({ item }) {
   const { socialPosts } = useData();
   const Icon = TYPE_META[item.type]?.icon || Archive;
   return (
-    <div className="mx-auto flex max-w-[520px] flex-col items-center rounded-3xl bg-surface-sunken px-6 py-14 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-fill text-ink-mute"><Icon className="h-6 w-6" strokeWidth={1.75} /></span>
+    <div className="mx-auto flex max-w-[520px] flex-col items-center rounded-card bg-surface-sunken px-6 py-14 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-control bg-fill text-ink-mute"><Icon className="h-6 w-6" strokeWidth={1.75} /></span>
       <div className="mt-4 text-headline font-semibold text-ink" data-testid="media-removed">{removedLine(item, socialPosts)}</div>
       <p className="mt-1 max-w-sm text-callout text-ink-mute">The caption and link are still here.</p>
     </div>
