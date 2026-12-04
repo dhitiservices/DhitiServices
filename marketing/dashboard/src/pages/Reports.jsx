@@ -87,7 +87,7 @@ export default function Reports() {
         <PageHeader
           title="Reports"
           eyebrow={STRATEGIST ? <span className="flex items-center gap-2"><AgentAvatar agent={STRATEGIST} size={20} />{STRATEGIST.nick}</span> : null}
-          subtitle="The weekly digest and monthly report for leadership, written by Strategist, and the month-by-month Results. All from Studio's own records: counted, never guessed."
+          subtitle="The weekly digest and monthly report for leadership, and the month-by-month Results, from Studio's own records. Numbers are counted, never guessed."
         />
 
         {kind !== "results" && <LiveCard live={live} week={week} />}

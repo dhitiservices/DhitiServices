@@ -3,13 +3,14 @@
 // website, leads. Every figure is counted by results_month() (database) and shown with last month and the change;
 // a month or source with no data says so in words ("Measured from 17 Nov", "Not measured yet"), never a made-up 0.
 // No red on this view (DESIGN-V7 8.1: Reports allows the shell and at most one primary button).
+/* global __DEMO__ */
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, AlertTriangle, RotateCcw } from "lucide-react";
 import { StatTile } from "./Figures.jsx";
 import { List, ListRow } from "./List.jsx";
 import { Button, IconButton, Skeleton, Card, EmptyState } from "./ui.jsx";
 import { todayIST, plural } from "../lib/format.js";
-import { resultsMonths, monthOf, monthEnd, monthLabel, monthShort, dayLabel, coverage, change, notStarted } from "../lib/results.js";
+import { resultsMonths, monthLabel, monthShort, dayLabel, coverage, change, recordSpan } from "../lib/results.js";
 
 // The five steps. Google and visits are measured on some days (coverage in words); content and leads are Studio
 // records, and a month before one started shows "Not started yet". Tiles: [key in the block, label].
@@ -17,9 +18,9 @@ const STEPS = [
   { block: "content", title: "Blogs that went live", tiles: [["blogs_published", "Blogs published"]],
     source: "Studio's published blogs, India time." },
   { block: "google", title: "Seen and clicked on Google", tiles: [["impressions", "Times shown on Google"], ["clicks", "Clicks from Google"]],
-    source: "Google Search Console, daily totals for the whole site, by Google's day (US Pacific time)." },
+    source: "Search Console daily totals for the whole site, by Google's day (US Pacific time)." },
   { block: "visits", title: "Visits to the website", tiles: [["sessions", "Visits"], ["users", "Visitors (added up by day)"], ["engaged_sessions", "Engaged visits"]],
-    source: "Google Analytics, daily totals, by its own time zone. Visitors are added up by day: someone who came on two days counts twice." },
+    source: "Google Analytics daily totals, by its own time zone. Visitors are added up by day: one person on two days counts twice." },
   { block: "visits", title: "Key actions on the website (Google Analytics key events)", tiles: [["key_events", "Key actions"]],
     source: "Google Analytics key events: actions on the website, not inquiries or deals." },
   { block: "leads", title: "Leads", tiles: [["found", "Companies found"], ["reviewed", "Reviewed by you"], ["handed_to_sales", "Handed to Sales"], ["meeting_booked", "Meetings booked"]],
@@ -57,7 +58,7 @@ export default function Results({ backend }) {
             {arrow(newer, ChevronRight, "results-newer")}
           </div>
         </div>
-        <p className="mt-1 text-footnote text-ink-mute">{res.data?.sample ? "Sample numbers for the demo. " : ""}{i === 0 ? "This month so far, c" : "C"}ounted now from Studio's records.</p>
+        <p className="mt-1 text-footnote text-ink-mute">{__DEMO__ && res.data?.sample ? "Sample numbers for the demo. " : ""}{i === 0 ? "This month so far, c" : "C"}ounted now from Studio's records.</p>
       </div>
 
       {res.error ? (
@@ -88,10 +89,7 @@ function Funnel({ data, today }) {
       {STEPS.map((s, k) => {
         const b = cur[s.block] || {}, pb = prev[s.block] || {};
         const cov = s.block === "google" || s.block === "visits", why = cov ? "not measured" : "not started";
-        // Studio's own records (blogs, leads) cover a month from the day they started (to today, in this month): the
-        // same coverage words, and the same care when comparing, as Google's measured days.
-        const span = (x, m) => (cov ? x : notStarted(x.tracking_from, m) ? null
-          : { measured_from: x.tracking_from > m ? x.tracking_from : m, measured_to: m === monthOf(today) ? today : monthEnd(m) });
+        const span = (x, m) => (cov ? x : recordSpan(x, m, today));
         const c = coverage(span(b, month), month, today, why), p = coverage(span(pb, pm), pm, today, why);
         const off = c.state === "none", prevOff = p.state === "none";
         const careful = !off && !prevOff && (c.state !== "full" || p.state !== "full");

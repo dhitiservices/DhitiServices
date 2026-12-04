@@ -1532,14 +1532,21 @@ function, which recomputes the numbers itself. The table and tiles are `componen
 - **Words.** Leads are "found", never pipeline; no money, revenue or potential revenue anywhere.
 - **Results** (owner brief 4 Dec 2026, the monthly "nikal" report; `?kind=results`, `components/Results.jsx`,
   `lib/results.js`). A third segment beside Weekly / Monthly. `backend.fetchResults("YYYY-MM-01")` calls
-  `results_month(p_month)` (migration `v6_4_results_month.sql`; team only, read only): the chosen month and the one
-  before, India time. Month picker: two 44 px arrows, this month back to Nov 2026. Five steps joined by a hairline:
+  `results_month(p_month)` (migrations `v6_4_results_month.sql`, `v6_5_results_lead_history.sql`; team only, read
+  only): the chosen month and the one before, India time. The Live numbers block is not shown on Results. Header: the
+  month (a polite live region) with the two 44 px arrows on the same row, the "counted now" line under it. The arrows
+  go from this month back to Nov 2026; at either end an arrow is `aria-disabled` (not `disabled`), so keyboard focus
+  stays on it. Five steps joined by a hairline:
   1 Blogs that went live (count, then the titles with live date and a link), 2 Seen and clicked on Google (Search
   Console daily site totals only, never the `_7d` or page/query rows; "Clicks on Studio's blogs" from the latest 7-day
   page rows matched by URL, else `blog_metrics`, else "Not measured yet"), 3 Visits (GA4 daily sessions, visitors
   added up by day, engaged visits), 4 "Key actions on the website (Google Analytics key events)" (never inquiries or
-  deals), 5 Leads (companies found; distinct companies moved to reviewed / handed to Sales / meeting booked, plus
-  accepted, rejected, dismissed and still waiting). Each tile: the figure and last month ("Up 4 from 18 in Nov"); a
+  deals), 5 Leads (companies found; distinct companies first reviewed (new to reviewed) / handed to Sales / meeting
+  booked, plus accepted, rejected, dismissed and "Still waiting for review now", which is today's status). Lead counts
+  come from `lead_history`, a copy of every found and status row kept after a lead is deleted, so a past month never
+  shrinks. Every step has a coverage note ("Dec: so far, 1 Dec to 4 Dec · Nov: measured from 17 Nov"; one day reads
+  "1 Dec only"; days missing in between are counted and named). Blogs and leads cover a month from the day their
+  records started. Google lines say Google's days are US Pacific time; Analytics days are its own time zone. Each tile: the figure and last month ("Up 4 from 18 in Nov"); a
   month in progress or a source measured on part of a month shows only last month's figure ("Nov: 18") and the note
   says "Not a like-for-like comparison". A source with no rows says "Not measured yet", a record before it started
   "Not started yet"; never a 0 for missing data, never an estimate. No red. Demo: counted from the demo rows, with

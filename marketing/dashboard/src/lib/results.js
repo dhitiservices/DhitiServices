@@ -48,8 +48,13 @@ export function coverage(block, month, today, none = "not measured") {
   return gap > 0 ? { state: "partial", text: `whole month${miss}` } : { state: "full", text: "whole month" };
 }
 
-/** True when the month ends before a record started (so its zero means "not started", not "nothing happened"). */
-export const notStarted = (trackingFrom, month) => !trackingFrom || monthEnd(month) < trackingFrom;
+/**
+ * A Studio record (blogs, leads) as the span of a month it covers: from the day it started (or the 1st) to the end of
+ * the month, or to today in this month. Null when the month ends before it started (its zero would mean "not
+ * started", not "nothing happened"). Fed to coverage(), so the words and the care when comparing match Google's.
+ */
+export const recordSpan = (b, m, today) => (!b.tracking_from || monthEnd(m) < b.tracking_from ? null
+  : { measured_from: b.tracking_from > m ? b.tracking_from : m, measured_to: m === monthOf(today) ? today : monthEnd(m) });
 
 const fmt = (v) => Number(v).toLocaleString("en-IN");
 
