@@ -24,7 +24,9 @@ Score each criterion 1 to 5 with one specific note. Be honest; 5 means nothing i
    No Dhiti claims beyond `quality-bar.md` section 1.
 9. **Voice and hygiene.** Plain British/Indian English, calm, practical. No em dashes, banned phrases, hype,
    exclamation marks, filler, repetition or fabricated facts.
-10. **Length.** 1,300 to 1,900 words (ideal 1,450 to 1,750).
+10. **Length.** 1,200 to 1,500 words of body text (`check-blog` prints `words` and `minutes`; `blog-writing.md`
+    section 9 says what counts). Over 1,500 only when the topic needs it, with a `length_reason` sentence in the
+    frontmatter that says why, and never over 1,800. Score 5 only when every section earns its words.
 11. **Currency and accuracy.** Score 5 only when every item of `blog-writing.md` section 1, points 6 to 10, was done
     and noted: the superseded-rule search for each rule (with what it found), conditions counted exactly, the
     scenario's causes walked through the system, every deadline computed against the go-live day (the frontmatter `date`, from `cli.js slot`) (and the
@@ -87,7 +89,7 @@ Then verify by hand:
   section 1.
 - No relative time ("has just closed", "this month") that stops being true after the go-live day (the frontmatter `date`).
 - Frontmatter holds only the house keys (title, optional seo_title, description, category, image, imageAlt, order,
-  date); a title longer than 57 characters needs a seo_title (seo.md section 3; `check-blog` fails without it); keywords
+  date, and length_reason only over 1,500 words); a title longer than 57 characters needs a seo_title (seo.md section 3; `check-blog` fails without it); keywords
   and FAQ live in `sources.json` / `meta.json`, never as extra frontmatter keys.
 - Every link is inline `[text](https://...)`: no reference-style `[text][1]` links or `[1]: url` lines
   (`check-blog` rejects them, along with any non-https scheme).

@@ -634,7 +634,7 @@ async function cmdCheckBlog({ pos, opts }) {
   const file = pos[0] || optStr(opts, 'md');
   if (!file) throw new UsageError('usage: check-blog <draft.md>');
   if (!existsSync(file)) throw new UsageError(`file not found: ${path.resolve(file)}`);
-  const r = await checkBlogFile(file, { slug: optStr(opts, 'slug'), strictPageTitle: true, strictTables: true });
+  const r = await checkBlogFile(file, { slug: optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true });
   const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
   const claimsFile = optStr(opts, 'claims');
   if (claimsFile) {
@@ -684,7 +684,7 @@ async function cmdFactcheckSheet({ opts }) {
   // With the draft, the sheet also shows what the engine found (loose matches, the worked dates, problems).
   const mdFile = optStr(opts, 'md');
   if (mdFile) {
-    const r = await checkBlogFile(path.resolve(mdFile), { slug: optStr(opts, 'slug'), strictPageTitle: true, strictTables: true });
+    const r = await checkBlogFile(path.resolve(mdFile), { slug: optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true });
     const meta = await readMeta(optStr(opts, 'meta'));
     const ledger = await verifyClaims(claims, { markdown: r.markdown, frontmatter: r.frontmatter, faq: faqOf(meta, r.frontmatter), sourcesDir: path.resolve(optStr(opts, 'sources-dir') || defaultSourcesDir()) });
     const byId = new Map(ledger.claims.map((c) => [c.id, c]));
@@ -844,7 +844,7 @@ async function cmdSaveBlog({ opts }) {
   let prev = null;
   if (itemId) prev = await store.getItem(itemId);
   const slug = optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
-  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true });
+  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true, strictLength: true });
   if (!check.passed) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);
     err.details = { passed: false, messages: check.messages, warnings: check.warnings, words: check.words, sections: check.sections, slug: check.slug };

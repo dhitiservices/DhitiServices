@@ -274,7 +274,24 @@ Follow the house pattern from published posts:
 
 ## 9. Length and style
 
-- 1,300 to 1,900 words of body text (ideal 1,450 to 1,750). `check-blog` reports the count the site uses.
+- **Length: 1,200 to 1,500 words of body text**, about a 6-minute read. Say each thing once, well: no padding to
+  reach a number, and no cutting a step the reader needs.
+- **Body text** is every word a reader reads in the article under its header: the opening, the `##` headings, the
+  paragraphs, lists, the blockquote artefact, table cells and the FAQ section. It does not include the frontmatter
+  (title, description, alt text), link URLs (the link text counts), code, HTML comments or markdown marks (`#`, `*`,
+  `>`, `|`, the `|---|` row of a table, list markers such as `-` or `1.`). A word is anything between spaces with a
+  letter or digit in it, so "GSTR-2B", "1,200" and "18%" are one word each. `check-blog` prints this count as
+  `words`. The website, the dashboard and `check-blog` all count it the same way (`scripts/reading-time.mjs`).
+- **Reading time** is body words divided by 250 words a minute, rounded up. The site shows "5 min read" for 1,200 to
+  1,250 words and "6 min read" for 1,251 to 1,500. `check-blog` prints it as `minutes`.
+- **Up to 1,800 words only when the topic needs it**, and only with a `length_reason` in the frontmatter: one or two
+  plain sentences (at least 10 words, ending with a full stop) that say what the extra words are for, for example
+  `length_reason: "The guide compares three refund routes with different rules, and each one needs its own worked steps."`
+  "The topic is complex" is not a reason. Never more than 1,800 words. Leave `length_reason` out at 1,500 words or
+  fewer (`check-blog` warns).
+- `check-blog` and `save-blog` fail a post under 1,200 words, a post over 1,500 words without a usable
+  `length_reason`, and any post over 1,800 words. (The website itself refuses fewer than 1,000.) A blog the owner has
+  already approved, or one that is live, is never held back by this rule: the publisher only warns.
 - Paragraphs of 1 to 4 sentences. Vary sentence length. Every paragraph earns its place.
 - No em dashes, exclamation marks, emoji, raw HTML or images. No banned phrases. At most 2 simple markdown tables,
   only for comparisons or lists of checks or errors (section 5).
@@ -321,6 +338,9 @@ The email arrives on a Tuesday morning. ...
 - `order`: `ctx` next order for the first blog of the run, +1 for each following blog (never reuse a number).
 - `date`: the go-live day `node src/cli.js slot --topic <id>` prints (normally the topic's `planned_publish_date`),
   quoted. The date check of section 1 point 9 is done for this day; `save-blog` refuses any other day.
+- `length_reason` (only when the body is over 1,500 words, last key, right after `date`): the sentence of section 9
+  saying why the topic needs the extra words. It is saved with the post and stays in the published file for later
+  refreshes, but the page never shows it.
 
 Also prepare `$WORK/<slug>/meta.json` (passed to `save-blog --meta`, and used by you for creatives):
 `{"primary_keyword":"","secondary_keywords":[],"faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.

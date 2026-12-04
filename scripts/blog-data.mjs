@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import matter from 'gray-matter';
 import { marked } from 'marked';
+import { bodyWords, readMinutes } from './reading-time.mjs';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,14 +31,14 @@ export function loadPosts() {
     // Markdown is trusted repository content, not a public input surface.
     // Prohibit raw HTML so articles remain content-only.
     if (/<\/?[a-z][^>]*>/i.test(content)) throw new Error(`${file}: raw HTML is not allowed`);
-    const plain = content.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#*`>|]/g, '');
-    const words = plain.trim().split(/\s+/).length;
+    // Body text and reading time: one definition for the site, the marketing engine and the dashboard (reading-time.mjs).
+    const words = bodyWords(content);
     const toc = [];
     const html = marked.parse(content).replace(/<h2>(.*?)<\/h2>/g, (_, text) => {
       const id = slugify(text.replace(/<[^>]*>/g,''));
       toc.push({ id, text });
       return `<h2 id="${id}">${text}</h2>`;
     }).replace(/<a href="(https?:[^"]+)"/g, '<a target="_blank" rel="noopener noreferrer" href="$1"');
-    return {...data, slug, content, html, toc, words, minutes: Math.ceil(words / 220)};
+    return {...data, slug, content, html, toc, words, minutes: readMinutes(words)};
   }).sort((a,b) => b.date.localeCompare(a.date) || a.order-b.order);
 }

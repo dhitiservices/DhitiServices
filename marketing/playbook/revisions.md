@@ -119,6 +119,10 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule 
 3. Run the full editing pass from `blog-editing.md` (lint, `check-blog --claims`, rubric, and the independent
    fact-check of step 4, which writes `$WORK/rev/<id>/factcheck.json`; every claim needs a "correct" verdict for its
    current text, so the checker re-checks every claim you added or changed).
+   The length rule (`blog-writing.md` section 9) applies to every save. A blog written before it (4 Dec 2026) may
+   have more than 1,500 words of body text: `save-blog` then refuses it until it carries a `length_reason` (when the
+   topic really needs the length) or is trimmed to 1,500. Trim repetition, never a step or a fact, and say in the
+   run log that the engine asked for it, not the owner.
 4. Cover: if the feedback asks for a different photo, choose one with `stock-selection.md` and write a new
    `stock.json`. Otherwise reuse the current cover: download the item's `blog_cover` asset
    (`assets[].storage_path` where `kind` is `blog_cover`) with `downloadFile` (see `stock-selection.md` section 1)

@@ -21,7 +21,7 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 - Steps as numbered lists, so Google can show them. A comparison, or a list of checks or errors, may be a simple markdown table: at most 2 tables per post, 2 to 4 columns, short cells (`blog-writing.md` section 5 has the rules; `check-blog` enforces them). Google can show a clean table as a snippet. Everything else stays as prose or lists.
 - "## Frequently asked questions" section with 3-5 "### Question?" headings and short, complete answers. The site turns this into FAQ structured data automatically.
 - Cover image: descriptive file name from the slug, alt text that describes the image and context (not keyword stuffing).
-- 1,500-2,200 words only when the topic needs it; no padding. Freshness: absolute dates, "As of <month year>" where rules change.
+- Length: 1,200 to 1,500 words of body text (about a 6-minute read); up to 1,800 only when the topic needs it and the frontmatter `length_reason` says why (`blog-writing.md` section 9 defines body text and reading time; `check-blog` enforces it). Depth comes from specifics, not padding. Freshness: absolute dates, "As of <month year>" where rules change.
 <!-- protected -->
 - E-E-A-T: show first-hand operating detail, cite primary sources (claims ledger), name Dhiti's real process; no invented credentials or client results.
 <!-- /protected -->

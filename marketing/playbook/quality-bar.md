@@ -176,7 +176,8 @@ A piece is done only when all of these are true. If one is not, fix it before sa
 - **Blog:** an operations head would forward it to their team. It contains at least one non-obvious insight (the
   step teams skip, the fix that backfires, the cause that looks like an error but is not), one reusable artefact
   (a log, a checklist, a ladder with exact columns or steps), 3 or more verified sources, and a CTA that feels
-  like the obvious next step. `check-blog` passes with no errors and you have addressed its warnings.
+  like the obvious next step. It is 1,200 to 1,500 words of body text, about a 6-minute read (more only with a
+  `length_reason`, `blog-writing.md` section 9). `check-blog` passes with no errors and you have addressed its warnings.
 - **Carousel:** someone who never reads the blog learns one useful thing and can act on it; the cover would stop a
   scroll; every slide reads in under five seconds; the rendered PNGs show no clipped, crowded or orphaned text.
 - **Graphic:** makes sense alone, is worth saving, and the photo (if any) supports the message without fighting

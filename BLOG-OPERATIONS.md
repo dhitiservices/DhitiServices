@@ -26,7 +26,7 @@ Required YAML fields: title, description, category, image, imageAlt, order, date
 
 Images are selected from `src/assets/photos/`. Use descriptive alt text. Add `##` section headings to populate the automatic table of contents. Raw HTML is prohibited in article content.
 
-The ten launch articles are at least 1,000 words each. `npm run check:blog` checks count, metadata, section structure, external references and punctuation. Reading time is calculated at 220 words per minute.
+The ten launch articles are at least 1,000 words each. `npm run check:blog` checks count, metadata, section structure, external references and punctuation. Word counts and reading time use the body text defined in `scripts/reading-time.mjs` (every word a reader reads in the article, FAQ and table cells included; not the frontmatter, link URLs, code or markdown marks). Reading time is calculated at 250 words per minute, rounded up, so 1,251 to 1,500 words shows "6 min read". New posts from the marketing engine aim for 1,200 to 1,500 words (see `marketing/playbook/blog-writing.md` section 9); an optional `length_reason` frontmatter key records why a post is longer and is never shown on the page.
 
 The launch collection uses its preparation date, 2026-09-21. Before publication, set each article's date to its actual publication date. Displayed dates, structured data and RSS dates are generated from that field.
 

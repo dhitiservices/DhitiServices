@@ -1,7 +1,8 @@
 // Blog validation for ONE post, mirroring the website's own rules exactly:
 //
 //   scripts/blog-data.mjs  loadPosts(): required frontmatter keys, quoted YYYY-MM-DD date, no raw HTML,
-//                          word count, TOC from marked's <h2> output (ids via the site's slugify).
+//                          body words and reading time (scripts/reading-time.mjs, copied verbatim below), TOC from
+//                          marked's <h2> output (ids via the site's slugify).
 //   scripts/check-blog.mjs: >= 1000 words, >= 5 sections, no em dash, description <= 160, >= 1 "](https:" source.
 //                          Page <title> `${seo_title || title} | Dhiti` 30-65 chars (seo_title checked; long titles without it
 //                          warn on the site, and fail the engine's pre-review checks with opts.strictPageTitle).
@@ -13,7 +14,9 @@
 // allowed set, image == "<slug>.webp", date quoted and a real calendar date, kebab-case slug not colliding with an
 // existing content/blog/*.md, exactly 8 "##" sections and no "#" H1 (scripts/verify-built-blog.mjs asserts both),
 // internal links (/blog/<slug>/, #anchors, site pages) resolve, no em dashes in frontmatter text either, at most 2
-// simple markdown tables (comparisons or lists of checks/errors; playbook/blog-writing.md section 5).
+// simple markdown tables (comparisons or lists of checks/errors; playbook/blog-writing.md section 5), and the house
+// length (owner, Dec 2026, step 2): 1,200 to 1,500 words of body text, up to 1,800 only with a frontmatter
+// `length_reason` sentence (playbook/blog-writing.md section 9; lengthProblems below).
 // Link safety: every link token marked produces (inline, reference-style, autolinks, nested in lists/tables) must be
 // https:, http: (warning), mailto:, #anchor or relative; reference definitions are rejected outright, because the site
 // renders posts with marked and no sanitiser (a javascript: href would reach www.dhitiservices.com).
@@ -27,9 +30,12 @@
 //   renderFrontmatter(fm)      -> YAML frontmatter block in the house format (quoted strings, int order,
 //                                 seo_title right after title when set)
 //   tableProblems(md, marked)  -> { count, errors, warnings }: at most MAX_TABLES simple GFM pipe tables (see below)
+//   bodyWords(md), readMinutes(words) -> the body-text word count and "N min read" (WORDS_PER_MINUTE), as on the site
+//   lengthProblems(words, fm, { strict }) -> { errors, warnings }: the house length rule (BODY_WORDS_* constants)
 // opts: { repoRoot, slug, allowExisting: bool | 'same-content', existingSlugs, strictPageTitle (a title too long for
 //        " | Dhiti" without seo_title is an error, not a warning: the engine's pre-review checks), strictTables (more
-//        than MAX_TABLES tables, or a table that is not simple, is an error, not a warning: the same pre-review checks) }
+//        than MAX_TABLES tables, or a table that is not simple, is an error, not a warning: the same pre-review checks),
+//        strictLength (the house length rule is an error, not a warning: the same pre-review checks) }
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -73,7 +79,7 @@ export const siteSlugify = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g,
 
 const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 'order', 'date'];
 /** Optional house keys that are validated here and kept through save and publish (renderFrontmatter writes them). */
-const OPTIONAL_KEYS = ['seo_title'];
+const OPTIONAL_KEYS = ['seo_title', 'length_reason'];
 export const PAGE_TITLE_SUFFIX = ' | Dhiti';
 export const PAGE_TITLE_MIN = 30;
 export const PAGE_TITLE_MAX = 65;
@@ -108,10 +114,89 @@ export function pageTitleProblems(data = {}, { strict = false } = {}) {
   return { errors, warnings };
 }
 
-/** scripts/blog-data.mjs word count, verbatim. */
-function siteWords(content) {
-  const plain = content.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#*`>|]/g, '');
-  return plain.trim().split(/\s+/).length;
+// ---- scripts/reading-time.mjs, verbatim (test/length.test.mjs checks that both copies give the same numbers) ----
+// Body text = every word a reader reads in the article under the header: paragraphs, "##" headings, lists, the
+// blockquote artefact, table cells and the FAQ section. Not counted: the frontmatter (title, description, alt text,
+// which the page shows separately), link URLs (the link text counts), images, code (fenced and inline), HTML comments
+// and markdown marks (#, *, >, |, the |---| row of a table, list markers such as "-" or "1."). A word is a run of
+// characters between spaces with at least one letter or digit, so "GSTR-2B", "1,200" and "18%" are one word each.
+// Reading time = body words / 250 words per minute, rounded up, at least 1 minute.
+export const WORDS_PER_MINUTE = 250;
+
+export function bodyWords(markdown = '') {
+  const text = String(markdown ?? '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/~~~[\s\S]*?~~~/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^[ \t>]*(?:[-*+]|\d{1,9}[.)])[ \t]+/gm, ' ')
+    .replace(/\|/g, ' ');
+  return text.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
+}
+
+export const readMinutes = (words) => Math.max(1, Math.ceil((Number(words) || 0) / WORDS_PER_MINUTE));
+// ---- end of the verbatim copy ----
+
+// ---------------------------------------------------------------------------------------------
+// Length (owner, Dec 2026, step 2 "reading time"; playbook/blog-writing.md section 9). Counted on the body text above.
+//   - the website refuses fewer than SITE_WORDS_MIN (scripts/check-blog.mjs): always an error;
+//   - the house rule: BODY_WORDS_MIN to BODY_WORDS_TARGET_MAX words (about a 6-minute read). More, up to
+//     BODY_WORDS_MAX, only when the frontmatter carries `length_reason`: a real sentence saying why the topic needs it.
+//     Never more than BODY_WORDS_MAX. Before Review (opts.strictLength: check-blog, save-blog) a breach is an error;
+//     the publisher only warns, so a blog the owner already approved (or published under the old rule) still publishes.
+// ---------------------------------------------------------------------------------------------
+
+export const SITE_WORDS_MIN = 1000;
+export const BODY_WORDS_MIN = 1200;
+export const BODY_WORDS_TARGET_MAX = 1500;
+export const BODY_WORDS_MAX = 1800;
+export const LENGTH_REASON_MIN_WORDS = 10;
+export const LENGTH_REASON_MAX_CHARS = 400;
+
+const thousands = (n) => Number(n).toLocaleString('en-US');
+
+/** Why a `length_reason` is not a usable sentence (null when it is). */
+export function lengthReasonProblem(reason) {
+  const how = `write one or two plain sentences (at least ${LENGTH_REASON_MIN_WORDS} words, ending with a full stop) on what the topic needs the extra words for`;
+  if (typeof reason !== 'string' || !reason.trim()) return `length_reason must be text: ${how}`;
+  const r = reason.trim();
+  if (/\n/.test(r)) return 'length_reason must be on one line';
+  if (r.length > LENGTH_REASON_MAX_CHARS) return `length_reason is ${r.length} characters; keep it under ${LENGTH_REASON_MAX_CHARS}`;
+  const n = r.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
+  if (n < LENGTH_REASON_MIN_WORDS) return `length_reason has ${n} word${n === 1 ? '' : 's'}; ${how}`;
+  if (!/^[\p{Lu}\p{N}"'\u2018\u201c(]/u.test(r)) return 'length_reason must start like a sentence (a capital letter)';
+  if (!/[.?]["'\u2019\u201d)]?$/.test(r)) return 'length_reason must end like a sentence (a full stop)';
+  return null;
+}
+
+/**
+ * The house length rule for a post with `words` body words and frontmatter `data` (length_reason). With `strict`
+ * (check-blog, save-blog) every breach is an error; otherwise (the publisher) a warning. Returns { errors, warnings }.
+ */
+export function lengthProblems(words, data = {}, { strict = false } = {}) {
+  const errors = [];
+  const warnings = [];
+  const target = `${thousands(BODY_WORDS_MIN)} to ${thousands(BODY_WORDS_TARGET_MAX)} words of body text (about a 6-minute read; playbook/blog-writing.md section 9)`;
+  const reason = data?.length_reason;
+  const hasReason = reason !== undefined && reason !== null && reason !== '';
+  const house = [];
+  if (words < BODY_WORDS_MIN) {
+    house.push(`${thousands(words)} words of body text is too short; write ${target}`);
+  } else if (words > BODY_WORDS_MAX) {
+    house.push(`${thousands(words)} words of body text is over the ${thousands(BODY_WORDS_MAX)}-word maximum (a length_reason does not change that); cut it to ${target}`);
+  } else if (words > BODY_WORDS_TARGET_MAX) {
+    if (!hasReason) {
+      house.push(`${thousands(words)} words of body text is over ${thousands(BODY_WORDS_TARGET_MAX)}; cut it to ${target}. Only when the topic really needs more (at most ${thousands(BODY_WORDS_MAX)}), add a frontmatter length_reason: a sentence saying why`);
+    } else {
+      const problem = lengthReasonProblem(reason);
+      if (problem) house.push(`${thousands(words)} words of body text needs a usable length_reason: ${problem}`);
+    }
+  }
+  (strict ? errors : warnings).push(...house);
+  if (hasReason && words <= BODY_WORDS_TARGET_MAX) warnings.push(`length_reason is only for posts over ${thousands(BODY_WORDS_TARGET_MAX)} words of body text (this one has ${thousands(words)}); remove it`);
+  return { errors, warnings };
 }
 
 /** scripts/blog-data.mjs TOC, verbatim (marked output, <h2> regex, site slugify of tag-stripped text). */
@@ -154,7 +239,7 @@ export async function listExistingPosts({ repoRoot = config.repoRoot } = {}) {
         order: data.order ?? null,
         image: data.image ?? '',
         imageAlt: data.imageAlt ?? '',
-        words: siteWords(content),
+        words: bodyWords(content),
         file: full,
         raw,
         content,
@@ -349,7 +434,10 @@ function deriveSlug(data, file, repoRoot) {
   return file ? path.basename(file).replace(/\.(md|markdown)$/i, '') : '';
 }
 
-/** Frontmatter block in the house format (same key order and quoting as content/blog/*.md). */
+/**
+ * Frontmatter block in the house format (same key order and quoting as content/blog/*.md); seo_title right after
+ * title and length_reason (an editor's note the page never shows) after date, each only when set.
+ */
 export function renderFrontmatter(fm) {
   const q = (v) => JSON.stringify(String(v ?? ''));
   return [
@@ -362,6 +450,7 @@ export function renderFrontmatter(fm) {
     `imageAlt: ${q(fm.imageAlt)}`,
     `order: ${Number.parseInt(fm.order, 10)}`,
     `date: ${q(fm.date)}`,
+    ...(fm.length_reason ? [`length_reason: ${q(fm.length_reason)}`] : []),
     '---',
     '',
   ].join('\n');
@@ -409,17 +498,17 @@ export async function checkBlogText(text, opts = {}) {
     const nd = v.match(/[^\P{Nd}0-9]/u);
     if (nd) errors.push(`${label}.md: non-ASCII digit "${nd[0]}" in the ${name}; write numbers with 0-9`);
   }
-  const words = siteWords(content);
+  const words = bodyWords(content);
   let toc = [];
   try {
     toc = siteToc(content, marked);
   } catch (err) {
     errors.push(`markdown could not be parsed: ${err.message}`);
   }
-  const minutes = Math.ceil(words / 220);
+  const minutes = readMinutes(words);
 
   // ---- check-blog.mjs ----
-  if (words < 1000) errors.push(`${label}: only ${words} words`);
+  if (words < SITE_WORDS_MIN) errors.push(`${label}: only ${words} words`);
   if (toc.length < 5) errors.push(`${label}: add useful sections`);
   if (content.includes('—')) errors.push(`${label}: remove em dashes`);
   if (data.description != null && data.description.length > 160) errors.push(`${label}: description exceeds 160 characters`);
@@ -450,7 +539,7 @@ export async function checkBlogText(text, opts = {}) {
   const pt = pageTitleProblems(data, { strict: Boolean(opts.strictPageTitle) });
   errors.push(...pt.errors);
   warnings.push(...pt.warnings);
-  for (const key of ['title', 'seo_title', 'description', 'imageAlt']) {
+  for (const key of ['title', 'seo_title', 'description', 'imageAlt', 'length_reason']) {
     if (typeof data[key] === 'string' && data[key].includes('—')) errors.push(`${key}: remove em dashes`);
   }
 
@@ -573,7 +662,10 @@ export async function checkBlogText(text, opts = {}) {
   if (externalHttps < 2) warnings.push(`only ${externalHttps} external https source link(s); cite real sources inline where they help`);
   if (!/\*\*[^*\n]+\*\*/.test(content)) warnings.push('no bold key sentence (**...**) found; house style uses one');
   if (/–/.test(content)) warnings.push('en dash (–) found; prefer a hyphen or rewrite');
-  if (words > 3000) warnings.push(`${words} words is long; 1200-2000 reads best`);
+  // House length (body text): an error before Review (opts.strictLength), a warning on the publisher's path.
+  const lp = lengthProblems(words, data, { strict: Boolean(opts.strictLength) });
+  errors.push(...lp.errors);
+  warnings.push(...lp.warnings);
 
   const frontmatter = {};
   for (const key of REQUIRED_KEYS) if (data[key] !== undefined) frontmatter[key] = data[key] instanceof Date ? data[key].toISOString().slice(0, 10) : data[key];
