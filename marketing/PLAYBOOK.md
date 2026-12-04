@@ -327,9 +327,10 @@ of time, finished blogs are what the owner needs. For each topic:
    `state.json` as the topic's `planned_publish_date`. `save-blog` refuses a draft dated for another day.
    **Write** (`blog-writing.md`): research the post, fetch every source with `node src/cli.js fetch-source <url>`
    (primary sources for every rule and date), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,200 to
-   1,500 words of body text (up to 1,800 only with a `length_reason`, `blog-writing.md` section 9), exactly 8 `##` sections (labelled scenario opening, one bold key sentence, evidence, method, trap,
-   keep-it-working, FAQ, ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/`,
-   no em dashes, no relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only).
+   1,500 words of body text (up to 1,800 only with a `length_reason`, `blog-writing.md` section 9), exactly 8 `##`
+   sections (labelled scenario opening, one bold key sentence, evidence, method, trap, keep-it-working, FAQ,
+   ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/`, no em dashes, no
+   relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only).
    Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
 3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
    `node src/cli.js check-blog "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --meta "$WORK/<slug>/meta.json"`
@@ -525,7 +526,8 @@ goes from step 1 straight to step 4.
 5. Append the summary to `$WORK/run-log.md`:
    - mode, dates, topics with their go-live dates (each blog's `scheduled_for` day, as the owner sees it in the
      Approve sheet) and blog item ids;
-   - per blog: words of body text and reading time (`check-blog` `words` and `minutes`), sources, creatives made (item ids), anything that failed and why;
+   - per blog: words of body text and reading time (`check-blog` `words` and `minutes`), sources, creatives made
+     (item ids), anything that failed and why;
    - revisions done (item ids, what changed), jobs finished;
    - **owner actions**: reels awaiting voiceover (titles), jobs that failed with an owner-readable reason;
    - Magnific credits used (per blog and total) and balance left, including any clip or photo bought and then

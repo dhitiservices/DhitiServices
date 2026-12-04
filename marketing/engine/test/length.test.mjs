@@ -151,6 +151,7 @@ test('1,501 to 1,800 words need a length_reason sentence before Review', async (
   for (const [reason, re] of [
     ['Needed.', /has 1 word; write one or two plain sentences/],
     ['The topic is long and needs more words to explain', /must end like a sentence/],
+    ['Why does this guide need more words than usual, given three routes?', /must end like a sentence \(a full stop\)/],
     ['the topic has three refund routes that each need their own worked steps.', /must start like a sentence/],
     ['', /add a frontmatter length_reason/],
     ['   ', /length_reason must be text/],
@@ -167,6 +168,16 @@ test('1,501 to 1,800 words need a length_reason sentence before Review', async (
   const dash = await checkBlogText(post(1600, { reason: `${REASON.slice(0, -1)} — and more.` }), STRICT);
   assert.equal(dash.passed, false);
   assert.match(msgs(dash), /length_reason: remove em dashes/);
+  // The same hidden-character checks as the title and description: the reason is written into the published file.
+  for (const [reason, re] of [
+    ['The guide needs more words <!-- hidden --> because each route has its own steps.', /HTML comments \("<!--"\) are not allowed in the length_reason/],
+    ['The guide needs more\u200b words because each refund route has its own steps.', /invisible character U\+200B in the length_reason/],
+    ['The guide covers \u0663 refund routes and each one needs its own worked steps.', /non-ASCII digit .* in the length_reason/],
+  ]) {
+    const r = await checkBlogText(post(1600, { reason }), STRICT);
+    assert.equal(r.passed, false, reason);
+    assert.match(msgs(r), re);
+  }
 });
 
 test('over 1,800 words always fails before Review, even with a reason; the publisher only warns', async () => {
@@ -217,4 +228,12 @@ test('published posts are never blocked by the length rule on the publisher path
     assert.ok(r.words >= SITE_WORDS_MIN, `${file}: ${r.words}`);
     assert.equal(r.minutes, readMinutes(r.words));
   }
+});
+
+test('the writer brief (brand.js VOICE_RULES, sent in ctx.json) states the same length rule', async () => {
+  const { VOICE_RULES } = await import('../src/brand.js');
+  const rules = VOICE_RULES.join('\n');
+  assert.match(rules, /1,200 to 1,500 words of body text/);
+  assert.match(rules, /up to 1,800 only with a frontmatter length_reason/);
+  assert.doesNotMatch(rules, /1600|1,600|sweet spot|at least 1000 words/);
 });

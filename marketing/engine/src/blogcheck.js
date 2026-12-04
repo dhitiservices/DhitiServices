@@ -167,7 +167,7 @@ export function lengthReasonProblem(reason) {
   const n = r.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
   if (n < LENGTH_REASON_MIN_WORDS) return `length_reason has ${n} word${n === 1 ? '' : 's'}; ${how}`;
   if (!/^[\p{Lu}\p{N}"'\u2018\u201c(]/u.test(r)) return 'length_reason must start like a sentence (a capital letter)';
-  if (!/[.?]["'\u2019\u201d)]?$/.test(r)) return 'length_reason must end like a sentence (a full stop)';
+  if (!/\.["'\u2019\u201d)]?$/.test(r)) return 'length_reason must end like a sentence (a full stop)';
   return null;
 }
 
@@ -490,7 +490,7 @@ export async function checkBlogText(text, opts = {}) {
   // Engine-only (stricter than the site): characters that hide what a reader sees from the fact checks.
   // An HTML comment inside a number ("1<!-- -->2%") renders as "12%"; format characters (zero-width, invisible
   // separators, bidi marks, soft hyphens) and non-ASCII digits do the same.
-  for (const [name, value] of [['body', content], ['title', data.title], ['seo_title', data.seo_title], ['description', data.description], ['imageAlt', data.imageAlt]]) {
+  for (const [name, value] of [['body', content], ['title', data.title], ['seo_title', data.seo_title], ['description', data.description], ['imageAlt', data.imageAlt], ['length_reason', data.length_reason]]) {
     const v = String(value ?? '');
     if (/<!--|-->/.test(v)) errors.push(`${label}.md: HTML comments ("<!--") are not allowed in the ${name}`);
     const cf = v.match(/\p{Cf}/u);
