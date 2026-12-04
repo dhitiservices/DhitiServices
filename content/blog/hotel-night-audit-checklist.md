@@ -7,6 +7,18 @@ image: "hotel-night-audit-checklist.webp"
 imageAlt: "A hotel night auditor checking the day's reports at a quiet front desk late at night"
 order: 27
 date: "2026-12-02"
+lead_magnet:
+  title: "Night audit checklist: before you roll over"
+  type: "checklist"
+  items:
+    - "Confirm the business date. After midnight, the system date and the business date are not the same."
+    - "Clear arrivals and departures, and resolve rooms still showing as \"due out\"."
+    - "Cancel or charge each guaranteed no-show according to its booking terms, and note the reason."
+    - "Run the room and tax posting, then check rates against each booking, especially corporate, group and package rates."
+    - "Make sure restaurant, bar, laundry and other outlet bills have reached the right guest folios."
+    - "Match cash, card and UPI totals against the cash drawer and the card machine's settlement report."
+    - "Compare front desk room status with housekeeping's report, and fix any room that differs."
+    - "Read the audit reports, fix what you can, write down what you cannot, and only then close the day."
 ---
 
 It is 2:40 a.m. at a 70-room hotel. The night auditor has handled two late check-ins and a guest complaint about the air conditioning. Now the system is waiting for him to close the day, so he runs the audit and rolls the date over.

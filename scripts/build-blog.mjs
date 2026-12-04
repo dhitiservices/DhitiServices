@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { root, esc, loadPosts, pageTitle } from './blog-data.mjs';
+import { leadMagnetPdf, leadMagnetPath, leadMagnetNoun } from './lead-magnet.mjs';
 
 const posts = loadPosts();
 const out = path.join(root,'dist');
@@ -12,8 +13,22 @@ fs.mkdirSync(path.join(out,'blog/images'), {recursive:true});
 for (const p of posts) fs.copyFileSync(path.join(root,'src/assets/photos',p.image),path.join(out,'blog/images',p.image));
 fs.copyFileSync(path.join(root,'src/assets/logos/dhiti-logo.webp'),path.join(out,'blog/images/logo.webp'));
 fs.copyFileSync(path.join(root,'src/assets/logos/dhiti-mark.webp'),path.join(out,'blog/images/dhiti-mark.webp'));
+// Lead magnets (scripts/lead-magnet.mjs): one branded PDF per post that has one, at a stable /resources/<slug>.pdf.
+fs.mkdirSync(path.join(out,'resources'),{recursive:true});
+for (const p of posts) if (p.leadMagnet) fs.writeFileSync(path.join(out,leadMagnetPath(p.slug).slice(1)),leadMagnetPdf({slug:p.slug,postTitle:p.title,leadMagnet:p.leadMagnet,origin}));
 
 const arrow = '<span aria-hidden="true">↗</span>';
+// Download links use existing components only (db-article-end, db-label, db-read). data-lead-magnet lets blog.js tell
+// GTM about the click; GA4 counts the download itself (file_download), with no personal data.
+const leadLink = (p,placement) => `<a class="db-read" href="${leadMagnetPath(p.slug)}" download data-lead-magnet="${esc(p.slug)}" data-placement="${placement}">Download the ${leadMagnetNoun(p.leadMagnet.type)} (PDF) ${arrow}</a>`;
+// In the post: right after the method (before the 5th "##" section); at the end when a post has fewer sections.
+function withLeadMagnet(p) {
+  if (!p.leadMagnet) return p.html;
+  const box = `<div class="db-article-end"><span class="db-label">Free ${leadMagnetNoun(p.leadMagnet.type)}</span><p>${esc(p.leadMagnet.title)}. The steps from this guide on one page, ready to print and use.</p>${leadLink(p,'article')}</div>`;
+  let at = -1;
+  for (let i = 0; i < 5; i++) { at = p.html.indexOf('<h2 ', at + 1); if (at < 0) break; }
+  return at < 0 ? p.html + box : p.html.slice(0, at) + box + p.html.slice(at);
+}
 const readableDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 function header(home,blog) {
   return `<a class="db-skip" href="#main">Skip to content</a>
@@ -23,8 +38,8 @@ function header(home,blog) {
     <div class="db-nav-actions"><button class="db-theme" aria-label="Switch to dark theme" title="Change reading theme">◐</button><a class="db-button db-nav-cta" href="${home}#business">Let’s talk ${arrow}</a></div>
   </div></header>`;
 }
-function footer(home,blog) {
-  return `<section class="db-bottom-cta"><div class="db-wrap"><div><span class="db-label">From reading to doing</span><h2>Good work starts with<br>a clear conversation.</h2><p>Tell us which part of your operations needs a steadier pair of hands.</p></div><a class="db-button" href="${home}#business">Talk to Dhiti ${arrow}</a></div></section>
+function footer(home,blog,p) {
+  return `<section class="db-bottom-cta"><div class="db-wrap"><div><span class="db-label">From reading to doing</span><h2>Good work starts with<br>a clear conversation.</h2><p>Tell us which part of your operations needs a steadier pair of hands.</p>${p?.leadMagnet?leadLink(p,'cta'):''}</div><a class="db-button" href="${home}#business">Talk to Dhiti ${arrow}</a></div></section>
   <footer class="db-footer"><div class="db-wrap"><a href="${home}"><img class="db-logo" src="${blog}images/logo.webp" alt="Dhiti Services" width="103" height="38"></a><p>Your business operations partner for the travel industry.</p><nav aria-label="Footer navigation"><a href="${blog}">All articles</a><a href="${home}#careers">Careers</a><a href="mailto:info@dhitiservices.com">Contact</a><a href="/privacy/">Privacy</a><a href="/privacy/#analytics-choices">Analytics settings</a><a href="${blog}feed.xml">RSS feed</a></nav><small>© ${new Date().getFullYear()} Dhiti Services</small></div></footer>`;
 }
 function meta(p,home,blog) {
@@ -102,9 +117,9 @@ for (const p of posts) {
   const html = `${meta(p,'../../','../')}<div class="db-reading-progress" aria-hidden="true"></div><main id="main">
     <header class="db-article-head db-wrap"><a class="db-back" href="../">← All articles</a><div class="db-meta"><span>${esc(p.category)}</span><span>${p.minutes} min read</span></div><h1>${esc(p.title)}</h1><p class="db-deck">${esc(p.description)}</p><div class="db-byline"><img class="db-author-mark" src="../images/dhiti-mark.webp" alt="" width="44" height="44"><div><strong>Dhiti Editorial</strong><span>${preview?'Prepared':'Published'} <time datetime="${p.date}">${readableDate(p.date)}</time> · ${p.words.toLocaleString('en-IN')} words</span></div><button class="db-share">Copy article link</button><span class="db-share-status sr-only" role="status"></span></div></header>
     <figure class="db-article-cover db-wrap"><img src="../images/${p.image}" alt="${esc(p.imageAlt)}" width="1180" height="650" fetchpriority="high"></figure>
-    <div class="db-reading-layout db-wrap"><aside class="db-toc"><p class="db-label">In this guide</p><nav aria-label="Article contents">${p.toc.map(t=>`<a href="#${t.id}">${t.text}</a>`).join('')}</nav><a class="db-back" href="../">Browse all guides ${arrow}</a></aside><article class="db-prose">${p.html}<div class="db-article-end"><span class="db-label">A note on this guide</span><p>Examples and suggested targets are illustrative, not Dhiti client results or contractual commitments. Adapt the approach to your process, risk and team.</p></div></article></div>
+    <div class="db-reading-layout db-wrap"><aside class="db-toc"><p class="db-label">In this guide</p><nav aria-label="Article contents">${p.toc.map(t=>`<a href="#${t.id}">${t.text}</a>`).join('')}</nav><a class="db-back" href="../">Browse all guides ${arrow}</a></aside><article class="db-prose">${withLeadMagnet(p)}<div class="db-article-end"><span class="db-label">A note on this guide</span><p>Examples and suggested targets are illustrative, not Dhiti client results or contractual commitments. Adapt the approach to your process, risk and team.</p></div></article></div>
     <section class="db-related db-wrap"><div class="db-section-title"><h2>Keep the good work going.</h2><a class="db-read" href="../">All articles ${arrow}</a></div><div class="db-grid">${related.map((x,i)=>card(x,'../',posts.indexOf(x))).join('')}</div></section>
-    </main>${footer('../../','../')}</body></html>`;
+    </main>${footer('../../','../',p)}</body></html>`;
   fs.mkdirSync(path.join(out,'blog',p.slug),{recursive:true});
   fs.writeFileSync(path.join(out,'blog',p.slug,'index.html'),html);
 }
@@ -112,4 +127,4 @@ fs.writeFileSync(path.join(out,'blog/feed.xml'),`<?xml version="1.0" encoding="U
 fs.writeFileSync(path.join(out,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/blog/',...posts.map(p=>`/blog/${p.slug}/`)].map(u=>`<url><loc>${origin}${u}</loc></url>`).join('')}</urlset>`);
 fs.writeFileSync(path.join(out,'robots.txt'),preview?'User-agent: *\nDisallow: /\n':`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
 fs.writeFileSync(path.join(out,'404.html'),`${meta(null,'./','./blog/')}<main id="main" class="db-wrap db-not-found"><p class="db-label">Page not found</p><h1>Let’s get you back<br>to something useful.</h1><p>This page may have moved, or the address may be incomplete.</p><a class="db-button" href="/blog/">Explore the blog ${arrow}</a></main></body></html>`.replace(/href="\.\/(?!blog)/g,'href="/').replace(/src="\.\/(?!blog)/g,'src="/').replaceAll('./blog/','/blog/'));
-console.log(`Built blog index, ${posts.length} article pages, sitemap, RSS and 404. Mode: ${preview?'PREVIEW (noindex)':'PUBLICATION'}`);
+console.log(`Built blog index, ${posts.length} article pages, ${posts.filter(p=>p.leadMagnet).length} lead magnet PDFs, sitemap, RSS and 404. Mode: ${preview?'PREVIEW (noindex)':'PUBLICATION'}`);

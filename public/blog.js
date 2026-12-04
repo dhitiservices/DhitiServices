@@ -58,6 +58,12 @@
       document.querySelector('.db-share-status').textContent = 'Use your device copy command to copy the selected article link.';
     }
   });
+  // Lead magnet downloads: GA4 counts the PDF download itself (file_download); this event names the post and where
+  // the link was (article or cta) for GTM. Only the post slug and placement are sent, never personal data.
+  document.querySelectorAll('[data-lead-magnet]').forEach(link => link.addEventListener('click', () => {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ event: 'lead_magnet_download', lead_magnet: link.dataset.leadMagnet, link_placement: link.dataset.placement });
+  }));
   const progress = document.querySelector('.db-reading-progress');
   const article = document.querySelector('.db-prose');
   if (progress && article) {

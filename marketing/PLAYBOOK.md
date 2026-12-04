@@ -351,7 +351,9 @@ of time, finished blogs are what the owner needs. For each topic:
    sections (labelled scenario opening, one bold key sentence, evidence, method, trap, keep-it-working, FAQ,
    ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/` (a boost update of a
    live post up to 4), no em dashes, no
-   relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only).
+   relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only), and one
+   `lead_magnet` in the frontmatter (a checklist, template or worksheet built only from the post's own method, no new
+   numbers; `blog-writing.md` section 11; `check-blog` and `save-blog` refuse a new post without one).
    Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
 3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
    `node src/cli.js check-blog "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --meta "$WORK/<slug>/meta.json"`

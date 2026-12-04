@@ -257,6 +257,9 @@ title, the description and the `updated` date change. Only one update of a post 
      The one exception: an update whose body text is exactly the live text (a low-CTR update that changes only the
      page title and description). `check-blog` and `save-blog` then show the length as a warning, not an error.
      Change any sentence of the body and the whole post must meet the rule.
+   - The lead magnet (`blog-writing.md` section 11): keep the live post's `lead_magnet` block as it is, unless a
+     step it repeats changed (then change that line the same way). A live post without one may get one in the update
+     when it can be built from the post's existing method; it is a warning, not an error, for an update.
    - The full editing pass from `blog-editing.md`: lint, `check-blog`, the rubric, and the independent fact-check of
      every claim. Run the check with the live post's rules:
      ```bash

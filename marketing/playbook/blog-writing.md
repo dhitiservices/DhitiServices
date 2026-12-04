@@ -352,6 +352,7 @@ The email arrives on a Tuesday morning. ...
 - `length_reason` (only when the body is over 1,500 words, last key, after `date`, and `updated` when set): the sentence of section 9
   saying why the topic needs the extra words. It is saved with the post and stays in the published file for later
   refreshes, but the page never shows it.
+- `lead_magnet` (required in every new post, always the last key): the post's free download, section 11.
 
 Also prepare `$WORK/<slug>/meta.json` (passed to `save-blog --meta`, and used by you for creatives):
 `{"primary_keyword":"","secondary_keywords":[],"faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
@@ -359,3 +360,38 @@ Keywords and FAQ live here, never as extra frontmatter keys. A source the engine
 (rewrite or drop the sentence); there is no "unverified" post any more.
 
 Also `$WORK/<slug>/claims.json` (section 1b) and `$WORK/<slug>/factcheck.md` (`blog-editing.md` step 4).
+
+## 11. The lead magnet: one free download per post
+
+Every new post carries ONE simple resource the reader can download and use: a checklist, a template or a worksheet
+built from the post's own method (owner, Dec 2026). The website turns it into a clean Dhiti-branded A4 PDF at
+`/resources/<slug>.pdf` when it builds, and links it twice on the post page: right after the method (before the 5th
+`##` section) and in the call-to-action section at the bottom. You write only the frontmatter block, as the last key:
+
+```yaml
+lead_magnet:
+  title: "Night audit checklist: before you roll over"
+  type: "checklist"
+  items:
+    - "Confirm the business date. After midnight, the system date and the business date are not the same."
+    - "Cancel or charge each guaranteed no-show according to its booking terms, and note the reason."
+```
+
+- `type`: `checklist` (steps to tick: the method's numbered steps or the blockquote artefact's checks), `template`
+  (the fields of a log or form the post describes, for example the blockquote artefact's columns; the PDF adds lines
+  to fill in) or `worksheet` (questions the post tells the reader to answer about their own process; the PDF adds
+  lines to answer). Pick the one the method already is; do not invent a new tool.
+- `title`: at most 70 characters, says what it is ("... checklist", "... template", "... worksheet").
+- `items`: 4 to 12 lines, at most 160 characters each, in the order of the post. Each one restates a step, check,
+  field or question that is already in the body, in the same words where possible. Plain text only: no links,
+  markdown, emoji, em dashes or the rupee sign (write INR); curly quotes are fine.
+- **No new facts.** Nothing the post does not say: no new numbers, deadlines, rules, sources or claims about Dhiti.
+  `check-blog` fails any number that is not already in the body, so every number is covered by the body's claims
+  ledger (section 1b). Same voice and hard rules as the post (`quality-bar.md` sections 3 to 5).
+- `check-blog` and `save-blog` FAIL a new post without one; the publisher and updates of live posts only warn
+  (`revisions.md`: an update keeps the live post's lead magnet as it is unless a step it repeats changed). A
+  malformed lead magnet always fails (the site build refuses it). An item that shares almost no words with the post
+  is a warning: rewrite it from the post's own method.
+- Posts published before this rule: `npm run check:blog` (website) lists the ones without a lead magnet. Add one in
+  an update only when it can be built from that post's existing method, never by adding content.
+- Downloads are counted per PDF (`lead_magnet_downloads_7d`, `site-report.md`), with no personal data.

@@ -7,6 +7,7 @@ const posts=loadPosts();
 const postCount=posts.length;
 const pages=['blog/index.html',...posts.map(p=>`blog/${p.slug}/index.html`)];
 let checked=0;
+let pdfs=0;
 const longFallbacks=[];
 for(const filename of pages) {
   const file=path.join(dist,filename);
@@ -47,6 +48,17 @@ for(const filename of pages) {
     assert(fs.existsSync(target),`${filename}: missing directory index ${link}`);
     checked++;
   }
+  if(post){
+    // Lead magnet: two download links (after the method, and in the bottom call to action) to a real PDF; none without one.
+    const links=(html.match(/data-lead-magnet="/g)||[]).length;
+    if(post.leadMagnet){
+      assert.equal(links,2,`${filename}: lead magnet linked in the post and in the CTA section`);
+      assert(html.includes(`href="/resources/${post.slug}.pdf"`),`${filename}: lead magnet link`);
+      const pdf=fs.readFileSync(path.join(dist,'resources',`${post.slug}.pdf`),'latin1');
+      assert(pdf.startsWith('%PDF-')&&pdf.trimEnd().endsWith('%%EOF'),`${post.slug}.pdf is a complete PDF`);
+      pdfs++;
+    } else assert.equal(links,0,`${filename}: no lead magnet links without a lead_magnet`);
+  }
   if(filename!=='blog/index.html'){
     assert.equal((html.match(/class="db-card"/g)||[]).length,3,'three related articles');
     assert.equal((html.match(/<h2 id=/g)||[]).length,8,'eight content sections');
@@ -58,4 +70,4 @@ const rss=fs.readFileSync(path.join(dist,'blog/feed.xml'),'utf8');
 assert.equal((rss.match(/<item>/g)||[]).length,postCount,'RSS lists every article');
 assert(fs.existsSync(path.join(dist,'404.html')));
 if(longFallbacks.length)console.warn(`WARNING: no seo_title, page title falls back to the bare title: ${longFallbacks.join(', ')}`);
-console.log(`PASS: ${pages.length} blog pages, ${checked} local resources and links, ${postCount} RSS entries, ${12+postCount} sitemap URLs.`);
+console.log(`PASS: ${pages.length} blog pages, ${checked} local resources and links, ${pdfs} lead magnet PDFs, ${postCount} RSS entries, ${12+postCount} sitemap URLs.`);

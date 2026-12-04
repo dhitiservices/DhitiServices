@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import matter from 'gray-matter';
 import { marked } from 'marked';
 import { bodyWords, readMinutes } from './reading-time.mjs';
+import { leadMagnetProblems } from './lead-magnet.mjs';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -39,6 +40,9 @@ export function loadPosts() {
       toc.push({ id, text });
       return `<h2 id="${id}">${text}</h2>`;
     }).replace(/<a href="(https?:[^"]+)"/g, '<a target="_blank" rel="noopener noreferrer" href="$1"');
-    return {...data, slug, content, html, toc, words, minutes: readMinutes(words)};
+    // Lead magnet (optional here; required for new posts by the marketing engine): a malformed one stops the build.
+    const lm = leadMagnetProblems(data.lead_magnet, content);
+    if (lm.errors.length) throw new Error(`${file}: ${lm.errors.join('; ')}`);
+    return {...data, slug, content, html, toc, words, minutes: readMinutes(words), leadMagnet: lm.leadMagnet, leadMagnetWarnings: lm.warnings};
   }).sort((a,b) => b.date.localeCompare(a.date) || a.order-b.order);
 }

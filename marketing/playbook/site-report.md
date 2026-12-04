@@ -27,6 +27,11 @@ GA4 rows also include sessions by country (`country_sessions_7d`) and by channel
 same 7 days as the landing pages; the dashboard's Website page reads them from `metrics_daily`. These two reports
 run last and on their own: if Google refuses one (quota, timeout), only its rows are missing, GA4 stays `ok` and its
 detail ends with "sessions by country (reason) unavailable". The daily, landing-page and weekly numbers are kept.
+Lead magnet downloads (`blog-writing.md` section 11) are `lead_magnet_downloads_7d` rows, one per PDF (dimension
+`/resources/<slug>.pdf`), for the same 7 days: GA4's own `file_download` events (enhanced measurement, on by
+default), so only a file path and a count are stored, never anything about the person. If Google refuses that report,
+only these rows are missing and the GA4 detail says "lead magnet downloads unavailable". The post pages also push a
+`lead_magnet_download` event (post slug and link placement only) to GTM, for a GA4 key event if the owner wants one.
 
 **Live panel**: the Website page also shows "Live now" (visitors in the last 30 minutes) and "Today so far", read
 straight from GA4 by the `site-live` edge function every minute while the page is open (owner setup: section D of

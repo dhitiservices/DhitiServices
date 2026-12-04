@@ -209,6 +209,9 @@ A piece is done only when all of these are true. If one is not, fix it before sa
   currency, signage, home sets, or trading-floor/stock-market screens.
 - **Faces stay clear of text.** Every photo or clip with a person declares its face box as `subject` with an
   explicit `focus`; the renderer fails a slide, graphic or reel scene whose text crosses it.
+- The blog's lead magnet (`blog-writing.md` section 11) is part of the set too: a checklist, template or worksheet
+  that repeats the post's own method in the post's words. It adds no fact, number, deadline or promise the post does
+  not make, and the same hard rules (section 4) and banned phrases (section 5) apply to every line of it.
 
 ## 8. Self-review loop (use it on everything)
 

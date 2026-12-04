@@ -293,14 +293,41 @@ export async function collectGa4({ token, propertyId, today, fetchImpl = globalT
         missing.push(`${label} (${breakdownReason(e, propertyId)})`);
       }
     }
+    // Lead magnet downloads (playbook/blog-writing.md section 11, site-report.md): GA4's own file_download events
+    // (enhanced measurement) for the /resources/<slug>.pdf files, per file, for the same 7 days. Only a file path and
+    // a count are stored, never anything about the person. A refused report drops only these rows.
+    let downloads = '';
+    try {
+      const res = await run({ dateRanges: [{ startDate: addDays(end, -6), endDate: end }], dimensions: [{ name: 'linkUrl' }], metrics: [{ name: 'eventCount' }],
+        dimensionFilter: { andGroup: { expressions: [
+          { filter: { fieldName: 'eventName', stringFilter: { matchType: 'EXACT', value: 'file_download' } } },
+          { filter: { fieldName: 'linkUrl', stringFilter: { matchType: 'CONTAINS', value: '/resources/' } } },
+        ] } },
+        orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }], limit: 100 });
+      const rows = [];
+      for (const r of res.rows || []) {
+        const file = leadMagnetFile(r.dimensionValues?.[0]?.value);
+        const v = Number(r.metricValues?.[0]?.value);
+        if (file && Number.isFinite(v)) rows.push({ day: end, source: 'ga4', metric: 'lead_magnet_downloads_7d', dimension: file, value: v });
+      }
+      metrics.push(...sumByDimension(rows));
+    } catch (e) {
+      downloads = `; lead magnet downloads unavailable (${breakdownReason(e, propertyId)})`;
+    }
     // The detail is printed in the public Action log, so the breakdowns are named without counts.
     const extra = done.length ? `, plus sessions by ${done.join(' and by ')},` : '';
     const gap = missing.length ? `; sessions by ${missing.join(' and by ')} unavailable` : '';
-    return { source: source('ok', `${days} days with data up to ${end}; ${pages} landing pages${extra} for the last 7 days; key events from "${eventMetric}"${gap}`), metrics, weeks };
+    return { source: source('ok', `${days} days with data up to ${end}; ${pages} landing pages${extra} for the last 7 days; key events from "${eventMetric}"${downloads}${gap}`), metrics, weeks };
   } catch (e) {
     if (e instanceof ApiError) return { source: source('error', explainGoogleError('ga4', e.status, e.body, propertyId)), metrics: [], weeks: null };
     return { source: source('error', `GA4 request failed: ${scrub(e?.message || e)}`), metrics: [], weeks: null };
   }
+}
+
+/** "/resources/<slug>.pdf" from a GA4 linkUrl (absolute or not, any query or fragment dropped), else ''. */
+export function leadMagnetFile(linkUrl) {
+  const m = String(linkUrl || '').split(/[?#]/)[0].match(/^(?:https?:\/\/[^/]+)?(\/resources\/[a-z0-9-]+\.pdf)$/i);
+  return m ? m[1].toLowerCase() : '';
 }
 
 /**

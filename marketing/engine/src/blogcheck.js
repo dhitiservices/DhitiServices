@@ -46,6 +46,8 @@
 // `last_checked` (optional): a quoted YYYY-MM-DD on or after `date`, the day the rules the post states were last
 // re-checked against their official sources (src/regulation.js, revisions.md section 9). `regulation` (optional):
 // true or false, unquoted; marks a post as a regulation post (60-day re-check) or not, overriding the word rule.
+// `lead_magnet` ({ title, type, items }, leadMagnetProblems below): the post's free download; opts.strictLeadMagnet
+// (check-blog and save-blog of a new post) makes a missing one an error.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -148,6 +150,78 @@ export function bodyWords(markdown = '') {
 }
 
 export const readMinutes = (words) => Math.max(1, Math.ceil((Number(words) || 0) / WORDS_PER_MINUTE));
+
+// Lead magnet (owner, Dec 2026, step 5): one downloadable checklist, template or worksheet per post, built only from
+// the post's own method (playbook/blog-writing.md section 11). The website builds the PDF (scripts/lead-magnet.mjs).
+// Before Review (opts.strictLeadMagnet: check-blog and save-blog of a new post) a missing lead magnet is an error; on
+// the publisher's path and for updates of live posts it is a warning. A malformed one is always an error (the site
+// build refuses it).
+// ---- lead magnet rules (marketing/engine/src/blogcheck.js keeps a verbatim copy; test/lead-magnet.test.mjs) ----
+export const LEAD_MAGNET_TYPES = ['checklist', 'template', 'worksheet'];
+export const LEAD_MAGNET_ITEMS_MIN = 4;
+export const LEAD_MAGNET_ITEMS_MAX = 12;
+export const LEAD_MAGNET_TITLE_MAX = 70;
+export const LEAD_MAGNET_ITEM_MAX = 160;
+export const leadMagnetPath = (slug) => `/resources/${slug}.pdf`;
+// What the PDF's built-in fonts print: plain ASCII plus curly quotes.
+const LM_PRINTABLE = /[^\x20-\x7E‘’“”]/;
+const LM_STOP = new Set(['about', 'after', 'again', 'before', 'being', 'check', 'every', 'their', 'there', 'these', 'thing', 'those', 'which', 'while', 'where', 'would', 'should', 'could', 'other', 'under', 'until', 'using', 'write', 'without']);
+const lmWords = (s) => new Set(String(s).toLowerCase().match(/[a-z]{5,}/g) || []);
+/**
+ * Problems of a post's `lead_magnet` frontmatter against its own body (markdown). Returns
+ * { errors, warnings, leadMagnet } where leadMagnet is the trimmed { title, type, items } or null (none, or invalid).
+ * Rules: title (at most LEAD_MAGNET_TITLE_MAX characters), type (LEAD_MAGNET_TYPES) and LEAD_MAGNET_ITEMS_MIN to
+ * LEAD_MAGNET_ITEMS_MAX different items (at most LEAD_MAGNET_ITEM_MAX characters each); single-line plain text the PDF
+ * can print; no em dashes; every number must already be in the post (a lead magnet adds no new facts or numbers).
+ * An item that shares almost no words with the post is a warning (build each item from the post's own steps).
+ */
+export function leadMagnetProblems(lm, body = '') {
+  const errors = [];
+  const warnings = [];
+  if (lm === undefined || lm === null) return { errors, warnings, leadMagnet: null };
+  if (typeof lm !== 'object' || Array.isArray(lm)) {
+    errors.push('lead_magnet must be a block with title, type and items');
+    return { errors, warnings, leadMagnet: null };
+  }
+  for (const k of Object.keys(lm)) if (!['title', 'type', 'items'].includes(k)) errors.push(`lead_magnet: unknown key "${k}" (use title, type and items)`);
+  const plain = String(body).replace(/\]\([^)]*\)/g, ']').replace(/https?:\/\/\S+/g, ' ');
+  const bodyWords = lmWords(plain);
+  const text = (v, label, max) => {
+    if (typeof v !== 'string' || !v.trim()) {
+      errors.push(`lead_magnet ${label} must be a non-empty string`);
+      return '';
+    }
+    const s = v.trim();
+    if (/[\r\n]/.test(s)) errors.push(`lead_magnet ${label} must be a single line`);
+    if (s.length > max) errors.push(`lead_magnet ${label} is ${s.length} characters; keep it to ${max}`);
+    if (s.includes('—')) errors.push(`lead_magnet ${label}: remove em dashes`);
+    else if (LM_PRINTABLE.test(s)) errors.push(`lead_magnet ${label}: "${s.match(LM_PRINTABLE)[0]}" cannot be printed in the PDF; use plain letters, digits and punctuation`);
+    if (/https?:|www\.|\]\(|[<>`]|\*\*/.test(s)) errors.push(`lead_magnet ${label}: plain text only (no links, HTML or markdown)`);
+    for (const n of new Set(s.match(/\d+(?:[.,:]\d+)*%?/g) || [])) {
+      const at = new RegExp(`(?<![0-9])${n.replace(/[.%]/g, '\\$&')}(?![0-9])`);
+      if (!at.test(plain)) errors.push(`lead_magnet ${label}: "${n}" is not in the post; a lead magnet repeats the post's own method and adds no new numbers`);
+    }
+    return s;
+  };
+  const title = text(lm.title, 'title', LEAD_MAGNET_TITLE_MAX);
+  const type = typeof lm.type === 'string' ? lm.type.trim() : '';
+  if (!LEAD_MAGNET_TYPES.includes(type)) errors.push(`lead_magnet type must be one of ${LEAD_MAGNET_TYPES.join(', ')}`);
+  const items = [];
+  if (!Array.isArray(lm.items)) errors.push(`lead_magnet items must be a list of ${LEAD_MAGNET_ITEMS_MIN} to ${LEAD_MAGNET_ITEMS_MAX} lines`);
+  else {
+    if (lm.items.length < LEAD_MAGNET_ITEMS_MIN || lm.items.length > LEAD_MAGNET_ITEMS_MAX) errors.push(`lead_magnet has ${lm.items.length} items; use ${LEAD_MAGNET_ITEMS_MIN} to ${LEAD_MAGNET_ITEMS_MAX}`);
+    lm.items.forEach((item, i) => {
+      const s = text(item, `item ${i + 1}`, LEAD_MAGNET_ITEM_MAX);
+      if (!s) return;
+      if (items.some((x) => x.toLowerCase() === s.toLowerCase())) errors.push(`lead_magnet item ${i + 1} repeats an earlier item`);
+      const own = [...lmWords(s)].filter((w) => !LM_STOP.has(w));
+      if (own.length >= 2 && own.filter((w) => bodyWords.has(w)).length < 2) warnings.push(`lead_magnet item ${i + 1} shares almost no words with the post; build every item from the post's own method`);
+      items.push(s);
+    });
+  }
+  return { errors, warnings, leadMagnet: errors.length ? null : { title, type, items } };
+}
+// ---- end of lead magnet rules ----
 // ---- end of the verbatim copy ----
 
 // ---------------------------------------------------------------------------------------------
@@ -474,6 +548,7 @@ export function renderFrontmatter(fm) {
     ...(fm.last_checked ? [`last_checked: ${q(fm.last_checked)}`] : []),
     ...(typeof fm.regulation === 'boolean' ? [`regulation: ${fm.regulation}`] : []),
     ...(fm.length_reason ? [`length_reason: ${q(fm.length_reason)}`] : []),
+    ...(fm.lead_magnet && typeof fm.lead_magnet === 'object' ? ['lead_magnet:', `  title: ${q(fm.lead_magnet.title)}`, `  type: ${q(fm.lead_magnet.type)}`, '  items:', ...(fm.lead_magnet.items || []).map((x) => `    - ${q(x)}`)] : []),
     '---',
     '',
   ].join('\n');
@@ -708,11 +783,21 @@ export async function checkBlogText(text, opts = {}) {
   errors.push(...lp.errors);
   warnings.push(...lp.warnings);
 
+  // Lead magnet: required before Review for a new post (opts.strictLeadMagnet), a warning otherwise; its text is
+  // checked like the rest of the post (no new numbers, plain text the PDF prints).
+  const lm = leadMagnetProblems(data.lead_magnet, content);
+  errors.push(...lm.errors);
+  warnings.push(...lm.warnings);
+  if (data.lead_magnet === undefined || data.lead_magnet === null) {
+    (opts.strictLeadMagnet ? errors : warnings).push('no lead_magnet: every new post needs one free download (a checklist, template or worksheet built only from the post\'s own method; playbook/blog-writing.md section 11)');
+  }
+
   const frontmatter = {};
   for (const key of REQUIRED_KEYS) if (data[key] !== undefined) frontmatter[key] = data[key] instanceof Date ? data[key].toISOString().slice(0, 10) : data[key];
   // Optional keys travel with the post only when valid (an invalid one is an error above, so the post cannot pass).
   for (const key of OPTIONAL_KEYS) if (typeof data[key] === 'string' && data[key].trim()) frontmatter[key] = data[key].trim();
   if (typeof data.regulation === 'boolean') frontmatter.regulation = data.regulation;
+  if (lm.leadMagnet) frontmatter.lead_magnet = lm.leadMagnet;
 
   return {
     passed: errors.length === 0,

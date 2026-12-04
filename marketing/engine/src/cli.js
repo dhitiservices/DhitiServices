@@ -655,7 +655,7 @@ async function cmdCheckBlog({ pos, opts }) {
   const refreshSlug = optStr(opts, 'refresh');
   const refresh = refreshSlug ? await refreshTarget(refreshSlug, opts, { needReason: false }) : null;
   if (refresh && !optStr(opts, 'reason')) refresh.reasons = [];
-  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: !refresh, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   const extraProblems = updateProblems(r.frontmatter || {}, r.markdown, refresh);
   if (extraProblems.length) Object.assign(r, { passed: false, messages: [...r.messages, ...extraProblems] });
   const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
@@ -887,7 +887,7 @@ async function cmdSaveBlog({ opts }) {
     if (!refresh.reasons.length) throw new UsageError('--reason is required: the stored update has no reasons');
   }
   const slug = refresh ? refresh.slug : optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
-  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true, strictLength: true, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: !refresh, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   if (check.passed) check.messages.push(...updateProblems(check.frontmatter, check.markdown, refresh));
   if (check.messages.length) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);
