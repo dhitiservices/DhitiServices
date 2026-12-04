@@ -354,6 +354,8 @@ of time, finished blogs are what the owner needs. For each topic:
    relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only), and one
    `lead_magnet` in the frontmatter (a checklist, template or worksheet built only from the post's own method, no new
    numbers; `blog-writing.md` section 11; `check-blog` and `save-blog` refuse a new post without one).
+   No author name, byline or "about the author" text in the post: the site adds the "Dhiti Operations Team" author
+   box to every post, and "Last checked" to regulation posts (`blog-writing.md` section 12).
    Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
 3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
    `node src/cli.js check-blog "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --meta "$WORK/<slug>/meta.json"`

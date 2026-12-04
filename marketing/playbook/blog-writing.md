@@ -346,7 +346,7 @@ The email arrives on a Tuesday morning. ...
   quoted, right after `date`. `date`, `order` and `image` stay as they are live. A new post never has `updated`.
 - `last_checked` (only in a regulation re-check, `revisions.md` section 9; after `date` and `updated`): the quoted day
   the post's rules were last re-checked against their official sources. A new post leaves it out (its `date` is its
-  first check).
+  first check). The site shows it as "Last checked" on regulation posts (section 12).
 - `regulation` (optional, unquoted `true` or `false`, after `last_checked`): marks a post as a regulation post
   (60-day re-check) or not, when the word rule of `revisions.md` section 9 gets it wrong. Usually left out.
 - `length_reason` (only when the body is over 1,500 words, last key, after `date`, and `updated` when set): the sentence of section 9
@@ -395,3 +395,18 @@ lead_magnet:
 - Posts published before this rule: `npm run check:blog` (website) lists the ones without a lead magnet. Add one in
   an update only when it can be built from that post's existing method, never by adding content.
 - Downloads are counted per PDF (`lead_magnet_downloads_7d`, `site-report.md`), with no personal data.
+
+## 12. Author and trust (the site adds these; never write them)
+
+- **Author box on every post.** The website adds the byline "Dhiti Operations Team" and an "About the author" box at
+  the end of every post (`scripts/build-blog.mjs`, existing styles only), and the same author in the structured data
+  (a Dhiti Operations Team organisation inside Dhiti Services). The line is fixed (`quality-bar.md` section 1b). Never
+  write an author name, a byline, an "about the author" paragraph, credentials, a job title, years of experience or a
+  client result into the markdown or the frontmatter.
+- **"Last checked" on regulation posts only.** A regulation post (the rule of `revisions.md` section 9, which the site
+  uses through a verbatim copy, `scripts/regulation.mjs`) shows "Published <date> · Last checked: <date>" in its byline,
+  written like the published date ("3 December 2026"). The date is the latest of `last_checked`, `updated` and `date`:
+  a post that was never re-checked shows its updated date, or its published date (a new post's `date` is its first
+  check, so a new post still leaves `last_checked` out). The 60-day re-check (`revisions.md` section 9) moves it
+  forward; never set `last_checked` without a real check of every rule against its official source.
+- `npm run check:blog` (website) lists every regulation post with the date it shows and where that date comes from.

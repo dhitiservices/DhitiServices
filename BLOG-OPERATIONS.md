@@ -30,6 +30,8 @@ The ten launch articles are at least 1,000 words each. `npm run check:blog` chec
 
 Lead magnet: an optional `lead_magnet` frontmatter block (`title`, `type`: checklist, template or worksheet, and 4 to 12 `items`) is the post's free download, built only from the post's own method (`marketing/playbook/blog-writing.md` section 11; the marketing engine requires one for every new post). `npm run build` turns it into a branded PDF at `/resources/<slug>.pdf` (`scripts/lead-magnet.mjs`, no dependency) and links it after the method section and in the call-to-action section; `check:blog` refuses a malformed one (for example a number the post does not contain) and lists the posts that have none. Downloads are counted by GA4's file-download measurement (no personal data).
 
+Author and trust: every post gets the byline "Dhiti Operations Team", an "About the author" box at the end and the same author in the JSON-LD (an Organization inside Dhiti Services), from `AUTHOR` in `scripts/blog-data.mjs`; no person, credential or client result is ever added. Regulation posts (the marketing engine's rule, copied verbatim in `scripts/regulation.mjs`) also show "Last checked: <date>" in the byline: the latest of `last_checked`, `updated` and `date`. `check:blog` lists each regulation post with that date and `verify-built-blog.mjs` checks all of it.
+
 The launch collection uses its preparation date, 2026-09-21. Before publication, set each article's date to its actual publication date. Displayed dates, structured data and RSS dates are generated from that field.
 
 This is a Git-managed blog, not a login-based CMS. A content editor or CMS can be added separately once the preferred publishing workflow is confirmed.

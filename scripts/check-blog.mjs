@@ -37,7 +37,7 @@ for (const post of posts) {
   }
   if (!post.leadMagnet) noLeadMagnet.push(post.slug);
   for (const w of post.leadMagnetWarnings) console.warn(`WARNING ${post.slug}: ${w}`);
-  console.log(`${post.words} words | ${post.minutes} min | title ${fullTitle.length} chars | ${post.leadMagnet ? `${post.leadMagnet.type} PDF` : 'no lead magnet'} | ${post.title}`);
+  console.log(`${post.words} words | ${post.minutes} min | title ${fullTitle.length} chars | ${post.leadMagnet ? `${post.leadMagnet.type} PDF` : 'no lead magnet'}${post.regulationPost ? ` | regulation post, "Last checked" ${post.lastCheck.day} (from ${post.lastCheck.from})` : ''} | ${post.title}`);
 }
 // Never blocks publishing: posts published before the lead magnet rule (Dec 2026) may not have one yet.
 if (noLeadMagnet.length) console.warn(`WARNING: ${noLeadMagnet.length} of ${posts.length} posts have no lead_magnet (one downloadable checklist, template or worksheet built from the post's own method; marketing/playbook/blog-writing.md section 11): ${noLeadMagnet.join(', ')}`);

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { root, esc, loadPosts, pageTitle } from './blog-data.mjs';
+import { root, esc, loadPosts, pageTitle, AUTHOR } from './blog-data.mjs';
 import { leadMagnetPdf, leadMagnetPath, leadMagnetNoun } from './lead-magnet.mjs';
 
 const posts = loadPosts();
@@ -29,6 +29,12 @@ function withLeadMagnet(p) {
   for (let i = 0; i < 5; i++) { at = p.html.indexOf('<h2 ', at + 1); if (at < 0) break; }
   return at < 0 ? p.html + box : p.html.slice(0, at) + box + p.html.slice(at);
 }
+// Author and trust (owner step 6): a team byline and an author box on every post, using existing components only
+// (db-article-end, db-label, db-byline, db-author-mark). No invented people, credentials or client results.
+const authorBox = `<div class="db-article-end"><span class="db-label">About the author</span><div class="db-byline"><img class="db-author-mark" src="../images/dhiti-mark.webp" alt="" width="44" height="44" loading="lazy"><div><strong>${esc(AUTHOR.name)}</strong><span>${esc(AUTHOR.line)}</span></div></div></div>`;
+// Regulation posts only (scripts/regulation.mjs, the engine's rule): the day the rules were last checked against their
+// official sources, i.e. the latest of last_checked, updated and date, written like the published date.
+const lastChecked = p => p.regulationPost && p.lastCheck.day ? ` · Last checked: <time datetime="${p.lastCheck.day}">${readableDate(p.lastCheck.day)}</time>` : '';
 const readableDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 function header(home,blog) {
   return `<a class="db-skip" href="#main">Skip to content</a>
@@ -51,7 +57,7 @@ function meta(p,home,blog) {
   const image = `${origin}/blog/images/${p?.image || posts[0].image}`;
   let schema = p ? {
     '@context':'https://schema.org','@type':'BlogPosting',headline:p.title,description,
-    datePublished:p.date,dateModified:p.updated||p.date,author:{'@type':'Organization',name:'Dhiti Services',url:origin},
+    datePublished:p.date,dateModified:p.updated||p.date,author:{'@type':'Organization',name:AUTHOR.name,description:AUTHOR.line,url:origin,parentOrganization:{'@type':'Organization',name:'Dhiti Services',url:origin}},
     publisher:{'@type':'Organization',name:'Dhiti Services',logo:{'@type':'ImageObject',url:`${origin}/blog/images/logo.webp`}},
     image:[image],mainEntityOfPage:url,wordCount:p.words,articleSection:p.category,inLanguage:'en'
   } : {'@context':'https://schema.org','@type':'Blog',name:'Dhiti Blog',url,description,
@@ -115,9 +121,9 @@ fs.writeFileSync(path.join(out,'blog/index.html'),landing);
 for (const p of posts) {
   const related = posts.filter(x=>x.slug!==p.slug).sort((a,b)=>(b.category===p.category)-(a.category===p.category)).slice(0,3);
   const html = `${meta(p,'../../','../')}<div class="db-reading-progress" aria-hidden="true"></div><main id="main">
-    <header class="db-article-head db-wrap"><a class="db-back" href="../">← All articles</a><div class="db-meta"><span>${esc(p.category)}</span><span>${p.minutes} min read</span></div><h1>${esc(p.title)}</h1><p class="db-deck">${esc(p.description)}</p><div class="db-byline"><img class="db-author-mark" src="../images/dhiti-mark.webp" alt="" width="44" height="44"><div><strong>Dhiti Editorial</strong><span>${preview?'Prepared':'Published'} <time datetime="${p.date}">${readableDate(p.date)}</time> · ${p.words.toLocaleString('en-IN')} words</span></div><button class="db-share">Copy article link</button><span class="db-share-status sr-only" role="status"></span></div></header>
+    <header class="db-article-head db-wrap"><a class="db-back" href="../">← All articles</a><div class="db-meta"><span>${esc(p.category)}</span><span>${p.minutes} min read</span></div><h1>${esc(p.title)}</h1><p class="db-deck">${esc(p.description)}</p><div class="db-byline"><img class="db-author-mark" src="../images/dhiti-mark.webp" alt="" width="44" height="44"><div><strong>${esc(AUTHOR.name)}</strong><span>${preview?'Prepared':'Published'} <time datetime="${p.date}">${readableDate(p.date)}</time>${lastChecked(p)} · ${p.words.toLocaleString('en-IN')} words</span></div><button class="db-share">Copy article link</button><span class="db-share-status sr-only" role="status"></span></div></header>
     <figure class="db-article-cover db-wrap"><img src="../images/${p.image}" alt="${esc(p.imageAlt)}" width="1180" height="650" fetchpriority="high"></figure>
-    <div class="db-reading-layout db-wrap"><aside class="db-toc"><p class="db-label">In this guide</p><nav aria-label="Article contents">${p.toc.map(t=>`<a href="#${t.id}">${t.text}</a>`).join('')}</nav><a class="db-back" href="../">Browse all guides ${arrow}</a></aside><article class="db-prose">${withLeadMagnet(p)}<div class="db-article-end"><span class="db-label">A note on this guide</span><p>Examples and suggested targets are illustrative, not Dhiti client results or contractual commitments. Adapt the approach to your process, risk and team.</p></div></article></div>
+    <div class="db-reading-layout db-wrap"><aside class="db-toc"><p class="db-label">In this guide</p><nav aria-label="Article contents">${p.toc.map(t=>`<a href="#${t.id}">${t.text}</a>`).join('')}</nav><a class="db-back" href="../">Browse all guides ${arrow}</a></aside><article class="db-prose">${withLeadMagnet(p)}<div class="db-article-end"><span class="db-label">A note on this guide</span><p>Examples and suggested targets are illustrative, not Dhiti client results or contractual commitments. Adapt the approach to your process, risk and team.</p></div>${authorBox}</article></div>
     <section class="db-related db-wrap"><div class="db-section-title"><h2>Keep the good work going.</h2><a class="db-read" href="../">All articles ${arrow}</a></div><div class="db-grid">${related.map((x,i)=>card(x,'../',posts.indexOf(x))).join('')}</div></section>
     </main>${footer('../../','../',p)}</body></html>`;
   fs.mkdirSync(path.join(out,'blog',p.slug),{recursive:true});

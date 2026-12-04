@@ -5,6 +5,7 @@ import matter from 'gray-matter';
 import { marked } from 'marked';
 import { bodyWords, readMinutes } from './reading-time.mjs';
 import { leadMagnetProblems } from './lead-magnet.mjs';
+import { regulationSignals, lastCheckOf } from './regulation.mjs';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,6 +21,15 @@ export function pageTitle(post) {
   const full = `${post.title}${TITLE_SUFFIX}`;
   return full.length > TITLE_MAX ? post.title : full;
 }
+// Author of every post (owner step 6, Dec 2026: author and trust). A team, never an invented person: the byline, the
+// author box at the end of each post and the JSON-LD author all use these words (marketing/playbook/quality-bar.md
+// section 1b). The line uses the site's own words: "data, support, quality and back office work" (home page hero),
+// the travel industry (blog footer) and rural Maharashtra (quality-bar.md section 1; the Dawadi, Pune District
+// address); "200+ trained specialists" is the owner's wording of the published "200+ people trained and working".
+export const AUTHOR = Object.freeze({
+  name: 'Dhiti Operations Team',
+  line: 'Dhiti Services runs data, support, quality and back office work for the travel industry, with 200+ trained specialists in rural Maharashtra, India.',
+});
 export const slugify = value => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export function loadPosts() {
   return fs.readdirSync(path.join(root, 'content/blog')).filter(f => f.endsWith('.md')).map(file => {
@@ -43,6 +53,8 @@ export function loadPosts() {
     // Lead magnet (optional here; required for new posts by the marketing engine): a malformed one stops the build.
     const lm = leadMagnetProblems(data.lead_magnet, content);
     if (lm.errors.length) throw new Error(`${file}: ${lm.errors.join('; ')}`);
-    return {...data, slug, content, html, toc, words, minutes: readMinutes(words), leadMagnet: lm.leadMagnet, leadMagnetWarnings: lm.warnings};
+    // Regulation posts (scripts/regulation.mjs, the engine's rule) show "Last checked: <lastCheck.day>" in the byline.
+    const post = {...data, slug, content, html, toc, words, minutes: readMinutes(words), leadMagnet: lm.leadMagnet, leadMagnetWarnings: lm.warnings};
+    return {...post, regulationPost: regulationSignals(post).regulation, lastCheck: lastCheckOf(post)};
   }).sort((a,b) => b.date.localeCompare(a.date) || a.order-b.order);
 }

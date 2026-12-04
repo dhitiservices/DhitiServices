@@ -59,6 +59,20 @@ summary. Never invent a rule change: a rule changed only when the official page 
 These posts are re-checked every 60 days (`revisions.md` section 9), and a changed rule reaches the site only after
 the owner approves the old and the new text.
 
+## 1b. Author and trust (owner, Dec 2026)
+
+Every post is by **Dhiti Operations Team**, a team, never a named person. The website adds the byline and an
+"About the author" box to every post at build time, with one line built only from the facts above:
+
+> Dhiti Services runs data, support, quality and back office work for the travel industry, with 200+ trained
+> specialists in rural Maharashtra, India.
+
+"200+ trained specialists" is the owner's wording for the author box (the site's "200+ people trained and working");
+in the post and its CTA keep the house phrasing "more than 200 trained specialists" (section 1). Never add an author name, job title, credential, qualification, years of experience, client name or result to a
+post, a byline or the structured data. Regulation posts (section 1, rules and regulations) also show "Last checked:
+<date>" (`blog-writing.md` section 12). The wording lives in one place, `AUTHOR` in `scripts/blog-data.mjs`; change it
+only on the owner's instruction.
+
 ## 2. Who we write for
 
 Founders, finance leads and operations heads at travel agencies, TMCs, tour operators, OTAs, DMCs, travel-tech

@@ -40,14 +40,15 @@ export const REGULATION_MAX_PER_RUN = 3;
 export const SOURCE_FRESH_DAYS = 7;
 export const REGULATION_TEXT_MAX = 600;
 
-export const REGULATORS = Object.freeze(['DGCA', 'GST', 'CGST', 'IGST', 'SGST', 'IATA', 'BSP', 'RBI', 'FEMA', 'TDS', 'income tax']);
-export const LAW_WORDS = Object.freeze(['law', 'laws', 'regulation', 'regulations', 'regulatory', 'circular', 'circulars', 'notification', 'notifications', 'gazette', 'statute', 'statutes', 'statutory']);
-
 /**
  * Official sources: Indian government sites (*.gov.in, *.nic.in, which hold DGCA, CBIC, GST, Income Tax, MCA, the
  * Gazette and India Code), the RBI (rbi.org.in) and IATA (iata.org, which runs BSP). Nothing else counts for a rule.
  */
 export const OFFICIAL_SOURCE_HOSTS = Object.freeze(['gov.in', 'nic.in', 'rbi.org.in', 'iata.org']);
+
+// ---- regulation post rule (scripts/regulation.mjs keeps a verbatim copy for the website; test/author.test.mjs) ----
+export const REGULATORS = Object.freeze(['DGCA', 'GST', 'CGST', 'IGST', 'SGST', 'IATA', 'BSP', 'RBI', 'FEMA', 'TDS', 'income tax']);
+export const LAW_WORDS = Object.freeze(['law', 'laws', 'regulation', 'regulations', 'regulatory', 'circular', 'circulars', 'notification', 'notifications', 'gazette', 'statute', 'statutes', 'statutory']);
 
 const wordsRe = (list) => new RegExp(`(?<![\\p{L}\\p{N}])(${list.map((w) => w.replace(/ /g, '[\\s-]+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
 const REGULATOR_RE = wordsRe(REGULATORS);
@@ -76,6 +77,7 @@ export function lastCheckOf(post = {}) {
   for (const k of ['date', 'updated', 'last_checked']) if (isDay(post[k]) && (!best.day || post[k] >= best.day)) best = { day: post[k], from: k };
   return best;
 }
+// ---- end of regulation post rule ----
 
 /** Markdown to the plain text a reader sees (for finding a rule's sentence on the page). */
 export function plainText(markdown = '') {
