@@ -1530,6 +1530,20 @@ function, which recomputes the numbers itself. The table and tiles are `componen
 - **Empty.** Weekly: "No weekly digest yet. Strategist writes the first one on Monday, from last week's numbers."
   Monthly: "... on the 1st of the month, from last month's numbers."
 - **Words.** Leads are "found", never pipeline; no money, revenue or potential revenue anywhere.
+- **Results** (owner brief 4 Dec 2026, the monthly "nikal" report; `?kind=results`, `components/Results.jsx`,
+  `lib/results.js`). A third segment beside Weekly / Monthly. `backend.fetchResults("YYYY-MM-01")` calls
+  `results_month(p_month)` (migration `v6_4_results_month.sql`; team only, read only): the chosen month and the one
+  before, India time. Month picker: two 44 px arrows, this month back to Nov 2026. Five steps joined by a hairline:
+  1 Blogs that went live (count, then the titles with live date and a link), 2 Seen and clicked on Google (Search
+  Console daily site totals only, never the `_7d` or page/query rows; "Clicks on Studio's blogs" from the latest 7-day
+  page rows matched by URL, else `blog_metrics`, else "Not measured yet"), 3 Visits (GA4 daily sessions, visitors
+  added up by day, engaged visits), 4 "Key actions on the website (Google Analytics key events)" (never inquiries or
+  deals), 5 Leads (companies found; distinct companies moved to reviewed / handed to Sales / meeting booked, plus
+  accepted, rejected, dismissed and still waiting). Each tile: the figure and last month ("Up 4 from 18 in Nov"); a
+  month in progress or a source measured on part of a month shows only last month's figure ("Nov: 18") and the note
+  says "Not a like-for-like comparison". A source with no rows says "Not measured yet", a record before it started
+  "Not started yet"; never a 0 for missing data, never an estimate. No red. Demo: counted from the demo rows, with
+  "Sample numbers for the demo."
 
 ### V6.12 Website: Live now + where visitors come from (v6.12 build)
 
