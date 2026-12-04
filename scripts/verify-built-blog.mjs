@@ -21,6 +21,10 @@ for(const filename of pages) {
   const title=rawTitle.replace(/&(amp|lt|gt|quot|#39);/g,(_,e)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[e]));
   const post=posts.find(p=>filename===`blog/${p.slug}/index.html`);
   if(post){
+    // One address per post: canonical, og:url and the sitemap all use /blog/<slug>/ (never .../index.html).
+    const canonical=`https://www.dhitiservices.com/blog/${post.slug}/`;
+    assert(html.includes(`<link rel="canonical" href="${canonical}">`),`${filename}: canonical is ${canonical}`);
+    assert(html.includes(`<meta property="og:url" content="${canonical}">`),`${filename}: og:url is ${canonical}`);
     assert.equal(title,pageTitle(post),`${filename}: <title> uses seo_title or title`);
     assert(html.includes(`<meta property="og:title" content="${rawTitle}">`),`${filename}: og:title matches <title>`);
     assert(html.includes(`<meta name="twitter:title" content="${rawTitle}">`),`${filename}: twitter:title matches <title>`);
@@ -82,6 +86,11 @@ for(const filename of pages) {
 }
 const sitemap=fs.readFileSync(path.join(dist,'sitemap.xml'),'utf8');
 assert.equal((sitemap.match(/<url>/g)||[]).length,12+postCount,'sitemap lists every page and article');
+assert(!/index\.html/.test(sitemap),'sitemap lists folder addresses only, never index.html');
+for(const p of posts){
+  const lastmod=(p.updated instanceof Date?p.updated.toISOString():String(p.updated||p.date)).slice(0,10);
+  assert(sitemap.includes(`<url><loc>https://www.dhitiservices.com/blog/${p.slug}/</loc><lastmod>${lastmod}</lastmod></url>`),`sitemap: ${p.slug} with lastmod ${lastmod}`);
+}
 const rss=fs.readFileSync(path.join(dist,'blog/feed.xml'),'utf8');
 assert.equal((rss.match(/<item>/g)||[]).length,postCount,'RSS lists every article');
 assert(fs.existsSync(path.join(dist,'404.html')));

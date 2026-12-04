@@ -99,6 +99,17 @@ export function blogUrl(item) {
   return item?.published_url || (item?.body?.slug ? `https://www.dhitiservices.com/blog/${item.body.slug}/` : null);
 }
 
+/** Search Console property, the same default as site-report (engine src/site/google.js DEFAULT_GSC_PROPERTY). */
+export const GSC_PROPERTY = "sc-domain:dhitiservices.com";
+
+/**
+ * Search Console URL inspection for a live post: the owner presses "Request indexing" there. Same link as the
+ * publish Action's job summary (engine src/publish/indexing.js searchConsoleInspectUrl); no database field needed.
+ */
+export function searchConsoleUrl(url, property = GSC_PROPERTY) {
+  return url ? `https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(property)}&id=${encodeURIComponent(url)}` : null;
+}
+
 /** One status label for a reel while the owner-voiceover step runs (replaces "Needs voiceover" while rendering). */
 export function voiceoverChip(item, jobs) {
   if (item?.status !== "awaiting_voiceover") return null;

@@ -4,6 +4,10 @@
 # "Publish now" job is waiting. Only then are dependencies installed and `cli.js publish` run, which commits
 # content/blog/<slug>.md + src/assets/photos/<slug>.webp to main as "Dhiti Marketing Bot". Render deploys main.
 #
+# After the publish step, `cli.js index-published` waits until each post that went live in this run answers 200 on
+# the site (Render deploy), pings IndexNow (Bing) and writes each post's Search Console "Request indexing" link to the
+# job summary. That step never fails the run (warnings only). Optional variable: GSC_PROPERTY (as in site-report).
+#
 # Required secret: DHITI_ENGINE_TOKEN (a long-lived `publisher` engine token; see marketing/engine/README.md).
 # Until it exists every run ends green with a warning (no failure e-mail every 30 minutes).
 name: Marketing publish
@@ -33,7 +37,8 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 12 min publish budget + push, then up to ~8 min waiting for the deploy before the IndexNow ping.
+    timeout-minutes: 30
     steps:
       - name: Check for due posts
         id: check
@@ -133,8 +138,10 @@ jobs:
           REPO_ROOT: ${{ github.workspace }}
           GIT_PUSH: '1'
           GIT_BRANCH: main
-          # Stop starting new publishes after 12 min (job timeout is 20); unfinished items retry next run.
+          # Stop starting new publishes after 12 min (job timeout is 30); unfinished items retry next run.
           PUBLISH_BUDGET_MS: '720000'
+          # Search Console property for the search_console_url in the publish JSON (default sc-domain:dhitiservices.com).
+          GSC_PROPERTY: ${{ vars.GSC_PROPERTY }}
         run: |
           set -o pipefail
           node marketing/engine/src/cli.js publish | tee publish-result.json
@@ -144,3 +151,12 @@ jobs:
             cat publish-result.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Indexing (IndexNow ping + Search Console links)
+        # Runs after a partly failed publish too (posts that did go live still get indexed), never fails the job.
+        if: ${{ !cancelled() && steps.check.outputs.run == 'true' && hashFiles('publish-result.json') != '' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GSC_PROPERTY: ${{ vars.GSC_PROPERTY }}
+        run: node marketing/engine/src/cli.js index-published --result publish-result.json --summary "$GITHUB_STEP_SUMMARY"

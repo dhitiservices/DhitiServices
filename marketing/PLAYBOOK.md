@@ -452,6 +452,13 @@ goes from step 1 straight to step 4.
    or found already on `main` and only marked published; a blog changed or un-approved meanwhile is never pushed.
    `publish` refuses to run with `GIT_PUSH=0`, because a commit that is not pushed is not live. Report what went
    live in the summary; a `failed` entry is an owner action with its reason.
+   **Indexing** (owner step 7): when something went live, run
+   `cd "$ENGINE" && node src/cli.js index-published --result "$WORK/publish.json"` (no token needed). For each post
+   pushed live in that run it waits until the live page answers 200 with the post's date (up to ~8 min), then pings
+   IndexNow (Bing) once; a failure is a warning only and never undoes or fails the publish. Put each post's
+   `search_console_url` in the owner summary as "Request indexing in Google: <link>" (the owner opens it and
+   presses **Request indexing**; Google has no API for it). The Action does the same after every publish and lists
+   the links in its job summary; the dashboard's More menu on a published blog has "Request indexing in Google".
 1. **Sweep.** No item of this run left in `generating`, no claimed job left `running` (section F), and the storage
    clean-up:
    ```bash

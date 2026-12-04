@@ -31,4 +31,8 @@ for(const file of pages){
    assert.match(h,/<meta name="robots" content="noindex/,`${name}: preview noindex`);
  }
 }
+// IndexNow (marketing/engine/src/publish/indexing.js): the key file must be served at the site root.
+const indexNowKeys=fs.readdirSync(root).filter(f=>/^[0-9a-f]{32}\.txt$/.test(f));
+assert.equal(indexNowKeys.length,1,'one IndexNow key file at the site root');
+assert.equal(fs.readFileSync(path.join(root,indexNowKeys[0]),'utf8').trim(),indexNowKeys[0].slice(0,-4),'IndexNow key file holds its own key');
 console.log(`PASS: ${pages.length} HTML pages, ${links} local links/resources, ${images} image alt attributes; shared navigation, metadata, structured data and fragments verified.`);

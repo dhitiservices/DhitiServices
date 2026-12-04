@@ -252,7 +252,12 @@ for (const route of ['blog', ...posts.map(p=>'blog/'+p.slug)]) {
 const notFound = `${head('','Page not found','Find your way back to Dhiti Services.','').replace('data-home="true"','data-home="false"')}<main id="main" class="ds-wrap ds-404">${label('Page not found')}<h1>Let’s find the<br>right way forward.</h1><p>This page may have moved, or the address may be incomplete.</p><div class="ds-actions">${button('./','Back to home','')}${textLink('./','Explore our services','services')}</div></main>${footer('./')}</body></html>`;
 fs.writeFileSync(path.join(out,'404.html'),notFound.replaceAll('href="./','href="/').replaceAll('src="./','src="/'));
 const allRoutes=[...pagePaths,'blog',...posts.map(p=>'blog/'+p.slug)];
-fs.writeFileSync(path.join(out,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${allRoutes.map(r=>`<url><loc>${origin}/${r?r+'/':''}</loc></url>`).join('')}</urlset>`);
+// Sitemap: canonical folder addresses only (/blog/<slug>/, never .../index.html). Each post's lastmod is its updated
+// date, else its published date (the JSON-LD dateModified); /blog/ takes the newest. A publish rebuilds it.
+const day=v=>v instanceof Date?v.toISOString().slice(0,10):String(v).slice(0,10);
+const lastmod=new Map(posts.map(p=>['blog/'+p.slug,day(p.updated||p.date)]));
+if(posts.length) lastmod.set('blog',[...lastmod.values()].sort().at(-1));
+fs.writeFileSync(path.join(out,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${allRoutes.map(r=>`<url><loc>${origin}/${r?r+'/':''}</loc>${lastmod.has(r)?`<lastmod>${lastmod.get(r)}</lastmod>`:''}</url>`).join('')}</urlset>`);
 // Version the navigation assets so returning visitors receive the paired markup, CSS and JS.
 for(const r of [...allRoutes,'privacy']) {
   const f=path.join(out,r,'index.html');

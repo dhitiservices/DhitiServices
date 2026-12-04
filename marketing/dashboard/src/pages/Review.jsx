@@ -3,12 +3,12 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import {
   Check, MessageSquareWarning, X, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
   Inbox, AlertTriangle, Send, RotateCcw, Mic, Linkedin, FileText, Info, Trash2, Download, Link2, CalendarClock,
-  UploadCloud, PanelRight,
+  UploadCloud, PanelRight, Search,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
 import { useHotkeys } from "../lib/hotkeys.js";
-import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, pieceTitle } from "../lib/model.js";
+import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, pieceTitle, searchConsoleUrl } from "../lib/model.js";
 import { useNeeds } from "../lib/needs.js";
 import { formatDate, formatTime, dateOnly } from "../lib/format.js";
 import { defaultBlogSlot } from "../lib/slots.js";
@@ -865,6 +865,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
     ((s === "approved" && !autoLocked) || (s === "rejected" && !paused)) && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
     canRemoveMedia(item, d.socialPosts) && { label: "Save a copy and delete files", icon: Trash2, onClick: onMedia },
     s === "published" && url && liProblem && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(url) },
+    // Google has no API for "Request indexing": open the post in Search Console URL inspection and press it there.
+    item.type === "blog" && s === "published" && url && { label: "Request indexing in Google", icon: Search, onClick: () => openSafe(searchConsoleUrl(url)) },
     copyLink,
     "divider",
     s !== "rejected" && s !== "published" && !autoLocked && { label: "Don't use it", icon: X, onClick: () => act.reject(item) },

@@ -94,6 +94,8 @@ const HELP = `Dhiti marketing engine
             an update (old text, new text, official link); no change is a check-only update (only last_checked)
   publish [--dry-list]                      publish approved blogs that are due (or have a publish_now job); needs a
             publisher token, REPO_ROOT on main and pushing on (GIT_PUSH not 0)
+  index-published --result <publish.json> [--summary <file>]   after publish: wait until each new/updated post
+            answers 200, ping IndexNow (Bing), list Search Console "Request indexing" links; never fails
 `;
 
 // =====================================================================================================================
@@ -2606,7 +2608,7 @@ async function cmdPublish({ opts }) {
   });
   const result = { run_id: run?.id ?? null, published: [], skipped: [], failed: [], jobs: [] };
   let jobs = [];
-  // Stop starting new publishes after this long, so the CI job (timeout 20 min) never dies mid-push with jobs held.
+  // Stop starting new publishes after this long, so the CI job (timeout 30 min, of which up to 10 are for the indexing step) never dies mid-push with jobs held.
   const budgetMs = Number(process.env.PUBLISH_BUDGET_MS) || 12 * 60_000;
   const deadline = now + budgetMs;
   try {
@@ -2628,6 +2630,7 @@ async function cmdPublish({ opts }) {
     if (!queue.length && !jobs.length) log('publish: nothing is due');
 
     const { publishBlog } = await import('./publish/blog.js');
+    const { searchConsoleInspectUrl, gscProperty } = await import('./publish/indexing.js');
     const outcome = new Map(); // itemId -> {ok, error}
     for (const summary of queue) {
       if (Date.now() > deadline - 60_000) {
@@ -2659,7 +2662,8 @@ async function cmdPublish({ opts }) {
           () => store.updateItem(item.id, publishedPatch(item, pub)),
           { retries: 4, baseMs: 2000, label: 'mark published' },
         );
-        result.published.push({ id: item.id, title: pub.title, url: pub.url, commit: pub.commit, pushed: pub.pushed, date: pub.date, already: pub.alreadyPublished });
+        // search_console_url: the owner opens it and presses "Request indexing" (the Action's job summary lists it).
+        result.published.push({ id: item.id, title: pub.title, url: pub.url, commit: pub.commit, pushed: pub.pushed, date: pub.date, already: pub.alreadyPublished, refresh: Boolean(pub.refresh), search_console_url: searchConsoleInspectUrl(pub.url, gscProperty()) });
         outcome.set(item.id, { ok: true });
       } catch (err) {
         const msg = errorMessage(err);
@@ -2710,6 +2714,32 @@ async function cmdPublish({ opts }) {
       .catch((e) => log.warn(`finish_run: ${e.message}`));
   }
   return { result, exitCode: result.failed.length ? 1 : 0 };
+}
+
+// ---------------------------------------------------------------------------------------------
+// index-published (owner step 7): after the publish step, wait for the live page, ping IndexNow, list GSC links
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Reads the publish command's JSON output (--result), and for each post that went live in that run waits for the
+ * live page, pings IndexNow and returns the Search Console inspect links (--summary appends them as Markdown, e.g. to
+ * $GITHUB_STEP_SUMMARY). Always exits 0: indexing never fails a publish. No auth needed (no engine API calls).
+ */
+async function cmdIndexPublished({ opts }) {
+  const { indexPublished, summaryMarkdown } = await import('./publish/indexing.js');
+  if (!opts.result) throw new UsageError('index-published needs --result <publish-result.json>');
+  let publishResult = null;
+  try {
+    publishResult = JSON.parse(await fs.readFile(path.resolve(opts.result), 'utf8'));
+  } catch (err) {
+    log.warn(`index-published: could not read ${opts.result} (${err.message}); nothing to index`);
+  }
+  const report = await indexPublished(publishResult);
+  if (opts.summary) {
+    const md = summaryMarkdown(report);
+    if (md) await fs.appendFile(path.resolve(opts.summary), `${md}\n`).catch((e) => log.warn(`index-published: summary not written (${e.message})`));
+  }
+  return { result: report, exitCode: 0 };
 }
 
 // =====================================================================================================================
@@ -2845,6 +2875,7 @@ const COMMANDS = {
   job: cmdJob,
   item: cmdItem,
   publish: cmdPublish,
+  'index-published': cmdIndexPublished,
 };
 
 function print(value) {

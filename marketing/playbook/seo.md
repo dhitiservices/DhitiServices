@@ -27,6 +27,18 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 <!-- /protected -->
 
 ## 4. After publishing
+- Indexing is automatic (owner step 7). The build puts every post in `sitemap.xml` with `lastmod` (its `updated`
+  date, else its published date) at its one canonical address `https://www.dhitiservices.com/blog/<slug>/`; the
+  canonical tag and og:url use the same form, never `.../index.html` (`verify-built-blog.mjs` checks all three).
+  After the publish Action puts a post live it runs `cli.js index-published`: it waits until the page answers 200
+  with the new date, then pings IndexNow (Bing and the other IndexNow engines) with the key file
+  `public/a6e6cd44b2f1128d96e52eb38346b67e.txt` (public by design; never rename it without changing
+  `INDEXNOW_KEY` in `marketing/engine/src/publish/indexing.js`). An IndexNow failure is only a warning.
+- Google: the owner presses **Request indexing** on the Search Console URL-inspection page of each new or updated
+  post. The link (`https://search.google.com/search-console/inspect?resource_id=sc-domain%3Adhitiservices.com&id=<encoded post URL>`,
+  property from the `GSC_PROPERTY` variable as in site-report) is in the "Marketing publish" job summary
+  ("Indexing" table), in the publish JSON (`search_console_url`) and in the dashboard (More menu on a published blog,
+  "Request indexing in Google").
 - The LinkedIn post links to the blog in the first comment (UTM tagged) to bring early visits.
 - Every week, before planning, `search-insights` reads Google Search Console (`planning.md` section 0): searches
   with impressions and no dedicated post become topic candidates; a post with 100+ impressions and a CTR under 1%

@@ -16,6 +16,8 @@ On the existing Render static site, use `npm run build` as the build command and
 
 No Render API key is required by this website. Do not add a Render key to GitHub, environment files, frontend code or build output.
 
+Sitemap and indexing: every build writes `dist/sitemap.xml` from `content/blog` (each post at `/blog/<slug>/` with `lastmod` = `updated` or `date`), so a published post is in the sitemap as soon as Render deploys. Canonical tags, og:url and the sitemap use only the `/blog/<slug>/` form, never `/blog/<slug>/index.html`; `verify-built-blog.mjs` checks this. `public/<key>.txt` is the IndexNow key file (served at the site root, checked by `verify-site.mjs`); the "Marketing publish" Action pings IndexNow after a post is live and lists a Search Console "Request indexing" link per post in its job summary (`marketing/playbook/seo.md` section 4).
+
 The blog provides physical `/blog/<slug>/index.html` files. Remove any blanket rewrite that serves the homepage instead of these files; preserve any other necessary existing routing rules. Verify direct article URLs and their 404 behavior on the actual host after deployment.
 
 ## Add or edit an article
