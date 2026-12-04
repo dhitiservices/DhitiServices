@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {root, esc, loadPosts} from './blog-data.mjs';
+import {leadMagnetPath, leadMagnetNoun} from './lead-magnet.mjs';
+import {withUtm} from './utm.mjs';
 import {services, stages, businessFaqs} from './site-content.mjs';
 
 const out = path.join(root, 'dist');
@@ -78,8 +80,8 @@ function footer(base) {
     <div><strong>Start a conversation</strong><a href="mailto:info@dhitiservices.com">info@dhitiservices.com</a><p>Dawadi, Pune District,<br>Maharashtra, India</p><a href="${url(base,'contact')}">Bring your work to Dhiti ${arrow}</a></div>
     </div><div class="ds-footerbottom"><span>© ${new Date().getFullYear()} Dhiti Services</span><div><a href="${url(base,'privacy')}">Privacy notice</a><a href="${url(base,'privacy')}#analytics-choices">Analytics settings</a><a href="${base}blog/feed.xml">RSS feed</a></div></div></div></footer>`;
 }
-function cta(base, title='Let’s make your everyday work run better.', subtitle='Start with a conversation. Prove the fit with a pilot.') {
-  return `<section class="ds ds-cta"><div class="ds-wrap"><div>${label('A practical next step')}<h2>${title}</h2><p>${subtitle}</p></div>${button(base)}</div></section>`;
+function cta(base, title='Let’s make your everyday work run better.', subtitle='Start with a conversation. Prove the fit with a pilot.', extra='') {
+  return `<section class="ds ds-cta"><div class="ds-wrap"><div>${label('A practical next step')}<h2>${title}</h2><p>${subtitle}</p>${extra}</div>${button(base)}</div></section>`;
 }
 // The visible page names above are short; search results need a more descriptive <title>.
 // Keep the full <title> (incl. " | Dhiti Services") between 30 and 65 characters; verify-site.mjs checks it.
@@ -221,9 +223,19 @@ function form(base,career=false) {
 // Reuse the complete existing articles and blog features, but give them the shared site shell.
 for (const route of ['blog', ...posts.map(p=>'blog/'+p.slug)]) {
   const file=path.join(out,route,'index.html'), b=prefix(route);
+  // A post's lead magnet is also offered in the call-to-action section (existing ds-link style; blog.js tracks it).
+  const post=posts.find(p=>route===`blog/${p.slug}`);
+  const lead=post?.leadMagnet?`<a class="ds-link" href="${leadMagnetPath(post.slug)}" download data-lead-magnet="${esc(post.slug)}" data-placement="cta">Download the free ${leadMagnetNoun(post.leadMagnet.type)} (PDF) ${arrow}</a>`:'';
   let html=fs.readFileSync(file,'utf8');
   html=html.replace(/<a class="db-skip"[\s\S]*?<\/header>/,header(b,'blog',true))
-    .replace(/<section class="db-bottom-cta">[\s\S]*?<\/footer>/,cta(b)+footer(b));
+    .replace(/<section class="db-bottom-cta">[\s\S]*?<\/footer>/,()=>cta(b,undefined,undefined,lead)+footer(b));
+  // Leads per blog (owner step 9; scripts/utm.mjs): on a post, every link to the contact page carries
+  // utm_source=blog&utm_medium=cta&utm_campaign=<slug>. Article and navigation links stay clean, and the contact
+  // page's canonical stays /contact/, so search engines see one address. site.js records the slug with an enquiry.
+  if(post){
+    const contact=url(b,'contact');
+    html=html.replaceAll(`href="${contact}"`,`href="${withUtm(contact,'blog',post.slug).replaceAll('&','&amp;')}"`);
+  }
   html=html.replace('</head>',`<link rel="stylesheet" href="${b}site.css"><script src="${b}site.js" defer></script></head>`);
   html=html.replace(/<body class="db">/,`<body class="db" data-preview="${preview}">`);
   // All internal links resolve as actual files, including in hosted previews.
@@ -248,7 +260,12 @@ for (const route of ['blog', ...posts.map(p=>'blog/'+p.slug)]) {
 const notFound = `${head('','Page not found','Find your way back to Dhiti Services.','').replace('data-home="true"','data-home="false"')}<main id="main" class="ds-wrap ds-404">${label('Page not found')}<h1>Let’s find the<br>right way forward.</h1><p>This page may have moved, or the address may be incomplete.</p><div class="ds-actions">${button('./','Back to home','')}${textLink('./','Explore our services','services')}</div></main>${footer('./')}</body></html>`;
 fs.writeFileSync(path.join(out,'404.html'),notFound.replaceAll('href="./','href="/').replaceAll('src="./','src="/'));
 const allRoutes=[...pagePaths,'blog',...posts.map(p=>'blog/'+p.slug)];
-fs.writeFileSync(path.join(out,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${allRoutes.map(r=>`<url><loc>${origin}/${r?r+'/':''}</loc></url>`).join('')}</urlset>`);
+// Sitemap: canonical folder addresses only (/blog/<slug>/, never .../index.html). Each post's lastmod is its updated
+// date, else its published date (the JSON-LD dateModified); /blog/ takes the newest. A publish rebuilds it.
+const day=v=>v instanceof Date?v.toISOString().slice(0,10):String(v).slice(0,10);
+const lastmod=new Map(posts.map(p=>['blog/'+p.slug,day(p.updated||p.date)]));
+if(posts.length) lastmod.set('blog',[...lastmod.values()].sort().at(-1));
+fs.writeFileSync(path.join(out,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${allRoutes.map(r=>`<url><loc>${origin}/${r?r+'/':''}</loc>${lastmod.has(r)?`<lastmod>${lastmod.get(r)}</lastmod>`:''}</url>`).join('')}</urlset>`);
 // Version the navigation assets so returning visitors receive the paired markup, CSS and JS.
 for(const r of [...allRoutes,'privacy']) {
   const f=path.join(out,r,'index.html');

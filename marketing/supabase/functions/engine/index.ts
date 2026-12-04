@@ -62,12 +62,17 @@
 //     without a new claims check, only when the kept stamp was written by the current core version. The server
 //     records prev_status itself when an item moves into 'generating' (the session's value is ignored). Every other
 //     blog write is checked exactly as before. claims-core is unchanged.
+//   - v2.11.0 (owner step 3, Search Console in planning): search_metrics, a read-only session action that returns the
+//     site report's 7-day Search Console rows (metrics_daily, source gsc, the query_* and page_* metrics in
+//     GSC_INSIGHT_METRICS) for one day, by default the newest day that has them. The engine's `search-insights`
+//     command turns them into topic candidates, low-CTR and boost updates (marketing/engine/src/search-insights.js).
+//     Nothing else changes; claims-core is unchanged.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { marked } from "npm:marked@15.0.12";
 import { getDocumentProxy } from "npm:unpdf@1.9.1";
 
-const VERSION = "2.10.0";
+const VERSION = "2.11.0";
 /**
  * The claims rules (marketing/engine/src/claims-core.js; supabase/functions/engine/claims-core.js is the same file).
  * The function runs exactly this version: it loads the module from storage (code/, which only this function
@@ -250,6 +255,12 @@ const SESSION_JOB_KINDS = ["run_weekly", "regenerate", "render_video"] as const;
 const PUBLISHER_JOB_KINDS = ["publish_now"] as const;
 
 const RUN_STATUSES = ["running", "succeeded", "failed"] as const;
+
+/** Search Console rows search_metrics returns (marketing/engine/src/search-insights.js GSC_INSIGHT_METRICS, same order). */
+const GSC_INSIGHT_METRICS = [
+  "query_impressions_7d", "query_clicks_7d", "query_ctr_7d", "query_position_7d",
+  "page_impressions_7d", "page_clicks_7d", "page_ctr_7d", "page_position_7d",
+];
 
 // ---- social posts (LINKEDIN.md 2.4 / 2.5 / 5.3) ----
 const SOCIAL_FORMATS = ["carousel", "video", "graphic"] as const;
@@ -1878,6 +1889,26 @@ const actions: Record<string, Handler> = {
     }
     if (p.content_item_id !== undefined) q = q.eq("content_item_id", uuid(p.content_item_id, "content_item_id"));
     return run("list_blog_metrics", q.order("measured_at", { ascending: false }).order("content_item_id").order("window_days").limit(limit));
+  },
+
+  /**
+   * Read-only (sessions): the site report's 7-day Search Console rows for planning (owner step 3). {day?} ->
+   * {day, metrics, rows: [{day, metric, dimension, value, kind}]} for `day`, by default the newest day that has
+   * query or page rows; {day: null, rows: []} when there are none yet.
+   */
+  async search_metrics(p, caller) {
+    if (caller.kind !== "session") throw new ApiError(403, "only session tokens may call search_metrics");
+    let day: string | null = null;
+    if (p.day !== undefined && p.day !== null) day = isoDate(p.day, "day");
+    if (!day) {
+      const latest = await run<Obj[]>("search_metrics.day", db().from("metrics_daily").select("day").eq("source", "gsc")
+        .in("metric", GSC_INSIGHT_METRICS).order("day", { ascending: false }).limit(1));
+      day = latest?.[0]?.day ? String(latest[0].day) : null;
+    }
+    if (!day) return { day: null, metrics: GSC_INSIGHT_METRICS, rows: [] };
+    const rows = await allRows<Obj>("search_metrics", () => db().from("metrics_daily").select("day, metric, dimension, value, kind")
+      .eq("source", "gsc").eq("day", day).in("metric", GSC_INSIGHT_METRICS).order("metric").order("dimension"));
+    return { day: rows.length ? day : null, metrics: GSC_INSIGHT_METRICS, rows };
   },
 
   /** Read-only: content_history rows (status changes with the body at that moment), oldest first. */

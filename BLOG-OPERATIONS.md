@@ -16,6 +16,8 @@ On the existing Render static site, use `npm run build` as the build command and
 
 No Render API key is required by this website. Do not add a Render key to GitHub, environment files, frontend code or build output.
 
+Sitemap and indexing: every build writes `dist/sitemap.xml` from `content/blog` (each post at `/blog/<slug>/` with `lastmod` = `updated` or `date`), so a published post is in the sitemap as soon as Render deploys. Canonical tags, og:url and the sitemap use only the `/blog/<slug>/` form, never `/blog/<slug>/index.html`; `verify-built-blog.mjs` checks this. `public/<key>.txt` is the IndexNow key file (served at the site root, checked by `verify-site.mjs`); the "Marketing publish" Action pings IndexNow after a post is live and lists a Search Console "Request indexing" link per post in its job summary (`marketing/playbook/seo.md` section 4).
+
 The blog provides physical `/blog/<slug>/index.html` files. Remove any blanket rewrite that serves the homepage instead of these files; preserve any other necessary existing routing rules. Verify direct article URLs and their 404 behavior on the actual host after deployment.
 
 ## Add or edit an article
@@ -26,7 +28,11 @@ Required YAML fields: title, description, category, image, imageAlt, order, date
 
 Images are selected from `src/assets/photos/`. Use descriptive alt text. Add `##` section headings to populate the automatic table of contents. Raw HTML is prohibited in article content.
 
-The ten launch articles are at least 1,000 words each. `npm run check:blog` checks count, metadata, section structure, external references and punctuation. Reading time is calculated at 220 words per minute.
+The ten launch articles are at least 1,000 words each. `npm run check:blog` checks count, metadata, section structure, external references and punctuation. Word counts and reading time use the body text defined in `scripts/reading-time.mjs` (every word a reader reads in the article, FAQ and table cells included; not the frontmatter, link URLs, code or markdown marks). Reading time is calculated at 250 words per minute, rounded up, so 1,251 to 1,500 words shows "6 min read". New posts from the marketing engine aim for 1,200 to 1,500 words (see `marketing/playbook/blog-writing.md` section 9); an optional `length_reason` frontmatter key records why a post is longer and is never shown on the page.
+
+Lead magnet: an optional `lead_magnet` frontmatter block (`title`, `type`: checklist, template or worksheet, and 4 to 12 `items`) is the post's free download, built only from the post's own method (`marketing/playbook/blog-writing.md` section 11; the marketing engine requires one for every new post). `npm run build` turns it into a branded PDF at `/resources/<slug>.pdf` (`scripts/lead-magnet.mjs`, no dependency) and links it after the method section and in the call-to-action section; `check:blog` refuses a malformed one (for example a number the post does not contain) and lists the posts that have none. Downloads are counted by GA4's file-download measurement (no personal data).
+
+Author and trust: every post gets the byline "Dhiti Operations Team", an "About the author" box at the end and the same author in the JSON-LD (an Organization inside Dhiti Services), from `AUTHOR` in `scripts/blog-data.mjs`; no person, credential or client result is ever added. Regulation posts (the marketing engine's rule, copied verbatim in `scripts/regulation.mjs`) also show "Last checked: <date>" in the byline: the latest of `last_checked`, `updated` and `date`. `check:blog` lists each regulation post with that date and `verify-built-blog.mjs` checks all of it.
 
 The launch collection uses its preparation date, 2026-09-21. Before publication, set each article's date to its actual publication date. Displayed dates, structured data and RSS dates are generated from that field.
 

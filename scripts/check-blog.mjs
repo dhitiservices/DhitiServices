@@ -1,12 +1,31 @@
 import assert from 'node:assert/strict';
 import { loadPosts, pageTitle, TITLE_SUFFIX, TITLE_MIN, TITLE_MAX } from './blog-data.mjs';
+import { leadMagnetProblems, leadMagnetPdf } from './lead-magnet.mjs';
+import { withUtm, hasUtm, ctaUtmWarnings } from './utm.mjs';
 // pageTitle() rules: seo_title wins; otherwise the " | Dhiti" suffix is dropped when it would exceed TITLE_MAX.
 assert.equal(pageTitle({ title: 'Short title for a guide', seo_title: 'Short SEO title' }), `Short SEO title${TITLE_SUFFIX}`);
 assert.equal(pageTitle({ title: 'A title that fits within the limit' }), `A title that fits within the limit${TITLE_SUFFIX}`);
 const longTitle = 'A very long article title that would run past the page title limit';
 assert.equal(pageTitle({ title: longTitle }), longTitle, 'long title without seo_title drops the suffix');
 assert.equal(pageTitle({ title: longTitle, seo_title: 'A shorter SEO title for search' }), `A shorter SEO title for search${TITLE_SUFFIX}`);
+// Lead magnet rules (scripts/lead-magnet.mjs): numbers must come from the post; the PDF is a valid, complete file.
+const lmBody = 'Step one: confirm the business date within 30 days. Reconcile payments every night and review the reports.';
+const lmGood = { title: 'Night audit checklist', type: 'checklist', items: ['Confirm the business date.', 'Reconcile payments every night.', 'Review the reports within 30 days.', 'Write down what you cannot fix.'] };
+assert.deepEqual(leadMagnetProblems(lmGood, lmBody).errors, []);
+assert.match(leadMagnetProblems({ ...lmGood, items: [...lmGood.items, 'Close within 48 hours.'] }, lmBody).errors.join(), /"48" is not in the post/);
+assert.match(leadMagnetProblems({ ...lmGood, type: 'ebook' }, lmBody).errors.join(), /type must be one of/);
+assert.equal(leadMagnetProblems(undefined, lmBody).leadMagnet, null);
+const lmPdf = leadMagnetPdf({ slug: 'night-audit', postTitle: 'Night audit', leadMagnet: lmGood }).toString('latin1');
+assert(lmPdf.startsWith('%PDF-1.4') && lmPdf.endsWith('%%EOF\n'), 'lead magnet PDF is complete');
+const xrefAt = Number(lmPdf.match(/startxref\n(\d+)/)[1]);
+assert.equal(lmPdf.slice(xrefAt, xrefAt + 4), 'xref', 'PDF startxref points at the xref table');
+// UTM tags (scripts/utm.mjs, owner step 9): contact/CTA links on a post carry utm_source=blog&utm_medium=cta&utm_campaign=<slug>.
+assert.equal(withUtm('../../contact/index.html', 'blog', 'night-audit'), '../../contact/index.html?utm_source=blog&utm_medium=cta&utm_campaign=night-audit');
+assert(hasUtm('/contact/?utm_source=blog&amp;utm_medium=cta&amp;utm_campaign=night-audit'));
+assert.equal(ctaUtmWarnings('[Talk to us](/contact/) or [read](../other-post/)', 'night-audit').length, 1, 'an untagged contact link is reported');
+assert.deepEqual(ctaUtmWarnings('[Talk to us](/contact/?utm_source=blog&utm_medium=cta&utm_campaign=night-audit)', 'night-audit'), []);
 const posts = loadPosts();
+const noLeadMagnet = [];
 if (posts.length < 10) throw new Error('At least ten articles are required.');
 for (const post of posts) {
   if (post.words < 1000) throw new Error(`${post.slug}: only ${post.words} words`);
@@ -22,6 +41,12 @@ for (const post of posts) {
     // Never blocks publishing: the build drops the suffix instead. Add a seo_title to get a short, branded title.
     console.warn(`WARNING ${post.slug}: "${post.title}${TITLE_SUFFIX}" exceeds ${TITLE_MAX} characters; the page title falls back to "${fullTitle}" (${fullTitle.length}). Add a seo_title.`);
   }
-  console.log(`${post.words} words | ${post.minutes} min | title ${fullTitle.length} chars | ${post.title}`);
+  if (!post.leadMagnet) noLeadMagnet.push(post.slug);
+  for (const w of post.leadMagnetWarnings) console.warn(`WARNING ${post.slug}: ${w}`);
+  // Never blocks publishing: the build tags the template's own contact links; this is for links typed into a post.
+  for (const w of ctaUtmWarnings(post.content, post.slug)) console.warn(`WARNING ${post.slug}: ${w}`);
+  console.log(`${post.words} words | ${post.minutes} min | title ${fullTitle.length} chars | ${post.leadMagnet ? `${post.leadMagnet.type} PDF` : 'no lead magnet'}${post.regulationPost ? ` | regulation post, "Last checked" ${post.lastCheck.day} (from ${post.lastCheck.from})` : ''} | ${post.title}`);
 }
+// Never blocks publishing: posts published before the lead magnet rule (Dec 2026) may not have one yet.
+if (noLeadMagnet.length) console.warn(`WARNING: ${noLeadMagnet.length} of ${posts.length} posts have no lead_magnet (one downloadable checklist, template or worksheet built from the post's own method; marketing/playbook/blog-writing.md section 11): ${noLeadMagnet.join(', ')}`);
 console.log(`PASS: ${posts.length} articles; ${posts.reduce((n,p) => n+p.words,0)} total words.`);

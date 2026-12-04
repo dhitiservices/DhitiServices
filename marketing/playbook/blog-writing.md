@@ -100,6 +100,10 @@ sentence.
 
 - `claim_text`: the exact sentence or span from the post, markdown removed (link text stays, `**` and the URL go).
   Usually one whole sentence. A claim may also point at the title, description, image alt text or an FAQ answer.
+  A table row (section 5) reads as one sentence: its cells joined with " | ", for example
+  `Wrong room rate | Corporate rate not loaded on the booking | Check rate variance every night`. A row with a
+  number, a date or a rule word needs a claim with exactly that text; `check-blog --claims` prints the row the way it
+  reads it.
 - `kind`: `fact`, `law`, `stat` (survey, market number), `date` (deadlines, cut-offs, start dates), `quote` (words
   in "double quotes" that must be in the source quote), `illustrative`, `advice`, `dhiti` (only the owner-approved
   proof points of `quality-bar.md` section 1, word for word). **Any claim that names a section, rule, Act,
@@ -207,6 +211,22 @@ title. The primary keyword appears naturally in at least one `##` heading.
 - **Numbered lists** for sequences (a reminder ladder, a daily routine). Bullets sparingly.
 - **One blockquote artefact** the reader can copy, in this exact form:
   `> **The collections log:** client, invoice number, amount, due date, last contact, reason for delay, promised payment date and next action.`
+- **At most 2 simple tables per post**, and only where a table is clearer than prose: a comparison (options side by
+  side, in-house versus handed over, before and after) or a list of checks or errors (report and what to look for;
+  error, usual cause and fix). Everything else stays as paragraphs, numbered lists or the blockquote artefact, and a
+  table never replaces the blockquote artefact. Introduce each table with a sentence that says what it shows.
+  Simple means a plain markdown pipe table, for example:
+  ```
+  | Error | Usual cause | Fix |
+  |---|---|---|
+  | Wrong room rate | Corporate rate not loaded on the booking | Check rate variance every night |
+  ```
+  - One header row and 2 to 4 columns, so it still reads on a phone. Every row has exactly one cell per column.
+  - Short cells: a phrase, not a paragraph (at most 100 characters). No empty cells (write "None"), no merged
+    cells, no line breaks, HTML or images inside a cell.
+  - The table stands on its own, with a blank line before and after it, never inside a list or a blockquote.
+  - Every factual row needs a claim (section 1b).
+  `check-blog` fails a post with more than 2 tables, any HTML table, or a table that is not simple.
 - Name the real things: documents, fields, reports, deadlines, systems, roles.
 - Say what you have seen go wrong: the step most teams skip, the fix that backfires, the cause that looks like an
   error but is not. This is the original insight generic articles lack.
@@ -249,14 +269,35 @@ Follow the house pattern from published posts:
 
 - 2 or 3 links to existing Dhiti posts where they genuinely help, in the house form `[descriptive anchor](../<slug>/)`
   (relative, trailing slash). Only slugs that exist in `content/blog/` (see `ctx.json`). Never link to the post
-  itself or to a post that is not yet published.
+  itself or to a post that is not yet published. A boost update of a live post may have up to 4
+  (`revisions.md` section 8).
 - Anchor text describes the destination: "our guide to [managing reconciliation exceptions](../reconciliation-exception-management/)".
 
 ## 9. Length and style
 
-- 1,300 to 1,900 words of body text (ideal 1,450 to 1,750). `check-blog` reports the count the site uses.
+- **Length: 1,200 to 1,500 words of body text**, about a 6-minute read. Say each thing once, well: no padding to
+  reach a number, and no cutting a step the reader needs.
+- **Body text** is every word a reader reads in the article under its header: the opening, the `##` headings, the
+  paragraphs, lists, the blockquote artefact, table cells and the FAQ section. It does not include the frontmatter
+  (title, description, alt text), link URLs (the link text counts), code, HTML comments or markdown marks (`#`, `*`,
+  `>`, `|`, the `|---|` row of a table, list markers such as `-` or `1.`). A word is anything between spaces with a
+  letter or digit in it, so "GSTR-2B", "1,200" and "18%" are one word each. `check-blog` prints this count as
+  `words`. The website, the dashboard and `check-blog` all count it the same way (`scripts/reading-time.mjs`).
+- **Reading time** is body words divided by 250 words a minute, rounded up. The site shows "5 min read" for 1,200 to
+  1,250 words and "6 min read" for 1,251 to 1,500. `check-blog` prints it as `minutes`.
+- **Up to 1,800 words only when the topic needs it**, and only with a `length_reason` in the frontmatter: one or two
+  plain sentences (at least 10 words, ending with a full stop) that say what the extra words are for, for example
+  `length_reason: "The guide compares three refund routes with different rules, and each one needs its own worked steps."`
+  "The topic is complex" is not a reason. Never more than 1,800 words. Leave `length_reason` out at 1,500 words or
+  fewer (`check-blog` warns).
+- `check-blog` and `save-blog` fail a post under 1,200 words, a post over 1,500 words without a usable
+  `length_reason`, and any post over 1,800 words. (The website itself refuses fewer than 1,000.) A blog the owner has
+  already approved, or one that is live, is never held back by this rule: the publisher only warns. An update of a
+  live post must meet the rule too, unless its body text is exactly the live text (a low-CTR update that changes
+  only the page title and description, `revisions.md` section 8): then it is a warning.
 - Paragraphs of 1 to 4 sentences. Vary sentence length. Every paragraph earns its place.
-- No em dashes, exclamation marks, emoji, raw HTML, tables or images. No banned phrases.
+- No em dashes, exclamation marks, emoji, raw HTML or images. No banned phrases. At most 2 simple markdown tables,
+  only for comparisons or lists of checks or errors (section 5).
 - Write for a worldwide reader (owner rule, 3 Dec 2026). Most posts must work for agencies, TMCs, OTAs, DMCs and
   hotels in the UK, US, Middle East, Europe and Australia as well as India: use international examples, sources and
   terms (BSP and ARC, VAT and GST, PCI DSS, GDPR alongside DPDP). India-only posts (GST, DGCA, Indian tax) are
@@ -285,25 +326,91 @@ The email arrives on a Tuesday morning. ...
 ```
 
 - `title`: 50 to 80 characters, primary keyword included naturally, house style (see `quality-bar.md` section 6).
-- `seo_title` (only when `title` is longer than 57 characters, right after `title`): 42 to 57 characters, primary
-  keyword first, the same promise as the title. The page `<title>` is `<seo_title> | Dhiti` and must be 30 to 65
-  characters (`seo.md` section 3). The H1 keeps `title`. Omit the key when `title` is 57 characters or shorter.
+- `seo_title` (when `title` is longer than 57 characters, or in a low-CTR update of a live post, `revisions.md`
+  section 8; right after `title`): 42 to 57 characters, primary keyword first, the same promise as the title. The
+  page `<title>` is `<seo_title> | Dhiti` and must be 30 to 65 characters (`seo.md` section 3). The H1 keeps
+  `title`. Omit the key when `title` is 57 characters or shorter, except in a low-CTR update.
   `check-blog` and `save-blog` FAIL when `title` + " | Dhiti" is over 65 characters and there is no `seo_title`, and
   when the `seo_title` has a number that the title and description do not (it adds no new facts). It is saved with
   the post and published as the page `<title>`.
 - `description`: 130 to 155 characters (hard limit 160), says what the reader will learn, no quotes inside, no em
   dashes. It is the Google snippet: make it specific and worth clicking.
 - `category`: the topic's category (one of the six allowed).
-- `image`: exactly `<slug>.webp`.
+- `image`: exactly `<slug>.webp` (an update of a live post keeps the live photo, which may be a shared site photo).
 - `imageAlt`: written after you choose the cover photo, describing what is actually in it, in the house pattern
   "A [role] [doing a specific task] [context]", 70 to 120 characters.
 - `order`: `ctx` next order for the first blog of the run, +1 for each following blog (never reuse a number).
 - `date`: the go-live day `node src/cli.js slot --topic <id>` prints (normally the topic's `planned_publish_date`),
   quoted. The date check of section 1 point 9 is done for this day; `save-blog` refuses any other day.
+- `updated` (only in an update of a live post, `revisions.md` section 8): the go-live day `slot --refresh` prints,
+  quoted, right after `date`. `date`, `order` and `image` stay as they are live. A new post never has `updated`.
+- `last_checked` (only in a regulation re-check, `revisions.md` section 9; after `date` and `updated`): the quoted day
+  the post's rules were last re-checked against their official sources. A new post leaves it out (its `date` is its
+  first check). The site shows it as "Last checked" on regulation posts (section 12).
+- `regulation` (optional, unquoted `true` or `false`, after `last_checked`): marks a post as a regulation post
+  (60-day re-check) or not, when the word rule of `revisions.md` section 9 gets it wrong. Usually left out.
+- `length_reason` (only when the body is over 1,500 words, last key, after `date`, and `updated` when set): the sentence of section 9
+  saying why the topic needs the extra words. It is saved with the post and stays in the published file for later
+  refreshes, but the page never shows it.
+- `lead_magnet` (required in every new post, always the last key): the post's free download, section 11.
 
 Also prepare `$WORK/<slug>/meta.json` (passed to `save-blog --meta`, and used by you for creatives):
-`{"primary_keyword":"","secondary_keywords":[],"faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
-Keywords and FAQ live here, never as extra frontmatter keys. A source the engine could not fetch is never cited
+`{"primary_keyword":"","secondary_keywords":[],"market":"international","faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
+Keywords, market and FAQ live here, never as extra frontmatter keys. `market` is who the post is for: `"india"` when
+it only helps Indian businesses (GST, TDS, RBI, Indian rules or prices), `"international"` otherwise. The owner sees it
+in Review before approving; leave it out only when you truly cannot tell (Review then says "Not set"). A source the engine could not fetch is never cited
 (rewrite or drop the sentence); there is no "unverified" post any more.
 
 Also `$WORK/<slug>/claims.json` (section 1b) and `$WORK/<slug>/factcheck.md` (`blog-editing.md` step 4).
+
+## 11. The lead magnet: one free download per post
+
+Every new post carries ONE simple resource the reader can download and use: a checklist, a template or a worksheet
+built from the post's own method (owner, Dec 2026). The website turns it into a clean Dhiti-branded A4 PDF at
+`/resources/<slug>.pdf` when it builds, and links it twice on the post page: right after the method (before the 5th
+`##` section) and in the call-to-action section at the bottom. You write only the frontmatter block, as the last key:
+
+```yaml
+lead_magnet:
+  title: "Night audit checklist: before you roll over"
+  type: "checklist"
+  items:
+    - "Confirm the business date. After midnight, the system date and the business date are not the same."
+    - "Cancel or charge each guaranteed no-show according to its booking terms, and note the reason."
+```
+
+- `type`: `checklist` (steps to tick: the method's numbered steps or the blockquote artefact's checks), `template`
+  (the fields of a log or form the post describes, for example the blockquote artefact's columns; the PDF adds lines
+  to fill in) or `worksheet` (questions the post tells the reader to answer about their own process; the PDF adds
+  lines to answer). Pick the one the method already is; do not invent a new tool.
+- `title`: at most 70 characters, says what it is ("... checklist", "... template", "... worksheet").
+- `items`: 4 to 12 lines, at most 160 characters each, in the order of the post. Each one restates a step, check,
+  field or question that is already in the body, in the same words where possible. Plain text only: no links,
+  markdown, emoji, em dashes or the rupee sign (write INR); curly quotes are fine.
+- **No new facts.** Nothing the post does not say: no new numbers, deadlines, rules, sources or claims about Dhiti.
+  `check-blog` fails any number that is not already in the body, so every number is covered by the body's claims
+  ledger (section 1b). Same voice and hard rules as the post (`quality-bar.md` sections 3 to 5).
+- `check-blog` and `save-blog` FAIL a new post without one; the publisher and updates of live posts only warn
+  (`revisions.md`: an update keeps the live post's lead magnet as it is unless a step it repeats changed). A
+  malformed lead magnet always fails (the site build refuses it). An item that shares almost no words with the post
+  is a warning: rewrite it from the post's own method.
+- Posts published before this rule: `npm run check:blog` (website) lists the ones without a lead magnet. Add one in
+  an update only when it can be built from that post's existing method, never by adding content.
+- Downloads are counted per PDF (`lead_magnet_downloads_7d`, `site-report.md`), with no personal data.
+- The PDF links back to the post with `utm_source=blog&utm_medium=pdf&utm_campaign=<slug>`; the site tags the post's
+  contact links (`utm_medium=cta`). Never type a contact link into the text without those tags (`check-blog` warns).
+
+## 12. Author and trust (the site adds these; never write them)
+
+- **Author box on every post.** The website adds the byline "Dhiti Operations Team" and an "About the author" box at
+  the end of every post (`scripts/build-blog.mjs`, existing styles only), and the same author in the structured data
+  (a Dhiti Operations Team organisation inside Dhiti Services). The line is fixed (`quality-bar.md` section 1b). Never
+  write an author name, a byline, an "about the author" paragraph, credentials, a job title, years of experience or a
+  client result into the markdown or the frontmatter.
+- **"Last checked" on regulation posts only.** A regulation post (the rule of `revisions.md` section 9, which the site
+  uses through a verbatim copy, `scripts/regulation.mjs`) shows "Published <date> · Last checked: <date>" in its byline,
+  written like the published date ("3 December 2026"). The date is the latest of `last_checked`, `updated` and `date`:
+  a post that was never re-checked shows its updated date, or its published date (a new post's `date` is its first
+  check, so a new post still leaves `last_checked` out). The 60-day re-check (`revisions.md` section 9) moves it
+  forward; never set `last_checked` without a real check of every rule against its official source.
+- `npm run check:blog` (website) lists every regulation post with the date it shows and where that date comes from.

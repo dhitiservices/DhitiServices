@@ -17,11 +17,14 @@ import matter from 'gray-matter';
 import { config, requireEnv, BLOG_CATEGORIES, STORAGE_LIMIT_BYTES, storageLevel, proposalFile, protectedWords, proposalLocationProblem, PROPOSAL_FILES, LESSON_SCOPES, MAX_PROPOSALS_PER_RETRO, CANDIDATE_MAX_CONFIDENCE, HOUSE_RULE_CONFIDENCE } from './config.js';
 import { log } from './log.js';
 import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage, weekStart, lineDiff, countOccurrences } from './util.js';
-import { planBlogSlot, slotDateOf, SLOT_STATUSES, dateWarnings, blogReadiness, blogReaderText } from './schedule.js';
+import { planBlogSlot, slotDateOf, SLOT_STATUSES, dateWarnings, blogReadiness, blogReaderText, isRefresh } from './schedule.js';
 import * as store from './store.js';
-import { checkBlogText, checkBlogFile } from './blogcheck.js';
+import { checkBlogText, checkBlogFile, listExistingPosts, sameBody } from './blogcheck.js';
+import { searchInsights, topicCheck, GSC_INSIGHT_METRICS, OPEN_UPDATE_STATUSES } from './search-insights.js';
+import { regulationDue, recheckProblems, recheckDraftProblems, regulationNoteLines, isOfficialSource, isCheckOnly, SOURCE_FRESH_DAYS } from './regulation.js';
 import { getBrandContext } from './brand.js';
-import { verifyClaims, storedClaims, prepareClaims, defaultSourcesDir, recordSource, sha256, mergeFactcheck, factcheckSheet, derivedTextErrors, creativeTextGroups, sourcePaths, SHA_RE } from './claims.js';
+import { verifyClaims, storedClaims, prepareClaims, defaultSourcesDir, recordSource, resolveSource, findQuote, sha256, mergeFactcheck, factcheckSheet, derivedTextErrors, creativeTextGroups, sourcePaths, SHA_RE } from './claims.js';
+import { tagDhitiLinks, UTM_SLUG } from './utm.js';
 import { validateCaption, validateFirstComment, captionHouseChecks, validateReason, buildCommentary, commentText, normaliseCaption, socialClaimsErrors, SOCIAL_FORMATS } from './social.js';
 
 const HELP = `Dhiti marketing engine
@@ -34,10 +37,11 @@ const HELP = `Dhiti marketing engine
   save-topics <topics.json>                 insert topics -> [{id,title,planned_publish_date}]
   fetch-source <url> [<url> ...] [--dir <sources dir>]   the engine SERVER fetches a source page/PDF (sha256 + text); copied locally
   restore-sources --item <blogId> [--dir <sources dir>]  bring back the server-fetched sources of a saved blog (revisions)
-  check-blog <draft.md> [--slug <slug>] [--claims <claims.json> --meta <meta.json>] [--factcheck <factcheck.json>]
+  check-blog <draft.md> [--slug <slug> | --refresh <slug> [--reason low_ctr,boost,regulation] [--recheck <recheck.json>]] [--claims <claims.json> --meta <meta.json>] [--factcheck <factcheck.json>]
   factcheck-sheet --claims <claims.json> --out <sheet.json> [--md <draft.md> --meta <meta.json>]   the sheet the independent fact-checker fills in
   install-core                              after deploying the engine function: install the claims rules it is pinned to
   slot --topic <id> [--item <blogId>]       the go-live day save-blog will use (write and date-check the draft for it)
+  slot --refresh <slug> [--item <blogId>]   the go-live day of an update of a live post (it goes in "updated")
   slot --free <n>                           the next n free go-live days after today (planning)
   reslot --pending [--dry-run] | reslot --item <blogId> [--dry-run]   give every blog waiting for review a safe go-live
             slot (future, 10:00 IST on a publish day, one a day, settings.blogs_per_week a week); updates scheduled_for
@@ -45,6 +49,10 @@ const HELP = `Dhiti marketing engine
             page title without " | Dhiti")
   save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --cover <photo> --stock <stock.json> [--meta <meta.json>]
             [--item <id>] [--focus x,y] [--sources-dir <dir>] [--owner-note "<text shown to the owner above the post>"]
+  save-blog --refresh <slug> --reason low_ctr|boost|regulation [--insights <search-insights.json>] [--recheck <recheck.json>] --md <draft.md>
+            --claims <claims.json> --factcheck <factcheck.json> [--meta] [--item <id>] [--owner-note]   an UPDATE of a live
+            post (revisions.md section 8): keeps its address, date, order and photo; goes to Review; the publisher
+            writes it over content/blog/<slug>.md only after the owner approves it
   save-social --blog <id> --format carousel|video|graphic --source-item <id> --caption <caption.txt>
             --first-comment <comment.txt> --reason "<one line the owner sees>" [--item <socialPostId>] [--draft]
   social list [--blog <id>] | social get --id <id>
@@ -74,8 +82,21 @@ const HELP = `Dhiti marketing engine
   job claim [--kinds regenerate,run_weekly] [--limit 5]
   job finish --id <id> --status done|failed|queued [--error <msg>]
   item --id <id>                            item + assets
+  search-insights [--rows <rows.json>] [--day YYYY-MM-DD] [--out <file>]   Search Console in planning (planning.md
+            section 0): topic candidates (searches with no dedicated post), low-CTR posts (new page title and
+            description) and boost posts (position 8 to 20); only measured data, never estimated. --rows = the
+            metrics_daily rows from the Supabase connector when the server has no search_metrics yet. Thresholds:
+            --min-query-impressions --max-query-words --max-candidates --min-ctr-impressions --ctr-below
+            --boost-from --boost-to --min-boost-impressions --max-updates
+  regulation-due [--day YYYY-MM-DD] [--max 3] [--out <file>]   regulation posts (DGCA, GST, IATA/BSP, RBI, a law; or
+            frontmatter regulation: true) due for their 60-day re-check (revisions.md section 9), oldest first, at
+            most --max a run; other posts past the ~6-month refresh are listed apart. The re-check is saved for
+            Review with save-blog --refresh <slug> --reason regulation --recheck <recheck.json>: a changed rule is
+            an update (old text, new text, official link); no change is a check-only update (only last_checked)
   publish [--dry-list]                      publish approved blogs that are due (or have a publish_now job); needs a
             publisher token, REPO_ROOT on main and pushing on (GIT_PUSH not 0)
+  index-published --result <publish.json> [--summary <file>]   after publish: wait until each new/updated post
+            answers 200, ping IndexNow (Bing), list Search Console "Request indexing" links; never fails
 `;
 
 // =====================================================================================================================
@@ -634,8 +655,13 @@ async function cmdCheckBlog({ pos, opts }) {
   const file = pos[0] || optStr(opts, 'md');
   if (!file) throw new UsageError('usage: check-blog <draft.md>');
   if (!existsSync(file)) throw new UsageError(`file not found: ${path.resolve(file)}`);
-  const r = await checkBlogFile(file, { slug: optStr(opts, 'slug'), strictPageTitle: true });
-  const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
+  const refreshSlug = optStr(opts, 'refresh');
+  const refresh = refreshSlug ? await refreshTarget(refreshSlug, opts, { needReason: false }) : null;
+  if (refresh && !optStr(opts, 'reason')) refresh.reasons = [];
+  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: !refresh, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const extraProblems = updateProblems(r.frontmatter || {}, r.markdown, refresh);
+  if (extraProblems.length) Object.assign(r, { passed: false, messages: [...r.messages, ...extraProblems] });
+  const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
   const claimsFile = optStr(opts, 'claims');
   if (claimsFile) {
     const meta = await readMeta(optStr(opts, 'meta'));
@@ -684,7 +710,7 @@ async function cmdFactcheckSheet({ opts }) {
   // With the draft, the sheet also shows what the engine found (loose matches, the worked dates, problems).
   const mdFile = optStr(opts, 'md');
   if (mdFile) {
-    const r = await checkBlogFile(path.resolve(mdFile), { slug: optStr(opts, 'slug'), strictPageTitle: true });
+    const r = await checkBlogFile(path.resolve(mdFile), { slug: optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true });
     const meta = await readMeta(optStr(opts, 'meta'));
     const ledger = await verifyClaims(claims, { markdown: r.markdown, frontmatter: r.frontmatter, faq: faqOf(meta, r.frontmatter), sourcesDir: path.resolve(optStr(opts, 'sources-dir') || defaultSourcesDir()) });
     const byId = new Map(ledger.claims.map((c) => [c.id, c]));
@@ -786,7 +812,18 @@ function extractSources(markdown, titled = []) {
   return out;
 }
 
-/** meta.json: { primary_keyword, secondary_keywords[], faq[{q,a}], sources[{title,url}] } (all optional). */
+/**
+ * Target market of a post (owner step 8, Dec 2026; shown in Review): meta.json `market` or a frontmatter `market`,
+ * "india" (India-only readers) or "international". Not set -> null (Review says "Not set"; nothing is guessed).
+ */
+export function marketOf(v) {
+  if (v === undefined || v === null || v === '') return null;
+  const m = String(v).trim().toLowerCase();
+  if (m === 'india' || m === 'international') return m;
+  throw new UsageError(`market must be "india" or "international" (got ${JSON.stringify(String(v).slice(0, 40))})`);
+}
+
+/** meta.json: { primary_keyword, secondary_keywords[], faq[{q,a}], sources[{title,url}], market } (all optional). */
 async function readMeta(file) {
   if (!file) return {};
   const meta = await jsonArg(file, 'meta');
@@ -816,22 +853,31 @@ async function makeCover(photo, focus) {
 
 async function cmdSaveBlog({ opts }) {
   ensureAuth();
-  const topicId = needUuid(opts, 'topic');
+  // --refresh <slug>: an update of a post that is already live (revisions.md section 8), not a new post. It keeps the
+  // live post's address, date, order and photo; `updated` is its go-live day. The owner approves it in Review like any
+  // blog, and only then does the publisher write it over content/blog/<slug>.md.
+  const refreshSlug = optStr(opts, 'refresh');
+  // A revision of an update (--item) keeps the reasons and the Search Console numbers it was started with.
+  const refresh = refreshSlug ? await refreshTarget(refreshSlug, opts, { needReason: !optStr(opts, 'item') || Boolean(optStr(opts, 'reason')) }) : null;
+  const topicId = refresh && !optStr(opts, 'topic') ? null : needUuid(opts, 'topic');
   const mdFile = path.resolve(need(opts, 'md'));
-  const coverFile = path.resolve(need(opts, 'cover', 'a downloaded Magnific stock photo'));
-  const stockFile = need(opts, 'stock', 'JSON with the Magnific id/title/url_preview of the cover');
+  if (refresh && (optStr(opts, 'cover') || optStr(opts, 'stock'))) throw new UsageError(`an update keeps the photo the live post already uses (src/assets/photos/${refresh.live.image}); leave out --cover and --stock`);
+  const coverFile = refresh ? refresh.photo : path.resolve(need(opts, 'cover', 'a downloaded Magnific stock photo'));
+  const stockFile = refresh ? null : need(opts, 'stock', 'JSON with the Magnific id/title/url_preview of the cover');
   const claimsFile = need(opts, 'claims', 'claims.json: every factual sentence mapped to a source the engine fetched (playbook/blog-writing.md section 1)');
   const factcheckFile = need(opts, 'factcheck', 'factcheck.json: the independent fact-checker\'s verdict for every claim (playbook/blog-editing.md step 4; cli.js factcheck-sheet)');
   const itemId = optStr(opts, 'item') ? needUuid(opts, 'item') : undefined;
   if (!existsSync(mdFile)) throw new UsageError(`--md not found: ${mdFile}`);
-  if (!existsSync(coverFile)) throw new UsageError(`--cover not found: ${coverFile}`);
-  const stock = normalizeStock(await jsonArg(stockFile, 'stock'), 'stock');
+  if (!existsSync(coverFile)) throw new UsageError(refresh ? `the live post's photo ${coverFile} is not in this checkout` : `--cover not found: ${coverFile}`);
+  const stock = refresh
+    ? [{ provider: 'site', id: refresh.live.image, title: 'The photo the live post already uses (unchanged by this update)', url_preview: `${config.siteUrl}/blog/${refresh.slug}/` }]
+    : normalizeStock(await jsonArg(stockFile, 'stock'), 'stock');
   if (!stock.length) throw new UsageError('--stock must describe the cover photo ({"id","title","url_preview"})');
   const meta = await readMeta(optStr(opts, 'meta'));
   const ownerNote = optStr(opts, 'owner-note')?.trim().slice(0, 1000) || null;
 
-  const topic = await store.getTopic(topicId);
-  if (!topic) throw new UsageError(`topic ${topicId} not found`);
+  const topic = topicId ? await store.getTopic(topicId) : null;
+  if (topicId && !topic) throw new UsageError(`topic ${topicId} not found`);
   const text = await fs.readFile(mdFile, 'utf8');
   let extra = {};
   try {
@@ -843,23 +889,39 @@ async function cmdSaveBlog({ opts }) {
   // A revision keeps its slug, so its own (unpublished) slug never counts as a collision.
   let prev = null;
   if (itemId) prev = await store.getItem(itemId);
-  const slug = optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
-  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true });
-  if (!check.passed) {
+  if (prev && isRefresh(prev) !== Boolean(refresh)) {
+    throw new UsageError(isRefresh(prev) ? `item ${itemId} is an update of the live post "${prev.body.refresh.slug}"; save it again with --refresh ${prev.body.refresh.slug}` : `item ${itemId} is a new post, not an update of a live post; save it without --refresh`);
+  }
+  if (prev && refresh && prev.body.refresh.slug !== refresh.slug) throw new UsageError(`item ${itemId} updates "${prev.body.refresh.slug}", not "${refresh.slug}"`);
+  if (prev && refresh && !refresh.reasons.length) {
+    refresh.reasons = Array.isArray(prev.body.refresh.reasons) ? prev.body.refresh.reasons.filter((r) => UPDATE_REASONS.includes(r)) : [];
+    refresh.search = prev.body.refresh.search ?? null;
+    refresh.regulation = prev.body.refresh.regulation ?? null;
+    if (refresh.reasons.includes('regulation') && !refresh.regulation) throw new UsageError('--recheck is required: the stored regulation update has no re-check record');
+    if (!refresh.reasons.length) throw new UsageError('--reason is required: the stored update has no reasons');
+  }
+  const slug = refresh ? refresh.slug : optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
+  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: !refresh, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  if (check.passed) check.messages.push(...updateProblems(check.frontmatter, check.markdown, refresh));
+  if (check.messages.length) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);
     err.details = { passed: false, messages: check.messages, warnings: check.warnings, words: check.words, sections: check.sections, slug: check.slug };
     throw err;
   }
   const faq = faqOf(meta, extra);
+  const market = marketOf(meta.market ?? extra.market);
 
   // The go-live slot the owner's Approve will use as it is (schedule.js): never past, one blog a day, the weekly cap.
   // The writer date-checks the post for one day (blog-writing.md 1.9: every deadline against the go-live day) and
   // writes that day as `date`. A draft checked for another day is refused here, before anything is written: its
   // deadlines may be wrong on the real go-live day. `cli.js slot --topic <id> [--item <id>]` prints this day first.
-  const slot = await blogSlot({ topic, selfId: itemId ?? null, prev });
-  if (check.frontmatter.date !== slot.date) {
-    const err = new UsageError(`go-live is ${slot.date} 10:00 IST${slot.moved ? ` (moved from ${slot.from || 'no planned date'}: ${slot.reason})` : ''}, but the draft was written for date "${check.frontmatter.date}". Redo the date check (blog-writing.md section 1, point 9) for ${slot.date}, set date: "${slot.date}" in the frontmatter, then run check-blog and the fact-check again for any sentence you change`);
-    err.details = { passed: false, slot: { date: slot.date, moved: slot.moved, reason: slot.reason, planned: slot.from }, draft_date: check.frontmatter.date };
+  const slot = await blogSlot({ topic, selfId: itemId ?? null, prev, refresh: Boolean(refresh) });
+  const dateKey = refresh ? 'updated' : 'date';
+  // A check-only update (a regulation re-check that found no change) keeps the live `updated`: the text is the same.
+  const checkOnly = Boolean(refresh) && isCheckOnly(refresh);
+  if (!checkOnly && check.frontmatter[dateKey] !== slot.date) {
+    const err = new UsageError(`go-live is ${slot.date} 10:00 IST${slot.moved ? ` (moved from ${slot.from || 'no planned date'}: ${slot.reason})` : ''}, but the draft was written for ${dateKey} "${check.frontmatter[dateKey] ?? ''}". Redo the date check (blog-writing.md section 1, point 9) for ${slot.date}, set ${dateKey}: "${slot.date}" in the frontmatter${refresh ? ` (date stays "${refresh.live.date}", the day the post first went live)` : ''}, then run check-blog and the fact-check again for any sentence you change`);
+    err.details = { passed: false, slot: { date: slot.date, moved: slot.moved, reason: slot.reason, planned: slot.from }, [`draft_${dateKey}`]: check.frontmatter[dateKey] ?? null };
     throw err;
   }
   const slotDateWarnings = dateWarnings(blogReaderText({ frontmatter: check.frontmatter, markdown: check.markdown, meta: { faq } }), slot.date);
@@ -872,31 +934,55 @@ async function cmdSaveBlog({ opts }) {
     err.details = { passed: false, claims: { messages: ledger.messages, warnings: ledger.warnings, stats: ledger.stats } };
     throw err;
   }
-  if (topic.category && check.frontmatter.category !== topic.category) log.warn(`category "${check.frontmatter.category}" differs from the topic's "${topic.category}"`);
+  if (topic?.category && check.frontmatter.category !== topic.category) log.warn(`category "${check.frontmatter.category}" differs from the topic's "${topic.category}"`);
 
-  // Other blog items (not yet published) must not already use this slug.
+  // Other blog items (not yet published) must not already use this slug. An update only clashes with another open
+  // update of the same live post (the published item that first put it live is not a clash).
   const others = await store.listItems({ type: 'blog' }, { limit: 500 });
-  const clash = others.find((i) => i.id !== itemId && i.body?.slug === check.slug && !['rejected', 'failed'].includes(i.status));
-  if (clash) throw new UsageError(`slug "${check.slug}" is already used by blog item ${clash.id} (${clash.status}); pick another slug`);
+  const clash = refresh
+    ? others.find((i) => i.id !== itemId && i.body?.slug === check.slug && (isRefresh(i) ? OPEN_UPDATE_STATUSES.includes(i.status) : !['rejected', 'failed', 'published'].includes(i.status)))
+    : others.find((i) => i.id !== itemId && i.body?.slug === check.slug && !['rejected', 'failed'].includes(i.status));
+  if (clash) {
+    throw new UsageError(refresh
+      ? `an update of "${check.slug}" is already open: blog item ${clash.id} (${clash.status}); revise that one (revisions.md section 8) instead of starting another`
+      : `slug "${check.slug}" is already used by blog item ${clash.id} (${clash.status}); pick another slug`);
+  }
 
-  const cover = await makeCover(coverFile, optStr(opts, 'focus'));
-  const frontmatter = { ...check.frontmatter, image: `${check.slug}.webp`, date: slot.date };
+  // Duplicate-topic check of a new post, shown to the owner before Approve (never a block; a failed lookup = "Not run").
+  const primaryKeyword = meta.primary_keyword ?? extra.primary_keyword ?? topic?.primary_keyword ?? '';
+  let topicChecked = null;
+  if (!refresh) {
+    try {
+      const [posts, topics] = await Promise.all([listExistingPosts(), store.listRecentTopics(8)]);
+      topicChecked = topicCheck({ keyword: primaryKeyword, title: check.frontmatter.title, slug: check.slug, posts: posts.filter((p) => !p.error), items: others, topics, selfId: itemId ?? null, topicId });
+    } catch (e) {
+      log.warn(`duplicate-topic check not run: ${errorMessage(e)}`);
+    }
+  }
+
+  const cover = refresh ? await livePhoto(coverFile) : await makeCover(coverFile, optStr(opts, 'focus'));
+  const frontmatter = refresh
+    ? { ...check.frontmatter, image: refresh.live.image, date: refresh.live.date, order: refresh.live.order, updated: checkOnly ? (refresh.live.updated || undefined) : slot.date }
+    : { ...check.frontmatter, image: `${check.slug}.webp`, date: slot.date };
   const body = {
     slug: check.slug,
     frontmatter,
     markdown: check.markdown,
     word_count: check.words,
     meta: {
-      primary_keyword: meta.primary_keyword ?? extra.primary_keyword ?? topic.primary_keyword ?? '',
-      secondary_keywords: Array.isArray(meta.secondary_keywords) ? meta.secondary_keywords : Array.isArray(extra.secondary_keywords) ? extra.secondary_keywords : topic.secondary_keywords ?? [],
+      primary_keyword: primaryKeyword,
+      ...(market ? { market } : {}),
+      secondary_keywords: Array.isArray(meta.secondary_keywords) ? meta.secondary_keywords : Array.isArray(extra.secondary_keywords) ? extra.secondary_keywords : topic?.secondary_keywords ?? [],
       faq,
     },
     sources: extractSources(check.markdown, meta.sources),
+    ...(topicChecked ? { topic_check: topicChecked } : {}),
     claims: storedClaims(ledger.claims),
     claims_check: { passed: true, stats: ledger.stats, warnings: ledger.warnings, checked_at: new Date().toISOString() },
-    owner_note: ownerNote,
+    owner_note: refresh ? refreshOwnerNote(refresh, frontmatter, check.words, ownerNote) : ownerNote,
     checks: { passed: true, messages: [], warnings: check.warnings, sections: check.sections, minutes: check.minutes, checked_at: new Date().toISOString() },
     cover_stock: { id: stock[0].id, title: stock[0].title, provider: stock[0].provider, url_preview: stock[0].url_preview },
+    ...(refresh ? { refresh: { slug: refresh.slug, reasons: refresh.reasons, live: refresh.liveRecord, ...(refresh.search ? { search: refresh.search } : {}), ...(refresh.regulation ? { regulation: refresh.regulation } : {}), ...(checkOnly ? { check_only: true } : {}) } } : {}),
   };
   // Every source must be one the engine server fetched (it keeps them under sources/<sha256>/).
   const notServer = ledger.claims.flatMap((c) => [c, ...(c.extra_quotes || [])]).filter((q) => q.sha256 && !q.source_text_path);
@@ -905,7 +991,8 @@ async function cmdSaveBlog({ opts }) {
   // previous version, still in Review) exactly as it was.
   await serverPreflight(body);
 
-  const ctx = await openItem({ itemId, type: 'blog', topicId, title: frontmatter.title });
+  const itemTitle = refresh ? `${checkOnly ? 'Re-check' : 'Update'}: ${frontmatter.title}` : frontmatter.title;
+  const ctx = await openItem({ itemId, type: 'blog', topicId, title: itemTitle });
   try {
     if (!ctx.isNew && ctx.item.topic_id && ctx.item.topic_id !== topicId) throw new UsageError(`item ${ctx.item.id} belongs to topic ${ctx.item.topic_id}, not ${topicId}`);
     const assets = await replaceAssets(ctx.item.id, ctx.version, [
@@ -914,14 +1001,14 @@ async function cmdSaveBlog({ opts }) {
         buffer: cover.buffer,
         mime: 'image/webp',
         kind: 'blog_cover',
-        width: 1600,
-        height: 900,
+        width: cover.width ?? 1600,
+        height: cover.height ?? 900,
         position: 0,
         meta: { stock, source: cover.source, alt: frontmatter.imageAlt },
       },
     ], ctx);
     const item = await store.updateItem(ctx.item.id, {
-      title: frontmatter.title,
+      title: itemTitle,
       status: 'pending_review',
       body,
       version: ctx.version,
@@ -929,11 +1016,11 @@ async function cmdSaveBlog({ opts }) {
       feedback: null,
       error: null,
     });
-    const topicPatch = {
+    const topicPatch = !topic ? {} : {
       ...(topic.status === 'planned' ? { status: 'producing' } : {}),
       ...(topic.planned_publish_date !== slot.date ? { planned_publish_date: slot.date } : {}),
     };
-    if (Object.keys(topicPatch).length) await store.updateTopic(topicId, topicPatch).catch((e) => log.warn(`topic ${topicId}: ${e.message}`));
+    if (topic && !refresh && Object.keys(topicPatch).length) await store.updateTopic(topicId, topicPatch).catch((e) => log.warn(`topic ${topicId}: ${e.message}`));
     if (slot.moved) log.warn(`go-live moved to ${slot.date} 10:00 IST: ${slot.reason}`);
     // A revision whose go-live day changed: the creatives already made for the old day are date-checked again.
     const prevDay = prev ? slotDateOf(prev) : null;
@@ -945,6 +1032,7 @@ async function cmdSaveBlog({ opts }) {
       slug: body.slug,
       title: item.title,
       scheduled_for: item.scheduled_for,
+      ...(refresh ? { refresh: { slug: refresh.slug, reasons: refresh.reasons, live_date: refresh.live.date, updated: checkOnly ? (refresh.live.updated || null) : slot.date, ...(checkOnly ? { check_only: true } : {}) } } : {}),
       slot: { date: slot.date, moved: slot.moved, reason: slot.reason, planned: slot.from },
       words: check.words,
       sections: check.sections,
@@ -970,10 +1058,145 @@ const slotHolders = () => store.listItems({ type: 'blog', status: [...SLOT_STATU
  * The slot for a blog being saved: its current day (a revision) or the topic's planned day when that is still safe,
  * else the next free publish day.
  */
-async function blogSlot({ topic, selfId, prev }) {
+async function blogSlot({ topic, selfId, prev, refresh = false }) {
   const [settings, others] = await Promise.all([store.getSettings(), slotHolders()]);
-  const planned = (prev ? slotDateOf(prev) : null) || topic?.planned_publish_date || null;
-  return planBlogSlot({ planned, others, selfId, settings, now: new Date(), time: config.publishTimeIST });
+  const planned = (prev ? slotDateOf(prev) : null) || (refresh ? null : topic?.planned_publish_date) || null;
+  return planBlogSlot({ planned, others, selfId, settings, now: new Date(), time: config.publishTimeIST, refresh });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Updates of a live post (save-blog / check-blog / slot --refresh; revisions.md section 8)
+// ---------------------------------------------------------------------------------------------
+
+// Search Console reasons (step 3) and the 60-day re-check of regulation posts (step 4, src/regulation.js).
+const UPDATE_REASONS = ['low_ctr', 'boost', 'regulation'];
+
+/**
+ * The live post an update replaces: content/blog/<slug>.md in REPO_ROOT (this checkout of main), the reasons
+ * (--reason low_ctr|boost, comma-separated) and the measured Search Console numbers from a search-insights output (--insights <file>): the owner sees why the post is being changed.
+ */
+async function refreshTarget(slug, opts, { needReason = true } = {}) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new UsageError(`--refresh takes the slug of a live post (got "${slug}")`);
+  const live = (await listExistingPosts()).find((p) => p.slug === slug);
+  if (!live || live.error) throw new UsageError(`--refresh ${slug}: content/blog/${slug}.md is not in this checkout${live?.error ? ` (${live.error})` : ''}; an update is only for a post that is live on the site (pull main first)`);
+  if (!live.image) throw new UsageError(`content/blog/${slug}.md has no image`);
+  const reasonsRaw = optStr(opts, 'reason');
+  if (!reasonsRaw && needReason) throw new UsageError(`--reason is required with --refresh: ${UPDATE_REASONS.join(', ')} (comma-separated when more than one applies)`);
+  const reasons = [...new Set(String(reasonsRaw || '').split(',').map((r) => r.trim()).filter(Boolean))];
+  const badReason = reasons.find((r) => !UPDATE_REASONS.includes(r));
+  if (badReason) throw new UsageError(`--reason "${badReason}" is not one of ${UPDATE_REASONS.join(', ')}`);
+  let search = null;
+  const insightsFile = optStr(opts, 'insights');
+  if (reasons.some((r) => r !== 'regulation') && needReason) {
+    if (!insightsFile) throw new UsageError('--insights <search-insights.json> is required for a low_ctr or boost update (the measured numbers the owner sees)');
+    const ins = await readJsonFile(insightsFile, 'search-insights');
+    const hits = [...(ins?.low_ctr || []).map((e) => ['low_ctr', e]), ...(ins?.boost || []).map((e) => ['boost', e])].filter(([, e]) => e?.slug === slug);
+    for (const r of reasons.filter((x) => x !== 'regulation')) {
+      if (!hits.some(([k]) => k === r)) throw new UsageError(`${insightsFile} does not list "${slug}" under ${r}; run search-insights again and use only what it lists`);
+    }
+    const e = hits[0][1];
+    const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+    search = { source: 'Google Search Console (site report, metrics_daily)', kind: 'measured', day: ins.day ?? null, window: ins.window ?? null, impressions: n(e.impressions), clicks: n(e.clicks), ctr: n(e.ctr), position: n(e.position), lists: hits.map(([k]) => k) };
+  }
+  const liveRecord = { sha256: sha256(Buffer.from(live.raw, 'utf8')), date: live.date, order: live.order, image: live.image, title: live.title, seo_title: live.seo_title || null, description: live.description, words: live.words };
+  // A regulation update carries its re-check: each changed rule with the old text, the new text and the official link.
+  const regulation = reasons.includes('regulation') ? await readRecheck(opts, { slug, liveSha: liveRecord.sha256, liveBody: live.content }) : null;
+  return { slug, live, reasons, search, regulation, liveRecord, photo: path.join(config.repoRoot, 'src', 'assets', 'photos', live.image) };
+}
+
+/**
+ * Reads and checks --recheck <recheck.json> (src/regulation.js) against the live post and the sources the engine
+ * fetched: official site, fetched within SOURCE_FRESH_DAYS of the re-check, the quote on the page as fetched.
+ * Refuses with every problem; returns the record stored with the update.
+ */
+async function readRecheck(opts, { slug, liveSha, liveBody }) {
+  const file = optStr(opts, 'recheck');
+  if (!file) throw new UsageError('--recheck <recheck.json> is required for a regulation update or check: every rule the post states, re-checked against its official source (revisions.md section 9)');
+  const data = await readJsonFile(file, 'recheck');
+  const { problems, record } = recheckProblems(data, { slug, liveSha, liveBody, today: todayIST() });
+  if (record) problems.push(...(await recheckSourceProblems(record, optStr(opts, 'sources-dir'))));
+  if (problems.length) {
+    const err = new UsageError(`recheck.json has ${problems.length} problem(s): ${problems.slice(0, 4).join(' | ')}${problems.length > 4 ? ' | ...' : ''}`);
+    err.details = { passed: false, recheck: { messages: problems } };
+    throw err;
+  }
+  return record;
+}
+
+/** Each rule's official source must be one the engine fetched for this re-check, with the quote on it. */
+async function recheckSourceProblems(record, sourcesDir) {
+  const dir = sourcesDir ? path.resolve(sourcesDir) : defaultSourcesDir();
+  const out = [];
+  const oldest = /^\d{4}-\d{2}-\d{2}$/.test(record.checked_on || '') ? addDays(record.checked_on, -SOURCE_FRESH_DAYS) : null;
+  for (const r of record.rules) {
+    if (!isOfficialSource(r.source_url)) continue; // reported by recheckProblems
+    const src = await resolveSource(dir, r.source_url);
+    if (src.error) { out.push(`"${r.rule}": ${r.source_url} ${src.error}`); continue; }
+    if (src.entry.final_url && !isOfficialSource(src.entry.final_url)) out.push(`"${r.rule}": ${r.source_url} redirects to ${src.entry.final_url}, which is not an official site`);
+    const fetched = String(src.entry.fetched_at || '').slice(0, 10);
+    if (oldest && !(fetched >= oldest)) out.push(`"${r.rule}": ${r.source_url} was fetched on ${fetched || 'an unknown day'}; fetch it again (fetch-source) for this re-check`);
+    if (r.quote && !findQuote(r.quote, src.text).match) out.push(`"${r.rule}": the quote is not on ${r.source_url} as the engine fetched it; copy the words exactly from the official page`);
+  }
+  return out;
+}
+
+/** What an update must keep and must change (empty for a new post, except that a new post has no `updated`). */
+function updateProblems(fm, markdown, refresh) {
+  if (!refresh) return fm.updated ? ['updated is only for an update of a live post (save-blog --refresh <slug>); a new post has no updated date'] : [];
+  const { live, reasons } = refresh;
+  const out = [];
+  if ((fm.regulation ?? null) !== (live.regulation ?? null)) out.push(live.regulation === null ? 'an update keeps the live post\'s regulation flag: the live post has none, so leave regulation out' : `an update keeps the live post's regulation flag: set regulation: ${live.regulation}`);
+  if (reasons.includes('regulation')) out.push(...recheckDraftProblems(refresh.regulation, { markdown, frontmatter: fm }));
+  if (fm.date !== live.date) out.push(`an update keeps the live post's date: set date: "${live.date}" (the new go-live day goes in updated)`);
+  if (String(fm.order) !== String(live.order)) out.push(`an update keeps the live post's order: set order: ${live.order}`);
+  if (fm.image !== live.image) out.push(`an update keeps the live post's photo: set image: "${live.image}"`);
+  const norm = (t) => String(t ?? '').replace(/\r\n/g, '\n').trim();
+  const sameText = sameBody(markdown, live.content);
+  const sameMeta = ['title', 'seo_title', 'description', 'imageAlt', 'category'].every((k) => norm(fm[k]) === norm(live[k]));
+  if (isCheckOnly(refresh)) {
+    // A regulation re-check that found no change: only last_checked may change (revisions.md section 9).
+    if (!sameText || !sameMeta || reasons.length > 1) out.push('the re-check found no changed rule, so this is a check-only update: the text, title, page title, description, alt text and category stay exactly as live (only last_checked changes). A change for another reason is its own update');
+    if (norm(fm.updated) !== norm(live.updated)) out.push(live.updated ? `a check-only update keeps updated: "${live.updated}"` : 'a check-only update has no updated date (the text does not change); leave it out');
+  } else {
+    if (!fm.updated) out.push('an update needs updated: "<go-live day>" (slot --refresh <slug> prints it)');
+    if (sameText && sameMeta) out.push('nothing changed: the draft is the live post as it is');
+  }
+  if (reasons.includes('low_ctr')) {
+    if (!fm.seo_title || norm(fm.seo_title) === norm(live.seo_title)) out.push(`a low-CTR update proposes a NEW seo_title (42 to 57 characters, primary keyword first); the live page title is "${live.seo_title || live.title} | Dhiti"`);
+    if (norm(fm.description) === norm(live.description)) out.push('a low-CTR update proposes a NEW description (130 to 155 characters)');
+  }
+  if (reasons.includes('boost') && sameText) out.push('a boost update changes the post itself: a 40 to 60 word direct answer near the top, more depth, more internal links');
+  return out;
+}
+
+/** The live photo, stored unchanged as the update's cover (the publisher never rewrites it). */
+async function livePhoto(file) {
+  const buffer = await fs.readFile(file);
+  const m = await sharp(buffer, { failOn: 'none' }).metadata();
+  if (m.format !== 'webp') throw new UsageError(`the live photo ${file} is not a WebP file`);
+  return { buffer, width: m.width, height: m.height, source: { width: m.width, height: m.height, format: m.format, live_photo: path.relative(config.repoRoot, file) } };
+}
+
+/** The note the owner reads above an update in Review: what is changing on the live page, and why (measured). */
+function refreshOwnerNote(refresh, fm, words, extra) {
+  const { live, search, slug } = refresh;
+  const lines = [isCheckOnly(refresh)
+    ? `This is a RE-CHECK of a post that is already live (${config.siteUrl}/blog/${slug}/, live since ${live.date}), not a new post. Approve publishes only the new last_checked date; the text, title, dates and photo stay as they are.`
+    : `This is an UPDATE of a post that is already live (${config.siteUrl}/blog/${slug}/, live since ${live.date}), not a new post. Approve publishes it over the live page: same address, date and photo, with "updated" set to the day it goes live.`];
+  lines.push(...regulationNoteLines(refresh.regulation));
+  if (search) {
+    const bits = [`${search.impressions} impressions`, `${search.clicks} clicks`, search.ctr !== null ? `CTR ${Math.round(search.ctr * 10000) / 100}%` : null, search.position !== null ? `average position ${search.position}` : null].filter(Boolean);
+    lines.push(`Why: Google Search Console, 7 days to ${search.day} (measured): ${bits.join(', ')} (${search.lists.map((k) => (k === 'low_ctr' ? 'few clicks for its impressions' : 'close to page 1')).join('; ')}).`);
+  }
+  const oldPage = `${live.seo_title || live.title} | Dhiti`;
+  const newPage = `${fm.seo_title || fm.title} | Dhiti`;
+  if (oldPage !== newPage) lines.push(`Page title in Google: "${oldPage}" becomes "${newPage}".`);
+  if (String(live.description) !== String(fm.description)) lines.push(`Description in Google: "${live.description}" becomes "${fm.description}".`);
+  if (live.title !== fm.title) lines.push(`Headline: "${live.title}" becomes "${fm.title}".`);
+  lines.push(`Body text: ${live.words} words now, ${words} words in this update.`);
+  if (extra) lines.push(extra);
+  // A regulation update states each changed rule in full (old text, new text, link): room for several.
+  return lines.join(' ').slice(0, refresh.regulation ? 6000 : 2000);
 }
 
 /**
@@ -1024,7 +1247,7 @@ async function cmdReslot({ opts }) {
   if (only && !todo.length) throw new UsageError(`blog ${only} is not waiting for review (only pending_review blogs are re-slotted)`);
   const held = blogs.filter((b) => !todo.includes(b));
   const items = [];
-  const plan = (b) => planBlogSlot({ planned: slotDateOf(b), others: held, selfId: b.id, settings, now, time: config.publishTimeIST });
+  const plan = (b) => planBlogSlot({ planned: slotDateOf(b), others: held, selfId: b.id, settings, now, time: config.publishTimeIST, refresh: isRefresh(b) });
   // Pass 1: blogs whose slot is still good keep it (earliest first), so a moved blog never pushes a good one out.
   const moving = [];
   for (const b of todo) {
@@ -1092,6 +1315,17 @@ async function cmdSlot({ opts }) {
       others.push({ id: `free:${i}`, type: 'blog', status: 'pending_review', scheduled_for: p.scheduled_for });
     }
     return { dates };
+  }
+  const refreshSlug = optStr(opts, 'refresh');
+  if (refreshSlug) {
+    // An update of a live post: the next 10:00 IST at least 2 hours ahead (it holds no day and is not counted).
+    const live = (await listExistingPosts()).find((p) => p.slug === refreshSlug && !p.error);
+    if (!live) throw new UsageError(`content/blog/${refreshSlug}.md is not in this checkout; an update is only for a live post`);
+    const itemId = optStr(opts, 'item') ? needUuid(opts, 'item') : null;
+    const prev = itemId ? await store.getItem(itemId) : null;
+    if (itemId && !prev) throw new UsageError(`item ${itemId} not found`);
+    const slot = await blogSlot({ topic: null, selfId: itemId, prev, refresh: true });
+    return { date: slot.date, scheduled_for: slot.scheduled_for, moved: slot.moved, reason: slot.reason, live_date: live.date, how: `keep date: "${live.date}", order: ${live.order} and image: "${live.image}" as they are; write and date-check the update for ${slot.date} (blog-writing.md section 1, point 9) and set updated: "${slot.date}"` };
   }
   const topicId = needUuid(opts, 'topic');
   const itemId = optStr(opts, 'item') ? needUuid(opts, 'item') : null;
@@ -1355,6 +1589,8 @@ async function cmdMake(kind, { opts }) {
       const voAsset = optStr(opts, 'voiceover-asset');
       if (voAsset || body.voiceover_path) body.voiceover = { library_asset_id: voAsset ?? body.voiceover?.library_asset_id ?? null, duration: voiceoverDuration };
       else if (body.voiceover === undefined) body.voiceover = null;
+      // The reel caption is the YouTube Shorts description: its Dhiti links carry youtube UTM tags (utm.js).
+      if (typeof body.caption === 'string' && UTM_SLUG.test(String(parent.body?.slug || ''))) body.caption = tagDhitiLinks(body.caption, 'youtube', parent.body.slug);
     }
 
     const stockAll = uniqStock([...media.flatMap((m) => m.stock), ...normalizeStock(body.stock)]);
@@ -2314,7 +2550,8 @@ async function cmdScorecard({ opts }) {
     m.qa_failures = metric(failed.size, 'items', 'measured', 'items that ended in "failed" this week (content_history)');
   }
 
-  const blogsMade = [...items.values()].filter((i) => i.type === 'blog' && inRange(i.created_at, from, to));
+  // An update of a live post (save-blog --refresh) is not a new blog: not counted as made or published.
+  const blogsMade = [...items.values()].filter((i) => i.type === 'blog' && !isRefresh(i) && inRange(i.created_at, from, to));
   const credits = optStr(opts, 'credits');
   if (credits !== undefined) {
     const n = Number(credits);
@@ -2339,8 +2576,8 @@ async function cmdScorecard({ opts }) {
     m.storage_pct = metric(usage.pct, '%', 'measured', `of the 1 GB free plan; ${usage.level === 'ok' ? 'fine' : usage.level === 'warn' ? 'warning (70% or more)' : 'alert (85% or more)'}`);
   }
 
-  const published = [...items.values()].filter((i) => i.type === 'blog' && i.published_at && inRange(i.published_at, from, to));
-  m.blogs_published = metric(published.length, 'blogs', 'measured', 'blogs that went live this week (content_items.published_at)');
+  const published = [...items.values()].filter((i) => i.type === 'blog' && !isRefresh(i) && i.published_at && inRange(i.published_at, from, to));
+  m.blogs_published = metric(published.length, 'blogs', 'measured', 'new blogs that went live this week (content_items.published_at; updates of live posts not counted)');
 
   const sum = (rows, keys) => rows.reduce((n, r) => n + keys.reduce((k, key) => k + (Number(r[key]) || 0), 0), 0);
   const gsc = metrics.rows.filter((r) => r.source === 'gsc' && Number(r.window_days) === 30);
@@ -2369,6 +2606,17 @@ async function cmdScorecard({ opts }) {
 
 const isDue = (item, now) => !item.scheduled_for || Date.parse(item.scheduled_for) <= now;
 
+/**
+ * What a published item is marked with. An update of a live post (body.refresh) gets no published_url: the address
+ * stays with the item that first put the post live, so the metrics function (which maps each published_url to one
+ * item) and the scorecard count the post once, with its history on one item.
+ */
+export function publishedPatch(item, pub, now = new Date()) {
+  const patch = { status: 'published', published_at: now.toISOString(), error: null };
+  if (!isRefresh(item) && !pub?.refresh) patch.published_url = pub.url;
+  return patch;
+}
+
 async function cmdPublish({ opts }) {
   ensureAuth();
   const now = Date.now();
@@ -2389,7 +2637,7 @@ async function cmdPublish({ opts }) {
   });
   const result = { run_id: run?.id ?? null, published: [], skipped: [], failed: [], jobs: [] };
   let jobs = [];
-  // Stop starting new publishes after this long, so the CI job (timeout 20 min) never dies mid-push with jobs held.
+  // Stop starting new publishes after this long, so the CI job (timeout 30 min, of which up to 10 are for the indexing step) never dies mid-push with jobs held.
   const budgetMs = Number(process.env.PUBLISH_BUDGET_MS) || 12 * 60_000;
   const deadline = now + budgetMs;
   try {
@@ -2411,6 +2659,7 @@ async function cmdPublish({ opts }) {
     if (!queue.length && !jobs.length) log('publish: nothing is due');
 
     const { publishBlog } = await import('./publish/blog.js');
+    const { searchConsoleInspectUrl, gscProperty } = await import('./publish/indexing.js');
     const outcome = new Map(); // itemId -> {ok, error}
     for (const summary of queue) {
       if (Date.now() > deadline - 60_000) {
@@ -2439,10 +2688,11 @@ async function cmdPublish({ opts }) {
         };
         const pub = await publishBlog({ item, cover, beforePush, deadline: Math.max(deadline, Date.now() + 3 * 60_000) });
         await retry(
-          () => store.updateItem(item.id, { status: 'published', published_at: new Date().toISOString(), published_url: pub.url, error: null }),
+          () => store.updateItem(item.id, publishedPatch(item, pub)),
           { retries: 4, baseMs: 2000, label: 'mark published' },
         );
-        result.published.push({ id: item.id, title: pub.title, url: pub.url, commit: pub.commit, pushed: pub.pushed, date: pub.date, already: pub.alreadyPublished });
+        // search_console_url: the owner opens it and presses "Request indexing" (the Action's job summary lists it).
+        result.published.push({ id: item.id, title: pub.title, url: pub.url, commit: pub.commit, pushed: pub.pushed, date: pub.date, already: pub.alreadyPublished, refresh: Boolean(pub.refresh), search_console_url: searchConsoleInspectUrl(pub.url, gscProperty()) });
         outcome.set(item.id, { ok: true });
       } catch (err) {
         const msg = errorMessage(err);
@@ -2495,12 +2745,137 @@ async function cmdPublish({ opts }) {
   return { result, exitCode: result.failed.length ? 1 : 0 };
 }
 
+// ---------------------------------------------------------------------------------------------
+// index-published (owner step 7): after the publish step, wait for the live page, ping IndexNow, list GSC links
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Reads the publish command's JSON output (--result), and for each post that went live in that run waits for the
+ * live page, pings IndexNow and returns the Search Console inspect links (--summary appends them as Markdown, e.g. to
+ * $GITHUB_STEP_SUMMARY). Always exits 0: indexing never fails a publish. No auth needed (no engine API calls).
+ */
+async function cmdIndexPublished({ opts }) {
+  const { indexPublished, summaryMarkdown } = await import('./publish/indexing.js');
+  if (!opts.result) throw new UsageError('index-published needs --result <publish-result.json>');
+  let publishResult = null;
+  try {
+    publishResult = JSON.parse(await fs.readFile(path.resolve(opts.result), 'utf8'));
+  } catch (err) {
+    log.warn(`index-published: could not read ${opts.result} (${err.message}); nothing to index`);
+  }
+  const report = await indexPublished(publishResult);
+  if (opts.summary) {
+    const md = summaryMarkdown(report);
+    if (md) await fs.appendFile(path.resolve(opts.summary), `${md}\n`).catch((e) => log.warn(`index-published: summary not written (${e.message})`));
+  }
+  return { result: report, exitCode: 0 };
+}
+
 // =====================================================================================================================
 // Main
 // =====================================================================================================================
 
+// =====================================================================================================================
+// search-insights (owner step 3): Search Console data in weekly planning
+// =====================================================================================================================
+
+const INSIGHT_FLAGS = {
+  'min-query-impressions': 'minQueryImpressions',
+  'max-query-words': 'maxQueryWords',
+  'max-candidates': 'maxCandidates',
+  'min-ctr-impressions': 'minCtrImpressions',
+  'ctr-below': 'ctrBelow',
+  'boost-from': 'boostFrom',
+  'boost-to': 'boostTo',
+  'min-boost-impressions': 'minBoostImpressions',
+  'max-updates': 'maxUpdates',
+};
+
+/** The SQL the session runs with the Supabase connector when the server has no search_metrics action yet. */
+const SEARCH_ROWS_SQL = (() => {
+  const list = GSC_INSIGHT_METRICS.map((m) => `'${m}'`).join(', ');
+  return `select day, metric, dimension, value, kind from metrics_daily where source = 'gsc' and metric in (${list}) `
+    + `and day = (select max(day) from metrics_daily where source = 'gsc' and metric in (${list})) order by metric, dimension;`;
+})();
+
+async function cmdSearchInsights({ opts }) {
+  const options = {};
+  for (const [flag, key] of Object.entries(INSIGHT_FLAGS)) {
+    const v = optStr(opts, flag);
+    if (v === undefined) continue;
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 0) throw new UsageError(`--${flag} must be a number of 0 or more`);
+    if (key === 'ctrBelow' && n >= 1) throw new UsageError('--ctr-below is a fraction: 0.01 means 1%');
+    options[key] = n;
+  }
+  const day = optStr(opts, 'day');
+  if (day !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new UsageError('--day must be a date like 2026-12-01');
+
+  let rows;
+  let from;
+  const rowsFile = optStr(opts, 'rows');
+  if (rowsFile) {
+    const data = await readJsonFile(rowsFile, 'rows');
+    rows = Array.isArray(data) ? data : Array.isArray(data?.rows) ? data.rows : null;
+    if (!rows) throw new UsageError('--rows must be a JSON array of metrics_daily rows (day, metric, dimension, value), or {rows: [...]}');
+    rows = rows.filter((r) => r && (r.source === undefined || r.source === 'gsc'));
+    if (day) rows = rows.filter((r) => String(r.day).slice(0, 10) === day);
+    from = `file ${path.resolve(rowsFile)}`;
+  } else {
+    try {
+      rows = (await store.searchMetrics({ day })).rows ?? [];
+      from = 'engine search_metrics';
+    } catch (err) {
+      if (!store.isUnknownAction(err)) throw err;
+      throw new UsageError('the engine function has no search_metrics action yet (it is in v2.11.0, waiting for the owner to deploy it). '
+        + `Read the rows with the Supabase connector (execute_sql, read only): ${SEARCH_ROWS_SQL} Save the result as rows.json and run: search-insights --rows rows.json`);
+    }
+  }
+
+  const posts = (await listExistingPosts()).filter((p) => !p.error);
+  const [items, topics] = await Promise.all([
+    store.listItems({ type: 'blog' }, { limit: 500 }),
+    store.listRecentTopics(8),
+  ]);
+  const result = { ok: true, rows_from: from, ...searchInsights({ rows, posts, items, topics, options }) };
+  const out = optStr(opts, 'out');
+  if (out) {
+    await fs.mkdir(path.dirname(path.resolve(out)), { recursive: true });
+    await fs.writeFile(path.resolve(out), `${JSON.stringify(result, null, 2)}\n`);
+    result.saved_to = path.resolve(out);
+  }
+  return result;
+}
+
+// =====================================================================================================================
+// regulation-due (owner step 4): the 60-day re-check of regulation posts (revisions.md section 9)
+// =====================================================================================================================
+
+async function cmdRegulationDue({ opts }) {
+  const day = optStr(opts, 'day') ?? todayIST();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new UsageError('--day must be a date like 2026-12-07');
+  const options = {};
+  const max = optStr(opts, 'max');
+  if (max !== undefined) {
+    if (!/^\d+$/.test(max)) throw new UsageError('--max must be a whole number of 0 or more');
+    options.max = Number(max);
+  }
+  const posts = (await listExistingPosts()).map((p) => (p.error ? p : { ...p, sha256: sha256(Buffer.from(p.raw, 'utf8')) }));
+  const items = await store.listItems({ type: 'blog' }, { limit: 500 });
+  const result = { ok: true, ...regulationDue({ posts, items, today: day, options }) };
+  const out = optStr(opts, 'out');
+  if (out) {
+    await fs.mkdir(path.dirname(path.resolve(out)), { recursive: true });
+    await fs.writeFile(path.resolve(out), `${JSON.stringify(result, null, 2)}\n`);
+    result.saved_to = path.resolve(out);
+  }
+  return result;
+}
+
 const COMMANDS = {
   context: cmdContext,
+  'search-insights': cmdSearchInsights,
+  'regulation-due': cmdRegulationDue,
   fetch: cmdFetch,
   run: cmdRun,
   'save-brief': cmdSaveBrief,
@@ -2529,6 +2904,7 @@ const COMMANDS = {
   job: cmdJob,
   item: cmdItem,
   publish: cmdPublish,
+  'index-published': cmdIndexPublished,
 };
 
 function print(value) {

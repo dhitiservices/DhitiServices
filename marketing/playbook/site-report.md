@@ -27,10 +27,50 @@ GA4 rows also include sessions by country (`country_sessions_7d`) and by channel
 same 7 days as the landing pages; the dashboard's Website page reads them from `metrics_daily`. These two reports
 run last and on their own: if Google refuses one (quota, timeout), only its rows are missing, GA4 stays `ok` and its
 detail ends with "sessions by country (reason) unavailable". The daily, landing-page and weekly numbers are kept.
+Lead magnet downloads (`blog-writing.md` section 11) are `lead_magnet_downloads_7d` rows, one per PDF (dimension
+`/resources/<slug>.pdf`), for the same 7 days: GA4's own `file_download` events (enhanced measurement, on by
+default), so only a file path and a count are stored, never anything about the person. If Google refuses that report,
+only these rows are missing and the GA4 detail says "lead magnet downloads unavailable". The post pages also push a
+`lead_magnet_download` event (post slug and link placement only) to GTM, for a GA4 key event if the owner wants one.
+
+**Leads per blog** (owner step 9, Dec 2026: "visits, downloads, leads" per blog in the weekly digest):
+
+| Link | utm_source | utm_medium | utm_campaign | Where it is set |
+|---|---|---|---|---|
+| Contact/CTA links on a post (header "Let's talk", the CTA button, the footer link) | `blog` | `cta` | post slug | `scripts/build-site.mjs`, on post pages only |
+| The link back to the post inside its lead magnet PDF | `blog` | `pdf` | post slug | `scripts/lead-magnet.mjs` (the printed address stays clean) |
+| The blog link in a LinkedIn first comment | `linkedin` | `social` | post slug | the `linkedin` function (`LINKEDIN.md` 5.4) |
+| Dhiti links in a reel's caption (the YouTube Shorts description) | `youtube` | `video` | post slug | `cli.js make-video` |
+
+One helper builds them all: `scripts/utm.mjs` (the engine keeps a byte-for-byte copy in `engine/src/utm.js`; a test
+fails if they differ). The blog never uses `utm_medium=organic`: GA4 files that under Organic Search. Article,
+navigation and related-post links never carry tags, and every canonical address stays clean, so search engines see one
+address per page. A tagged contact link does start a new GA4 session with source `blog`; that is expected. Site
+`check-blog` and the engine's `check-blog` warn when a contact link typed into a post has no tags; `verify-site.mjs`
+fails a build whose post pages have an untagged contact link, or tags on any other internal link.
+
+How a lead is attributed: `public/site.js` keeps the first page of a visit that names a source (a `/blog/<slug>/` page,
+or `utm_*` tags) in `sessionStorage` for that tab only: the blog slug and the four `utm_*` values, nothing else, no
+cookie, no identifier, cleared when the tab closes (the privacy notice says so). When Web3Forms confirms an enquiry,
+the email carries the same fields, and the site adds one row to `public.lead_sources` (migration
+`v6_6_leads_per_blog.sql`): the form (business enquiry or training application), the slug, the `utm_*` values and
+the day. Never a name, email, phone, company, message, IP address or time of day. The website may only INSERT those
+columns (publishable key, RLS); nobody reads the rows through the API. `blog_numbers(start, end)` turns them into
+counts for the team only (`is_team()`), and `digest_numbers()` carries them as `blogs`:
+`{rows: [{slug, visits, downloads, leads}], leads_without_blog}`. Visits are `landing_sessions_7d` for
+`/blog/<slug>/` (GA4's top 25 landing pages), downloads `lead_magnet_downloads_7d`, both only for a Monday-to-Sunday
+week whose 7-day rows end on its Sunday; leads count business enquiries only. A value that is not available is null
+and shown as "—", never 0 and never estimated. The counts are what browsers report (anyone can send a row), so read
+them as indicative, never as a precise funnel. Never copy enquiry details (names, emails, messages) into Studio,
+git, logs, tests or the digest.
 
 **Live panel**: the Website page also shows "Live now" (visitors in the last 30 minutes) and "Today so far", read
 straight from GA4 by the `site-live` edge function every minute while the page is open (owner setup: section D of
 `marketing/GOOGLE-ACCESS.md`). It is MEASURED or UNAVAILABLE with the reason, never estimated, and nothing is stored.
+
+The weekly planning run reads the 7-day Search Console rows (`query_*_7d` and `page_*_7d`, newest day) through the
+engine's read-only `search_metrics` action and turns them into topic candidates and updates of live posts
+(`planning.md` section 0, `node src/cli.js search-insights`). It never writes to these tables.
 
 Run it locally (no Supabase write): `cd marketing/engine && node src/site/collect.js --dry-run --base <url>`
 (`--report` builds the weekly report, `--out body.json` saves the ingest body).

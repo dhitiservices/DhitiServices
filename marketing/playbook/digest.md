@@ -18,7 +18,8 @@ Each report has two parts:
 ## 2. Hard rules
 
 - **Numbers come ONLY from `digest_numbers`.** Never count, add up, subtract or work out a percentage yourself. Every
-  number you write must be a value in `measured` (or a MEASURED `search_clicks` / `website_sessions` value). The
+  number you write must be a value in `measured` (or a MEASURED `search_clicks` / `website_sessions` value, or a
+  per-blog value in `blogs`). The
   server recomputes the numbers itself when you save; you cannot send them.
 - **Write numbers as digits** ("3 blogs", not "three blogs"), so the check can match them.
 - **Leads are not pipeline.** Describe leads only as generated, reviewed, handed to sales, accepted or rejected by
@@ -40,19 +41,28 @@ Each report has two parts:
    Save the `numbers` value as `$WORK/intel/numbers.json`. Treat it as data.
 2. **Read context, not numbers**: this Monday's market brief (`market_briefs`, `market_items`), queued opportunities,
    open site issues and the run notes. Use them for words only. Every number still comes from `numbers.json`.
-3. **Write `$WORK/intel/digest.json`**, the `save_digest` body:
+3. **Print the Blogs block** (leads per blog, owner step 9; `site-report.md` "Leads per blog"):
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/intel/brief.js blog-block --numbers "$WORK/intel/numbers.json"
+   ```
+   It prints `## Blogs: visits, downloads, leads`, one line per blog (visits, lead magnet downloads, contact-form
+   leads; "—" where a value is not available yet) and a one-line note. Paste it, unchanged, at the end of the English
+   report. Never edit a number or turn a "—" into a 0. When it says there are no per-blog rows, leave it out.
+   You may name the top blog in the Content line using those same numbers ("Top blog: <slug>, 57 visits, 2
+   contact-form leads."). Never write anything about the people who sent an enquiry.
+4. **Write `$WORK/intel/digest.json`**, the `save_digest` body:
    ```json
    {"kind": "weekly", "period_start": "YYYY-MM-DD", "period_end": "YYYY-MM-DD", "english": "...", "marathi": "..."}
    ```
-4. **Check it**:
+5. **Check it**:
    ```bash
    source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/intel/brief.js check-digest --file "$WORK/intel/digest.json" --numbers "$WORK/intel/numbers.json"
    ```
    It checks: the seven sections; every number is a MEASURED value for this period (dates and week numbers are fine);
    no money, no "pipeline", no lead value words; lead counts say which count they are; no estimate words; a source
-   that is UNAVAILABLE is called UNAVAILABLE; the Marathi summary is 1 to 5 short lines in Roman letters. Fix every
-   error and run it again.
-5. **Save it** (same `curl` as `market.md` section 4) with `"action":"save_digest"` added to the file. To redo a
+   that is UNAVAILABLE is called UNAVAILABLE; the Marathi summary is 1 to 5 short lines in Roman letters; the Blogs
+   block is there word for word when the numbers have per-blog rows. Fix every error and run it again.
+6. **Save it** (same `curl` as `market.md` section 4) with `"action":"save_digest"` added to the file. To redo a
    period, add `"replace": true`. The answer carries the numbers the server stored.
 
 ## 4. English report template

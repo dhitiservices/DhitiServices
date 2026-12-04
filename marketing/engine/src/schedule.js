@@ -6,6 +6,9 @@
 //
 // A day is held by every other blog that is on the owner's desk or already decided: pending_review and
 // changes_requested (their planned day), approved (its scheduled_for) and published (the day it went live).
+// An update of a live post (body.refresh, revisions.md section 8: a Search Console low-CTR or boost update) is not a
+// new post: it never holds a day, never counts toward blogs_per_week, and its own go-live is the next 10:00 IST at
+// least MIN_LEAD_HOURS ahead on any day (planBlogSlot with refresh: true).
 // Pure functions; the CLI (save-blog, reslot) reads the items and settings and writes the result.
 import { config } from './config.js';
 import { istToUTC, toISTDate, addDays, dayName, weekStart } from './util.js';
@@ -15,6 +18,9 @@ export const SLOT_STATUSES = Object.freeze(['pending_review', 'changes_requested
 export const MIN_LEAD_HOURS = 2;
 const DEFAULT_DAYS = ['Monday', 'Wednesday', 'Friday'];
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for an update of a live post (save-blog --refresh): it replaces a page that is already live. */
+export const isRefresh = (item) => Boolean(item?.body?.refresh && typeof item.body.refresh === 'object' && item.body.refresh.slug);
 
 /** IST calendar day an item holds: the day it went live (published), else its scheduled_for. null when unknown. */
 export function slotDateOf(item) {
@@ -39,13 +45,14 @@ export function slotRules(settings = {}) {
  * otherwise the first publish day from max(planned, today) that passes the same tests.
  * Returns { date, scheduled_for, moved, reason, from }.
  */
-export function planBlogSlot({ planned = null, others = [], selfId = null, settings = {}, now = new Date(), time = config.publishTimeIST, leadHours = MIN_LEAD_HOURS, horizonDays = 180 } = {}) {
-  const { days, perWeek } = slotRules(settings);
+export function planBlogSlot({ planned = null, others = [], selfId = null, settings = {}, now = new Date(), time = config.publishTimeIST, leadHours = MIN_LEAD_HOURS, horizonDays = 180, refresh = false } = {}) {
+  const { days: publishDays, perWeek } = slotRules(settings);
+  const days = refresh ? new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']) : publishDays;
   const earliest = now.getTime() + leadHours * 3600e3;
   const holder = new Map(); // day -> title of the blog holding it
   const perWeekCount = new Map(); // Monday -> blogs that week
   for (const it of others) {
-    if (!it || (selfId && it.id === selfId) || (it.type && it.type !== 'blog') || !SLOT_STATUSES.includes(it.status)) continue;
+    if (!it || (selfId && it.id === selfId) || (it.type && it.type !== 'blog') || !SLOT_STATUSES.includes(it.status) || isRefresh(it)) continue;
     const d = slotDateOf(it);
     if (!d) continue;
     if (!holder.has(d)) holder.set(d, it.title || it.id || 'another blog');
@@ -53,6 +60,7 @@ export function planBlogSlot({ planned = null, others = [], selfId = null, setti
   }
   const why = (d) => {
     if (Date.parse(istToUTC(d, time)) < earliest) return `the planned time (${d} ${time} IST) is past or less than ${leadHours} h away`;
+    if (refresh) return null; // an update of a live post neither holds nor needs a free day
     if (holder.has(d)) return `${d} is already taken by "${holder.get(d)}" (one blog a day)`;
     if ((perWeekCount.get(weekStart(d)) || 0) >= perWeek) return `the week of ${weekStart(d)} already has ${perWeek} blogs`;
     return null;
@@ -60,7 +68,7 @@ export function planBlogSlot({ planned = null, others = [], selfId = null, setti
   const slot = (d) => ({ date: d, scheduled_for: istToUTC(d, time) });
   const plannedOk = typeof planned === 'string' && YMD.test(planned);
   if (plannedOk && !why(planned)) return { ...slot(planned), moved: false, reason: null, from: planned };
-  const reason = plannedOk ? why(planned) : 'the topic has no planned publish date';
+  const reason = plannedOk ? why(planned) : refresh ? 'the update has no go-live day yet' : 'the topic has no planned publish date';
   const today = toISTDate(now);
   const start = plannedOk && planned > today ? planned : today;
   for (let i = 0; i <= horizonDays; i++) {
@@ -128,7 +136,10 @@ export function blogReadiness(item, slotDate) {
   const body = item?.body || {};
   const fm = body.frontmatter || {};
   const problems = [];
-  if (slotDate && fm.date !== slotDate) problems.push(`it was written and date-checked for ${fm.date || 'no date'} but goes live ${slotDate}: re-check every deadline for ${slotDate} (blog-writing.md 1.9) and set date: "${slotDate}"`);
+  if (isRefresh(item)) {
+    // An update keeps the live post's date; `updated` is its go-live day (the site's dateModified).
+    if (slotDate && fm.updated !== slotDate) problems.push(`this update of a live post was written and date-checked for updated ${fm.updated || '(none)'} but goes live ${slotDate}: re-check every deadline for ${slotDate} (blog-writing.md 1.9) and set updated: "${slotDate}"`);
+  } else if (slotDate && fm.date !== slotDate) problems.push(`it was written and date-checked for ${fm.date || 'no date'} but goes live ${slotDate}: re-check every deadline for ${slotDate} (blog-writing.md 1.9) and set date: "${slotDate}"`);
   problems.push(...pageTitleProblems(fm, { strict: true }).errors);
   return { problems, date_warnings: slotDate ? dateWarnings(blogReaderText(body), slotDate) : [] };
 }

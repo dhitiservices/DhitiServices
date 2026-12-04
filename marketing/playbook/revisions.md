@@ -119,6 +119,10 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule 
 3. Run the full editing pass from `blog-editing.md` (lint, `check-blog --claims`, rubric, and the independent
    fact-check of step 4, which writes `$WORK/rev/<id>/factcheck.json`; every claim needs a "correct" verdict for its
    current text, so the checker re-checks every claim you added or changed).
+   The length rule (`blog-writing.md` section 9) applies to every save. A blog written before it (4 Dec 2026) may
+   have more than 1,500 words of body text: `save-blog` then refuses it until it carries a `length_reason` (when the
+   topic really needs the length) or is trimmed to 1,500. Trim repetition, never a step or a fact, and say in the
+   run log that the engine asked for it, not the owner.
 4. Cover: if the feedback asks for a different photo, choose one with `stock-selection.md` and write a new
    `stock.json`. Otherwise reuse the current cover: download the item's `blog_cover` asset
    (`assets[].storage_path` where `kind` is `blog_cover`) with `downloadFile` (see `stock-selection.md` section 1)
@@ -133,7 +137,9 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule 
    day when that is still safe, else the next free slot. The draft's frontmatter `date` must be that day: check it
    first with `node src/cli.js slot --topic "<topic_id>" --item "<id>"` and date-check the post for it
    (`blog-writing.md` section 1 point 9); `save-blog` refuses a draft dated for another day and prints the day.
-   Never set `scheduled_for` by hand. If a later step fails, the item goes back to its previous status with its previous content and cover
+   Never set `scheduled_for` by hand. An item whose `body.refresh` is set is an update of a live post: save it with
+   `--refresh "<body.refresh.slug>" --item "<id>"` instead of `--topic`, and without `--cover` / `--stock` (section 8).
+   If a later step fails, the item goes back to its previous status with its previous content and cover
    (never left in `generating`).
 6. Consistency: if the revision removed or changed a fact that a derived item (carousel, graphic, reel) of this
    blog still uses, and that derived item is `pending_review` or `awaiting_voiceover`, revise it too (same rules)
@@ -212,3 +218,135 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js job finish --id "<
 
 A job is `done` only when the new version is saved. Every claimed job ends `done` or `failed` before the run
 finishes; never leave one `running`.
+
+## 8. Updates to a live post (Search Console: low CTR and boost; regulation re-checks use the same path, section 9)
+
+`search-insights` (`planning.md` section 0) lists in `this_run` at most 2 live posts to update this run. An update
+is a new blog item that waits in Review like any blog. The live page does not change until the owner approves it
+and the publisher puts it live. It keeps the post's address, `date`, `order` and photo; only the text, the page
+title, the description and the `updated` date change. Only one update of a post can be open at a time.
+
+1. Start from the live file, not from memory:
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && mkdir -p "$WORK/upd/<slug>" && cp "$REPO/content/blog/<slug>.md" "$WORK/upd/<slug>/<slug>.md" && node src/cli.js slot --refresh "<slug>"
+   ```
+   `slot --refresh` prints the go-live day of the update. Set `updated: "<that day>"` right after `date` in the
+   frontmatter. Leave `date`, `order` and `image` exactly as they are.
+2. Make the change the list asks for:
+   - **`low_ctr`**: write a NEW `seo_title` (42 to 57 characters, the primary keyword first, same promise as the
+     title, no new claims) and a NEW `description` (130 to 155 characters: who it is for and what they get, with the
+     keyword). Use the search phrases in `covered_queries` that point at this post to see what people searched
+     for. Say plainly what the reader gets; no clickbait. This `seo_title` is needed even when the title is 57
+     characters or shorter (the one exception to `blog-writing.md` section 10). Leave the post text exactly as it
+     is live: then the length rule does not hold the update back (step 3). If a sentence is wrong or out of date,
+     fix it, but then the whole post must meet the length rule like a boost.
+   - **`boost`**: add a 40 to 60 word direct answer to the post's main question near the top (the first paragraph
+     of the first `##` section is the usual place; `facts.first_section_paragraph` shows what is there now), add
+     depth where the post is thin (a worked example, a check, a step the reader is missing), and add 1 or 2
+     internal links to related posts with descriptive anchor text, up to 4 internal links in all
+     (`facts.internal_links` shows how many it has; `facts.link_suggestions` lists candidates; link only where it
+     helps the reader). `facts.words` and `facts.words_room` show the room left.
+   - A post in both lists gets both changes in one update.
+3. The update is checked like a new post, in full:
+   - The claims ledger covers every factual sentence of the whole post, not only the new ones. Older posts were
+     written before the ledger: build `claims.json` from scratch (`blog-writing.md` section 1b), fetch every
+     source again with `fetch-source`, and check that each rule is still current. A sentence you cannot source is
+     cut or rewritten.
+   - The length rule (`blog-writing.md` section 9): 1,200 to 1,500 words of body text (up to 1,800 with a
+     `length_reason`). Many older posts are under 1,200 words; a boost brings them into range with real substance.
+     The one exception: an update whose body text is exactly the live text (a low-CTR update that changes only the
+     page title and description). `check-blog` and `save-blog` then show the length as a warning, not an error.
+     Change any sentence of the body and the whole post must meet the rule.
+   - The lead magnet (`blog-writing.md` section 11): keep the live post's `lead_magnet` block as it is, unless a
+     step it repeats changed (then change that line the same way). A live post without one may get one in the update
+     when it can be built from the post's existing method; it is a warning, not an error, for an update.
+   - The full editing pass from `blog-editing.md`: lint, `check-blog`, the rubric, and the independent fact-check of
+     every claim. Run the check with the live post's rules:
+     ```bash
+     source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js check-blog "$WORK/upd/<slug>/<slug>.md" --refresh "<slug>" --reason "<low_ctr|boost|low_ctr,boost>" --claims "$WORK/upd/<slug>/claims.json" --meta "$WORK/upd/<slug>/meta.json"
+     ```
+4. Save it for Review:
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --refresh "<slug>" --reason "<low_ctr|boost|low_ctr,boost>" --insights "$WORK/search-insights.json" --md "$WORK/upd/<slug>/<slug>.md" --claims "$WORK/upd/<slug>/claims.json" --factcheck "$WORK/upd/<slug>/factcheck.json" --meta "$WORK/upd/<slug>/meta.json" | tee "$WORK/upd/<slug>/saved.json"
+   ```
+   No `--cover` or `--stock`: the update keeps the live photo. `save-blog` refuses an update that changes the date,
+   order or photo, that changes nothing, a low-CTR update without a new `seo_title` and description, and a second
+   open update of the same post. It writes a note the owner reads above the post: that this is an update of a
+   live page, the measured numbers, the old and new page title and description, and the word count before and
+   after. Add `--owner-note "<text>"` only for something the owner must decide.
+5. The owner approves, rejects or asks for changes in Review. A change request is revised like any blog (section
+   3), saved with `save-blog --refresh "<slug>" --item "<id>"` (the reasons and numbers stay with the item). The
+   publisher writes the approved update over `content/blog/<slug>.md` only if the live file is still the version the
+   update was made from. If the post changed in between, the publish is refused and nothing changes: start a new
+   update from the current post.
+
+Updates never take a new-post day and do not count toward `blogs_per_week`, and they get no new carousels,
+graphics, reels or LinkedIn post. Never edit `content/blog/*.md` on the
+website directly for these: an update reaches the site only through Review and the publisher.
+
+## 9. Regulation posts: re-check every 60 days (owner rule, 4 Dec 2026)
+
+Posts about DGCA, GST, IATA/BSP, RBI or any law go out of date when the rule changes. Each one is re-checked 60
+days after its last check; every other post keeps the general refresh of about 6 months (`seo.md`). Only the weekly
+run does this, after the Search Console updates of section 8.
+
+**Which posts are regulation posts** (`src/regulation.js`, the engine applies it):
+- frontmatter `regulation: true` makes a post one, and `regulation: false` makes it not one (this wins over the
+  words below; set it when the words get a post wrong, as a normal update in Review);
+- otherwise a post is one when DGCA, GST (CGST, IGST, SGST), IATA, BSP, RBI, FEMA, TDS or "income tax" is in its
+  title, `seo_title`, description, slug or a `##`/`###` heading, or a law word (law, regulation, regulatory,
+  circular, notification, gazette, statute, statutory; "Act" with a capital A) is in its title, `seo_title`,
+  description or slug. "Rule" alone does not count: "field rules", "fare rules" and "matching rules" are operations
+  words, not law.
+
+**The last check** is the latest of `last_checked` (a re-check), `updated` (an update, which re-verifies every claim)
+and `date`.
+
+1. List what is due:
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js regulation-due --out "$WORK/regulation-due.json" | jq '{this_run, waiting, due: [.due[] | {slug, due_on, why}]}'
+   ```
+   `this_run` is at most 3 posts, the most overdue first (an engine default, `--max`, not an owner rule: each one
+   fetches every official source again). The rest wait for next week. A post with an open update is skipped: that
+   update re-verifies every claim. `other_posts_due` lists the other posts past about 6 months (the general
+   refresh, `seo.md`); write their slugs in the run log, nothing more.
+2. For each post in `this_run`, start from the live file (`mkdir -p "$WORK/upd/<slug>" && cp "$REPO/content/blog/<slug>.md" "$WORK/upd/<slug>/<slug>.md"`).
+   List every rule the post states (`rule_sentences` is a starting point, not the full list: read the whole post).
+   For each rule, find the OFFICIAL page that sets it and fetch it with `fetch-source`: `*.gov.in` and `*.nic.in`
+   (DGCA, CBIC and the GST portal, Income Tax, MCA, the Gazette, India Code), `rbi.org.in`, `iata.org` (BSP). A
+   news story, a blog, a consultant's summary or a search snippet is never the source for a rule. Read what the page
+   says the rule is now.
+3. Write `$WORK/upd/<slug>/recheck.json`:
+   ```json
+   {"slug": "<slug>", "checked_on": "<today>", "live_sha256": "<live_sha256 from regulation-due>",
+    "rules": [{"rule": "<short name>", "status": "unchanged", "old_text": "<the sentence exactly as the live post says it>",
+               "source_url": "<official page>", "source_title": "<its title>", "quote": "<the words on that page that state the rule now>"},
+              {"rule": "<short name>", "status": "changed", "old_text": "<the sentence on the live post>", "new_text": "<the sentence as the update says it>",
+               "source_url": "<official page>", "source_title": "<its title>", "quote": "<the words on that page that state the new rule>"}]}
+   ```
+   Never invent a change. A rule is `changed` only when the official page, fetched in this run, says something
+   different from the post, and the `quote` shows it. If the official page cannot be fetched or does not settle it,
+   the rule is not changed: write in the run log which rule could not be checked and why, and tell the owner. The
+   engine refuses a source that is not official, not fetched in the last 7 days, or without the quote on it, and an
+   `old_text` that is not on the live page.
+4. Build the claims ledger for the whole post and run the full editing pass, exactly as section 8 step 3 (fetch every
+   source again, the independent fact-check of every claim). Then:
+   - **A rule changed**: rewrite each changed sentence (the `new_text`, word for word), and anything else the change
+     makes wrong. Set `updated` to the day `slot --refresh "<slug>"` prints and `last_checked: "<checked_on>"`. Keep
+     `date`, `order`, `image` and `regulation` as they are live.
+   - **Nothing changed**: change nothing in the post except `last_checked: "<checked_on>"` (no `updated`: the text
+     did not change). This is a check-only update.
+5. Check and save it for Review (add `boost` or `low_ctr` and `--insights` only when section 8 also lists the post;
+   then it is one update, never a check-only one):
+   ```bash
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js check-blog "$WORK/upd/<slug>/<slug>.md" --refresh "<slug>" --reason regulation --recheck "$WORK/upd/<slug>/recheck.json" --claims "$WORK/upd/<slug>/claims.json" --meta "$WORK/upd/<slug>/meta.json"
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --refresh "<slug>" --reason regulation --recheck "$WORK/upd/<slug>/recheck.json" --md "$WORK/upd/<slug>/<slug>.md" --claims "$WORK/upd/<slug>/claims.json" --factcheck "$WORK/upd/<slug>/factcheck.json" --meta "$WORK/upd/<slug>/meta.json" | tee "$WORK/upd/<slug>/saved.json"
+   ```
+   The owner note says what the owner is approving: for each changed rule, the OLD text, the NEW text and the
+   official link; for a check-only update, the rules checked and their links. `save-blog` refuses an update where a
+   `new_text` is not in the post, an `old_text` is still in it, or `last_checked` is not the re-check day, and a
+   check-only update that changes anything but `last_checked`.
+6. The owner approves, rejects or asks for changes in Review, as in section 8 step 5 (a revision with `--item`
+   keeps the re-check record). Nothing reaches the site before approval. The publisher writes the approved file:
+   a rule update also sets `updated`; a check-only update changes only `last_checked` (commit "Blog check: ...").
+   A rejected re-check makes the post due again next week.

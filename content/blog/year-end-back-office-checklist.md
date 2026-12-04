@@ -6,6 +6,17 @@ image: "year-end-back-office-checklist.webp"
 imageAlt: "An operations lead planning year-end tasks on a glass wall board, with a December calendar behind her"
 order: 22
 date: "2026-11-20"
+lead_magnet:
+  title: "Year-end back-office checklist"
+  type: "checklist"
+  items:
+    - "Before 31 December: list every open refund, sort it by age, and close or escalate everything older than 30 days."
+    - "Before 31 December: compare commission expected with commission received, and claim everything unpaid after 60 days."
+    - "Before 1 January: test your top hotels in the real booking tool, on real dates, and fix every rate that does not appear correctly."
+    - "During December: reconcile bank accounts and supplier statements weekly, and agree the close calendar with every owner."
+    - "For each key client: open the report with five numbers, a three-line summary and one clear recommendation."
+    - "This week: confirm who covers amendments, refunds and support on the busiest days, and log every request with an owner."
+    - "Before the holidays: pick the two or three answers that came up most often, and write a short procedure for each."
 ---
 
 The last weeks of the year are strange in a travel business. Bookings for the holiday peak are still arriving, clients want their annual numbers, next year's hotel rates are being signed, and the finance team is trying to close the books on twelve months of activity.

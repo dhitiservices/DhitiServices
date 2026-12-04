@@ -3,12 +3,12 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import {
   Check, MessageSquareWarning, X, ChevronLeft, MoreHorizontal, Rocket, Pencil, Undo2, ExternalLink,
   Inbox, AlertTriangle, Send, RotateCcw, Mic, Linkedin, FileText, Info, Trash2, Download, Link2, CalendarClock,
-  UploadCloud, PanelRight,
+  UploadCloud, PanelRight, Search,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
 import { navigate, useLocation } from "../lib/router.jsx";
 import { useHotkeys } from "../lib/hotkeys.js";
-import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, pieceTitle } from "../lib/model.js";
+import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, pieceTitle, searchConsoleUrl } from "../lib/model.js";
 import { useNeeds } from "../lib/needs.js";
 import { formatDate, formatTime, dateOnly } from "../lib/format.js";
 import { defaultBlogSlot } from "../lib/slots.js";
@@ -31,6 +31,7 @@ import { MetaSection } from "../components/viewers/Meta.jsx";
 import { openSafe } from "../lib/safe.js";
 import { useToast } from "../components/Toast.jsx";
 import { claimSummary, factsClear } from "../lib/claims.js";
+import { beforeApprove } from "../lib/approval.js";
 import { autoPostOf, autoPostWords } from "../lib/linkedin.js";
 import { canRemoveMedia } from "../lib/learning.js";
 import { downloadPath, downloadName, copyText } from "../lib/media.js";
@@ -848,6 +849,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   const { video } = item.type === "video" ? videoAssets(d.assets, item) : {};
   const checks = item.type === "blog" && s === "pending_review" ? blogVerdict(item.body || {}) : null;
   const checksBad = !!checks && !checks.passed;
+  // Red flags (a regulation, a money amount, a claim about Dhiti): their count sits next to Approve; never a block.
+  const flags = checks && !checksBad ? beforeApprove(item.body).red.length : 0;
   const copyLink = url && { label: "Copy link", icon: Link2, onClick: async () => { if (await copyText(url)) toast({ tone: "ok", title: "Link copied", duration: 2000 }); } };
   const liTry = liProblem && liProblem.status === "published" && liProblem.comment_status === "failed";
   const toLiCard = () => document.querySelector('[data-testid="li-card"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -865,6 +868,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
     ((s === "approved" && !autoLocked) || (s === "rejected" && !paused)) && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
     canRemoveMedia(item, d.socialPosts) && { label: "Save a copy and delete files", icon: Trash2, onClick: onMedia },
     s === "published" && url && liProblem && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(url) },
+    // Google has no API for "Request indexing": open the post in Search Console URL inspection and press it there.
+    item.type === "blog" && s === "published" && url && { label: "Request indexing in Google", icon: Search, onClick: () => openSafe(searchConsoleUrl(url)) },
     copyLink,
     "divider",
     s !== "rejected" && s !== "published" && !autoLocked && { label: "Don't use it", icon: X, onClick: () => act.reject(item) },
@@ -886,9 +891,10 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   } else if (s === "pending_review") {
     secondary = changes;
     primary = (
-      <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad} aria-describedby={checksBad ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>
+      <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad} aria-describedby={checksBad || flags ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>
     );
     if (checksBad) state = <span id={`why-${item.id}`} className="text-footnote font-medium text-warn" data-testid="approve-why">Fix the {checks.messages.length === 1 ? "thing" : `${checks.messages.length} things`} at the top first</span>;
+    else if (flags) state = <span id={`why-${item.id}`} className="text-footnote font-semibold text-danger" data-testid="approve-flags">{flags} red {flags === 1 ? "flag" : "flags"} to read</span>;
   } else if (s === "changes_requested") {
     // The banner above already says "Sent back. Studio is fixing it."; the bar only says there is nothing to do.
     state = <span className="text-footnote font-medium text-ink-mute" data-testid="sent-back-state">Nothing to do until the fix is back</span>;

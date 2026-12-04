@@ -9,6 +9,7 @@
     "build": "vite build",
     "build:demo": "VITE_DEMO=1 vite build --outDir dist-demo",
     "preview": "vite preview",
+    "test": "node --test test/*.test.mjs",
     "check:contrast": "node scripts/contrast-check.mjs"
   },
   "dependencies": {

@@ -13,20 +13,23 @@ Score each criterion 1 to 5 with one specific note. Be honest; 5 means nothing i
 2. **Original insight.** The bold sentence reframes the problem. The method contains at least one non-obvious point.
 3. **Opening.** Starts inside a concrete moment, not a definition, statistic, question or thesis. Paid off at the end.
 4. **Structure.** Exactly 8 `##` sections in sentence case, FAQ is section 7, CTA section last. Short paragraphs,
-   bold lead-ins, numbered routines, one blockquote artefact. No walls of text.
+   bold lead-ins, numbered routines, one blockquote artefact. No walls of text. At most 2 simple tables, each one a
+   comparison or a list of checks or errors that reads better as a table than as prose (`blog-writing.md` section 5).
 5. **Evidence.** 3+ distinct credible https sources inline on descriptive anchors, each supporting the exact claim
    next to it. Every number traceable to `sources.json`. Illustrations labelled.
 6. **SEO.** Primary keyword in title, first 100 words and one `##` heading, all natural. Secondary keywords used
    where natural. Description 130 to 155 characters and specific. FAQ questions match real searches.
-7. **Internal links.** 2 or 3, house form `../<slug>/`, existing slugs only, genuinely useful.
+7. **Internal links.** 2 or 3 (a boost update of a live post may have up to 4, `revisions.md` section 8), house form `../<slug>/`, existing slugs only, genuinely useful.
 8. **CTA.** Ownership argument, scene payoff, two-sentence Dhiti paragraph in house form. Natural, never pushy.
    No Dhiti claims beyond `quality-bar.md` section 1.
 9. **Voice and hygiene.** Plain British/Indian English, calm, practical. No em dashes, banned phrases, hype,
    exclamation marks, filler, repetition or fabricated facts.
-10. **Length.** 1,300 to 1,900 words (ideal 1,450 to 1,750).
+10. **Length.** 1,200 to 1,500 words of body text (`check-blog` prints `words` and `minutes`; `blog-writing.md`
+    section 9 says what counts). Over 1,500 only when the topic needs it, with a `length_reason` sentence in the
+    frontmatter that says why, and never over 1,800. Score 5 only when every section earns its words.
 11. **Currency and accuracy.** Score 5 only when every item of `blog-writing.md` section 1, points 6 to 10, was done
     and noted: the superseded-rule search for each rule (with what it found), conditions counted exactly, the
-    scenario's causes walked through the system, every deadline computed against the go-live day (the frontmatter `date`, from `cli.js slot`) (and the
+    scenario's causes walked through the system, every deadline computed against the go-live day (the frontmatter `date`, from `cli.js slot`; `updated` for an update of a live post) (and the
     publish-day case stated with its year), descriptors quoted exactly. A finance reader who knows the law must
     find nothing out of date. Any score below 5 here blocks saving.
 
@@ -84,9 +87,11 @@ Then verify by hand:
 - `meta.sources[].title` / `sources.json` titles follow "Publisher: page title (Mon YYYY)", not the anchor text.
 - The reader is the travel business (planning filter 5), and the CTA names a buyer type from `quality-bar.md`
   section 1.
-- No relative time ("has just closed", "this month") that stops being true after the go-live day (the frontmatter `date`).
+- No relative time ("has just closed", "this month") that stops being true after the go-live day (the frontmatter `date`, or `updated` for an update of a live post).
 - Frontmatter holds only the house keys (title, optional seo_title, description, category, image, imageAlt, order,
-  date); a title longer than 57 characters needs a seo_title (seo.md section 3; `check-blog` fails without it); keywords
+  date, updated only in an update of a live post, and length_reason only over 1,500 words); a title longer than 57
+  characters needs a seo_title (seo.md section 3; `check-blog` fails without it), and so does a low-CTR update of a
+  live post whatever the title's length (`revisions.md` section 8); keywords
   and FAQ live in `sources.json` / `meta.json`, never as extra frontmatter keys.
 - Every link is inline `[text](https://...)`: no reference-style `[text][1]` links or `[1]: url` lines
   (`check-blog` rejects them, along with any non-https scheme).

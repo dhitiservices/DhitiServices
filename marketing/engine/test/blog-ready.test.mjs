@@ -405,8 +405,10 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   const dir = path.join(TMP, 'e2e');
   await fs.mkdir(dir, { recursive: true });
   const words = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel'];
-  const para = (w) => `The team keeps one shared log for the ${w} routine, checks it every week, and writes down who owns each open item so nothing is lost between people and months. Small habits like this keep the month-end calm and make audits short and predictable for everyone involved in the work, and they help new people learn the routine quickly.`;
-  const md = `---\ntitle: ${JSON.stringify(LONG)}\nseo_title: "Air ticket input tax credit: a guide for TMCs"\ndescription: "How finance teams can keep invoice credit claims clean every month with a short routine, the right owners and simple checks."\ncategory: "Operations"\nimage: "invoice-credit-e2e.webp"\nimageAlt: "A finance executive reviewing invoices at a desk in a bright office"\norder: 91\ndate: "2026-11-30"\n---\n\n${MARKDOWN.trim()} **One shared log keeps every claim on track.** Read the [official guidance](${SRC_URL}) and the [summary page](https://www.example.gov.in/summary).\n\n${words.map((w) => `## The ${w} part of the routine\n\n${para(w)}\n\n${para(`${w} review`)}\n\n${para(`${w} follow-up`)}\n`).join('\n')}`;
+  // The free download every new post needs (blog-writing.md section 11), built from the post's own routine.
+  const LEAD = 'lead_magnet:\n  title: "Shared log routine checklist"\n  type: "checklist"\n  items:\n    - "Keep one shared log for the routine."\n    - "Check the shared log every week."\n    - "Write down who owns each open item."\n    - "Keep the month-end calm with small habits."\n';
+  const para = (w) => `The team keeps one shared log for the ${w} routine, checks it every week, and writes down who owns each open item so nothing is lost between people and months. Small habits like this keep the month-end calm and make audits short and predictable for everyone involved in the work.`; // about 1,300 words in all (the house length, 1,200 to 1,500)
+  const md = `---\ntitle: ${JSON.stringify(LONG)}\nseo_title: "Air ticket input tax credit: a guide for TMCs"\ndescription: "How finance teams can keep invoice credit claims clean every month with a short routine, the right owners and simple checks."\ncategory: "Operations"\nimage: "invoice-credit-e2e.webp"\nimageAlt: "A finance executive reviewing invoices at a desk in a bright office"\norder: 91\ndate: "2026-11-30"\n${LEAD}---\n\n${MARKDOWN.trim()} **One shared log keeps every claim on track.** Read the [official guidance](${SRC_URL}) and the [summary page](https://www.example.gov.in/summary).\n\n${words.map((w) => `## The ${w} part of the routine\n\n${para(w)}\n\n${para(`${w} review`)}\n\n${para(`${w} follow-up`)}\n`).join('\n')}`;
   const mdFile = path.join(dir, 'invoice-credit-e2e.md');
   await fs.writeFile(mdFile, md);
   await fs.writeFile(path.join(dir, 'claims.json'), JSON.stringify(rawClaims()));
@@ -430,6 +432,11 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   assert.equal(sl.code, 0, JSON.stringify(sl.json));
   assert.equal(sl.json.date, s0.json.details.slot.date);
   assert.equal(sl.json.moved, true);
+  // A new post without its lead magnet is refused before anything is written (strictLeadMagnet).
+  await fs.writeFile(mdFile, md.replace('date: "2026-11-30"', `date: "${sl.json.date}"`).replace(LEAD, ''));
+  const sNoLead = await runCli(args);
+  assert.equal(sNoLead.code, 1);
+  assert.match(sNoLead.json.error, /no lead_magnet: every new post needs one free download/);
   await fs.writeFile(mdFile, md.replace('date: "2026-11-30"', `date: "${sl.json.date}"`));
   const s1 = await runCli(args);
   assert.equal(s1.code, 0, JSON.stringify(s1.json));
@@ -440,6 +447,7 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   assert.equal(s1.json.slot.moved, true);
   const saved = await store.getItem(s1.json.id);
   assert.equal(saved.body.frontmatter.seo_title, 'Air ticket input tax credit: a guide for TMCs');
+  assert.deepEqual(saved.body.frontmatter.lead_magnet, { title: 'Shared log routine checklist', type: 'checklist', items: ['Keep one shared log for the routine.', 'Check the shared log every week.', 'Write down who owns each open item.', 'Keep the month-end calm with small habits.'] });
   assert.equal(saved.body.frontmatter.date, s1.json.slot.date);
   assert.equal((await store.getTopic(tid)).planned_publish_date, s1.json.slot.date);
   assert.ok(Date.parse(saved.scheduled_for) > Date.now() + 2 * 3600e3, 'never in the past');

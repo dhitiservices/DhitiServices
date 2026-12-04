@@ -1,7 +1,8 @@
 // Blog validation for ONE post, mirroring the website's own rules exactly:
 //
 //   scripts/blog-data.mjs  loadPosts(): required frontmatter keys, quoted YYYY-MM-DD date, no raw HTML,
-//                          word count, TOC from marked's <h2> output (ids via the site's slugify).
+//                          body words and reading time (scripts/reading-time.mjs, copied verbatim below), TOC from
+//                          marked's <h2> output (ids via the site's slugify).
 //   scripts/check-blog.mjs: >= 1000 words, >= 5 sections, no em dash, description <= 160, >= 1 "](https:" source.
 //                          Page <title> `${seo_title || title} | Dhiti` 30-65 chars (seo_title checked; long titles without it
 //                          warn on the site, and fail the engine's pre-review checks with opts.strictPageTitle).
@@ -12,26 +13,47 @@
 // Extra checks (the site build/QA would fail later or the brand forbids it): frontmatter types, category in the
 // allowed set, image == "<slug>.webp", date quoted and a real calendar date, kebab-case slug not colliding with an
 // existing content/blog/*.md, exactly 8 "##" sections and no "#" H1 (scripts/verify-built-blog.mjs asserts both),
-// internal links (/blog/<slug>/, #anchors, site pages) resolve, no em dashes in frontmatter text either.
+// internal links (/blog/<slug>/, #anchors, site pages) resolve, no em dashes in frontmatter text either, at most 2
+// simple markdown tables (comparisons or lists of checks/errors; playbook/blog-writing.md section 5), and the house
+// length (owner, Dec 2026, step 2): 1,200 to 1,500 words of body text, up to 1,800 only with a frontmatter
+// `length_reason` sentence (playbook/blog-writing.md section 9; lengthProblems below).
 // Link safety: every link token marked produces (inline, reference-style, autolinks, nested in lists/tables) must be
 // https:, http: (warning), mailto:, #anchor or relative; reference definitions are rejected outright, because the site
 // renders posts with marked and no sanitiser (a javascript: href would reach www.dhitiservices.com).
 //
 // API:
-//   checkBlogText(text, opts)  -> { passed, messages, warnings, words, sections, minutes, slug, frontmatter, toc, markdown }
+//   checkBlogText(text, opts)  -> { passed, messages, warnings, words, sections, tables, minutes, slug, frontmatter, toc, markdown }
 //   checkBlogFile(file, opts)  -> same (reads the file; slug defaults from frontmatter.slug / image / file name)
-//   listExistingPosts(opts)    -> [{ slug, title, description, category, date, order, image, words, file }] (tolerant)
+//   listExistingPosts(opts)    -> [{ slug, title, seo_title, description, category, date, updated, last_checked,
+//                                 regulation (true | false | null), order, image, words, file, raw, content }] (tolerant)
 //   siteSlugify(text)          -> the website's slug rule (heading ids)
 //   hrefScheme(href)           -> lowercase scheme a browser sees ('' relative, '//' protocol-relative)
 //   renderFrontmatter(fm)      -> YAML frontmatter block in the house format (quoted strings, int order,
 //                                 seo_title right after title when set)
+//   tableProblems(md, marked)  -> { count, errors, warnings }: at most MAX_TABLES simple GFM pipe tables (see below)
+//   bodyWords(md), readMinutes(words) -> the body-text word count and "N min read" (WORDS_PER_MINUTE), as on the site
+//   lengthProblems(words, fm, { strict }) -> { errors, warnings }: the house length rule (BODY_WORDS_* constants)
 // opts: { repoRoot, slug, allowExisting: bool | 'same-content', existingSlugs, strictPageTitle (a title too long for
-//        " | Dhiti" without seo_title is an error, not a warning: the engine's pre-review checks) }
+//        " | Dhiti" without seo_title is an error, not a warning: the engine's pre-review checks), strictTables (more
+//        than MAX_TABLES tables, or a table that is not simple, is an error, not a warning: the same pre-review checks),
+//        strictLength (the house length rule is an error, not a warning: the same pre-review checks),
+//        liveImage (an update of a live post, revisions.md section 8: the photo the live post already uses, which may
+//        be a shared site photo instead of "<slug>.webp"),
+//        liveBody (an update of a live post: the live body text; when the draft's body is exactly that, the length
+//        rule is a warning even with strictLength) }
+// `updated` (optional, an update of a live post only): a quoted YYYY-MM-DD on or after `date`; the site uses it as
+// dateModified (scripts/build-blog.mjs).
+// `last_checked` (optional): a quoted YYYY-MM-DD on or after `date`, the day the rules the post states were last
+// re-checked against their official sources (src/regulation.js, revisions.md section 9). `regulation` (optional):
+// true or false, unquoted; marks a post as a regulation post (60-day re-check) or not, overriding the word rule.
+// `lead_magnet` ({ title, type, items }, leadMagnetProblems below): the post's free download; opts.strictLeadMagnet
+// (check-blog and save-blog of a new post) makes a missing one an error.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { config, BLOG_CATEGORIES } from './config.js';
+import { ctaUtmWarnings } from './utm.js';
 
 const require = createRequire(import.meta.url);
 
@@ -70,7 +92,8 @@ export const siteSlugify = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g,
 
 const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 'order', 'date'];
 /** Optional house keys that are validated here and kept through save and publish (renderFrontmatter writes them). */
-const OPTIONAL_KEYS = ['seo_title'];
+const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated', 'last_checked'];
+const ymdOf = (v) => (typeof v === 'string' ? v : v instanceof Date ? v.toISOString().slice(0, 10) : '');
 export const PAGE_TITLE_SUFFIX = ' | Dhiti';
 export const PAGE_TITLE_MIN = 30;
 export const PAGE_TITLE_MAX = 65;
@@ -105,10 +128,164 @@ export function pageTitleProblems(data = {}, { strict = false } = {}) {
   return { errors, warnings };
 }
 
-/** scripts/blog-data.mjs word count, verbatim. */
-function siteWords(content) {
-  const plain = content.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#*`>|]/g, '');
-  return plain.trim().split(/\s+/).length;
+// ---- scripts/reading-time.mjs, verbatim (test/length.test.mjs checks that both copies give the same numbers) ----
+// Body text = every word a reader reads in the article under the header: paragraphs, "##" headings, lists, the
+// blockquote artefact, table cells and the FAQ section. Not counted: the frontmatter (title, description, alt text,
+// which the page shows separately), link URLs (the link text counts), images, code (fenced and inline), HTML comments
+// and markdown marks (#, *, >, |, the |---| row of a table, list markers such as "-" or "1."). A word is a run of
+// characters between spaces with at least one letter or digit, so "GSTR-2B", "1,200" and "18%" are one word each.
+// Reading time = body words / 250 words per minute, rounded up, at least 1 minute.
+export const WORDS_PER_MINUTE = 250;
+
+export function bodyWords(markdown = '') {
+  const text = String(markdown ?? '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/~~~[\s\S]*?~~~/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^[ \t>]*(?:[-*+]|\d{1,9}[.)])[ \t]+/gm, ' ')
+    .replace(/\|/g, ' ');
+  return text.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
+}
+
+export const readMinutes = (words) => Math.max(1, Math.ceil((Number(words) || 0) / WORDS_PER_MINUTE));
+
+// Lead magnet (owner, Dec 2026, step 5): one downloadable checklist, template or worksheet per post, built only from
+// the post's own method (playbook/blog-writing.md section 11). The website builds the PDF (scripts/lead-magnet.mjs).
+// Before Review (opts.strictLeadMagnet: check-blog and save-blog of a new post) a missing lead magnet is an error; on
+// the publisher's path and for updates of live posts it is a warning. A malformed one is always an error (the site
+// build refuses it).
+// ---- lead magnet rules (marketing/engine/src/blogcheck.js keeps a verbatim copy; test/lead-magnet.test.mjs) ----
+export const LEAD_MAGNET_TYPES = ['checklist', 'template', 'worksheet'];
+export const LEAD_MAGNET_ITEMS_MIN = 4;
+export const LEAD_MAGNET_ITEMS_MAX = 12;
+export const LEAD_MAGNET_TITLE_MAX = 70;
+export const LEAD_MAGNET_ITEM_MAX = 160;
+export const leadMagnetPath = (slug) => `/resources/${slug}.pdf`;
+// What the PDF's built-in fonts print: plain ASCII plus curly quotes.
+const LM_PRINTABLE = /[^\x20-\x7E‘’“”]/;
+const LM_STOP = new Set(['about', 'after', 'again', 'before', 'being', 'check', 'every', 'their', 'there', 'these', 'thing', 'those', 'which', 'while', 'where', 'would', 'should', 'could', 'other', 'under', 'until', 'using', 'write', 'without']);
+const lmWords = (s) => new Set(String(s).toLowerCase().match(/[a-z]{5,}/g) || []);
+/**
+ * Problems of a post's `lead_magnet` frontmatter against its own body (markdown). Returns
+ * { errors, warnings, leadMagnet } where leadMagnet is the trimmed { title, type, items } or null (none, or invalid).
+ * Rules: title (at most LEAD_MAGNET_TITLE_MAX characters), type (LEAD_MAGNET_TYPES) and LEAD_MAGNET_ITEMS_MIN to
+ * LEAD_MAGNET_ITEMS_MAX different items (at most LEAD_MAGNET_ITEM_MAX characters each); single-line plain text the PDF
+ * can print; no em dashes; every number must already be in the post (a lead magnet adds no new facts or numbers).
+ * An item that shares almost no words with the post is a warning (build each item from the post's own steps).
+ */
+export function leadMagnetProblems(lm, body = '') {
+  const errors = [];
+  const warnings = [];
+  if (lm === undefined || lm === null) return { errors, warnings, leadMagnet: null };
+  if (typeof lm !== 'object' || Array.isArray(lm)) {
+    errors.push('lead_magnet must be a block with title, type and items');
+    return { errors, warnings, leadMagnet: null };
+  }
+  for (const k of Object.keys(lm)) if (!['title', 'type', 'items'].includes(k)) errors.push(`lead_magnet: unknown key "${k}" (use title, type and items)`);
+  const plain = String(body).replace(/\]\([^)]*\)/g, ']').replace(/https?:\/\/\S+/g, ' ');
+  const bodyWords = lmWords(plain);
+  const text = (v, label, max) => {
+    if (typeof v !== 'string' || !v.trim()) {
+      errors.push(`lead_magnet ${label} must be a non-empty string`);
+      return '';
+    }
+    const s = v.trim();
+    if (/[\r\n]/.test(s)) errors.push(`lead_magnet ${label} must be a single line`);
+    if (s.length > max) errors.push(`lead_magnet ${label} is ${s.length} characters; keep it to ${max}`);
+    if (s.includes('—')) errors.push(`lead_magnet ${label}: remove em dashes`);
+    else if (LM_PRINTABLE.test(s)) errors.push(`lead_magnet ${label}: "${s.match(LM_PRINTABLE)[0]}" cannot be printed in the PDF; use plain letters, digits and punctuation`);
+    if (/https?:|www\.|\]\(|[<>`]|\*\*/.test(s)) errors.push(`lead_magnet ${label}: plain text only (no links, HTML or markdown)`);
+    for (const n of new Set(s.match(/\d+(?:[.,:]\d+)*%?/g) || [])) {
+      const at = new RegExp(`(?<![0-9])${n.replace(/[.%]/g, '\\$&')}(?![0-9])`);
+      if (!at.test(plain)) errors.push(`lead_magnet ${label}: "${n}" is not in the post; a lead magnet repeats the post's own method and adds no new numbers`);
+    }
+    return s;
+  };
+  const title = text(lm.title, 'title', LEAD_MAGNET_TITLE_MAX);
+  const type = typeof lm.type === 'string' ? lm.type.trim() : '';
+  if (!LEAD_MAGNET_TYPES.includes(type)) errors.push(`lead_magnet type must be one of ${LEAD_MAGNET_TYPES.join(', ')}`);
+  const items = [];
+  if (!Array.isArray(lm.items)) errors.push(`lead_magnet items must be a list of ${LEAD_MAGNET_ITEMS_MIN} to ${LEAD_MAGNET_ITEMS_MAX} lines`);
+  else {
+    if (lm.items.length < LEAD_MAGNET_ITEMS_MIN || lm.items.length > LEAD_MAGNET_ITEMS_MAX) errors.push(`lead_magnet has ${lm.items.length} items; use ${LEAD_MAGNET_ITEMS_MIN} to ${LEAD_MAGNET_ITEMS_MAX}`);
+    lm.items.forEach((item, i) => {
+      const s = text(item, `item ${i + 1}`, LEAD_MAGNET_ITEM_MAX);
+      if (!s) return;
+      if (items.some((x) => x.toLowerCase() === s.toLowerCase())) errors.push(`lead_magnet item ${i + 1} repeats an earlier item`);
+      const own = [...lmWords(s)].filter((w) => !LM_STOP.has(w));
+      if (own.length >= 2 && own.filter((w) => bodyWords.has(w)).length < 2) warnings.push(`lead_magnet item ${i + 1} shares almost no words with the post; build every item from the post's own method`);
+      items.push(s);
+    });
+  }
+  return { errors, warnings, leadMagnet: errors.length ? null : { title, type, items } };
+}
+// ---- end of lead magnet rules ----
+// ---- end of the verbatim copy ----
+
+// ---------------------------------------------------------------------------------------------
+// Length (owner, Dec 2026, step 2 "reading time"; playbook/blog-writing.md section 9). Counted on the body text above.
+//   - the website refuses fewer than SITE_WORDS_MIN (scripts/check-blog.mjs): always an error;
+//   - the house rule: BODY_WORDS_MIN to BODY_WORDS_TARGET_MAX words (about a 6-minute read). More, up to
+//     BODY_WORDS_MAX, only when the frontmatter carries `length_reason`: a real sentence saying why the topic needs it.
+//     Never more than BODY_WORDS_MAX. Before Review (opts.strictLength: check-blog, save-blog) a breach is an error;
+//     the publisher only warns, so a blog the owner already approved (or published under the old rule) still publishes.
+// ---------------------------------------------------------------------------------------------
+
+export const SITE_WORDS_MIN = 1000;
+export const BODY_WORDS_MIN = 1200;
+export const BODY_WORDS_TARGET_MAX = 1500;
+export const BODY_WORDS_MAX = 1800;
+export const LENGTH_REASON_MIN_WORDS = 10;
+export const LENGTH_REASON_MAX_CHARS = 400;
+
+const thousands = (n) => Number(n).toLocaleString('en-US');
+
+/** Why a `length_reason` is not a usable sentence (null when it is). */
+export function lengthReasonProblem(reason) {
+  const how = `write one or two plain sentences (at least ${LENGTH_REASON_MIN_WORDS} words, ending with a full stop) on what the topic needs the extra words for`;
+  if (typeof reason !== 'string' || !reason.trim()) return `length_reason must be text: ${how}`;
+  const r = reason.trim();
+  if (/\n/.test(r)) return 'length_reason must be on one line';
+  if (r.length > LENGTH_REASON_MAX_CHARS) return `length_reason is ${r.length} characters; keep it under ${LENGTH_REASON_MAX_CHARS}`;
+  const n = r.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
+  if (n < LENGTH_REASON_MIN_WORDS) return `length_reason has ${n} word${n === 1 ? '' : 's'}; ${how}`;
+  if (!/^[\p{Lu}\p{N}"'\u2018\u201c(]/u.test(r)) return 'length_reason must start like a sentence (a capital letter)';
+  if (!/\.["'\u2019\u201d)]?$/.test(r)) return 'length_reason must end like a sentence (a full stop)';
+  return null;
+}
+
+/**
+ * The house length rule for a post with `words` body words and frontmatter `data` (length_reason). With `strict`
+ * (check-blog, save-blog) every breach is an error; otherwise (the publisher) a warning. Returns { errors, warnings }.
+ */
+/** True when two markdown bodies are the same text (line endings and outer whitespace aside). */
+export const sameBody = (a, b) => String(a ?? '').replace(/\r\n/g, '\n').trim() === String(b ?? '').replace(/\r\n/g, '\n').trim();
+
+export function lengthProblems(words, data = {}, { strict = false } = {}) {
+  const errors = [];
+  const warnings = [];
+  const target = `${thousands(BODY_WORDS_MIN)} to ${thousands(BODY_WORDS_TARGET_MAX)} words of body text (about a 6-minute read; playbook/blog-writing.md section 9)`;
+  const reason = data?.length_reason;
+  const hasReason = reason !== undefined && reason !== null && reason !== '';
+  const house = [];
+  if (words < BODY_WORDS_MIN) {
+    house.push(`${thousands(words)} words of body text is too short; write ${target}`);
+  } else if (words > BODY_WORDS_MAX) {
+    house.push(`${thousands(words)} words of body text is over the ${thousands(BODY_WORDS_MAX)}-word maximum (a length_reason does not change that); cut it to ${target}`);
+  } else if (words > BODY_WORDS_TARGET_MAX) {
+    if (!hasReason) {
+      house.push(`${thousands(words)} words of body text is over ${thousands(BODY_WORDS_TARGET_MAX)}; cut it to ${target}. Only when the topic really needs more (at most ${thousands(BODY_WORDS_MAX)}), add a frontmatter length_reason: a sentence saying why`);
+    } else {
+      const problem = lengthReasonProblem(reason);
+      if (problem) house.push(`${thousands(words)} words of body text needs a usable length_reason: ${problem}`);
+    }
+  }
+  (strict ? errors : warnings).push(...house);
+  if (hasReason && words <= BODY_WORDS_TARGET_MAX) warnings.push(`length_reason is only for posts over ${thousands(BODY_WORDS_TARGET_MAX)} words of body text (this one has ${thousands(words)}); remove it`);
+  return { errors, warnings };
 }
 
 /** scripts/blog-data.mjs TOC, verbatim (marked output, <h2> regex, site slugify of tag-stripped text). */
@@ -145,13 +322,18 @@ export async function listExistingPosts({ repoRoot = config.repoRoot } = {}) {
       return {
         slug,
         title: data.title ?? '',
+        seo_title: typeof data.seo_title === 'string' ? data.seo_title : '',
         description: data.description ?? '',
         category: data.category ?? '',
         date: typeof data.date === 'string' ? data.date : data.date instanceof Date ? data.date.toISOString().slice(0, 10) : '',
+        updated: typeof data.updated === 'string' ? data.updated : data.updated instanceof Date ? data.updated.toISOString().slice(0, 10) : '',
+        last_checked: ymdOf(data.last_checked),
+        regulation: typeof data.regulation === 'boolean' ? data.regulation : null,
+        length_reason: typeof data.length_reason === 'string' ? data.length_reason : '',
         order: data.order ?? null,
         image: data.image ?? '',
         imageAlt: data.imageAlt ?? '',
-        words: siteWords(content),
+        words: bodyWords(content),
         file: full,
         raw,
         content,
@@ -236,6 +418,105 @@ function markdownLinks(content, marked) {
   return { links, definitions };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Tables (owner, Dec 2026: at most 2 simple markdown tables per post, for comparisons or lists of checks/errors;
+// playbook/blog-writing.md section 5). The site renders GFM pipe tables with marked (public/blog.css styles them).
+// ---------------------------------------------------------------------------------------------
+
+export const MAX_TABLES = 2;
+export const MAX_TABLE_COLUMNS = 4;
+export const MAX_TABLE_CELL_CHARS = 100;
+
+/** Cells of one raw GFM table line as the writer typed them (optional outer pipes; "\|" does not split). */
+function rawTableCells(line) {
+  let s = String(line).trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+  const cells = [];
+  let cur = '';
+  for (let i = 0; i < s.length; i += 1) {
+    if (s[i] === '\\' && s[i + 1] === '|') {
+      cur += '\\|';
+      i += 1;
+    } else if (s[i] === '|') {
+      cells.push(cur.trim());
+      cur = '';
+    } else cur += s[i];
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+/** A line that starts and ends with an unescaped pipe: a table row (used to catch tables marked could not read). */
+const PIPE_ROW_LINE = /^\s*\|.*[^\\]\|\s*$/;
+
+/** Plain text of a table cell as a reader sees it (links keep their text, markdown marks go). */
+const cellText = (text) => String(text ?? '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\\\|/g, '|').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * The table rules for a post body. Returns { count, errors, warnings }. HTML tables are refused with the raw-HTML rule
+ * and named here too; a markdown table is "simple" when it has one header row, 2 to MAX_TABLE_COLUMNS columns, every
+ * row exactly as many cells as the header (no merged or missing cells), no empty cell, cells of at most
+ * MAX_TABLE_CELL_CHARS characters, and it stands on its own (not inside a list or a blockquote).
+ */
+export function tableProblems(content, marked) {
+  const errors = [];
+  const warnings = [];
+  const body = String(content ?? '');
+  if (/<table\b/i.test(body.replace(/```[\s\S]*?```/g, '').replace(/~~~[\s\S]*?~~~/g, ''))) {
+    errors.push(`HTML tables are not allowed; write a simple markdown pipe table (at most ${MAX_TABLES} per post, playbook/blog-writing.md section 5)`);
+  }
+  const tables = [];
+  let brokenTable = false;
+  const walk = (tokens, nested) => {
+    for (const t of tokens || []) {
+      if (!t || typeof t !== 'object') continue;
+      if (t.type === 'table') tables.push({ token: t, nested });
+      // A table marked could not read (header and |---| row with different cell counts, or no |---| row) renders as
+      // a paragraph of raw pipes. A line that starts and ends with an unescaped "|" is such a broken table row.
+      else if ((t.type === 'paragraph' || t.type === 'text') && String(t.raw ?? '').split('\n').some((l) => PIPE_ROW_LINE.test(l))) brokenTable = true;
+      else if (t.type === 'list') for (const it of t.items || []) walk(it.tokens, 'a list');
+      else if (t.type === 'blockquote') walk(t.tokens, 'a blockquote');
+    }
+  };
+  walk(marked.lexer(body), null);
+  if (brokenTable) {
+    errors.push('a line starting with "|" is not read as a table: the header row, the |---| row and every row must have the same number of cells (playbook/blog-writing.md section 5)');
+  }
+  if (tables.length > MAX_TABLES) {
+    errors.push(`${tables.length} tables found; a post may have at most ${MAX_TABLES}. Keep the ones that compare options or list checks or errors, and write the rest as prose, a numbered list or the blockquote artefact`);
+  }
+  tables.forEach(({ token: t, nested }, i) => {
+    const header = (t.header || []).map((c) => cellText(c.text));
+    const first = header.filter(Boolean).slice(0, 3).join(' | ');
+    const name = `table ${i + 1}${first ? ` ("${first.slice(0, 60)}")` : ''}`;
+    const cols = header.length;
+    if (nested) errors.push(`${name} is inside ${nested}; put the table on its own, with a blank line before and after it`);
+    if (cols < 2) errors.push(`${name} has ${cols} column; a one-column table is a list, so write it as a numbered or bulleted list`);
+    if (cols > MAX_TABLE_COLUMNS) errors.push(`${name} has ${cols} columns; use at most ${MAX_TABLE_COLUMNS} so it reads on a phone (split it, or move detail into the text)`);
+    if (header.some((h) => !h)) errors.push(`${name} has an empty header cell; every column needs a short label`);
+    if (!(t.rows || []).length) errors.push(`${name} has no rows under its header`);
+    // The writer's own lines: marked pads short rows and drops extra cells, which hides merged or missing cells.
+    const lines = String(t.raw ?? '').split('\n').filter((l) => l.trim());
+    lines.slice(2).forEach((line, r) => {
+      const raw = rawTableCells(line);
+      if (raw.length !== cols) {
+        const textLine = raw.length === 1 && cols > 1 ? ' (or a line of text right after the table: leave a blank line after the table)' : '';
+        errors.push(`${name}, row ${r + 1} has ${raw.length} cells but the header has ${cols}; merged or missing cells are not allowed (one cell per column, every row)${textLine}`);
+      }
+      else if (raw.some((c) => !c)) errors.push(`${name}, row ${r + 1} has an empty cell; write a word such as "None" (empty cells read as merged cells)`);
+    });
+    for (const [r, row] of [header, ...(t.rows || []).map((cells) => cells.map((c) => cellText(c.text)))].entries()) {
+      for (const cell of row) {
+        if (cell.length > MAX_TABLE_CELL_CHARS) {
+          errors.push(`${name}, ${r === 0 ? 'header' : `row ${r}`}: a cell has ${cell.length} characters ("${cell.slice(0, 50)}..."); keep cells short (at most ${MAX_TABLE_CELL_CHARS}) and put the explanation in a paragraph`);
+        }
+      }
+    }
+  });
+  return { count: tables.length, errors, warnings };
+}
+
 /** Link definition lines ("[label]: url") outside fenced code; the house style only uses inline links. */
 const REF_DEFINITION = /^ {0,3}\[[^\]]+\]:\s*\S+/m;
 
@@ -247,7 +528,11 @@ function deriveSlug(data, file, repoRoot) {
   return file ? path.basename(file).replace(/\.(md|markdown)$/i, '') : '';
 }
 
-/** Frontmatter block in the house format (same key order and quoting as content/blog/*.md). */
+/**
+ * Frontmatter block in the house format (same key order and quoting as content/blog/*.md); seo_title right after
+ * title, updated (an update of a live post), last_checked, regulation (unquoted true/false) and length_reason (an
+ * editor's note the page never shows) after date, each only when set.
+ */
 export function renderFrontmatter(fm) {
   const q = (v) => JSON.stringify(String(v ?? ''));
   return [
@@ -260,6 +545,11 @@ export function renderFrontmatter(fm) {
     `imageAlt: ${q(fm.imageAlt)}`,
     `order: ${Number.parseInt(fm.order, 10)}`,
     `date: ${q(fm.date)}`,
+    ...(fm.updated ? [`updated: ${q(fm.updated)}`] : []),
+    ...(fm.last_checked ? [`last_checked: ${q(fm.last_checked)}`] : []),
+    ...(typeof fm.regulation === 'boolean' ? [`regulation: ${fm.regulation}`] : []),
+    ...(fm.length_reason ? [`length_reason: ${q(fm.length_reason)}`] : []),
+    ...(fm.lead_magnet && typeof fm.lead_magnet === 'object' ? ['lead_magnet:', `  title: ${q(fm.lead_magnet.title)}`, `  type: ${q(fm.lead_magnet.type)}`, '  items:', ...(fm.lead_magnet.items || []).map((x) => `    - ${q(x)}`)] : []),
     '---',
     '',
   ].join('\n');
@@ -267,7 +557,7 @@ export function renderFrontmatter(fm) {
 
 /**
  * Validates a complete markdown file (frontmatter + body).
- * Returns { passed, messages (errors), warnings, words, sections, minutes, slug, frontmatter, toc, markdown }.
+ * Returns { passed, messages (errors), warnings, words, sections, tables, minutes, slug, frontmatter, toc, markdown }.
  */
 export async function checkBlogText(text, opts = {}) {
   const repoRoot = path.resolve(opts.repoRoot || config.repoRoot);
@@ -299,7 +589,7 @@ export async function checkBlogText(text, opts = {}) {
   // Engine-only (stricter than the site): characters that hide what a reader sees from the fact checks.
   // An HTML comment inside a number ("1<!-- -->2%") renders as "12%"; format characters (zero-width, invisible
   // separators, bidi marks, soft hyphens) and non-ASCII digits do the same.
-  for (const [name, value] of [['body', content], ['title', data.title], ['seo_title', data.seo_title], ['description', data.description], ['imageAlt', data.imageAlt]]) {
+  for (const [name, value] of [['body', content], ['title', data.title], ['seo_title', data.seo_title], ['description', data.description], ['imageAlt', data.imageAlt], ['length_reason', data.length_reason]]) {
     const v = String(value ?? '');
     if (/<!--|-->/.test(v)) errors.push(`${label}.md: HTML comments ("<!--") are not allowed in the ${name}`);
     const cf = v.match(/\p{Cf}/u);
@@ -307,17 +597,17 @@ export async function checkBlogText(text, opts = {}) {
     const nd = v.match(/[^\P{Nd}0-9]/u);
     if (nd) errors.push(`${label}.md: non-ASCII digit "${nd[0]}" in the ${name}; write numbers with 0-9`);
   }
-  const words = siteWords(content);
+  const words = bodyWords(content);
   let toc = [];
   try {
     toc = siteToc(content, marked);
   } catch (err) {
     errors.push(`markdown could not be parsed: ${err.message}`);
   }
-  const minutes = Math.ceil(words / 220);
+  const minutes = readMinutes(words);
 
   // ---- check-blog.mjs ----
-  if (words < 1000) errors.push(`${label}: only ${words} words`);
+  if (words < SITE_WORDS_MIN) errors.push(`${label}: only ${words} words`);
   if (toc.length < 5) errors.push(`${label}: add useful sections`);
   if (content.includes('—')) errors.push(`${label}: remove em dashes`);
   if (data.description != null && data.description.length > 160) errors.push(`${label}: description exceeds 160 characters`);
@@ -336,6 +626,19 @@ export async function checkBlogText(text, opts = {}) {
     const d = new Date(`${data.date}T00:00:00Z`);
     if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data.date) errors.push(`date ${data.date} is not a real calendar date`);
   }
+  if (data.updated !== undefined) {
+    const u = data.updated;
+    if (u instanceof Date) errors.push('updated must be quoted, e.g. updated: "2026-12-07" (unquoted YAML dates become Date objects)');
+    else if (typeof u !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(u) || Number.isNaN(Date.parse(`${u}T00:00:00Z`)) || new Date(`${u}T00:00:00Z`).toISOString().slice(0, 10) !== u) errors.push('updated must be a quoted real date like "2026-12-07"');
+    else if (typeof data.date === 'string' && u < data.date) errors.push(`updated ${u} is before date ${data.date}`);
+  }
+  if (data.last_checked !== undefined) {
+    const u = data.last_checked;
+    if (u instanceof Date) errors.push('last_checked must be quoted, e.g. last_checked: "2026-12-07" (unquoted YAML dates become Date objects)');
+    else if (typeof u !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(u) || Number.isNaN(Date.parse(`${u}T00:00:00Z`)) || new Date(`${u}T00:00:00Z`).toISOString().slice(0, 10) !== u) errors.push('last_checked must be a quoted real date like "2026-12-07"');
+    else if (typeof data.date === 'string' && u < data.date) errors.push(`last_checked ${u} is before date ${data.date}`);
+  }
+  if (data.regulation !== undefined && typeof data.regulation !== 'boolean') errors.push('regulation must be true or false, unquoted (regulation: true)');
   if (typeof data.description === 'string' && data.description.trim().length < 70) warnings.push(`description is short (${data.description.trim().length} chars); aim for 120-160`);
   if (typeof data.title === 'string') {
     if (data.title.length > 80) warnings.push(`title is ${data.title.length} chars; keep it under about 80`);
@@ -348,7 +651,7 @@ export async function checkBlogText(text, opts = {}) {
   const pt = pageTitleProblems(data, { strict: Boolean(opts.strictPageTitle) });
   errors.push(...pt.errors);
   warnings.push(...pt.warnings);
-  for (const key of ['title', 'seo_title', 'description', 'imageAlt']) {
+  for (const key of ['title', 'seo_title', 'description', 'imageAlt', 'length_reason']) {
     if (typeof data[key] === 'string' && data[key].includes('—')) errors.push(`${key}: remove em dashes`);
   }
 
@@ -356,7 +659,7 @@ export async function checkBlogText(text, opts = {}) {
   else {
     if (!KEBAB.test(slug)) errors.push(`slug "${slug}" must be kebab-case (lowercase letters, digits, single hyphens)`);
     if (slug.length > 80) errors.push(`slug "${slug}" is longer than 80 characters`);
-    if (typeof data.image === 'string' && data.image && data.image !== `${slug}.webp`) {
+    if (typeof data.image === 'string' && data.image && data.image !== `${slug}.webp` && !(opts.liveImage && data.image === opts.liveImage)) {
       // Legacy posts already in content/blog may share site photos; every new post must use its own <slug>.webp.
       const inRepo = opts.file && path.resolve(path.dirname(opts.file)) === path.join(repoRoot, 'content', 'blog');
       (inRepo ? warnings : errors).push(`image must be "${slug}.webp" (got "${data.image}")`);
@@ -456,15 +759,48 @@ export async function checkBlogText(text, opts = {}) {
     }
     if (!pages.has(clean)) errors.push(`internal link ${href} (resolves to ${clean}) does not match a site page`);
   }
+  // Tables: at most MAX_TABLES simple pipe tables. Before Review (opts.strictTables: check-blog, save-blog) a problem
+  // is an error; the publisher only warns, so a blog the owner already approved still publishes.
+  let tables = 0;
+  try {
+    const tp = tableProblems(content, marked);
+    tables = tp.count;
+    (opts.strictTables ? errors : warnings).push(...tp.errors);
+    warnings.push(...tp.warnings);
+  } catch (err) {
+    errors.push(`tables could not be parsed: ${err.message}`);
+  }
+
+  // Leads per blog (utm.js): a contact link typed into a post must carry its UTM tags, so the lead is counted.
+  warnings.push(...ctaUtmWarnings(content, slug));
   if (externalHttps < 2) warnings.push(`only ${externalHttps} external https source link(s); cite real sources inline where they help`);
   if (!/\*\*[^*\n]+\*\*/.test(content)) warnings.push('no bold key sentence (**...**) found; house style uses one');
   if (/–/.test(content)) warnings.push('en dash (–) found; prefer a hyphen or rewrite');
-  if (words > 3000) warnings.push(`${words} words is long; 1200-2000 reads best`);
+  // House length (body text): an error before Review (opts.strictLength), a warning on the publisher's path. An update
+  // of a live post that leaves the body text exactly as it is live (opts.liveBody; a low-CTR update that changes only
+  // the page title and description) is not held back by it either: the rule is for text being written, and a live
+  // post is never held back by it (blog-writing.md section 9; revisions.md section 8).
+  const bodyUnchanged = typeof opts.liveBody === 'string' && sameBody(content, opts.liveBody);
+  const lp = lengthProblems(words, data, { strict: Boolean(opts.strictLength) && !bodyUnchanged });
+  if (bodyUnchanged && lp.warnings.length) lp.warnings.unshift('the body text is the live post\'s, unchanged: the length rule below is a warning for this update (change any sentence and the whole post must meet it)');
+  errors.push(...lp.errors);
+  warnings.push(...lp.warnings);
+
+  // Lead magnet: required before Review for a new post (opts.strictLeadMagnet), a warning otherwise; its text is
+  // checked like the rest of the post (no new numbers, plain text the PDF prints).
+  const lm = leadMagnetProblems(data.lead_magnet, content);
+  errors.push(...lm.errors);
+  warnings.push(...lm.warnings);
+  if (data.lead_magnet === undefined || data.lead_magnet === null) {
+    (opts.strictLeadMagnet ? errors : warnings).push('no lead_magnet: every new post needs one free download (a checklist, template or worksheet built only from the post\'s own method; playbook/blog-writing.md section 11)');
+  }
 
   const frontmatter = {};
   for (const key of REQUIRED_KEYS) if (data[key] !== undefined) frontmatter[key] = data[key] instanceof Date ? data[key].toISOString().slice(0, 10) : data[key];
   // Optional keys travel with the post only when valid (an invalid one is an error above, so the post cannot pass).
   for (const key of OPTIONAL_KEYS) if (typeof data[key] === 'string' && data[key].trim()) frontmatter[key] = data[key].trim();
+  if (typeof data.regulation === 'boolean') frontmatter.regulation = data.regulation;
+  if (lm.leadMagnet) frontmatter.lead_magnet = lm.leadMagnet;
 
   return {
     passed: errors.length === 0,
@@ -472,6 +808,7 @@ export async function checkBlogText(text, opts = {}) {
     warnings,
     words,
     sections: toc.length,
+    tables,
     minutes,
     slug,
     frontmatter,

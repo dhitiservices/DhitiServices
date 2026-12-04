@@ -868,12 +868,14 @@ export function buildFixtures() {
     asset(it, "blog_cover", `demo/${o.cover}`, { mime: "image/webp", width: 1600, height: 900, meta: { stock: [{ provider: "magnific", id: "71829", title: o.cover.replace(".jpg", "") + " stock photo" }] } });
     return it;
   };
-  const blogBody = (topic, { slug, description, md, image, claims, keywords = [], sources = [], faq = [] }) => ({
+  const blogBody = (topic, { slug, description, md, image, claims, keywords = [], sources = [], faq = [], market, topicCheck }) => ({
     slug,
     frontmatter: { title: topic.title, description, category: topic.category, image: `${slug}.webp`, imageAlt: "Operations team at work", order: 15, date: topic.planned_publish_date },
     markdown: md,
     word_count: countWords(md),
-    meta: { primary_keyword: topic.primary_keyword, secondary_keywords: keywords, faq },
+    meta: { primary_keyword: topic.primary_keyword, secondary_keywords: keywords, faq, ...(market ? { market } : {}) },
+    // Duplicate-topic check (engine save-blog, search-insights.js topicCheck); demo posts only.
+    ...(topicCheck ? { topic_check: { checked_at: "2026-11-23T09:12:00Z", ...topicCheck } } : {}),
     sources,
     checks: { passed: true, messages: [] },
     cover_stock: { id: "71829", title: image },
@@ -883,13 +885,15 @@ export function buildFixtures() {
   const bA = blog(tA, { status: "pending_review", cover: "office.jpg", body: blogBody(tA, { slug: "second-check-desk-airline-adm", description: "A small second-check desk reviews every ticket on the day it is issued, while it can still be voided. Here is how to set one up in two weeks.", md: ADM_MD, image: "office", claims: ADM_CLAIMS,
     keywords: ["debit memo", "BSP", "ticketing audit"],
     sources: [{ title: "Sample: IATA, Billing and Settlement Plan", url: BSP }, { title: "Sample: IATA, ADM policy guidance", url: ADMP }],
-    faq: [{ q: "What is an ADM?", a: "An agency debit memo is a charge an airline raises against an agency after a sale is reported in BSP." }] }) });
+    faq: [{ q: "What is an ADM?", a: "An agency debit memo is a charge an airline raises against an agency after a sale is reported in BSP." }],
+    market: "international", topicCheck: { status: "clear", checks: [{ phrase: tA.primary_keyword, status: "none", by: null }, { phrase: tA.title, status: "none", by: null }] } }) });
   const bB = blog(tB, { status: "approved", approved_at: ago(180), approved_by: "demo-owner@example.com", cover: "manager.jpg", body: blogBody(tB, { slug: "group-rooming-list-checklist", description: "The 48-hour rooming list checklist our group desk uses to stop check-in surprises for wedding and MICE groups.", md: ROOMING_MD, image: "manager", claims: ROOMING_CLAIMS,
     keywords: ["rooming list", "group booking", "hotel check-in"],
     sources: [{ title: "Sample: hotel group booking guide", url: "https://www.ahla.com/" }] }) });
   const bC = blog(tC, { status: "changes_requested", feedback: "Open with a real scenario from an OTA, and cite one external source on repeat contacts.", cover: "phone.jpg", body: blogBody(tC, { slug: "support-quality-without-cost", description: "Support quality is a process problem before it is a people problem. How rural teams keep quality high and costs steady.", md: SUPPORT_MD, image: "phone", claims: SUPPORT_CLAIMS,
     keywords: ["repeat contacts", "first-contact resolution", "support outsourcing"],
-    sources: [{ title: "Sample: customer service research summary", url: "https://www.gartner.com/en/customer-service-support" }, { title: "Travel trade forum thread", url: "https://example.com/forum/support" }] }) });
+    sources: [{ title: "Sample: customer service research summary", url: "https://www.gartner.com/en/customer-service-support" }, { title: "Travel trade forum thread", url: "https://example.com/forum/support" }],
+    topicCheck: { status: "close", checks: [{ phrase: tC.primary_keyword, status: "close", by: { kind: "live post", ref: "demo-support", slug: "demo-support", title: "Sample: outsourced travel support, what to check", shared: ["travel", "support"] } }] } }) });
   const pub = (topic, slug, cover, daysAgo, md) => {
     const it = blog(topic, { status: "published", cover, created_at: ago(60 * 24 * (daysAgo + 3)), updated_at: ago(60 * 24 * daysAgo), approved_at: ago(60 * 24 * (daysAgo + 1)), approved_by: "demo-owner@example.com", published_at: ago(60 * 24 * daysAgo), published_url: `https://www.dhitiservices.com/blog/${slug}/`, scheduled_for: ago(60 * 24 * daysAgo), body: blogBody(topic, { slug, description: "Published last week.", md, image: cover }) });
     return it;

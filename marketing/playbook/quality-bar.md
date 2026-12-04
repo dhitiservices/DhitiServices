@@ -53,6 +53,26 @@ quotes from Dhiti's leaders, or headcounts other than the above. If an example w
 labelled illustrative example about a generic business ("an illustrative 60-room hotel", "a mid-sized travel
 company"), never about a Dhiti client.
 
+**Rules and regulations** (DGCA, GST, IATA/BSP, RBI or any law): state a rule only from the official page that sets
+it (`*.gov.in`, `*.nic.in`, `rbi.org.in`, `iata.org`), fetched by the engine, never from a news story, a blog or a
+summary. Never invent a rule change: a rule changed only when the official page says so in words you can quote.
+These posts are re-checked every 60 days (`revisions.md` section 9), and a changed rule reaches the site only after
+the owner approves the old and the new text.
+
+## 1b. Author and trust (owner, Dec 2026)
+
+Every post is by **Dhiti Operations Team**, a team, never a named person. The website adds the byline and an
+"About the author" box to every post at build time, with one line built only from the facts above:
+
+> Dhiti Services runs data, support, quality and back office work for the travel industry, with 200+ trained
+> specialists in rural Maharashtra, India.
+
+"200+ trained specialists" is the owner's wording for the author box (the site's "200+ people trained and working");
+in the post and its CTA keep the house phrasing "more than 200 trained specialists" (section 1). Never add an author name, job title, credential, qualification, years of experience, client name or result to a
+post, a byline or the structured data. Regulation posts (section 1, rules and regulations) also show "Last checked:
+<date>" (`blog-writing.md` section 12). The wording lives in one place, `AUTHOR` in `scripts/blog-data.mjs`; change it
+only on the owner's instruction.
+
 ## 2. Who we write for
 
 Founders, finance leads and operations heads at travel agencies, TMCs, tour operators, OTAs, DMCs, travel-tech
@@ -90,7 +110,8 @@ they always win.
 4. Label illustrative numbers and scenarios as illustrative.
 5. Do not name competitors in published copy (competitor research stays in the brief).
 6. No banned phrases (section 5). They are the fastest way to sound machine-written.
-7. No raw HTML, no tables, no images inside blog markdown.
+7. No raw HTML and no images inside blog markdown. At most 2 simple markdown tables per blog, and only to compare
+   things or list checks or errors (`blog-writing.md` section 5).
 
 ## 5. Banned phrases and patterns
 
@@ -175,7 +196,8 @@ A piece is done only when all of these are true. If one is not, fix it before sa
 - **Blog:** an operations head would forward it to their team. It contains at least one non-obvious insight (the
   step teams skip, the fix that backfires, the cause that looks like an error but is not), one reusable artefact
   (a log, a checklist, a ladder with exact columns or steps), 3 or more verified sources, and a CTA that feels
-  like the obvious next step. `check-blog` passes with no errors and you have addressed its warnings.
+  like the obvious next step. It is 1,200 to 1,500 words of body text, about a 6-minute read (more only with a
+  `length_reason`, `blog-writing.md` section 9). `check-blog` passes with no errors and you have addressed its warnings.
 - **Carousel:** someone who never reads the blog learns one useful thing and can act on it; the cover would stop a
   scroll; every slide reads in under five seconds; the rendered PNGs show no clipped, crowded or orphaned text.
 - **Graphic:** makes sense alone, is worth saving, and the photo (if any) supports the message without fighting
@@ -201,6 +223,9 @@ A piece is done only when all of these are true. If one is not, fix it before sa
   currency, signage, home sets, or trading-floor/stock-market screens.
 - **Faces stay clear of text.** Every photo or clip with a person declares its face box as `subject` with an
   explicit `focus`; the renderer fails a slide, graphic or reel scene whose text crosses it.
+- The blog's lead magnet (`blog-writing.md` section 11) is part of the set too: a checklist, template or worksheet
+  that repeats the post's own method in the post's words. It adds no fact, number, deadline or promise the post does
+  not make, and the same hard rules (section 4) and banned phrases (section 5) apply to every line of it.
 
 ## 8. Self-review loop (use it on everything)
 

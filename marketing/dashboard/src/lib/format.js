@@ -105,17 +105,29 @@ export function greeting(now = new Date()) {
   return "Good evening";
 }
 
-/** Word count that mirrors the website check (markdown syntax stripped). */
+/**
+ * Body text and reading time, the same definition as the website (scripts/reading-time.mjs) and the engine's
+ * check-blog (marketing/engine/src/blogcheck.js); marketing/engine/test/length.test.mjs checks that all three agree.
+ * Body text = every word a reader reads in the article (headings, lists, table cells, the FAQ); not the frontmatter,
+ * link URLs, images, code, HTML comments or markdown marks. A word has at least one letter or digit ("GSTR-2B" is one).
+ * Reading time = words / 250 words per minute, rounded up, at least 1 minute.
+ */
+export const WORDS_PER_MINUTE = 250;
+
 export function countWords(md = "") {
-  const text = String(md)
+  const text = String(md ?? "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(/~~~[\s\S]*?~~~/g, " ")
+    .replace(/`[^`\n]*`/g, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[#>*_`|~-]/g, " ");
-  return (text.match(/[A-Za-z0-9À-ɏऀ-ॿ]+(?:['’][A-Za-z]+)?/g) || []).length;
+    .replace(/^[ \t>]*(?:[-*+]|\d{1,9}[.)])[ \t]+/gm, " ")
+    .replace(/\|/g, " ");
+  return text.split(/\s+/).filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
 }
 
-export const readMinutes = (words) => Math.max(1, Math.round((words || 0) / 230));
+export const readMinutes = (words) => Math.max(1, Math.ceil((Number(words) || 0) / WORDS_PER_MINUTE));
 
 export function plural(n, one, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;

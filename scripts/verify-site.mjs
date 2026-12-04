@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {isContactHref} from './utm.mjs';
 const root=path.resolve('dist');
 function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(f=>f.isDirectory()?files(path.join(dir,f.name)):[path.join(dir,f.name)]);}
 const pages=files(root).filter(f=>f.endsWith('.html'));
+const posts=pages.filter(f=>/blog[\\/][a-z0-9-]+[\\/]index\.html$/.test(f)).length;
 let links=0,images=0;
 for(const file of pages){
  const h=fs.readFileSync(file,'utf8'), name=path.relative(root,file);
@@ -31,4 +33,22 @@ for(const file of pages){
    assert.match(h,/<meta name="robots" content="noindex/,`${name}: preview noindex`);
  }
 }
+// Leads per blog (scripts/utm.mjs): on a post every contact link carries the post's UTM tags; nowhere else does a link
+// carry utm_* (navigation and article links stay clean), and canonical addresses never do.
+let tagged=0;
+for(const file of pages){
+ const h=fs.readFileSync(file,'utf8'), name=path.relative(root,file).split(path.sep).join('/');
+ const slug=(name.match(/^blog\/([a-z0-9-]+)\/index\.html$/)||[])[1];
+ assert(!/<link rel="canonical" href="[^"]*utm_/.test(h),`${name}: canonical without utm_`);
+ for(const m of h.matchAll(/href="([^"]+)"/g)){
+   const link=m[1].replaceAll('&amp;','&');
+   if(slug&&isContactHref(link)){assert(link.endsWith(`?utm_source=blog&utm_medium=cta&utm_campaign=${slug}`),`${name}: contact link ${link} needs the post's UTM tags`);tagged++;}
+   else assert(!/[?&]utm_/.test(link)||/^https?:/.test(link),`${name}: internal link ${link} must not carry utm_*`);
+ }
+}
+assert(tagged>=posts,`contact links on posts carry UTM tags (${tagged})`);
+// IndexNow (marketing/engine/src/publish/indexing.js): the key file must be served at the site root.
+const indexNowKeys=fs.readdirSync(root).filter(f=>/^[0-9a-f]{32}\.txt$/.test(f));
+assert.equal(indexNowKeys.length,1,'one IndexNow key file at the site root');
+assert.equal(fs.readFileSync(path.join(root,indexNowKeys[0]),'utf8').trim(),indexNowKeys[0].slice(0,-4),'IndexNow key file holds its own key');
 console.log(`PASS: ${pages.length} HTML pages, ${links} local links/resources, ${images} image alt attributes; shared navigation, metadata, structured data and fragments verified.`);

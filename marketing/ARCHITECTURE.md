@@ -135,7 +135,8 @@ Local file fields are stripped/replaced by stock metadata before saving to the D
 - Logo: `src/assets/logos/dhiti-logo.webp` (wordmark), `src/assets/logos/dhiti-mark.webp` (mark).
 - Voice: read recent posts in `content/blog/` — practical, specific, plain English, scenario openings, a bold key
   sentence, real external sources cited inline, no hype, no em dashes (—), illustrative examples labelled.
-- Website blog rules (`scripts/check-blog.mjs`): ≥1000 words, ≥5 `##` sections, no "—", description ≤160 chars,
+- Website blog rules (`scripts/check-blog.mjs`): ≥1000 words of body text (`scripts/reading-time.mjs`; the engine's
+  house length is 1,200 to 1,500, `playbook/blog-writing.md` section 9), ≥5 `##` sections, no "—", description ≤160 chars,
   ≥1 `](https:` link, no raw HTML, category from existing set
   (Travel operations, Hotel operations, Operations, Customer support, Quality, People & careers).
 
@@ -296,6 +297,12 @@ fresh sub-agent: `playbook/blog-editing.md` step 4. Stored shape (dashboard fact
 }],
 "claims_check": { "passed": true, "stats": { claims, sourced, dhiti, illustrative, advice, verified, factual_sentences, covered_sentences, sources }, "warnings": [], "checked_at" }
 ```
+
+Also stored by save-blog for Review's "Before you approve" card (owner step 8; no DB change, `body` is JSON):
+`body.meta.market` (`"india"` | `"international"`, from meta.json or the draft's frontmatter `market`; left out when
+not given, and Review says "Not set") and, for a new post, `body.topic_check = { checked_at, status:
+"clear"|"close"|"covered", checks: [{ phrase, status, by }] }` (search-insights.js `topicCheck`: the primary keyword
+and the title against live posts, other blog items and planned topics; a failed lookup leaves it out: "Not run").
 
 `dhiti` and `advice` claims have no `source_url` by design (owner-approved proof points; Dhiti's own
 recommendations). The dashboard must show them as "Dhiti fact" / "Our advice", not as unchecked facts.
@@ -572,3 +579,52 @@ Everything is set before a blog reaches Review, so Approve with the defaults is 
   section 1); creatives go to `failed`. `sweep` uses the same restore. The DRY_RUN mirror now stores
   `content_items.body` in jsonb key order, like the live database. Deploy: redeploy the `engine` function only
   (`CORE_SHA256` is unchanged, so no `install-core`).
+
+## Search Console in planning (owner step 3, 4 Dec 2026) — engine API 2.11.0, claims-core unchanged (4.2.0)
+
+- **Read access**: `search_metrics {day?}` (session tokens only, read only) returns the site report's 7-day Search
+  Console rows from `metrics_daily` (source `gsc`, metrics `query_{impressions,clicks,ctr,position}_7d` and
+  `page_{...}_7d`) for one day, by default the newest. Mirrored by the DRY_RUN store (`seed_metrics_daily` seeds it in
+  tests). No new table or migration. Until the function is deployed, the session reads the same rows with the
+  Supabase connector and passes them with `--rows`.
+- **`cli.js search-insights`** (`engine/src/search-insights.js`, pure): (a) `topic_candidates`: non-brand phrases of
+  at most 10 words with 5+ impressions and no dedicated post (matching rule in `playbook/planning.md` section 0:
+  content words, covered when every query word is in one target's slug, title, seo_title or primary keyword, or
+  every content word of a primary keyword of 2+ content words appears in the query, in any order; `close` = 2+ shared words and two thirds of the query); (b) `low_ctr`:
+  live posts with 100+ impressions and CTR under 1%; (c) `boost`: live posts at average position 8 to 20 with 20+
+  impressions; `this_run`: at most 2 updates a run, most impressions first. Page URL variants
+  (`/blog/<slug>/index.html`) are merged (impressions and clicks summed, CTR recomputed, position weighted). Posts live
+  less than the window, updated inside it, or with an open update are skipped with the reason. Phrases that read like
+  a prompt pasted into an AI assistant ("context: ... question: ...", "your response", "do not include", "ignore
+  previous") and phrases with no English content word are skipped as data. Every number is measured; no data means
+  nothing to act on. The 5- and 20-impression floors and the 2-a-run cap are engine defaults (flags), not owner rules.
+- **Update of a live post** (`save-blog --refresh <slug>`): a new blog item (`body.refresh = {slug, reasons, live:
+  {sha256, date, order, image, title, seo_title, description, words}, search}`) that waits in Review like any blog,
+  with an automatic owner note (the measured numbers, old and new page title and description, word counts). It keeps
+  the live post's `date`, `order` and photo (stored unchanged as its `blog_cover`) and sets `updated` (the site's
+  dateModified) to its go-live day. The approval mechanism is the existing blog Review (Approve / Request changes /
+  Reject, revisions flow, publisher), not `playbook_proposals` (those only edit playbook files): the owner already
+  reviews post text there, the claims gate and fact-check apply unchanged, and nothing new is needed in the
+  dashboard. Updates hold no go-live day and do not count toward `blogs_per_week` (`schedule.js` and
+  `dashboard/src/lib/slots.js`, parity-tested); their go-live is the next 10:00 IST at least 2 h ahead. One open
+  update per post. The publisher (`publish/blog.js publishRefresh`) writes only `content/blog/<slug>.md`, only while
+  its sha256 is still `body.refresh.live.sha256` (otherwise a permanent error and nothing changes), sets `updated` to
+  the publish day, and commits "Blog update: <title>"; it is idempotent. `publish` marks the update `published`
+  without a `published_url` (`cli.js publishedPatch`): the live address stays with the item that first published the
+  post, so the `metrics` function (one item per `published_url`) and the scorecard count each post once. Length: an
+  update must meet the house length rule unless its body text is exactly the live text (`blogcheck` option
+  `liveBody`; then a warning). Reasons are `low_ctr`, `boost` and `regulation` (below). Deploy: redeploy the `engine` function only
+  (`CORE_SHA256` is unchanged, so no `install-core`).
+- **Regulation re-check** (owner step 4, `src/regulation.js`, `playbook/revisions.md` section 9): a regulation post
+  (frontmatter `regulation: true`, or DGCA/GST/IATA/BSP/RBI/FEMA/TDS/income tax in its title, seo_title,
+  description, slug or a heading, or a law word in its title, seo_title, description or slug; `regulation: false`
+  overrides) is due 60 days after its last check (the latest of `last_checked`, `updated`, `date`); other posts keep
+  about 6 months (183 days). `regulation-due` lists them (at most 3 a run, an engine default). The re-check is saved
+  with `save-blog --refresh <slug> --reason regulation --recheck recheck.json`: every rule with its old text, status,
+  new text (changed only), official source (https on `*.gov.in`, `*.nic.in`, `rbi.org.in`, `iata.org`, fetched by the
+  engine in the last 7 days, the quote found on it) is checked and stored as `body.refresh.regulation`; the owner note
+  shows OLD / NEW / official link per changed rule. No changed rule = a check-only update (`body.refresh.check_only`):
+  the text, meta and `updated` must stay as live and only `last_checked` changes; the publisher keeps `updated` and
+  commits "Blog check: <title> (rules unchanged)". Same Review, same publisher, nothing published before approval;
+  no new table, no migration, no engine function change. New frontmatter keys (`blogcheck`): `last_checked` (quoted
+  date, not before `date`) and `regulation` (unquoted boolean), both kept through save and publish.

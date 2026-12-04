@@ -32,7 +32,7 @@ export const VOICE_RULES = Object.freeze([
   'Cite real external sources inline as markdown links to https URLs. Never invent statistics.',
   'Label illustrative examples as illustrative. No client names, no promised results.',
   'No hype, no buzzwords, no em dashes (—). Short paragraphs, active voice.',
-  'Exactly 8 "##" sections, at least 1000 words (1200-1600 is the sweet spot), no raw HTML, no "#" H1.',
+  'Exactly 8 "##" sections, 1,200 to 1,500 words of body text (up to 1,800 only with a frontmatter length_reason sentence; playbook/blog-writing.md section 9), no raw HTML, no "#" H1.',
   'Link 2-5 related Dhiti posts with relative links like ../<slug>/ where they genuinely help.',
 ]);
 

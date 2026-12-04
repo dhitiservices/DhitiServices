@@ -20,9 +20,9 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 | `playbook/research.md` | Before step 2 |
 | `playbook/planning.md` | Before step 3 |
 | `playbook/leads.md` | Lead research, checks, score and load (Module 1); planning also reads `lead_feedback_signals` (counts only) |
-| `playbook/site-report.md` | Website & SEO report (Module 2): what the read-only Action collects, and website fix requests (branch + PR only, never `main`) |
+| `playbook/site-report.md` | Website & SEO report (Module 2): what the read-only Action collects, UTM tags and leads per blog, and website fix requests (branch + PR only, never `main`) |
 | `playbook/market.md` | Market & Competitor Intelligence (Module 3, "Scout"): competitor proposals (the owner confirms), the Monday market brief from the Sunday watch Action's changes, queued opportunities (planning and lead research use them), the monthly competitor review on the 1st |
-| `playbook/digest.md` | Weekly digest on Mondays and the leadership report on the 1st (Module 4, "Strategist"): numbers only from `digest_numbers`, English report plus a 5-line Roman Marathi summary, `check-digest` before saving |
+| `playbook/digest.md` | Weekly digest on Mondays and the leadership report on the 1st (Module 4, "Strategist"): numbers only from `digest_numbers`, English report plus a 5-line Roman Marathi summary, the "Blogs: visits, downloads, leads" block from `brief.js blog-block`, `check-digest` before saving |
 | `playbook/blog-writing.md`, `playbook/blog-editing.md` | Before step 4 |
 | `playbook/stock-selection.md` | Before buying any photo or clip |
 | `playbook/carousel.md`, `playbook/graphics.md`, `playbook/video.md` | Before step 5 |
@@ -63,12 +63,17 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 The trigger prompt names the mode:
 
 - **`MODE: weekly`** (weekly schedule): run sections 1 (with 1.7: lessons and approved playbook updates), 2, 3, 4,
-  5, then R (revisions waiting), then 6 (which ends with the sweep, the scorecard and the retro).
+  5, then the Search Console updates (section 3, `revisions.md` section 8), then R (revisions waiting), then 6
+  (which ends with the sweep, the scorecard and the retro).
 - **`MODE: revisions`** (daily schedule): run section 1, then R. Then, if `ctx.json` has a queued `run_weekly` job
   (the owner pressed "Run now"), claim it and run sections 2 to 5 as well (section 0.2). Then 6.
 - No mode in the prompt: treat it as `revisions`. Additionally run the weekly pipeline only if a batch is overdue:
   no topic in `ctx.recent_topics` has a `planned_publish_date` within the next 7 days (status `planned`,
   `producing` or `ready`). Log the decision.
+
+The Search Console updates (section 3, first paragraph; `revisions.md` section 8) run in `MODE: weekly` only,
+including when 0.1 finds the batch already done. They never run in `revisions` mode, a "Run now" batch or an
+overdue batch: those make new blogs only (`search-insights` may still be read there for `topic_candidates`).
 
 ### 0.1 What does this weekly batch need? (weekly mode, or an overdue batch)
 
@@ -83,7 +88,9 @@ taken dates) and compare them with `ctx.recent_topics`:
   (section 5), with that blog's markdown from `getItem` (`revisions.md` section 3 shows how to rebuild the file).
 - Topics with status `ready` (or resumed ones) already cover some dates: plan only the missing number of topics
   (planning's date rule then fills the free dates).
-- All dates are covered by `ready` topics: the batch is already done. Do not plan; run R and 6.
+- All dates are covered by `ready` topics: the batch is already done. Do not plan new topics. In `MODE: weekly`,
+  still run `search-insights` and `regulation-due` and start their `this_run` updates and re-checks (section 3,
+  first paragraph; `revisions.md` sections 8 and 9), then R and 6. In any other mode, run R and 6.
 - Nothing covered: run the full weekly pipeline (sections 2 to 5).
 
 ### 0.2 `run_weekly` jobs
@@ -301,7 +308,20 @@ months unless evergreen; every claim with source URLs. Write `$WORK/brief.json` 
 
 ## 3. Planning
 
-Read `playbook/planning.md` and follow it: exactly `settings.blogs_per_week` topics, scored for buyer intent,
+First run `node src/cli.js search-insights --out "$WORK/search-insights.json"` (`planning.md` section 0): what
+Google Search Console measured for the site over the last 7 days. Its `topic_candidates` (searches with impressions
+and no dedicated post) join the planning candidates; they are never topics on their own and never published without
+the owner. Its `this_run` (at most 2 live posts: `low_ctr` = a new page title and description, `boost` = more depth,
+a direct answer near the top, 1 or 2 more internal links, up to 4 in all) are done after section 5 (in `MODE:
+weekly` only, section 0), each as an update of the live post that waits in Review (`revisions.md` section 8). No Search Console rows: say so in the run log and plan as usual.
+
+Then run `node src/cli.js regulation-due --out "$WORK/regulation-due.json"` (`planning.md` section 0b): posts about
+DGCA, GST, IATA/BSP, RBI or any law are re-checked every 60 days against the official sources only. Its `this_run`
+(at most 3) is re-checked after the Search Console updates (`MODE: weekly` only), each saved for Review with
+`revisions.md` section 9: a changed rule is an update with the old text, the new text and the official link; no
+change is a check-only update that sets only `last_checked`. Never invent a rule change.
+
+Then read `playbook/planning.md` and follow it: exactly `settings.blogs_per_week` topics, scored for buyer intent,
 funnel mix (problem-aware, solution-aware, decision/ROI or how-to), no duplicates with existing posts or recent
 topics, primary + secondary keywords, Dhiti service fit, category, `planned_publish_date` on the next free
 `publish_days`. Write `$WORK/topics.json`, save with `node src/cli.js save-topics "$WORK/topics.json"`, record each
@@ -326,10 +346,19 @@ of time, finished blogs are what the owner needs. For each topic:
    section 1 point 9 (every deadline against that day) and the creatives' `--publish-date`. Write it into
    `state.json` as the topic's `planned_publish_date`. `save-blog` refuses a draft dated for another day.
    **Write** (`blog-writing.md`): research the post, fetch every source with `node src/cli.js fetch-source <url>`
-   (primary sources for every rule and date), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,300 to
-   1,900 words, exactly 8 `##` sections (labelled scenario opening, one bold key sentence, evidence, method, trap,
-   keep-it-working, FAQ, ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/`,
-   no em dashes, no relative dates. Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
+   (primary sources for every rule and date), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,200 to
+   1,500 words of body text (up to 1,800 only with a `length_reason`, `blog-writing.md` section 9), exactly 8 `##`
+   sections (labelled scenario opening, one bold key sentence, evidence, method, trap, keep-it-working, FAQ,
+   ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/` (a boost update of a
+   live post up to 4), no em dashes, no
+   relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only), and one
+   `lead_magnet` in the frontmatter (a checklist, template or worksheet built only from the post's own method, no new
+   numbers; `blog-writing.md` section 11; `check-blog` and `save-blog` refuse a new post without one).
+   No author name, byline or "about the author" text in the post: the site adds the "Dhiti Operations Team" author
+   box to every post, and "Last checked" to regulation posts (`blog-writing.md` section 12).
+   Do not type contact links into a post: the site adds the tagged ones. If one is needed, it carries
+   `?utm_source=blog&utm_medium=cta&utm_campaign=<slug>` (`check-blog` warns otherwise; `site-report.md` "Leads per blog").
+   Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
 3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
    `node src/cli.js check-blog "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --meta "$WORK/<slug>/meta.json"`
    until `passed` is true (site rules and claims) and every rubric score is 4+.
@@ -425,6 +454,13 @@ goes from step 1 straight to step 4.
    or found already on `main` and only marked published; a blog changed or un-approved meanwhile is never pushed.
    `publish` refuses to run with `GIT_PUSH=0`, because a commit that is not pushed is not live. Report what went
    live in the summary; a `failed` entry is an owner action with its reason.
+   **Indexing** (owner step 7): when something went live, run
+   `cd "$ENGINE" && node src/cli.js index-published --result "$WORK/publish.json"` (no token needed). For each post
+   pushed live in that run it waits until the live page answers 200 with the post's date (up to ~8 min), then pings
+   IndexNow (Bing) once; a failure is a warning only and never undoes or fails the publish. Put each post's
+   `search_console_url` in the owner summary as "Request indexing in Google: <link>" (the owner opens it and
+   presses **Request indexing**; Google has no API for it). The Action does the same after every publish and lists
+   the links in its job summary; the dashboard's More menu on a published blog has "Request indexing in Google".
 1. **Sweep.** No item of this run left in `generating`, no claimed job left `running` (section F), and the storage
    clean-up:
    ```bash
@@ -524,7 +560,8 @@ goes from step 1 straight to step 4.
 5. Append the summary to `$WORK/run-log.md`:
    - mode, dates, topics with their go-live dates (each blog's `scheduled_for` day, as the owner sees it in the
      Approve sheet) and blog item ids;
-   - per blog: words, sources, creatives made (item ids), anything that failed and why;
+   - per blog: words of body text and reading time (`check-blog` `words` and `minutes`), sources, creatives made
+     (item ids), anything that failed and why;
    - revisions done (item ids, what changed), jobs finished;
    - **owner actions**: reels awaiting voiceover (titles), jobs that failed with an owner-readable reason;
    - Magnific credits used (per blog and total) and balance left, including any clip or photo bought and then
@@ -614,6 +651,12 @@ node src/cli.js context                                   -> ctx.json
 node src/cli.js run start --kind weekly|jobs              -> {id}
 node src/cli.js save-brief brief.json                     -> {id}
 node src/cli.js save-topics topics.json                   -> [{id,title}]
+node src/cli.js search-insights --out F [--rows rows.json] -> Search Console: topic_candidates, low_ctr, boost, this_run (planning.md section 0)
+node src/cli.js slot --refresh SLUG [--item ID]           -> the go-live day of an update of a live post (set it as `updated`)
+node src/cli.js check-blog draft.md --refresh SLUG [--reason low_ctr|boost|regulation] [--recheck F] --claims F --meta F  -> the checks for an update of a live post
+node src/cli.js save-blog --refresh SLUG --reason low_ctr|boost --insights F --md F --claims F --factcheck F [--meta F] [--item ID]  -> an update in Review (revisions.md section 8)
+node src/cli.js regulation-due --out F [--max 3]          -> regulation posts due for their 60-day re-check: due, this_run, other_posts_due (revisions.md section 9)
+node src/cli.js save-blog --refresh SLUG --reason regulation --recheck F --md F --claims F --factcheck F [--meta F]  -> a re-check in Review (changed rules: old/new text and official link; or check-only: last_checked)
 node src/cli.js topic --id ID --status producing|ready|failed
 node src/cli.js fetch-source URL [URL ...]                 -> the server fetches it; copy in $WORK/sources (sha256 + text)
 node src/cli.js restore-sources --item BLOG_ID            -> the server-fetched sources of a saved blog (revisions)
@@ -639,13 +682,20 @@ node src/cli.js run finish --id ID --status succeeded|failed --log run-log.md
 ```
 
 `$WORK` layout: `ctx.json`, `run.json`, `state.json`, `run-log.md`, `credits.jsonl`, `library.json`, `brief.json`,
-`proposals-applied.json`, `publish.json`, `sweep.json`, `reslot-start.json`, `reslot.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
+`proposals-applied.json`, `publish.json`, `search-insights.json`, `regulation-due.json`, `gsc-rows.json` (only when read with the connector), `sweep.json`, `reslot-start.json`, `reslot.json`, `scorecard.json`, `retro.json`, `retro-plan.json`, `retro-saved.json`,
 `topics.json`, `stock/<id>.<ext>`, `sources/` (local copies of the server-fetched sources: `manifest.json`, raw files, `<sha>.txt`),
 `prev/` (previews and contact sheets), `<slug>/` (draft, `claims.json`, `factcheck-sheet.json`, `factcheck.json`, `factcheck.md`, `meta.json`, stock.json,
-specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions).
+specs, previews, LinkedIn caption and comment), `rev/<item id>/` (revisions), `upd/<slug>/` (updates of live posts and regulation re-checks, with `recheck.json`).
 
 Fixed (2026-12-01, engine v2.7.0, claims-core 4.2.0): the server stamp hashes canonical sorted-key JSON, so stored blogs keep a valid stamp and no manual stamp workaround is needed.
 v5.1 (engine 2.8.0): lessons saved by a run are candidates until the owner confirms them; protected text and
 `<!-- protected -->` blocks guard playbook updates and lessons; one playbook update per verified commit; the storage
 clean-up deletes only when the owner turned on "Automatic clean-up"; video LinkedIn posts may wait for the voiceover;
 missing scorecard numbers say "not connected" / "not measured"; section 6 step 0 publishes every due blog.
+Search Console in planning (4 Dec 2026, engine 2.11.0): `search-insights` before planning; low-CTR and boost posts
+are updated as new blog items in Review (`save-blog --refresh`), published over the live file only after approval.
+A published update gets no `published_url` of its own: the address and its Search Console numbers stay with the item
+that first put the post live, so the scorecard counts each post once.
+Regulation re-checks (4 Dec 2026, owner step 4): posts about DGCA, GST, IATA/BSP, RBI or any law are re-checked every
+60 days (`regulation-due`, `revisions.md` section 9; other posts keep about 6 months). A changed rule is an update in
+Review with the old text, the new text and the official link; no change is a check-only update (`last_checked`).
