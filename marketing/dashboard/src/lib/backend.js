@@ -339,6 +339,12 @@ export function createSupabaseBackend() {
     async fetchDigestNumbers(start, end) {
       return must(await sb.rpc("digest_numbers", { p_start: start, p_end: end }));
     },
+    /** results_month(month) (YYYY-MM-01, India time): the monthly results funnel for that month and the month before,
+     *  counted now from the database (team only). A figure with no data is null, never 0. */
+    async fetchResults(month) {
+      if (!/^\d{4}-\d{2}-01$/.test(String(month))) throw new Error("month must be YYYY-MM-01");
+      return must(await sb.rpc("results_month", { p_month: month }));
+    },
 
     /**
      * What the AI Team page needs beyond the shared load (runs, items, social posts, LinkedIn, settings and storage are
