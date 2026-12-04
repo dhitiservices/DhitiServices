@@ -397,6 +397,8 @@ lead_magnet:
 - Posts published before this rule: `npm run check:blog` (website) lists the ones without a lead magnet. Add one in
   an update only when it can be built from that post's existing method, never by adding content.
 - Downloads are counted per PDF (`lead_magnet_downloads_7d`, `site-report.md`), with no personal data.
+- The PDF links back to the post with `utm_source=blog&utm_medium=pdf&utm_campaign=<slug>`; the site tags the post's
+  contact links (`utm_medium=cta`). Never type a contact link into the text without those tags (`check-blog` warns).
 
 ## 12. Author and trust (the site adds these; never write them)
 

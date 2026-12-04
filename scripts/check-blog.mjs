@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { loadPosts, pageTitle, TITLE_SUFFIX, TITLE_MIN, TITLE_MAX } from './blog-data.mjs';
 import { leadMagnetProblems, leadMagnetPdf } from './lead-magnet.mjs';
+import { withUtm, hasUtm, ctaUtmWarnings } from './utm.mjs';
 // pageTitle() rules: seo_title wins; otherwise the " | Dhiti" suffix is dropped when it would exceed TITLE_MAX.
 assert.equal(pageTitle({ title: 'Short title for a guide', seo_title: 'Short SEO title' }), `Short SEO title${TITLE_SUFFIX}`);
 assert.equal(pageTitle({ title: 'A title that fits within the limit' }), `A title that fits within the limit${TITLE_SUFFIX}`);
@@ -18,6 +19,11 @@ const lmPdf = leadMagnetPdf({ slug: 'night-audit', postTitle: 'Night audit', lea
 assert(lmPdf.startsWith('%PDF-1.4') && lmPdf.endsWith('%%EOF\n'), 'lead magnet PDF is complete');
 const xrefAt = Number(lmPdf.match(/startxref\n(\d+)/)[1]);
 assert.equal(lmPdf.slice(xrefAt, xrefAt + 4), 'xref', 'PDF startxref points at the xref table');
+// UTM tags (scripts/utm.mjs, owner step 9): contact/CTA links on a post carry utm_source=blog&utm_medium=cta&utm_campaign=<slug>.
+assert.equal(withUtm('../../contact/index.html', 'blog', 'night-audit'), '../../contact/index.html?utm_source=blog&utm_medium=cta&utm_campaign=night-audit');
+assert(hasUtm('/contact/?utm_source=blog&amp;utm_medium=cta&amp;utm_campaign=night-audit'));
+assert.equal(ctaUtmWarnings('[Talk to us](/contact/) or [read](../other-post/)', 'night-audit').length, 1, 'an untagged contact link is reported');
+assert.deepEqual(ctaUtmWarnings('[Talk to us](/contact/?utm_source=blog&utm_medium=cta&utm_campaign=night-audit)', 'night-audit'), []);
 const posts = loadPosts();
 const noLeadMagnet = [];
 if (posts.length < 10) throw new Error('At least ten articles are required.');
@@ -37,6 +43,8 @@ for (const post of posts) {
   }
   if (!post.leadMagnet) noLeadMagnet.push(post.slug);
   for (const w of post.leadMagnetWarnings) console.warn(`WARNING ${post.slug}: ${w}`);
+  // Never blocks publishing: the build tags the template's own contact links; this is for links typed into a post.
+  for (const w of ctaUtmWarnings(post.content, post.slug)) console.warn(`WARNING ${post.slug}: ${w}`);
   console.log(`${post.words} words | ${post.minutes} min | title ${fullTitle.length} chars | ${post.leadMagnet ? `${post.leadMagnet.type} PDF` : 'no lead magnet'}${post.regulationPost ? ` | regulation post, "Last checked" ${post.lastCheck.day} (from ${post.lastCheck.from})` : ''} | ${post.title}`);
 }
 // Never blocks publishing: posts published before the lead magnet rule (Dec 2026) may not have one yet.

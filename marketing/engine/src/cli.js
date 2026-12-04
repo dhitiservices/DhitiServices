@@ -24,6 +24,7 @@ import { searchInsights, topicCheck, GSC_INSIGHT_METRICS, OPEN_UPDATE_STATUSES }
 import { regulationDue, recheckProblems, recheckDraftProblems, regulationNoteLines, isOfficialSource, isCheckOnly, SOURCE_FRESH_DAYS } from './regulation.js';
 import { getBrandContext } from './brand.js';
 import { verifyClaims, storedClaims, prepareClaims, defaultSourcesDir, recordSource, resolveSource, findQuote, sha256, mergeFactcheck, factcheckSheet, derivedTextErrors, creativeTextGroups, sourcePaths, SHA_RE } from './claims.js';
+import { tagDhitiLinks, UTM_SLUG } from './utm.js';
 import { validateCaption, validateFirstComment, captionHouseChecks, validateReason, buildCommentary, commentText, normaliseCaption, socialClaimsErrors, SOCIAL_FORMATS } from './social.js';
 
 const HELP = `Dhiti marketing engine
@@ -1588,6 +1589,8 @@ async function cmdMake(kind, { opts }) {
       const voAsset = optStr(opts, 'voiceover-asset');
       if (voAsset || body.voiceover_path) body.voiceover = { library_asset_id: voAsset ?? body.voiceover?.library_asset_id ?? null, duration: voiceoverDuration };
       else if (body.voiceover === undefined) body.voiceover = null;
+      // The reel caption is the YouTube Shorts description: its Dhiti links carry youtube UTM tags (utm.js).
+      if (typeof body.caption === 'string' && UTM_SLUG.test(String(parent.body?.slug || ''))) body.caption = tagDhitiLinks(body.caption, 'youtube', parent.body.slug);
     }
 
     const stockAll = uniqStock([...media.flatMap((m) => m.stock), ...normalizeStock(body.stock)]);

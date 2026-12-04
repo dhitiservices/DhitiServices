@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {root, esc, loadPosts} from './blog-data.mjs';
 import {leadMagnetPath, leadMagnetNoun} from './lead-magnet.mjs';
+import {withUtm} from './utm.mjs';
 import {services, stages, businessFaqs} from './site-content.mjs';
 
 const out = path.join(root, 'dist');
@@ -228,6 +229,13 @@ for (const route of ['blog', ...posts.map(p=>'blog/'+p.slug)]) {
   let html=fs.readFileSync(file,'utf8');
   html=html.replace(/<a class="db-skip"[\s\S]*?<\/header>/,header(b,'blog',true))
     .replace(/<section class="db-bottom-cta">[\s\S]*?<\/footer>/,()=>cta(b,undefined,undefined,lead)+footer(b));
+  // Leads per blog (owner step 9; scripts/utm.mjs): on a post, every link to the contact page carries
+  // utm_source=blog&utm_medium=cta&utm_campaign=<slug>. Article and navigation links stay clean, and the contact
+  // page's canonical stays /contact/, so search engines see one address. site.js records the slug with an enquiry.
+  if(post){
+    const contact=url(b,'contact');
+    html=html.replaceAll(`href="${contact}"`,`href="${withUtm(contact,'blog',post.slug).replaceAll('&','&amp;')}"`);
+  }
   html=html.replace('</head>',`<link rel="stylesheet" href="${b}site.css"><script src="${b}site.js" defer></script></head>`);
   html=html.replace(/<body class="db">/,`<body class="db" data-preview="${preview}">`);
   // All internal links resolve as actual files, including in hosted previews.

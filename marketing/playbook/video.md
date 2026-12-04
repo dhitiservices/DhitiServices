@@ -28,6 +28,10 @@ The renderer appends a branded end card (logo, `outro_text` and the article's ad
 automatically, so your scenes should total **19 to 32 seconds**. Do not write your own logo scene.
 `outro_text` is an action with a verb ("Read the full airline GST routine"), and `outro_vo_line` is the spoken
 call to action that plays over the card ("Read the full routine on dhitiservices.com.").
+The reel's `caption` is also its YouTube Shorts description: write the plain article link, and `make-video` adds
+`utm_source=youtube&utm_medium=video&utm_campaign=<slug>` to every dhitiservices.com link in it, so visits and
+enquiries from YouTube count for the blog (`site-report.md` "Leads per blog"). The end card still shows the clean
+address.
 
 1. **Hook scene, 2 to 3 s.** `on_screen_text` names a costly, recognisable problem or a surprising truth in **at
    most 7 words**, readable in under 2 seconds ("Your best client is funding your cash gap"). The footage must

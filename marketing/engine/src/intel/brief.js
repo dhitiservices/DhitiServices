@@ -6,6 +6,7 @@
 //
 //   node src/intel/brief.js check-brief       --file brief.json --pages <page cache> [--previous previous.json] [--today YYYY-MM-DD]
 //   node src/intel/brief.js check-digest      --file digest.json --numbers numbers.json [--today YYYY-MM-DD]
+//   node src/intel/brief.js blog-block        --numbers numbers.json   (prints the digest's "Blogs: visits, downloads, leads" block)
 //   node src/intel/brief.js check-competitors --file proposals.json --pages <page cache> [--existing names.json]
 //   node src/intel/brief.js check-review      --file review.json --pages <page cache> [--today YYYY-MM-DD]
 //
@@ -229,7 +230,29 @@ export function measuredValues(numbers) {
   };
   walk(numbers?.measured);
   for (const k of ['search_clicks', 'website_sessions']) if (numbers?.[k]?.label === 'MEASURED') walk(numbers[k].value);
+  // Leads per blog (v6_4 blog_numbers): each blog's visits, downloads and leads; null ("—") is not a number.
+  const blogs = numbers?.blogs;
+  if (blogs?.label === 'MEASURED') {
+    for (const r of Array.isArray(blogs.rows) ? blogs.rows : []) for (const k of ['visits', 'downloads', 'leads']) walk(r?.[k]);
+    walk(blogs.leads_without_blog);
+  }
   return vals;
+}
+
+/**
+ * Leads per blog (owner step 9; v6_4 blog_numbers): the "Blogs: visits, downloads, leads" block of the weekly digest,
+ * built from numbers.blogs only, one line per blog; "—" where a value is not available yet (never 0, never guessed).
+ * Strategist pastes it as printed (`brief.js blog-block`); checkDigest requires it word for word. null when the
+ * numbers have no blogs part (blog_numbers not applied) or no blog rows.
+ */
+export const BLOG_BLOCK_HEAD = '## Blogs: visits, downloads, leads';
+export function blogDigestBlock(numbers) {
+  const b = numbers?.blogs;
+  if (b?.label !== 'MEASURED' || !Array.isArray(b.rows) || !b.rows.length) return null;
+  const v = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(x) : typeof x === 'string' && /^\d+(\.\d+)?$/.test(x) ? x : '—');
+  const lines = b.rows.filter((r) => typeof r?.slug === 'string' && r.slug).map((r) => `- ${r.slug}: ${v(r.visits)} visits, ${v(r.downloads)} downloads, ${v(r.leads)} contact-form leads`);
+  if (b.leads_without_blog != null) lines.push(`- Not from a blog: ${v(b.leads_without_blog)} contact-form leads`);
+  return [BLOG_BLOCK_HEAD, ...lines, '"—" = not available yet; nothing is estimated.'].join('\n');
 }
 
 const sentences = (t) => String(t).split(/(?<=[.!?])\s+|\n+/).filter((s) => s.trim());
@@ -278,11 +301,23 @@ export function checkDigest(digest, numbers, { today } = {}) {
   const heads = english.split('\n').map((l) => l.replace(/^[\s#*_>-]+/, '').trim().toLowerCase());
   for (const s of DIGEST_SECTIONS) if (!heads.some((h) => h.startsWith(s.toLowerCase()))) e(`the English report needs a "${s}" section`);
 
-  const all = `${english}\n${marathi}`;
+  // Leads per blog: the block must be there exactly as blogDigestBlock(numbers) prints it. Its lines are checked
+  // here, against the numbers themselves, so the sentence and number checks below read the report without them.
+  const block = blogDigestBlock(numbers);
+  let rest = english;
+  if (block) {
+    const norm = (t) => t.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim());
+    const have = norm(english);
+    const missing = norm(block).filter((l) => !have.includes(l));
+    if (missing.length) e(`paste the "Blogs: visits, downloads, leads" block exactly as \`brief.js blog-block\` prints it (${missing.length} line(s) missing or changed, e.g. "${missing[0].slice(0, 100)}")`);
+    const lines = new Set(norm(block));
+    rest = english.split('\n').filter((l) => !lines.has(l.trim())).join('\n');
+  }
+  const all = `${rest}\n${marathi}`;
   if (VALUE_WORDS.test(all)) e(`no lead or deal value of any kind ("${all.match(VALUE_WORDS)[0]}"): leads are generated, reviewed or handed to sales`);
   for (const s of sentences(all)) {
-    if (/\d[\d,]*\s+(?:new\s+)?leads?\b/i.test(s) && !/generat|review|handed|sales|accept|reject|meeting|waiting|dismiss/i.test(s)) {
-      e(`say which lead count this is (generated, reviewed, handed to sales, accepted, rejected, meetings booked, waiting): "${s.trim().slice(0, 120)}"`);
+    if (/\d[\d,]*\s+(?:new\s+)?leads?\b/i.test(s) && !/generat|review|handed|sales|accept|reject|meeting|waiting|dismiss|enquir|contact[- ]form/i.test(s)) {
+      e(`say which lead count this is (generated, reviewed, handed to sales, accepted, rejected, meetings booked, waiting, or contact-form enquiries from a blog): "${s.trim().slice(0, 120)}"`);
     }
     if (ESTIMATE_WORDS.test(s) && !NEGATED.test(s) && !Object.keys(numbers?.estimates || {}).length) {
       e(`there are no estimates for this period: give the MEASURED number or say UNAVAILABLE ("${s.trim().slice(0, 120)}")`);
@@ -451,6 +486,10 @@ export async function run(argv, { stdout = process.stdout, stderr = process.stde
     res = checkBrief(brief, { today, previous, pageText: await pagesFor(a.pages, urls, fetchImpl) });
   } else if (cmd === 'check-digest') {
     res = checkDigest(readJson(a.file, 'file'), readJson(a.numbers, 'numbers'), { today });
+  } else if (cmd === 'blog-block') {
+    const block = blogDigestBlock(readJson(a.numbers, 'numbers'));
+    res = result([], block ? [] : ['these numbers have no per-blog rows: leave the Blogs block out'], { block });
+    if (block) stderr.write(`${block}\n`);
   } else if (cmd === 'check-competitors') {
     const input = readJson(a.file, 'file');
     const list = Array.isArray(input) ? input : input?.competitors || [];
@@ -461,7 +500,7 @@ export async function run(argv, { stdout = process.stdout, stderr = process.stde
     const urls = (review?.data?.competitors || []).flatMap((c) => (Array.isArray(c?.sources) ? c.sources : []).map((s) => str(s?.url)));
     res = checkReview(review, { today, pageText: await pagesFor(a.pages, urls, fetchImpl) });
   } else {
-    throw new Error('usage: check-brief|check-digest|check-competitors|check-review --file <json> [--pages <cache>] [--numbers <json>] [--previous <json>] [--existing <json>] [--today YYYY-MM-DD]');
+    throw new Error('usage: check-brief|check-digest|blog-block|check-competitors|check-review --file <json> [--pages <cache>] [--numbers <json>] [--previous <json>] [--existing <json>] [--today YYYY-MM-DD]');
   }
   const out = { check: cmd, today, ...res };
   stdout.write(JSON.stringify(out, null, 1) + '\n');

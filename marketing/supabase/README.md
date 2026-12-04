@@ -293,6 +293,20 @@ For tests, insert a job through the Supabase connector:
   has been deleted, to clean up orphaned files.
 - SQL cannot delete from `storage.objects`, because Supabase blocks it. Use this action instead.
 
+## Leads per blog (migration `v6_4_leads_per_blog.sql`, owner step 9)
+
+Apply after `v6_3_market_and_digest.sql` (SQL editor or `apply_migration`); it is additive and safe to run again.
+No Edge Function changes: the `intel` function already stores `digest_numbers()` with each digest.
+
+| Object | Who can use it |
+|---|---|
+| `lead_sources` (form, source_blog, utm_source, utm_medium, utm_campaign, created_day; no personal data) | anon: INSERT of those five columns only (the website, publishable key). No SELECT/UPDATE/DELETE for anon or authenticated; service role all |
+| `blog_numbers(start, end)` | team (`is_team()` checked inside), service role, direct database sessions; per blog: visits, downloads, leads (null = not available) |
+| `digest_numbers(start, end)` | as before, plus `blogs` = `blog_numbers(start, end)` |
+
+Until it is applied the website's insert fails quietly (the enquiry email is not affected) and digests have no
+`blogs` part. Details: `playbook/site-report.md` "Leads per blog".
+
 ## The `metrics` function (dormant, v5.1 D8)
 
 `functions/metrics/index.ts`, deployed with **verify_jwt = true**, no cron. Only the service role or a signed-in team

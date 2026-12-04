@@ -79,6 +79,37 @@
     if (target) location.replace(`./${target}/index.html`);
   }
 
+  // Leads per blog (owner step 9; marketing/playbook/site-report.md "Leads per blog"). The first page of a visit
+  // that names a source (a /blog/<slug>/ page, or utm_* tags from LinkedIn, YouTube or a post's contact link) is kept
+  // in sessionStorage for this tab only: no cookie, no identifier, nothing about the person. An enquiry sends it along.
+  // marketing/engine/test/utm.test.mjs runs this function (between the markers) against fake addresses.
+  /* attribution:start */
+  function attributionFrom(search, pathname, referrer, host) {
+    const clean = (v, max) => { const t = String(v || '').trim().toLowerCase(); return t.length <= max && /^[a-z0-9][a-z0-9._-]*$/.test(t) ? t : null; };
+    const slugOf = p => { const m = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(?:index\.html)?$/.exec(p || ''); return m ? m[1] : null; };
+    const q = new URLSearchParams(search || '');
+    const a = { source_blog: slugOf(pathname), utm_source: clean(q.get('utm_source'), 40), utm_medium: clean(q.get('utm_medium'), 40), utm_campaign: clean(q.get('utm_campaign'), 100) };
+    if (!a.source_blog && /^(blog|linkedin|youtube)$/.test(a.utm_source || '') && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(a.utm_campaign || '')) a.source_blog = a.utm_campaign;
+    if (!a.source_blog && referrer) { try { const r = new URL(referrer); if (r.host === host) a.source_blog = slugOf(r.pathname); } catch { /* not a URL */ } }
+    return a.source_blog || a.utm_source || a.utm_medium || a.utm_campaign ? a : null;
+  }
+  /* attribution:end */
+  const TOUCH_KEY = 'dhiti_first_touch';
+  const readTouch = () => { try { const t = JSON.parse(sessionStorage.getItem(TOUCH_KEY) || 'null'); return t && typeof t === 'object' ? t : null; } catch { return null; } };
+  const here = () => attributionFrom(location.search, location.pathname, document.referrer, location.host);
+  if (!readTouch()) { const t = here(); if (t) { try { sessionStorage.setItem(TOUCH_KEY, JSON.stringify(t)); } catch { /* storage blocked */ } } }
+  // Counts only: one row per delivered enquiry in Supabase (public.lead_sources, insert-only for the website, no
+  // name, email, phone or message, no IP). Fire and forget: a failure never touches the enquiry itself.
+  const LEAD_SOURCES = 'https://yexxrcgxhwsopssfyylo.supabase.co/rest/v1/lead_sources';
+  const PUBLISHABLE_KEY = 'sb_publishable_eggopcLFltAS1Q3nTmGecQ_dUMTCIhR';
+  function recordLeadSource(formName, touch) {
+    const t = touch || {};
+    try {
+      fetch(LEAD_SOURCES, { method: 'POST', keepalive: true, headers: { apikey: PUBLISHABLE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ form: formName, source_blog: t.source_blog || null, utm_source: t.utm_source || null, utm_medium: t.utm_medium || null, utm_campaign: t.utm_campaign || null }) }).catch(() => {});
+    } catch { /* never block the enquiry */ }
+  }
+
   const form = document.querySelector('[data-inquiry-form]');
   if (form) {
     const selected = new URLSearchParams(location.search).get('service');
@@ -116,6 +147,9 @@
         service: fields.service || 'Training',
         enquiry_type: career ? 'Apply for training' : 'Bring your work to us'
       };
+      // Where the visit came from (blog slug and utm_* only), so the email says which post brought the enquiry.
+      const touch = readTouch() || here();
+      if (touch) for (const k of ['source_blog', 'utm_source', 'utm_medium', 'utm_campaign']) if (touch[k]) payload[k] = touch[k];
       try {
         const response = await fetch('https://api.web3forms.com/submit', {
           method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
@@ -123,6 +157,7 @@
         });
         const data = await response.json();
         if (!response.ok || data.success !== true) throw new Error('Delivery not confirmed');
+        recordLeadSource(career ? 'training_application' : 'business_inquiry', touch);
         window.dataLayer = window.dataLayer || [];
         window.dataLayer.push({event:career?'training_application_submit':'generate_lead',form_name:career?'training_application':'business_inquiry',lead_type:career?'career_application':'business_inquiry'});
         form.querySelector('.ds-formbody').hidden = true;

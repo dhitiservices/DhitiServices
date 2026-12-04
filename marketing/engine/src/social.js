@@ -7,6 +7,7 @@
 // (claims-core.js derivedTextErrors, which the engine function runs too): every fact in the caption, the first
 // comment and the format reason must be backed by a verified claim of the blog, number by number, in context.
 import { normText, looseForm, derivedTextErrors, socialTextGroups } from './claims-core.js';
+import { withUtm } from './utm.js';
 
 export const SOCIAL_FORMATS = ['carousel', 'video', 'graphic'];
 export const CAPTION_MAX = 3000;
@@ -55,13 +56,9 @@ export function validateFirstComment(s) {
   return null;
 }
 
-/** The link the linkedin function appends (LINKEDIN.md 5.4). */
+/** The link the linkedin function appends (LINKEDIN.md 5.4); the tags come from utm.js (one definition). */
 export function commentLink(slug) {
-  const u = new URL(`https://www.dhitiservices.com/blog/${slug}/`);
-  u.searchParams.set('utm_source', 'linkedin');
-  u.searchParams.set('utm_medium', 'social');
-  u.searchParams.set('utm_campaign', slug);
-  return u.href;
+  return withUtm(`https://www.dhitiservices.com/blog/${slug}/`, 'linkedin', slug);
 }
 export const commentText = (firstComment, slug) => `${String(firstComment).trim()}\n${commentLink(slug)}`;
 

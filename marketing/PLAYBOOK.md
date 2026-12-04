@@ -20,9 +20,9 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
 | `playbook/research.md` | Before step 2 |
 | `playbook/planning.md` | Before step 3 |
 | `playbook/leads.md` | Lead research, checks, score and load (Module 1); planning also reads `lead_feedback_signals` (counts only) |
-| `playbook/site-report.md` | Website & SEO report (Module 2): what the read-only Action collects, and website fix requests (branch + PR only, never `main`) |
+| `playbook/site-report.md` | Website & SEO report (Module 2): what the read-only Action collects, UTM tags and leads per blog, and website fix requests (branch + PR only, never `main`) |
 | `playbook/market.md` | Market & Competitor Intelligence (Module 3, "Scout"): competitor proposals (the owner confirms), the Monday market brief from the Sunday watch Action's changes, queued opportunities (planning and lead research use them), the monthly competitor review on the 1st |
-| `playbook/digest.md` | Weekly digest on Mondays and the leadership report on the 1st (Module 4, "Strategist"): numbers only from `digest_numbers`, English report plus a 5-line Roman Marathi summary, `check-digest` before saving |
+| `playbook/digest.md` | Weekly digest on Mondays and the leadership report on the 1st (Module 4, "Strategist"): numbers only from `digest_numbers`, English report plus a 5-line Roman Marathi summary, the "Blogs: visits, downloads, leads" block from `brief.js blog-block`, `check-digest` before saving |
 | `playbook/blog-writing.md`, `playbook/blog-editing.md` | Before step 4 |
 | `playbook/stock-selection.md` | Before buying any photo or clip |
 | `playbook/carousel.md`, `playbook/graphics.md`, `playbook/video.md` | Before step 5 |
@@ -356,6 +356,8 @@ of time, finished blogs are what the owner needs. For each topic:
    numbers; `blog-writing.md` section 11; `check-blog` and `save-blog` refuse a new post without one).
    No author name, byline or "about the author" text in the post: the site adds the "Dhiti Operations Team" author
    box to every post, and "Last checked" to regulation posts (`blog-writing.md` section 12).
+   Do not type contact links into a post: the site adds the tagged ones. If one is needed, it carries
+   `?utm_source=blog&utm_medium=cta&utm_campaign=<slug>` (`check-blog` warns otherwise; `site-report.md` "Leads per blog").
    Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
 3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
    `node src/cli.js check-blog "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --meta "$WORK/<slug>/meta.json"`

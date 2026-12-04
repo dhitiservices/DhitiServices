@@ -50,6 +50,7 @@ One line, at most 300 characters, no link, no `#`: the line that goes before the
 "The full routine, with every rule and its source:". The engine shows the final comment in its output
 (`first_comment_preview`): your line, a line break, then the blog URL with `utm_source=linkedin&utm_medium=social&
 utm_campaign=<slug>`. The link is added automatically when the post goes out; never type it.
+These tags count the visit and any enquiry it leads to for that blog (`site-report.md` "Leads per blog").
 
 ## 4. Save it
 

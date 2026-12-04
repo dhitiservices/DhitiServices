@@ -20,6 +20,8 @@
 // serif fallbacks the site's CSS names), Dhiti colours from public/blog.css, no images, no dates (the same input always
 // gives the same bytes).
 
+import { withUtm } from './utm.mjs';
+
 // ---- lead magnet rules (marketing/engine/src/blogcheck.js keeps a verbatim copy; test/lead-magnet.test.mjs) ----
 export const LEAD_MAGNET_TYPES = ['checklist', 'template', 'worksheet'];
 export const LEAD_MAGNET_ITEMS_MIN = 4;
@@ -224,7 +226,7 @@ export function leadMagnetPdf({ slug, postTitle, leadMagnet, origin = 'https://w
     const stream = p.join('\n');
     objs[id] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${id + 1} 0 R /Annots [${id + 2} 0 R] >>`;
     objs[id + 1] = `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`;
-    objs[id + 2] = `<< /Type /Annot /Subtype /Link /Rect [${MARGIN} 42 ${n2(MARGIN + linkW)} 56] /Border [0 0 0] /A << /S /URI /URI ${info(url)} >> >>`;
+    objs[id + 2] = `<< /Type /Annot /Subtype /Link /Rect [${MARGIN} 42 ${n2(MARGIN + linkW)} 56] /Border [0 0 0] /A << /S /URI /URI ${info(withUtm(url, 'pdf', slug))} >> >>`;
   });
   let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
   const offsets = [];

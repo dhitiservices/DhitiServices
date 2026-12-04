@@ -53,6 +53,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { config, BLOG_CATEGORIES } from './config.js';
+import { ctaUtmWarnings } from './utm.js';
 
 const require = createRequire(import.meta.url);
 
@@ -770,6 +771,8 @@ export async function checkBlogText(text, opts = {}) {
     errors.push(`tables could not be parsed: ${err.message}`);
   }
 
+  // Leads per blog (utm.js): a contact link typed into a post must carry its UTM tags, so the lead is counted.
+  warnings.push(...ctaUtmWarnings(content, slug));
   if (externalHttps < 2) warnings.push(`only ${externalHttps} external https source link(s); cite real sources inline where they help`);
   if (!/\*\*[^*\n]+\*\*/.test(content)) warnings.push('no bold key sentence (**...**) found; house style uses one');
   if (/–/.test(content)) warnings.push('en dash (–) found; prefer a hyphen or rewrite');
