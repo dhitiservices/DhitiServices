@@ -269,7 +269,8 @@ Follow the house pattern from published posts:
 
 - 2 or 3 links to existing Dhiti posts where they genuinely help, in the house form `[descriptive anchor](../<slug>/)`
   (relative, trailing slash). Only slugs that exist in `content/blog/` (see `ctx.json`). Never link to the post
-  itself or to a post that is not yet published.
+  itself or to a post that is not yet published. A boost update of a live post may have up to 4
+  (`revisions.md` section 8).
 - Anchor text describes the destination: "our guide to [managing reconciliation exceptions](../reconciliation-exception-management/)".
 
 ## 9. Length and style
@@ -291,7 +292,9 @@ Follow the house pattern from published posts:
   fewer (`check-blog` warns).
 - `check-blog` and `save-blog` fail a post under 1,200 words, a post over 1,500 words without a usable
   `length_reason`, and any post over 1,800 words. (The website itself refuses fewer than 1,000.) A blog the owner has
-  already approved, or one that is live, is never held back by this rule: the publisher only warns.
+  already approved, or one that is live, is never held back by this rule: the publisher only warns. An update of a
+  live post must meet the rule too, unless its body text is exactly the live text (a low-CTR update that changes
+  only the page title and description, `revisions.md` section 8): then it is a warning.
 - Paragraphs of 1 to 4 sentences. Vary sentence length. Every paragraph earns its place.
 - No em dashes, exclamation marks, emoji, raw HTML or images. No banned phrases. At most 2 simple markdown tables,
   only for comparisons or lists of checks or errors (section 5).
@@ -323,22 +326,25 @@ The email arrives on a Tuesday morning. ...
 ```
 
 - `title`: 50 to 80 characters, primary keyword included naturally, house style (see `quality-bar.md` section 6).
-- `seo_title` (only when `title` is longer than 57 characters, right after `title`): 42 to 57 characters, primary
-  keyword first, the same promise as the title. The page `<title>` is `<seo_title> | Dhiti` and must be 30 to 65
-  characters (`seo.md` section 3). The H1 keeps `title`. Omit the key when `title` is 57 characters or shorter.
+- `seo_title` (when `title` is longer than 57 characters, or in a low-CTR update of a live post, `revisions.md`
+  section 8; right after `title`): 42 to 57 characters, primary keyword first, the same promise as the title. The
+  page `<title>` is `<seo_title> | Dhiti` and must be 30 to 65 characters (`seo.md` section 3). The H1 keeps
+  `title`. Omit the key when `title` is 57 characters or shorter, except in a low-CTR update.
   `check-blog` and `save-blog` FAIL when `title` + " | Dhiti" is over 65 characters and there is no `seo_title`, and
   when the `seo_title` has a number that the title and description do not (it adds no new facts). It is saved with
   the post and published as the page `<title>`.
 - `description`: 130 to 155 characters (hard limit 160), says what the reader will learn, no quotes inside, no em
   dashes. It is the Google snippet: make it specific and worth clicking.
 - `category`: the topic's category (one of the six allowed).
-- `image`: exactly `<slug>.webp`.
+- `image`: exactly `<slug>.webp` (an update of a live post keeps the live photo, which may be a shared site photo).
 - `imageAlt`: written after you choose the cover photo, describing what is actually in it, in the house pattern
   "A [role] [doing a specific task] [context]", 70 to 120 characters.
 - `order`: `ctx` next order for the first blog of the run, +1 for each following blog (never reuse a number).
 - `date`: the go-live day `node src/cli.js slot --topic <id>` prints (normally the topic's `planned_publish_date`),
   quoted. The date check of section 1 point 9 is done for this day; `save-blog` refuses any other day.
-- `length_reason` (only when the body is over 1,500 words, last key, right after `date`): the sentence of section 9
+- `updated` (only in an update of a live post, `revisions.md` section 8): the go-live day `slot --refresh` prints,
+  quoted, right after `date`. `date`, `order` and `image` stay as they are live. A new post never has `updated`.
+- `length_reason` (only when the body is over 1,500 words, last key, after `date`, and `updated` when set): the sentence of section 9
   saying why the topic needs the extra words. It is saved with the post and stays in the published file for later
   refreshes, but the page never shows it.
 

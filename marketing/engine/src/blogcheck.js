@@ -38,7 +38,9 @@
 //        than MAX_TABLES tables, or a table that is not simple, is an error, not a warning: the same pre-review checks),
 //        strictLength (the house length rule is an error, not a warning: the same pre-review checks),
 //        liveImage (an update of a live post, revisions.md section 8: the photo the live post already uses, which may
-//        be a shared site photo instead of "<slug>.webp") }
+//        be a shared site photo instead of "<slug>.webp"),
+//        liveBody (an update of a live post: the live body text; when the draft's body is exactly that, the length
+//        rule is a warning even with strictLength) }
 // `updated` (optional, an update of a live post only): a quoted YYYY-MM-DD on or after `date`; the site uses it as
 // dateModified (scripts/build-blog.mjs).
 import fs from 'node:fs';
@@ -180,6 +182,9 @@ export function lengthReasonProblem(reason) {
  * The house length rule for a post with `words` body words and frontmatter `data` (length_reason). With `strict`
  * (check-blog, save-blog) every breach is an error; otherwise (the publisher) a warning. Returns { errors, warnings }.
  */
+/** True when two markdown bodies are the same text (line endings and outer whitespace aside). */
+export const sameBody = (a, b) => String(a ?? '').replace(/\r\n/g, '\n').trim() === String(b ?? '').replace(/\r\n/g, '\n').trim();
+
 export function lengthProblems(words, data = {}, { strict = false } = {}) {
   const errors = [];
   const warnings = [];
@@ -678,8 +683,13 @@ export async function checkBlogText(text, opts = {}) {
   if (externalHttps < 2) warnings.push(`only ${externalHttps} external https source link(s); cite real sources inline where they help`);
   if (!/\*\*[^*\n]+\*\*/.test(content)) warnings.push('no bold key sentence (**...**) found; house style uses one');
   if (/–/.test(content)) warnings.push('en dash (–) found; prefer a hyphen or rewrite');
-  // House length (body text): an error before Review (opts.strictLength), a warning on the publisher's path.
-  const lp = lengthProblems(words, data, { strict: Boolean(opts.strictLength) });
+  // House length (body text): an error before Review (opts.strictLength), a warning on the publisher's path. An update
+  // of a live post that leaves the body text exactly as it is live (opts.liveBody; a low-CTR update that changes only
+  // the page title and description) is not held back by it either: the rule is for text being written, and a live
+  // post is never held back by it (blog-writing.md section 9; revisions.md section 8).
+  const bodyUnchanged = typeof opts.liveBody === 'string' && sameBody(content, opts.liveBody);
+  const lp = lengthProblems(words, data, { strict: Boolean(opts.strictLength) && !bodyUnchanged });
+  if (bodyUnchanged && lp.warnings.length) lp.warnings.unshift('the body text is the live post\'s, unchanged: the length rule below is a warning for this update (change any sentence and the whole post must meet it)');
   errors.push(...lp.errors);
   warnings.push(...lp.warnings);
 

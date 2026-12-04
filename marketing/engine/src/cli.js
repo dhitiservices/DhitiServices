@@ -19,7 +19,7 @@ import { log } from './log.js';
 import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage, weekStart, lineDiff, countOccurrences } from './util.js';
 import { planBlogSlot, slotDateOf, SLOT_STATUSES, dateWarnings, blogReadiness, blogReaderText, isRefresh } from './schedule.js';
 import * as store from './store.js';
-import { checkBlogText, checkBlogFile, listExistingPosts } from './blogcheck.js';
+import { checkBlogText, checkBlogFile, listExistingPosts, sameBody } from './blogcheck.js';
 import { searchInsights, GSC_INSIGHT_METRICS, OPEN_UPDATE_STATUSES } from './search-insights.js';
 import { getBrandContext } from './brand.js';
 import { verifyClaims, storedClaims, prepareClaims, defaultSourcesDir, recordSource, sha256, mergeFactcheck, factcheckSheet, derivedTextErrors, creativeTextGroups, sourcePaths, SHA_RE } from './claims.js';
@@ -47,7 +47,7 @@ const HELP = `Dhiti marketing engine
             page title without " | Dhiti")
   save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --cover <photo> --stock <stock.json> [--meta <meta.json>]
             [--item <id>] [--focus x,y] [--sources-dir <dir>] [--owner-note "<text shown to the owner above the post>"]
-  save-blog --refresh <slug> --reason low_ctr|boost|refresh [--insights <search-insights.json>] --md <draft.md>
+  save-blog --refresh <slug> --reason low_ctr|boost --insights <search-insights.json> --md <draft.md>
             --claims <claims.json> --factcheck <factcheck.json> [--meta] [--item <id>] [--owner-note]   an UPDATE of a live
             post (revisions.md section 8): keeps its address, date, order and photo; goes to Review; the publisher
             writes it over content/blog/<slug>.md only after the owner approves it
@@ -649,7 +649,7 @@ async function cmdCheckBlog({ pos, opts }) {
   const refreshSlug = optStr(opts, 'refresh');
   const refresh = refreshSlug ? await refreshTarget(refreshSlug, opts, { needReason: false }) : null;
   if (refresh && !optStr(opts, 'reason')) refresh.reasons = [];
-  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image } : {}) });
+  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   const extraProblems = updateProblems(r.frontmatter || {}, r.markdown, refresh);
   if (extraProblems.length) Object.assign(r, { passed: false, messages: [...r.messages, ...extraProblems] });
   const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
@@ -879,7 +879,7 @@ async function cmdSaveBlog({ opts }) {
     if (!refresh.reasons.length) throw new UsageError('--reason is required: the stored update has no reasons');
   }
   const slug = refresh ? refresh.slug : optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
-  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true, strictLength: true, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image } : {}) });
+  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true, strictLength: true, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   if (check.passed) check.messages.push(...updateProblems(check.frontmatter, check.markdown, refresh));
   if (check.messages.length) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);
@@ -1029,12 +1029,12 @@ async function blogSlot({ topic, selfId, prev, refresh = false }) {
 // Updates of a live post (save-blog / check-blog / slot --refresh; revisions.md section 8)
 // ---------------------------------------------------------------------------------------------
 
-const UPDATE_REASONS = ['low_ctr', 'boost', 'refresh'];
+// Search Console reasons only (step 3). A scheduled refresh of regulation posts is owner step 4 and is not built yet.
+const UPDATE_REASONS = ['low_ctr', 'boost'];
 
 /**
  * The live post an update replaces: content/blog/<slug>.md in REPO_ROOT (this checkout of main), the reasons
- * (--reason low_ctr|boost|refresh, comma-separated) and, for low_ctr / boost, the measured Search Console numbers from
- * a search-insights output (--insights <file>): the owner sees why the post is being changed.
+ * (--reason low_ctr|boost, comma-separated) and the measured Search Console numbers from a search-insights output (--insights <file>): the owner sees why the post is being changed.
  */
 async function refreshTarget(slug, opts, { needReason = true } = {}) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new UsageError(`--refresh takes the slug of a live post (got "${slug}")`);
@@ -1048,11 +1048,11 @@ async function refreshTarget(slug, opts, { needReason = true } = {}) {
   if (badReason) throw new UsageError(`--reason "${badReason}" is not one of ${UPDATE_REASONS.join(', ')}`);
   let search = null;
   const insightsFile = optStr(opts, 'insights');
-  if (reasons.some((r) => r !== 'refresh') && needReason) {
+  if (reasons.length && needReason) {
     if (!insightsFile) throw new UsageError('--insights <search-insights.json> is required for a low_ctr or boost update (the measured numbers the owner sees)');
     const ins = await readJsonFile(insightsFile, 'search-insights');
     const hits = [...(ins?.low_ctr || []).map((e) => ['low_ctr', e]), ...(ins?.boost || []).map((e) => ['boost', e])].filter(([, e]) => e?.slug === slug);
-    for (const r of reasons.filter((x) => x !== 'refresh')) {
+    for (const r of reasons) {
       if (!hits.some(([k]) => k === r)) throw new UsageError(`${insightsFile} does not list "${slug}" under ${r}; run search-insights again and use only what it lists`);
     }
     const e = hits[0][1];
@@ -1073,7 +1073,7 @@ function updateProblems(fm, markdown, refresh) {
   if (fm.image !== live.image) out.push(`an update keeps the live post's photo: set image: "${live.image}"`);
   if (!fm.updated) out.push('an update needs updated: "<go-live day>" (slot --refresh <slug> prints it)');
   const norm = (t) => String(t ?? '').replace(/\r\n/g, '\n').trim();
-  const sameText = norm(markdown) === norm(live.content);
+  const sameText = sameBody(markdown, live.content);
   const sameMeta = ['title', 'seo_title', 'description', 'imageAlt', 'category'].every((k) => norm(fm[k]) === norm(live[k]));
   if (sameText && sameMeta) out.push('nothing changed: the draft is the live post as it is');
   if (reasons.includes('low_ctr')) {
@@ -1099,7 +1099,7 @@ function refreshOwnerNote(refresh, fm, words, extra) {
   if (search) {
     const bits = [`${search.impressions} impressions`, `${search.clicks} clicks`, search.ctr !== null ? `CTR ${Math.round(search.ctr * 10000) / 100}%` : null, search.position !== null ? `average position ${search.position}` : null].filter(Boolean);
     lines.push(`Why: Google Search Console, 7 days to ${search.day} (measured): ${bits.join(', ')} (${search.lists.map((k) => (k === 'low_ctr' ? 'few clicks for its impressions' : 'close to page 1')).join('; ')}).`);
-  } else if (refresh.reasons.includes('refresh')) lines.push('Why: a scheduled refresh (rules or numbers may have changed since it went live).');
+  }
   const oldPage = `${live.seo_title || live.title} | Dhiti`;
   const newPage = `${fm.seo_title || fm.title} | Dhiti`;
   if (oldPage !== newPage) lines.push(`Page title in Google: "${oldPage}" becomes "${newPage}".`);
@@ -2515,6 +2515,17 @@ async function cmdScorecard({ opts }) {
 
 const isDue = (item, now) => !item.scheduled_for || Date.parse(item.scheduled_for) <= now;
 
+/**
+ * What a published item is marked with. An update of a live post (body.refresh) gets no published_url: the address
+ * stays with the item that first put the post live, so the metrics function (which maps each published_url to one
+ * item) and the scorecard count the post once, with its history on one item.
+ */
+export function publishedPatch(item, pub, now = new Date()) {
+  const patch = { status: 'published', published_at: now.toISOString(), error: null };
+  if (!isRefresh(item) && !pub?.refresh) patch.published_url = pub.url;
+  return patch;
+}
+
 async function cmdPublish({ opts }) {
   ensureAuth();
   const now = Date.now();
@@ -2585,7 +2596,7 @@ async function cmdPublish({ opts }) {
         };
         const pub = await publishBlog({ item, cover, beforePush, deadline: Math.max(deadline, Date.now() + 3 * 60_000) });
         await retry(
-          () => store.updateItem(item.id, { status: 'published', published_at: new Date().toISOString(), published_url: pub.url, error: null }),
+          () => store.updateItem(item.id, publishedPatch(item, pub)),
           { retries: 4, baseMs: 2000, label: 'mark published' },
         );
         result.published.push({ id: item.id, title: pub.title, url: pub.url, commit: pub.commit, pushed: pub.pushed, date: pub.date, already: pub.alreadyPublished });

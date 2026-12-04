@@ -71,6 +71,10 @@ The trigger prompt names the mode:
   no topic in `ctx.recent_topics` has a `planned_publish_date` within the next 7 days (status `planned`,
   `producing` or `ready`). Log the decision.
 
+The Search Console updates (section 3, first paragraph; `revisions.md` section 8) run in `MODE: weekly` only,
+including when 0.1 finds the batch already done. They never run in `revisions` mode, a "Run now" batch or an
+overdue batch: those make new blogs only (`search-insights` may still be read there for `topic_candidates`).
+
 ### 0.1 What does this weekly batch need? (weekly mode, or an overdue batch)
 
 After setup, compute the next `blogs_per_week` publish dates after today (`planning.md` section 5, without skipping
@@ -84,7 +88,9 @@ taken dates) and compare them with `ctx.recent_topics`:
   (section 5), with that blog's markdown from `getItem` (`revisions.md` section 3 shows how to rebuild the file).
 - Topics with status `ready` (or resumed ones) already cover some dates: plan only the missing number of topics
   (planning's date rule then fills the free dates).
-- All dates are covered by `ready` topics: the batch is already done. Do not plan; run R and 6.
+- All dates are covered by `ready` topics: the batch is already done. Do not plan new topics. In `MODE: weekly`,
+  still run `search-insights` and start its `this_run` updates (section 3, first paragraph; `revisions.md`
+  section 8), then R and 6. In any other mode, run R and 6.
 - Nothing covered: run the full weekly pipeline (sections 2 to 5).
 
 ### 0.2 `run_weekly` jobs
@@ -306,8 +312,8 @@ First run `node src/cli.js search-insights --out "$WORK/search-insights.json"` (
 Google Search Console measured for the site over the last 7 days. Its `topic_candidates` (searches with impressions
 and no dedicated post) join the planning candidates; they are never topics on their own and never published without
 the owner. Its `this_run` (at most 2 live posts: `low_ctr` = a new page title and description, `boost` = more depth,
-a direct answer near the top, more internal links) are done after section 5, each as an update of the live post that
-waits in Review (`revisions.md` section 8). No Search Console rows: say so in the run log and plan as usual.
+a direct answer near the top, 1 or 2 more internal links, up to 4 in all) are done after section 5 (in `MODE:
+weekly` only, section 0), each as an update of the live post that waits in Review (`revisions.md` section 8). No Search Console rows: say so in the run log and plan as usual.
 
 Then read `playbook/planning.md` and follow it: exactly `settings.blogs_per_week` topics, scored for buyer intent,
 funnel mix (problem-aware, solution-aware, decision/ROI or how-to), no duplicates with existing posts or recent
@@ -337,7 +343,8 @@ of time, finished blogs are what the owner needs. For each topic:
    (primary sources for every rule and date), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,200 to
    1,500 words of body text (up to 1,800 only with a `length_reason`, `blog-writing.md` section 9), exactly 8 `##`
    sections (labelled scenario opening, one bold key sentence, evidence, method, trap, keep-it-working, FAQ,
-   ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/`, no em dashes, no
+   ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/` (a boost update of a
+   live post up to 4), no em dashes, no
    relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only).
    Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
 3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
@@ -627,6 +634,7 @@ node src/cli.js save-brief brief.json                     -> {id}
 node src/cli.js save-topics topics.json                   -> [{id,title}]
 node src/cli.js search-insights --out F [--rows rows.json] -> Search Console: topic_candidates, low_ctr, boost, this_run (planning.md section 0)
 node src/cli.js slot --refresh SLUG [--item ID]           -> the go-live day of an update of a live post (set it as `updated`)
+node src/cli.js check-blog draft.md --refresh SLUG [--reason low_ctr|boost] --claims F --meta F  -> the checks for an update of a live post
 node src/cli.js save-blog --refresh SLUG --reason low_ctr|boost --insights F --md F --claims F --factcheck F [--meta F] [--item ID]  -> an update in Review (revisions.md section 8)
 node src/cli.js topic --id ID --status producing|ready|failed
 node src/cli.js fetch-source URL [URL ...]                 -> the server fetches it; copy in $WORK/sources (sha256 + text)
@@ -665,3 +673,5 @@ clean-up deletes only when the owner turned on "Automatic clean-up"; video Linke
 missing scorecard numbers say "not connected" / "not measured"; section 6 step 0 publishes every due blog.
 Search Console in planning (4 Dec 2026, engine 2.11.0): `search-insights` before planning; low-CTR and boost posts
 are updated as new blog items in Review (`save-blog --refresh`), published over the live file only after approval.
+A published update gets no `published_url` of its own: the address and its Search Console numbers stay with the item
+that first put the post live, so the scorecard counts each post once.

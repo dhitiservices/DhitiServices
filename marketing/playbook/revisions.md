@@ -236,22 +236,27 @@ title, the description and the `updated` date change. Only one update of a post 
    - **`low_ctr`**: write a NEW `seo_title` (42 to 57 characters, the primary keyword first, same promise as the
      title, no new claims) and a NEW `description` (130 to 155 characters: who it is for and what they get, with the
      keyword). Use the search phrases in `covered_queries` that point at this post to see what people searched
-     for. Say plainly what the reader gets; no clickbait. The post text stays as it is unless a sentence is wrong
-     or out of date.
+     for. Say plainly what the reader gets; no clickbait. This `seo_title` is needed even when the title is 57
+     characters or shorter (the one exception to `blog-writing.md` section 10). Leave the post text exactly as it
+     is live: then the length rule does not hold the update back (step 3). If a sentence is wrong or out of date,
+     fix it, but then the whole post must meet the length rule like a boost.
    - **`boost`**: add a 40 to 60 word direct answer to the post's main question near the top (the first paragraph
      of the first `##` section is the usual place; `facts.first_section_paragraph` shows what is there now), add
-     depth where the post is thin (a worked example, a check, a step the reader is missing), and add 2 to 4
-     internal links to related posts with descriptive anchor text (`facts.link_suggestions` lists candidates;
-     link only where it helps the reader). `facts.words` and `facts.words_room` show the room left.
+     depth where the post is thin (a worked example, a check, a step the reader is missing), and add 1 or 2
+     internal links to related posts with descriptive anchor text, up to 4 internal links in all
+     (`facts.internal_links` shows how many it has; `facts.link_suggestions` lists candidates; link only where it
+     helps the reader). `facts.words` and `facts.words_room` show the room left.
    - A post in both lists gets both changes in one update.
 3. The update is checked like a new post, in full:
    - The claims ledger covers every factual sentence of the whole post, not only the new ones. Older posts were
      written before the ledger: build `claims.json` from scratch (`blog-writing.md` section 1b), fetch every
      source again with `fetch-source`, and check that each rule is still current. A sentence you cannot source is
      cut or rewritten.
-   - The length rule (`blog-writing.md` section 9): 1,200 to 1,500 words of body text. Many older posts are under
-     1,200 words; a boost brings them into range with real substance, and a low-CTR update of a short post needs
-     the same before `save-blog` accepts it.
+   - The length rule (`blog-writing.md` section 9): 1,200 to 1,500 words of body text (up to 1,800 with a
+     `length_reason`). Many older posts are under 1,200 words; a boost brings them into range with real substance.
+     The one exception: an update whose body text is exactly the live text (a low-CTR update that changes only the
+     page title and description). `check-blog` and `save-blog` then show the length as a warning, not an error.
+     Change any sentence of the body and the whole post must meet the rule.
    - The full editing pass from `blog-editing.md`: lint, `check-blog`, the rubric, and the independent fact-check of
      every claim. Run the check with the live post's rules:
      ```bash

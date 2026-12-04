@@ -583,13 +583,15 @@ Everything is set before a blog reaches Review, so Approve with the defaults is 
   Supabase connector and passes them with `--rows`.
 - **`cli.js search-insights`** (`engine/src/search-insights.js`, pure): (a) `topic_candidates`: non-brand phrases of
   at most 10 words with 5+ impressions and no dedicated post (matching rule in `playbook/planning.md` section 0:
-  content words, covered when every query word is in one target's slug, title, seo_title or primary keyword, or a
-  2+ word primary keyword is inside the query; `close` = 2+ shared words and two thirds of the query); (b) `low_ctr`:
+  content words, covered when every query word is in one target's slug, title, seo_title or primary keyword, or
+  every content word of a primary keyword of 2+ content words appears in the query, in any order; `close` = 2+ shared words and two thirds of the query); (b) `low_ctr`:
   live posts with 100+ impressions and CTR under 1%; (c) `boost`: live posts at average position 8 to 20 with 20+
   impressions; `this_run`: at most 2 updates a run, most impressions first. Page URL variants
   (`/blog/<slug>/index.html`) are merged (impressions and clicks summed, CTR recomputed, position weighted). Posts live
   less than the window, updated inside it, or with an open update are skipped with the reason. Phrases that read like
-  prompts to an AI assistant are skipped as data. Every number is measured; no data means nothing to act on.
+  a prompt pasted into an AI assistant ("context: ... question: ...", "your response", "do not include", "ignore
+  previous") and phrases with no English content word are skipped as data. Every number is measured; no data means
+  nothing to act on. The 5- and 20-impression floors and the 2-a-run cap are engine defaults (flags), not owner rules.
 - **Update of a live post** (`save-blog --refresh <slug>`): a new blog item (`body.refresh = {slug, reasons, live:
   {sha256, date, order, image, title, seo_title, description, words}, search}`) that waits in Review like any blog,
   with an automatic owner note (the measured numbers, old and new page title and description, word counts). It keeps
@@ -601,5 +603,9 @@ Everything is set before a blog reaches Review, so Approve with the defaults is 
   `dashboard/src/lib/slots.js`, parity-tested); their go-live is the next 10:00 IST at least 2 h ahead. One open
   update per post. The publisher (`publish/blog.js publishRefresh`) writes only `content/blog/<slug>.md`, only while
   its sha256 is still `body.refresh.live.sha256` (otherwise a permanent error and nothing changes), sets `updated` to
-  the publish day, and commits "Blog update: <title>"; it is idempotent. Deploy: redeploy the `engine` function only
+  the publish day, and commits "Blog update: <title>"; it is idempotent. `publish` marks the update `published`
+  without a `published_url` (`cli.js publishedPatch`): the live address stays with the item that first published the
+  post, so the `metrics` function (one item per `published_url`) and the scorecard count each post once. Length: an
+  update must meet the house length rule unless its body text is exactly the live text (`blogcheck` option
+  `liveBody`; then a warning). Reasons are `low_ctr` and `boost` only (a scheduled refresh is owner step 4). Deploy: redeploy the `engine` function only
   (`CORE_SHA256` is unchanged, so no `install-core`).

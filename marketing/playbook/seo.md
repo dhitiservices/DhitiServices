@@ -8,7 +8,7 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 - Never target a keyword an existing Dhiti post already targets (cannibalisation). Check content/blog and context.recent_topics.
 
 ## 2. Topic clusters (six services x four audiences)
-- Build clusters around the six services (quality-bar.md). Each new post links to 2-4 related existing posts with descriptive anchor text (not "click here"), and names the matching service naturally in the CTA section.
+- Build clusters around the six services (quality-bar.md). Each new post links to 2 or 3 related existing posts (a boost update of a live post up to 4, `revisions.md` section 8) with descriptive anchor text (not "click here"), and names the matching service naturally in the CTA section.
 <!-- protected -->
 - When a new post fits an older post, the revisions run may add one natural link from the older post to the new one (only if the older post is not locked/approved-pending and the sentence stays true).
 <!-- /protected -->
