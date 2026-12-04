@@ -42,13 +42,9 @@ export default function Results({ backend }) {
   const i = months.indexOf(month);
   const older = months[i + 1], newer = months[i - 1];
   const arrow = (m, icon, testid) => (
-    <IconButton icon={icon} size="lg" label={m ? `Show ${monthLabel(m)}` : "No more months"} disabled={!m} data-testid={testid}
-      onClick={(e) => {
-        // At the first or last month this button turns disabled: keep the keyboard focus in the picker.
-        const g = e.currentTarget.parentElement;
-        setMonth(m);
-        setTimeout(() => g.contains(document.activeElement) || g.querySelector(":enabled")?.focus());
-      }} />
+    // aria-disabled, not disabled: at the first or last month the keyboard focus stays on the button.
+    <IconButton icon={icon} size="lg" label={m ? `Show ${monthLabel(m)}` : "No more months"} aria-disabled={!m} className="aria-disabled:opacity-40"
+      onClick={() => m && setMonth(m)} data-testid={testid} />
   );
 
   return (

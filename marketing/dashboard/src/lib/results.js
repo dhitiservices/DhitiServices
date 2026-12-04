@@ -34,7 +34,7 @@ export function resultsMonths(today = todayIST()) {
   const first = RESULTS_FIRST_MONTH;
   let m = monthOf(today);
   if (m < first) return [m];
-  while (m >= first && out.length < 120) { out.push(m); m = addMonths(m, -1); }
+  while (m >= first) { out.push(m); m = addMonths(m, -1); }
   return out;
 }
 
