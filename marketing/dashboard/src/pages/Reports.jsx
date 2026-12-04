@@ -87,10 +87,10 @@ export default function Reports() {
         <PageHeader
           title="Reports"
           eyebrow={STRATEGIST ? <span className="flex items-center gap-2"><AgentAvatar agent={STRATEGIST} size={20} />{STRATEGIST.nick}</span> : null}
-          subtitle="The weekly digest and the monthly report for leadership, written by Strategist from Studio's own records. Numbers are counted, never guessed."
+          subtitle="The weekly digest and the monthly report for leadership, written by Strategist from Studio's own records, and the month-by-month Results. Numbers are counted, never guessed."
         />
 
-        <LiveCard live={live} week={week} />
+        {kind !== "results" && <LiveCard live={live} week={week} />}
 
         <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0 lg:mb-6">
           <Segmented

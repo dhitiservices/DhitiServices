@@ -1,6 +1,6 @@
 // Monthly results ("nikal") helpers: month maths in India time, coverage words and the change against last month.
 // The numbers themselves come from results_month() (database) or the demo backend; nothing here makes one up.
-import { todayIST, formatDate, dateOnly } from "./format.js";
+import { todayIST, formatDate, dateOnly, plural } from "./format.js";
 
 /** The first month the results view offers (Search Console and GA4 daily numbers start on 17 Nov 2026). */
 export const RESULTS_FIRST_MONTH = "2026-11-01";
@@ -39,19 +39,21 @@ export function resultsMonths(today = todayIST()) {
 }
 
 /**
- * What part of the month a Google figure covers, in words (lower case: it follows "Nov: " in a note).
- * state: "none" (no rows at all), "partial" (starts after the 1st or stops before the end of a past month),
- * "so_far" (this month, from the 1st to the latest day there is), "full".
+ * What part of the month a figure covers, in words (lower case: it follows "Nov: " in a note).
+ * state: "none" (no rows at all), "partial" (starts after the 1st, stops before the end of a past month, or has days
+ * missing in between), "so_far" (this month, from the 1st to the latest day there is), "full".
  */
-export function coverage(block, month, today) {
+export function coverage(block, month, today, none = "not measured") {
   const from = block?.measured_from, to = block?.measured_to;
-  if (!from) return { state: "none", text: "not measured yet" };
+  if (!from) return { state: "none", text: `${none} yet` };
   const start = monthOf(month), end = monthEnd(month);
-  const current = monthOf(today) === start;
-  if (from > start) return { state: "partial", text: `measured from ${dayLabel(from)}${to && to < end ? ` to ${dayLabel(to)}` : ""}` };
-  if (current) return { state: "so_far", text: `so far, ${dayLabel(from)} to ${dayLabel(to)}` };
-  if (to < end) return { state: "partial", text: `measured to ${dayLabel(to)} only` };
-  return { state: "full", text: "whole month" };
+  const gap = block.days_measured == null ? 0 : (Date.parse(to) - Date.parse(from)) / 864e5 + 1 - block.days_measured;
+  const miss = gap > 0 ? `, ${plural(gap, "day")} missing` : "";
+  const span = from === to ? `${dayLabel(from)} only` : `${dayLabel(from)} to ${dayLabel(to)}`;
+  if (from > start) return { state: "partial", text: (to < end ? `measured ${span}` : `measured from ${dayLabel(from)}`) + miss };
+  if (monthOf(today) === start) return { state: "so_far", text: `so far, ${span}${miss}` };
+  if (to < end) return { state: "partial", text: `measured to ${dayLabel(to)} only${miss}` };
+  return gap > 0 ? { state: "partial", text: `whole month${miss}` } : { state: "full", text: "whole month" };
 }
 
 /** True when the month ends before a record started (so its zero means "not started", not "nothing happened"). */

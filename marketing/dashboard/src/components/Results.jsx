@@ -9,7 +9,7 @@ import { StatTile } from "./Figures.jsx";
 import { List, ListRow } from "./List.jsx";
 import { Button, IconButton, Skeleton, Card, EmptyState } from "./ui.jsx";
 import { todayIST, plural } from "../lib/format.js";
-import { resultsMonths, monthOf, monthLabel, monthShort, dayLabel, coverage, change, notStarted } from "../lib/results.js";
+import { resultsMonths, monthOf, monthEnd, monthLabel, monthShort, dayLabel, coverage, change, notStarted } from "../lib/results.js";
 
 // The five steps. Google and visits are measured on some days (coverage in words); content and leads are Studio
 // records, and a month before one started shows "Not started yet". Tiles: [key in the block, label].
@@ -17,9 +17,9 @@ const STEPS = [
   { block: "content", title: "Blogs that went live", tiles: [["blogs_published", "Blogs published"]],
     source: "Studio's published blogs, India time." },
   { block: "google", title: "Seen and clicked on Google", tiles: [["impressions", "Times shown on Google"], ["clicks", "Clicks from Google"]],
-    source: "Google Search Console, daily totals for the whole site." },
+    source: "Google Search Console, daily totals for the whole site, by Google's day (US Pacific time)." },
   { block: "visits", title: "Visits to the website", tiles: [["sessions", "Visits"], ["users", "Visitors (added up by day)"], ["engaged_sessions", "Engaged visits"]],
-    source: "Google Analytics, daily totals. Visitors are added up by day: someone who came on two days counts twice." },
+    source: "Google Analytics, daily totals, by its own time zone. Visitors are added up by day: someone who came on two days counts twice." },
   { block: "visits", title: "Key actions on the website (Google Analytics key events)", tiles: [["key_events", "Key actions"]],
     source: "Google Analytics key events: actions on the website, not inquiries or deals." },
   { block: "leads", title: "Leads", tiles: [["found", "Companies found"], ["reviewed", "Reviewed by you"], ["handed_to_sales", "Handed to Sales"], ["meeting_booked", "Meetings booked"]],
@@ -42,20 +42,26 @@ export default function Results({ backend }) {
   const i = months.indexOf(month);
   const older = months[i + 1], newer = months[i - 1];
   const arrow = (m, icon, testid) => (
-    <IconButton icon={icon} size="lg" label={m ? `Show ${monthLabel(m)}` : "No more months"} disabled={!m} onClick={() => setMonth(m)} data-testid={testid} />
+    <IconButton icon={icon} size="lg" label={m ? `Show ${monthLabel(m)}` : "No more months"} disabled={!m} data-testid={testid}
+      onClick={(e) => {
+        // At the first or last month this button turns disabled: keep the keyboard focus in the picker.
+        const g = e.currentTarget.parentElement;
+        setMonth(m);
+        setTimeout(() => g.contains(document.activeElement) || g.querySelector(":enabled")?.focus());
+      }} />
   );
 
   return (
     <section className="mb-10 min-w-0" data-testid="results" data-month={month} aria-labelledby="results-h">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:mb-7">
-        <div className="min-w-0">
-          <h2 id="results-h" className="text-title-1 font-semibold text-ink" data-testid="results-month">{monthLabel(month)}</h2>
-          <p className="mt-1 text-footnote text-ink-mute">{res.data?.sample ? "Sample numbers for the demo. " : ""}{i === 0 ? "This month so far, c" : "C"}ounted now from Studio's records.</p>
+      <div className="mb-5 lg:mb-7">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="results-h" className="min-w-0 text-title-1 font-semibold text-ink" data-testid="results-month" aria-live="polite">{monthLabel(month)}</h2>
+          <div className="-mr-1 flex shrink-0 items-center gap-1" role="group" aria-label="Choose a month">
+            {arrow(older, ChevronLeft, "results-older")}
+            {arrow(newer, ChevronRight, "results-newer")}
+          </div>
         </div>
-        <div className="-mx-1 flex items-center gap-1" role="group" aria-label="Choose a month">
-          {arrow(older, ChevronLeft, "results-older")}
-          {arrow(newer, ChevronRight, "results-newer")}
-        </div>
+        <p className="mt-1 text-footnote text-ink-mute">{res.data?.sample ? "Sample numbers for the demo. " : ""}{i === 0 ? "This month so far, c" : "C"}ounted now from Studio's records.</p>
       </div>
 
       {res.error ? (
@@ -85,20 +91,17 @@ function Funnel({ data, today }) {
     <div data-testid="results-funnel">
       {STEPS.map((s, k) => {
         const b = cur[s.block] || {}, pb = prev[s.block] || {};
-        let off, prevOff, note = null, careful = false, why = "not started";
-        const now = month === monthOf(today);
-        const cov = s.block === "google" || s.block === "visits";
-        if (cov) {
-          const c = coverage(b, month, today), p = coverage(pb, pm, today);
-          off = c.state === "none"; prevOff = p.state === "none"; why = "not measured";
-          note = `${monthShort(month)}: ${c.text}`;
-          if (!off) note += ` · ${monthShort(pm)}: ${p.text}`;
-          careful = !off && !prevOff && (c.state !== "full" || p.state !== "full");
-        } else {
-          off = notStarted(b.tracking_from, month); prevOff = notStarted(pb.tracking_from, pm);
-          if (off) note = b.tracking_from ? `${s.block === "leads" ? "Lead finding" : "Studio"} started on ${dayLabel(b.tracking_from)}.` : "Not started yet.";
-          else if (now) { note = `${monthShort(month)}: so far, to ${dayLabel(today)}`; careful = !prevOff; }
-        }
+        const cov = s.block === "google" || s.block === "visits", why = cov ? "not measured" : "not started";
+        // Studio's own records (blogs, leads) cover a month from the day they started (to today, in this month): the
+        // same coverage words, and the same care when comparing, as Google's measured days.
+        const span = (x, m) => (cov ? x : notStarted(x.tracking_from, m) ? null
+          : { measured_from: x.tracking_from > m ? x.tracking_from : m, measured_to: m === monthOf(today) ? today : monthEnd(m) });
+        const c = coverage(span(b, month), month, today, why), p = coverage(span(pb, pm), pm, today, why);
+        const off = c.state === "none", prevOff = p.state === "none";
+        const careful = !off && !prevOff && (c.state !== "full" || p.state !== "full");
+        let note = `${monthShort(month)}: ${c.text}`;
+        if (!off) note += ` · ${monthShort(pm)}: ${p.text}`;
+        else if (!cov) note = b.tracking_from ? `${s.block === "leads" ? "Lead finding" : "Studio"} started on ${dayLabel(b.tracking_from)}.` : "Not started yet.";
         const val = (key) => (off ? null : num(b[key]));
         return (
           <Step key={k} n={k + 1} title={s.title} note={note} careful={careful} source={s.source} last={k === STEPS.length - 1} testid={`results-step-${k + 1}`}>
@@ -125,7 +128,7 @@ function Funnel({ data, today }) {
             )}
             {s.block === "leads" && !off && (
               <p className="col-span-2 text-callout text-ink-soft sm:col-span-3 lg:col-span-4" data-testid="results-leads-more">
-                {[["Accepted by Sales", "accepted"], ["Rejected by Sales", "rejected"], ["Dismissed", "dismissed"], ["Still waiting for review", "still_new"]].map(([t, key], j) => (
+                {[["Accepted by Sales", "accepted"], ["Rejected by Sales", "rejected"], ["Dismissed", "dismissed"], ["Still waiting for review now", "still_new"]].map(([t, key], j) => (
                   <span key={key}>{j ? " · " : ""}{t} <b className="tnum font-semibold text-ink">{num(L[key])}</b></span>
                 ))}
               </p>

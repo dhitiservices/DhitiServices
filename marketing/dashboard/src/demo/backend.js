@@ -311,7 +311,7 @@ export function createDemoBackend() {
       const inM = (t) => { if (!t) return false; const d = istDay(t); return d >= m && d <= e; };
       const g = block("gsc", ["impressions", "clicks"], m, e);
       const a = block("ga4", ["sessions", "total_users", "engaged_sessions", "key_events"], m, e);
-      const moved = (to) => new Set(acts.filter((x) => x.action === "status" && x.to_status === to && inM(x.created_at)).map((x) => x.company_id)).size;
+      const moved = (to, from) => new Set(acts.filter((x) => x.action === "status" && x.to_status === to && (!from || x.from_status === from) && inM(x.created_at)).map((x) => x.company_id)).size;
       const foundIds = new Set(acts.filter((x) => x.action === "loaded" && inM(x.created_at)).map((x) => x.company_id));
       return {
         month: m, month_end: e,
@@ -320,7 +320,7 @@ export function createDemoBackend() {
         visits: { measured_from: a.measured_from, measured_to: a.measured_to, days_measured: a.days_measured, sessions: a.sum("sessions"), users: a.sum("total_users"), engaged_sessions: a.sum("engaged_sessions"), key_events: a.sum("key_events") },
         leads: {
           tracking_from: leadsFrom, found: acts.filter((x) => x.action === "loaded" && inM(x.created_at)).length,
-          reviewed: moved("reviewed"), handed_to_sales: moved("handed_to_sales"), accepted: moved("accepted"), meeting_booked: moved("meeting_booked"),
+          reviewed: moved("reviewed", "new"), handed_to_sales: moved("handed_to_sales"), accepted: moved("accepted"), meeting_booked: moved("meeting_booked"),
           rejected: moved("rejected"), dismissed: moved("dismissed"),
           still_new: db.leads.companies.filter((c) => c.status === "new" && foundIds.has(c.id)).length,
         },
