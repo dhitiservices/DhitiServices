@@ -6,6 +6,8 @@
 // with '#' headings and '- ' bullets, rendered as React text, never as HTML), and the numbers frozen when it was
 // written, each MEASURED or UNAVAILABLE with the reason. Read only: Strategist writes digests through the intel
 // function; nothing is sent from this page.
+// Results (owner brief 4 Dec 2026, the monthly "nikal" report): a third view beside Weekly / Monthly, the month-by-month
+// funnel counted now by results_month() (components/Results.jsx).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Newspaper, AlertTriangle, RotateCcw, Check, ChevronRight } from "lucide-react";
 import { useData } from "../lib/store.jsx";
@@ -15,6 +17,7 @@ import { List, ListRow } from "../components/List.jsx";
 import { Button, Segmented, EmptyState, Skeleton, Card, cx } from "../components/ui.jsx";
 import { NumbersTable, NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
 import { useIsMobile } from "../components/Sheet.jsx";
+import Results from "../components/Results.jsx";
 import { AgentAvatar, StatusDot } from "../components/Agent.jsx";
 import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { relative } from "../lib/format.js";
@@ -24,6 +27,7 @@ const KIND_KEY = "dhiti.reports.kind";
 const KINDS = [
   { value: "weekly", label: "Weekly" },
   { value: "monthly", label: "Monthly" },
+  { value: "results", label: "Results" },
 ];
 const SHOWN = 6;
 const STRATEGIST = AGENT_BY_KEY.digest;
@@ -44,8 +48,8 @@ function useReports(backend) {
 
 function startKind(search) {
   const q = search.get("kind");
-  if (q === "weekly" || q === "monthly") return q;
-  try { const s = sessionStorage.getItem(KIND_KEY); return s === "monthly" ? "monthly" : "weekly"; } catch { return "weekly"; }
+  if (q === "weekly" || q === "monthly" || q === "results") return q;
+  try { const s = sessionStorage.getItem(KIND_KEY); return s === "monthly" || s === "results" ? s : "weekly"; } catch { return "weekly"; }
 }
 
 export default function Reports() {
@@ -83,10 +87,10 @@ export default function Reports() {
         <PageHeader
           title="Reports"
           eyebrow={STRATEGIST ? <span className="flex items-center gap-2"><AgentAvatar agent={STRATEGIST} size={20} />{STRATEGIST.nick}</span> : null}
-          subtitle="The weekly digest and the monthly report for leadership, written by Strategist from Studio's own records. Numbers are counted, never guessed."
+          subtitle="The weekly digest and monthly report for leadership, and the month-by-month Results, from Studio's own records. Numbers are counted, never guessed."
         />
 
-        <LiveCard live={live} week={week} />
+        {kind !== "results" && <LiveCard live={live} week={week} />}
 
         <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0 lg:mb-6">
           <Segmented
@@ -96,11 +100,13 @@ export default function Reports() {
             layoutId="report-kind"
             variant={phone ? undefined : "tabs"}
             className={phone ? undefined : "w-full justify-start [&>button]:flex-none"}
-            options={KINDS.map((k) => ({ value: k.value, label: k.label, count: reps.data ? reps.data[k.value].length : undefined }))}
+            options={KINDS.map((k) => ({ value: k.value, label: k.label, count: reps.data?.[k.value]?.length }))}
           />
         </div>
 
-        {loading ? (
+        {kind === "results" ? (
+          <Results backend={d.backend} />
+        ) : loading ? (
           <div className="space-y-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10 lg:space-y-0" aria-busy><Skeleton className="h-28 rounded-card" /><Skeleton className="h-64 rounded-card" /></div>
         ) : !list.length ? (
           <Card data-testid="reports-empty" data-kind={kind}>

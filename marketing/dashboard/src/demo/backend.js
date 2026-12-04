@@ -288,6 +288,55 @@ export function createDemoBackend() {
     };
   };
 
+  /** results_month() in memory: the same shape, counted now from the demo rows (SAMPLE data, never real numbers).
+   *  Daily site totals only; a source with no rows in a month is null, never 0. */
+  const resultsMonth = (month) => {
+    const istDay = (t) => new Date(new Date(t).getTime() + 330 * 60000).toISOString().slice(0, 10);
+    const monthEndOf = (m) => { const [y, mo] = m.split("-").map(Number); return `${m.slice(0, 8)}${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, "0")}`; };
+    const prevMonthOf = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 1 ? `${y - 1}-12-01` : `${y}-${String(mo - 1).padStart(2, "0")}-01`; };
+    const minDay = (rows) => rows.reduce((lo, t) => (t && (!lo || istDay(t) < lo) ? istDay(t) : lo), null);
+    const metrics = siteMode === "none" ? [] : db.site.metrics;
+    const blogs = db.items.filter((i) => i.type === "blog" && i.status === "published" && i.published_at);
+    const acts = db.leads.activity;
+    const contentFrom = minDay(db.items.map((i) => i.created_at));
+    const leadsFrom = minDay(acts.map((a) => a.created_at));
+    const block = (source, names, m, e) => {
+      const rows = metrics.filter((r) => r.source === source && r.dimension === "" && names.includes(r.metric) && r.day >= m && r.day <= e);
+      const days = [...new Set(rows.map((r) => r.day))].sort();
+      const sum = (k) => (rows.some((r) => r.metric === k) ? rows.filter((r) => r.metric === k).reduce((t, r) => t + r.value, 0) : null);
+      return { measured_from: days[0] || null, measured_to: days[days.length - 1] || null, days_measured: days.length, sum };
+    };
+    const figures = (m) => {
+      const e = monthEndOf(m);
+      const inM = (t) => { if (!t) return false; const d = istDay(t); return d >= m && d <= e; };
+      const g = block("gsc", ["impressions", "clicks"], m, e);
+      const a = block("ga4", ["sessions", "total_users", "engaged_sessions", "key_events"], m, e);
+      const moved = (to, from) => new Set(acts.filter((x) => x.action === "status" && x.to_status === to && (!from || x.from_status === from) && inM(x.created_at)).map((x) => x.company_id)).size;
+      const foundIds = new Set(acts.filter((x) => x.action === "loaded" && inM(x.created_at)).map((x) => x.company_id));
+      return {
+        month: m, month_end: e,
+        content: { tracking_from: contentFrom, blogs_published: blogs.filter((b) => inM(b.published_at)).length },
+        google: { measured_from: g.measured_from, measured_to: g.measured_to, days_measured: g.days_measured, impressions: g.sum("impressions"), clicks: g.sum("clicks"), blog_clicks: null },
+        visits: { measured_from: a.measured_from, measured_to: a.measured_to, days_measured: a.days_measured, sessions: a.sum("sessions"), users: a.sum("total_users"), engaged_sessions: a.sum("engaged_sessions"), key_events: a.sum("key_events") },
+        leads: {
+          tracking_from: leadsFrom, found: acts.filter((x) => x.action === "loaded" && inM(x.created_at)).length,
+          reviewed: moved("reviewed", "new"), handed_to_sales: moved("handed_to_sales"), accepted: moved("accepted"), meeting_booked: moved("meeting_booked"),
+          rejected: moved("rejected"), dismissed: moved("dismissed"),
+          still_new: db.leads.companies.filter((c) => c.status === "new" && foundIds.has(c.id)).length,
+        },
+      };
+    };
+    const cur = figures(month);
+    return {
+      month, today: todayIST(), timezone: "Asia/Kolkata", sample: true,
+      current: cur, previous: figures(prevMonthOf(month)),
+      blogs: blogs.filter((b) => { const d = istDay(b.published_at); return d >= month && d <= cur.month_end; })
+        .sort((x, y) => x.published_at.localeCompare(y.published_at))
+        .map((b) => ({ title: b.title, live_on: istDay(b.published_at), url: b.published_url })),
+      rules: ["Sample data for the demo."],
+    };
+  };
+
   return {
     kind: "demo",
     auth: {
@@ -629,6 +678,12 @@ export function createDemoBackend() {
       await wait(220);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(start)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(end))) throw new Error("dates must be YYYY-MM-DD");
       return clone(digestNumbers(start, end));
+    },
+    async fetchResults(month) {
+      await wait(240);
+      if (!/^\d{4}-\d{2}-01$/.test(String(month))) throw new Error("month must be YYYY-MM-01");
+      if (month > `${todayIST().slice(0, 7)}-01`) throw new Error("that month has not started yet");
+      return clone(resultsMonth(month));
     },
 
     async fetchTeam() {
