@@ -13,7 +13,8 @@ Score each criterion 1 to 5 with one specific note. Be honest; 5 means nothing i
 2. **Original insight.** The bold sentence reframes the problem. The method contains at least one non-obvious point.
 3. **Opening.** Starts inside a concrete moment, not a definition, statistic, question or thesis. Paid off at the end.
 4. **Structure.** Exactly 8 `##` sections in sentence case, FAQ is section 7, CTA section last. Short paragraphs,
-   bold lead-ins, numbered routines, one blockquote artefact. No walls of text.
+   bold lead-ins, numbered routines, one blockquote artefact. No walls of text. At most 2 simple tables, each one a
+   comparison or a list of checks or errors that reads better as a table than as prose (`blog-writing.md` section 5).
 5. **Evidence.** 3+ distinct credible https sources inline on descriptive anchors, each supporting the exact claim
    next to it. Every number traceable to `sources.json`. Illustrations labelled.
 6. **SEO.** Primary keyword in title, first 100 words and one `##` heading, all natural. Secondary keywords used

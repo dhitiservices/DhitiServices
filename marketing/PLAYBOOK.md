@@ -329,7 +329,8 @@ of time, finished blogs are what the owner needs. For each topic:
    (primary sources for every rule and date), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,300 to
    1,900 words, exactly 8 `##` sections (labelled scenario opening, one bold key sentence, evidence, method, trap,
    keep-it-working, FAQ, ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/`,
-   no em dashes, no relative dates. Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
+   no em dashes, no relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only).
+   Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
 3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
    `node src/cli.js check-blog "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --meta "$WORK/<slug>/meta.json"`
    until `passed` is true (site rules and claims) and every rubric score is 4+.

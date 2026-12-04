@@ -12,21 +12,24 @@
 // Extra checks (the site build/QA would fail later or the brand forbids it): frontmatter types, category in the
 // allowed set, image == "<slug>.webp", date quoted and a real calendar date, kebab-case slug not colliding with an
 // existing content/blog/*.md, exactly 8 "##" sections and no "#" H1 (scripts/verify-built-blog.mjs asserts both),
-// internal links (/blog/<slug>/, #anchors, site pages) resolve, no em dashes in frontmatter text either.
+// internal links (/blog/<slug>/, #anchors, site pages) resolve, no em dashes in frontmatter text either, at most 2
+// simple markdown tables (comparisons or lists of checks/errors; playbook/blog-writing.md section 5).
 // Link safety: every link token marked produces (inline, reference-style, autolinks, nested in lists/tables) must be
 // https:, http: (warning), mailto:, #anchor or relative; reference definitions are rejected outright, because the site
 // renders posts with marked and no sanitiser (a javascript: href would reach www.dhitiservices.com).
 //
 // API:
-//   checkBlogText(text, opts)  -> { passed, messages, warnings, words, sections, minutes, slug, frontmatter, toc, markdown }
+//   checkBlogText(text, opts)  -> { passed, messages, warnings, words, sections, tables, minutes, slug, frontmatter, toc, markdown }
 //   checkBlogFile(file, opts)  -> same (reads the file; slug defaults from frontmatter.slug / image / file name)
 //   listExistingPosts(opts)    -> [{ slug, title, description, category, date, order, image, words, file }] (tolerant)
 //   siteSlugify(text)          -> the website's slug rule (heading ids)
 //   hrefScheme(href)           -> lowercase scheme a browser sees ('' relative, '//' protocol-relative)
 //   renderFrontmatter(fm)      -> YAML frontmatter block in the house format (quoted strings, int order,
 //                                 seo_title right after title when set)
+//   tableProblems(md, marked)  -> { count, errors, warnings }: at most MAX_TABLES simple GFM pipe tables (see below)
 // opts: { repoRoot, slug, allowExisting: bool | 'same-content', existingSlugs, strictPageTitle (a title too long for
-//        " | Dhiti" without seo_title is an error, not a warning: the engine's pre-review checks) }
+//        " | Dhiti" without seo_title is an error, not a warning: the engine's pre-review checks), strictTables (more
+//        than MAX_TABLES tables, or a table that is not simple, is an error, not a warning: the same pre-review checks) }
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -236,6 +239,92 @@ function markdownLinks(content, marked) {
   return { links, definitions };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Tables (owner, Dec 2026: at most 2 simple markdown tables per post, for comparisons or lists of checks/errors;
+// playbook/blog-writing.md section 5). The site renders GFM pipe tables with marked (public/blog.css styles them).
+// ---------------------------------------------------------------------------------------------
+
+export const MAX_TABLES = 2;
+export const MAX_TABLE_COLUMNS = 4;
+export const MAX_TABLE_CELL_CHARS = 100;
+
+/** Cells of one raw GFM table line as the writer typed them (optional outer pipes; "\|" does not split). */
+function rawTableCells(line) {
+  let s = String(line).trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+  const cells = [];
+  let cur = '';
+  for (let i = 0; i < s.length; i += 1) {
+    if (s[i] === '\\' && s[i + 1] === '|') {
+      cur += '\\|';
+      i += 1;
+    } else if (s[i] === '|') {
+      cells.push(cur.trim());
+      cur = '';
+    } else cur += s[i];
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+/** Plain text of a table cell as a reader sees it (links keep their text, markdown marks go). */
+const cellText = (text) => String(text ?? '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\\\|/g, '|').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+
+/**
+ * The table rules for a post body. Returns { count, errors, warnings }. HTML tables are refused with the raw-HTML rule
+ * and named here too; a markdown table is "simple" when it has one header row, 2 to MAX_TABLE_COLUMNS columns, every
+ * row exactly as many cells as the header (no merged or missing cells), no empty cell, cells of at most
+ * MAX_TABLE_CELL_CHARS characters, and it stands on its own (not inside a list or a blockquote).
+ */
+export function tableProblems(content, marked) {
+  const errors = [];
+  const warnings = [];
+  const body = String(content ?? '');
+  if (/<table\b/i.test(body.replace(/```[\s\S]*?```/g, '').replace(/~~~[\s\S]*?~~~/g, ''))) {
+    errors.push(`HTML tables are not allowed; write a simple markdown pipe table (at most ${MAX_TABLES} per post, playbook/blog-writing.md section 5)`);
+  }
+  const tables = [];
+  const walk = (tokens, nested) => {
+    for (const t of tokens || []) {
+      if (!t || typeof t !== 'object') continue;
+      if (t.type === 'table') tables.push({ token: t, nested });
+      else if (t.type === 'list') for (const it of t.items || []) walk(it.tokens, 'a list');
+      else if (t.type === 'blockquote') walk(t.tokens, 'a blockquote');
+    }
+  };
+  walk(marked.lexer(body), null);
+  if (tables.length > MAX_TABLES) {
+    errors.push(`${tables.length} tables found; a post may have at most ${MAX_TABLES}. Keep the ones that compare options or list checks or errors, and write the rest as prose, a numbered list or the blockquote artefact`);
+  }
+  tables.forEach(({ token: t, nested }, i) => {
+    const header = (t.header || []).map((c) => cellText(c.text));
+    const first = header.filter(Boolean).slice(0, 3).join(' | ');
+    const name = `table ${i + 1}${first ? ` ("${first.slice(0, 60)}")` : ''}`;
+    const cols = header.length;
+    if (nested) errors.push(`${name} is inside ${nested}; put the table on its own, with a blank line before and after it`);
+    if (cols < 2) errors.push(`${name} has ${cols} column; a one-column table is a list, so write it as a numbered or bulleted list`);
+    if (cols > MAX_TABLE_COLUMNS) errors.push(`${name} has ${cols} columns; use at most ${MAX_TABLE_COLUMNS} so it reads on a phone (split it, or move detail into the text)`);
+    if (header.some((h) => !h)) errors.push(`${name} has an empty header cell; every column needs a short label`);
+    if (!(t.rows || []).length) errors.push(`${name} has no rows under its header`);
+    // The writer's own lines: marked pads short rows and drops extra cells, which hides merged or missing cells.
+    const lines = String(t.raw ?? '').split('\n').filter((l) => l.trim());
+    lines.slice(2).forEach((line, r) => {
+      const raw = rawTableCells(line);
+      if (raw.length !== cols) errors.push(`${name}, row ${r + 1} has ${raw.length} cells but the header has ${cols}; merged or missing cells are not allowed (one cell per column, every row)`);
+      else if (raw.some((c) => !c)) errors.push(`${name}, row ${r + 1} has an empty cell; write a word such as "None" (empty cells read as merged cells)`);
+    });
+    for (const [r, row] of [header, ...(t.rows || []).map((cells) => cells.map((c) => cellText(c.text)))].entries()) {
+      for (const cell of row) {
+        if (cell.length > MAX_TABLE_CELL_CHARS) {
+          errors.push(`${name}, ${r === 0 ? 'header' : `row ${r}`}: a cell has ${cell.length} characters ("${cell.slice(0, 50)}..."); keep cells short (at most ${MAX_TABLE_CELL_CHARS}) and put the explanation in a paragraph`);
+        }
+      }
+    }
+  });
+  return { count: tables.length, errors, warnings };
+}
+
 /** Link definition lines ("[label]: url") outside fenced code; the house style only uses inline links. */
 const REF_DEFINITION = /^ {0,3}\[[^\]]+\]:\s*\S+/m;
 
@@ -267,7 +356,7 @@ export function renderFrontmatter(fm) {
 
 /**
  * Validates a complete markdown file (frontmatter + body).
- * Returns { passed, messages (errors), warnings, words, sections, minutes, slug, frontmatter, toc, markdown }.
+ * Returns { passed, messages (errors), warnings, words, sections, tables, minutes, slug, frontmatter, toc, markdown }.
  */
 export async function checkBlogText(text, opts = {}) {
   const repoRoot = path.resolve(opts.repoRoot || config.repoRoot);
@@ -456,6 +545,18 @@ export async function checkBlogText(text, opts = {}) {
     }
     if (!pages.has(clean)) errors.push(`internal link ${href} (resolves to ${clean}) does not match a site page`);
   }
+  // Tables: at most MAX_TABLES simple pipe tables. Before Review (opts.strictTables: check-blog, save-blog) a problem
+  // is an error; the publisher only warns, so a blog the owner already approved still publishes.
+  let tables = 0;
+  try {
+    const tp = tableProblems(content, marked);
+    tables = tp.count;
+    (opts.strictTables ? errors : warnings).push(...tp.errors);
+    warnings.push(...tp.warnings);
+  } catch (err) {
+    errors.push(`tables could not be parsed: ${err.message}`);
+  }
+
   if (externalHttps < 2) warnings.push(`only ${externalHttps} external https source link(s); cite real sources inline where they help`);
   if (!/\*\*[^*\n]+\*\*/.test(content)) warnings.push('no bold key sentence (**...**) found; house style uses one');
   if (/–/.test(content)) warnings.push('en dash (–) found; prefer a hyphen or rewrite');
@@ -472,6 +573,7 @@ export async function checkBlogText(text, opts = {}) {
     warnings,
     words,
     sections: toc.length,
+    tables,
     minutes,
     slug,
     frontmatter,

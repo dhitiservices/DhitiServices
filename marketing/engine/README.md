@@ -88,7 +88,9 @@ after `PUBLISH_BUDGET_MS` (default 12 min). A failure of the website check in an
 taken from `image`. Keywords and FAQ belong in `--meta meta.json` (extra frontmatter keys `primary_keyword`,
 `secondary_keywords` and `faq` are still read as a fallback and never published). The body needs at least 1000 words and **exactly 8 `##` sections**, because
 `npm run test:blog` asserts eight. It may not contain an em dash, raw HTML, a `#` H1 or inline images, and it
-needs at least one `](https://...)` source. Link related posts as `../<slug>/`, and those posts must exist.
+needs at least one `](https://...)` source. It may hold at most 2 simple GFM pipe tables (2 to 4 columns, one cell
+per column in every row, no empty or merged cells, cells of at most 100 characters, not inside a list or quote);
+`check-blog` and `save-blog` fail anything else, while the publisher only warns, so an approved blog still publishes. Link related posts as `../<slug>/`, and those posts must exist.
 
 **Stock metadata** (`--stock`, or `"stock"` next to every `photo`/`clip` in a spec):
 `{"id":"<magnific id>","title":"<provider title, verbatim>","url_preview":"...","author":"...","license":"...","note":"<editorial note>"}`.

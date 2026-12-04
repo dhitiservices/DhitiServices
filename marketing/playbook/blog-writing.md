@@ -100,6 +100,10 @@ sentence.
 
 - `claim_text`: the exact sentence or span from the post, markdown removed (link text stays, `**` and the URL go).
   Usually one whole sentence. A claim may also point at the title, description, image alt text or an FAQ answer.
+  A table row (section 5) reads as one sentence: its cells joined with " | ", for example
+  `Wrong room rate | Corporate rate not loaded on the booking | Check rate variance every night`. A row with a
+  number, a date or a rule word needs a claim with exactly that text; `check-blog --claims` prints the row the way it
+  reads it.
 - `kind`: `fact`, `law`, `stat` (survey, market number), `date` (deadlines, cut-offs, start dates), `quote` (words
   in "double quotes" that must be in the source quote), `illustrative`, `advice`, `dhiti` (only the owner-approved
   proof points of `quality-bar.md` section 1, word for word). **Any claim that names a section, rule, Act,
@@ -207,6 +211,22 @@ title. The primary keyword appears naturally in at least one `##` heading.
 - **Numbered lists** for sequences (a reminder ladder, a daily routine). Bullets sparingly.
 - **One blockquote artefact** the reader can copy, in this exact form:
   `> **The collections log:** client, invoice number, amount, due date, last contact, reason for delay, promised payment date and next action.`
+- **At most 2 simple tables per post**, and only where a table is clearer than prose: a comparison (options side by
+  side, in-house versus handed over, before and after) or a list of checks or errors (report and what to look for;
+  error, usual cause and fix). Everything else stays as paragraphs, numbered lists or the blockquote artefact, and a
+  table never replaces the blockquote artefact. Introduce each table with a sentence that says what it shows.
+  Simple means a plain markdown pipe table, like the ones in `hotel-night-audit-checklist`:
+  ```
+  | Error | Usual cause | Fix |
+  |---|---|---|
+  | Wrong room rate | Corporate rate not loaded on the booking | Check rate variance every night |
+  ```
+  - One header row and 2 to 4 columns, so it still reads on a phone. Every row has exactly one cell per column.
+  - Short cells: a phrase, not a paragraph (at most 100 characters). No empty cells (write "None"), no merged
+    cells, no line breaks, HTML or images inside a cell.
+  - The table stands on its own, with a blank line before and after it, never inside a list or a blockquote.
+  - Every factual row needs a claim (section 1b).
+  `check-blog` fails a post with more than 2 tables, any HTML table, or a table that is not simple.
 - Name the real things: documents, fields, reports, deadlines, systems, roles.
 - Say what you have seen go wrong: the step most teams skip, the fix that backfires, the cause that looks like an
   error but is not. This is the original insight generic articles lack.
@@ -256,7 +276,8 @@ Follow the house pattern from published posts:
 
 - 1,300 to 1,900 words of body text (ideal 1,450 to 1,750). `check-blog` reports the count the site uses.
 - Paragraphs of 1 to 4 sentences. Vary sentence length. Every paragraph earns its place.
-- No em dashes, exclamation marks, emoji, raw HTML, tables or images. No banned phrases.
+- No em dashes, exclamation marks, emoji, raw HTML or images. No banned phrases. At most 2 simple markdown tables,
+  only for comparisons or lists of checks or errors (section 5).
 - Write for a worldwide reader (owner rule, 3 Dec 2026). Most posts must work for agencies, TMCs, OTAs, DMCs and
   hotels in the UK, US, Middle East, Europe and Australia as well as India: use international examples, sources and
   terms (BSP and ARC, VAT and GST, PCI DSS, GDPR alongside DPDP). India-only posts (GST, DGCA, Indian tax) are

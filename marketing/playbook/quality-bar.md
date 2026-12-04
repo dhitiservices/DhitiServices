@@ -90,7 +90,8 @@ they always win.
 4. Label illustrative numbers and scenarios as illustrative.
 5. Do not name competitors in published copy (competitor research stays in the brief).
 6. No banned phrases (section 5). They are the fastest way to sound machine-written.
-7. No raw HTML, no tables, no images inside blog markdown.
+7. No raw HTML and no images inside blog markdown. At most 2 simple markdown tables per blog, and only to compare
+   things or list checks or errors (`blog-writing.md` section 5).
 
 ## 5. Banned phrases and patterns
 
