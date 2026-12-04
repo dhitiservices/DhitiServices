@@ -90,6 +90,34 @@ test('merged, missing, extra and empty cells are not simple', async () => {
   }
 });
 
+test('a table marked cannot read (header and |---| row disagree, or no |---| row) fails before Review; the publisher only warns', async () => {
+  const miscounted = '| A | B | C |\n|---|---|\n| x | y | z |';
+  const noDelimiter = '| A | B |\n| x | y |';
+  for (const table of [miscounted, noDelimiter]) {
+    assert.match(marked.parse(table), /^<p>\| A \| B/, 'marked shows it as raw pipe text');
+    const tp = tableProblems(table, marked);
+    assert.equal(tp.count, 0);
+    assert.match(tp.errors.join(' '), /a line starting with "\|" is not read as a table: the header row, the \|---\| row and every row must have the same number of cells/);
+    const strict = await checkBlogText(post([null, table]), STRICT);
+    assert.equal(strict.passed, false, table);
+    assert.match(msgs(strict), /is not read as a table/);
+    const publisher = await checkBlogText(post([null, table]), { slug: SLUG });
+    assert.equal(publisher.passed, true, msgs(publisher));
+    assert.ok(publisher.warnings.some((w) => /is not read as a table/.test(w)));
+  }
+  // the same broken rows inside a list or a blockquote are caught too
+  assert.match(tableProblems(`- Options:\n  ${noDelimiter.replace('\n', '\n  ')}`, marked).errors.join(' '), /is not read as a table/);
+  assert.match(tableProblems(noDelimiter.split('\n').map((l) => `> ${l}`).join('\n'), marked).errors.join(' '), /is not read as a table/);
+  // ordinary text with a pipe in it is not a table row
+  assert.deepEqual(tableProblems('Status | owner is a field pair, and | marks a column in the export.', marked).errors, []);
+});
+
+test('a line of text right after a table (no blank line) fails, and the message says how to fix it', async () => {
+  const r = await checkBlogText(post([null, `${CHECKS}\nThis line belongs after the table.`]), STRICT);
+  assert.equal(r.passed, false);
+  assert.match(msgs(r), /row 3 has 1 cells but the header has 3; .*\(or a line of text right after the table: leave a blank line after the table\)/);
+});
+
 test('columns: 2 to 4, so a table reads on a phone; cells stay short; rows exist', async () => {
   const five = '| A | B | C | D | E |\n|---|---|---|---|---|\n| 1a | 1b | 1c | 1d | 1e |';
   const four = '| Check | Who | When | Where |\n|---|---|---|---|\n| Rate variance | Night auditor | Every night | Front office system |';
@@ -139,6 +167,8 @@ test('the site renders a pipe table as a real <table>, and blog.css styles it fo
   const css = fs.readFileSync(path.join(REPO, 'public', 'blog.css'), 'utf8');
   assert.match(css, /\.db-prose table\{[^}]*border-collapse:collapse/);
   assert.match(css, /\.db-prose th,\.db-prose td\{[^}]*border-bottom:1px solid var\(--line\)/);
+  // a long unbroken word must not widen a column past a phone screen
+  assert.match(css, /\.db-prose th,\.db-prose td\{[^}]*overflow-wrap:anywhere/);
 });
 
 test('the claims check reads a table row as one sentence, cells joined with " | " (as blog-writing.md 1b says)', async () => {

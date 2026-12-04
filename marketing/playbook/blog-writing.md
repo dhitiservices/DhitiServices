@@ -215,7 +215,7 @@ title. The primary keyword appears naturally in at least one `##` heading.
   side, in-house versus handed over, before and after) or a list of checks or errors (report and what to look for;
   error, usual cause and fix). Everything else stays as paragraphs, numbered lists or the blockquote artefact, and a
   table never replaces the blockquote artefact. Introduce each table with a sentence that says what it shows.
-  Simple means a plain markdown pipe table, like the ones in `hotel-night-audit-checklist`:
+  Simple means a plain markdown pipe table, for example:
   ```
   | Error | Usual cause | Fix |
   |---|---|---|

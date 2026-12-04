@@ -268,6 +268,9 @@ function rawTableCells(line) {
   return cells;
 }
 
+/** A line that starts and ends with an unescaped pipe: a table row (used to catch tables marked could not read). */
+const PIPE_ROW_LINE = /^\s*\|.*[^\\]\|\s*$/;
+
 /** Plain text of a table cell as a reader sees it (links keep their text, markdown marks go). */
 const cellText = (text) => String(text ?? '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\\\|/g, '|').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 
@@ -285,15 +288,22 @@ export function tableProblems(content, marked) {
     errors.push(`HTML tables are not allowed; write a simple markdown pipe table (at most ${MAX_TABLES} per post, playbook/blog-writing.md section 5)`);
   }
   const tables = [];
+  let brokenTable = false;
   const walk = (tokens, nested) => {
     for (const t of tokens || []) {
       if (!t || typeof t !== 'object') continue;
       if (t.type === 'table') tables.push({ token: t, nested });
+      // A table marked could not read (header and |---| row with different cell counts, or no |---| row) renders as
+      // a paragraph of raw pipes. A line that starts and ends with an unescaped "|" is such a broken table row.
+      else if ((t.type === 'paragraph' || t.type === 'text') && String(t.raw ?? '').split('\n').some((l) => PIPE_ROW_LINE.test(l))) brokenTable = true;
       else if (t.type === 'list') for (const it of t.items || []) walk(it.tokens, 'a list');
       else if (t.type === 'blockquote') walk(t.tokens, 'a blockquote');
     }
   };
   walk(marked.lexer(body), null);
+  if (brokenTable) {
+    errors.push('a line starting with "|" is not read as a table: the header row, the |---| row and every row must have the same number of cells (playbook/blog-writing.md section 5)');
+  }
   if (tables.length > MAX_TABLES) {
     errors.push(`${tables.length} tables found; a post may have at most ${MAX_TABLES}. Keep the ones that compare options or list checks or errors, and write the rest as prose, a numbered list or the blockquote artefact`);
   }
@@ -311,7 +321,10 @@ export function tableProblems(content, marked) {
     const lines = String(t.raw ?? '').split('\n').filter((l) => l.trim());
     lines.slice(2).forEach((line, r) => {
       const raw = rawTableCells(line);
-      if (raw.length !== cols) errors.push(`${name}, row ${r + 1} has ${raw.length} cells but the header has ${cols}; merged or missing cells are not allowed (one cell per column, every row)`);
+      if (raw.length !== cols) {
+        const textLine = raw.length === 1 && cols > 1 ? ' (or a line of text right after the table: leave a blank line after the table)' : '';
+        errors.push(`${name}, row ${r + 1} has ${raw.length} cells but the header has ${cols}; merged or missing cells are not allowed (one cell per column, every row)${textLine}`);
+      }
       else if (raw.some((c) => !c)) errors.push(`${name}, row ${r + 1} has an empty cell; write a word such as "None" (empty cells read as merged cells)`);
     });
     for (const [r, row] of [header, ...(t.rows || []).map((cells) => cells.map((c) => cellText(c.text)))].entries()) {
