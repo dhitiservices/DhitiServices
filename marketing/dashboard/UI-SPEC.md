@@ -701,6 +701,18 @@ Order (phone and desktop):
 1. **Fact check card** (only while ready or sent back): one line summary, collapsed by default. Ok tone when every
    fact has a quote: "8 facts checked against their sources" + chevron. Expanded: the existing Facts list. Warn tone
    when something needs a look: "2 facts need your eye". Hide entirely on approved, live and posted items (fixes B8).
+   **Before you approve** (owner step 8, Dec 2026; above the fact check card, under any failing website check; only
+   while ready or sent back; `components/viewers/BeforeApprove.jsx`, logic in `lib/approval.js`): a card titled
+   "Before you approve". First the red-flag line, `danger-tint` with the count ("3 red flags: a regulation, a money
+   amount or a claim about Dhiti. Read each one against its source."; `ok-tint` "No red flags" when none) and the
+   flagged sentences, each with `danger-tint` tags (Regulation / Money / Dhiti claim), the numbers found and its source
+   link (ink with an arrow) or "No source" in `danger`. Then rows: Length (words · min read, `warn` with the reason when
+   outside 1,200 to 1,500, or 1,800 with a length_reason), Main search words, Written for (India only / International
+   from `body.meta.market`; "Not set" otherwise, never guessed), Same topic check (`body.topic_check` from save-blog;
+   "Not run" when absent), Flagged by the fact check (facts not checked or changed after an edit, and the claims
+   check's warnings, `warn` tags), then every other sentence with a number or date and its source. The flags never
+   block Approve: while the website checks pass, the action bar shows "N red flags to read" (`danger` text) next to
+   Approve.
 2. Cover (16:9, `r-xl`), with a small `secondary` "Save" button on the image (top right, 36 high with 44 hit area).
 3. Category · read time (`footnote ink-3`), title (`title-l`), description (`title-3` 400 `ink-2`).
 4. Article (C.1 `article`).

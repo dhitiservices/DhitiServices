@@ -298,6 +298,12 @@ fresh sub-agent: `playbook/blog-editing.md` step 4. Stored shape (dashboard fact
 "claims_check": { "passed": true, "stats": { claims, sourced, dhiti, illustrative, advice, verified, factual_sentences, covered_sentences, sources }, "warnings": [], "checked_at" }
 ```
 
+Also stored by save-blog for Review's "Before you approve" card (owner step 8; no DB change, `body` is JSON):
+`body.meta.market` (`"india"` | `"international"`, from meta.json or the draft's frontmatter `market`; left out when
+not given, and Review says "Not set") and, for a new post, `body.topic_check = { checked_at, status:
+"clear"|"close"|"covered", checks: [{ phrase, status, by }] }` (search-insights.js `topicCheck`: the primary keyword
+and the title against live posts, other blog items and planned topics; a failed lookup leaves it out: "Not run").
+
 `dhiti` and `advice` claims have no `source_url` by design (owner-approved proof points; Dhiti's own
 recommendations). The dashboard must show them as "Dhiti fact" / "Our advice", not as unchecked facts.
 Bucket `marketing` allows `text/plain` for the source texts (migration `claims_ledger_source_text_mime`; uploads only

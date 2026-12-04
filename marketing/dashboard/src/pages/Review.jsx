@@ -31,6 +31,7 @@ import { MetaSection } from "../components/viewers/Meta.jsx";
 import { openSafe } from "../lib/safe.js";
 import { useToast } from "../components/Toast.jsx";
 import { claimSummary, factsClear } from "../lib/claims.js";
+import { beforeApprove } from "../lib/approval.js";
 import { autoPostOf, autoPostWords } from "../lib/linkedin.js";
 import { canRemoveMedia } from "../lib/learning.js";
 import { downloadPath, downloadName, copyText } from "../lib/media.js";
@@ -848,6 +849,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   const { video } = item.type === "video" ? videoAssets(d.assets, item) : {};
   const checks = item.type === "blog" && s === "pending_review" ? blogVerdict(item.body || {}) : null;
   const checksBad = !!checks && !checks.passed;
+  // Red flags (a regulation, a money amount, a claim about Dhiti): their count sits next to Approve; never a block.
+  const flags = checks && !checksBad ? beforeApprove(item.body).red.length : 0;
   const copyLink = url && { label: "Copy link", icon: Link2, onClick: async () => { if (await copyText(url)) toast({ tone: "ok", title: "Link copied", duration: 2000 }); } };
   const liTry = liProblem && liProblem.status === "published" && liProblem.comment_status === "failed";
   const toLiCard = () => document.querySelector('[data-testid="li-card"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -888,9 +891,10 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   } else if (s === "pending_review") {
     secondary = changes;
     primary = (
-      <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad} aria-describedby={checksBad ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>
+      <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad} aria-describedby={checksBad || flags ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>
     );
     if (checksBad) state = <span id={`why-${item.id}`} className="text-footnote font-medium text-warn" data-testid="approve-why">Fix the {checks.messages.length === 1 ? "thing" : `${checks.messages.length} things`} at the top first</span>;
+    else if (flags) state = <span id={`why-${item.id}`} className="text-footnote font-semibold text-danger" data-testid="approve-flags">{flags} red {flags === 1 ? "flag" : "flags"} to read</span>;
   } else if (s === "changes_requested") {
     // The banner above already says "Sent back. Studio is fixing it."; the bar only says there is nothing to do.
     state = <span className="text-footnote font-medium text-ink-mute" data-testid="sent-back-state">Nothing to do until the fix is back</span>;

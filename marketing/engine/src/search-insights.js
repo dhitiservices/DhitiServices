@@ -211,6 +211,32 @@ export function matchQuery(query, targets) {
   return { status: 'none', by: null, words: q };
 }
 
+const TOPIC_RANK = { none: 0, close: 1, covered: 2 };
+
+/**
+ * Duplicate-topic check of a NEW post (owner step 8, Dec 2026: shown in Review under "Before you approve"). Its
+ * primary keyword and its title are each matched with the dedicated-post rule above (matchQuery) against live posts,
+ * other blog items (not rejected or failed) and planned / producing / ready topics; never the post itself or its own
+ * topic. Stored by save-blog as body.topic_check. Information for the owner, never a block.
+ * -> { checked_at, status: 'clear' | 'close' | 'covered' (the worst of the checks), checks: [{ phrase, status, by }] }
+ */
+export function topicCheck({ keyword, title, slug, posts = [], items = [], topics = [], selfId = null, topicId = null, now = new Date() } = {}) {
+  const targets = matchTargets({
+    posts: posts.filter((p) => p && p.slug !== slug),
+    items: items.filter((i) => i && i.id !== selfId),
+    topics: topics.filter((t) => t && (!topicId || t.id !== topicId)),
+  });
+  const checks = [];
+  for (const raw of [keyword, title]) {
+    const phrase = cleanQuery(raw);
+    if (!phrase || checks.some((c) => c.phrase.toLowerCase() === phrase.toLowerCase())) continue;
+    const m = matchQuery(phrase, targets);
+    checks.push({ phrase, status: m.status, by: m.by });
+  }
+  const worst = checks.reduce((a, c) => (TOPIC_RANK[c.status] > TOPIC_RANK[a] ? c.status : a), 'none');
+  return { checked_at: now.toISOString(), status: worst === 'none' ? 'clear' : worst, checks };
+}
+
 const MD_LINK = /\]\((?:\.\.\/|\/blog\/|https:\/\/www\.dhitiservices\.com\/blog\/)([a-z0-9]+(?:-[a-z0-9]+)*)\/?(?:#[^)]*)?\)/g;
 
 /** Words of a markdown paragraph as a reader counts them (links keep their text). */

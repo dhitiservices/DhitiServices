@@ -20,7 +20,7 @@ import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, ext
 import { planBlogSlot, slotDateOf, SLOT_STATUSES, dateWarnings, blogReadiness, blogReaderText, isRefresh } from './schedule.js';
 import * as store from './store.js';
 import { checkBlogText, checkBlogFile, listExistingPosts, sameBody } from './blogcheck.js';
-import { searchInsights, GSC_INSIGHT_METRICS, OPEN_UPDATE_STATUSES } from './search-insights.js';
+import { searchInsights, topicCheck, GSC_INSIGHT_METRICS, OPEN_UPDATE_STATUSES } from './search-insights.js';
 import { regulationDue, recheckProblems, recheckDraftProblems, regulationNoteLines, isOfficialSource, isCheckOnly, SOURCE_FRESH_DAYS } from './regulation.js';
 import { getBrandContext } from './brand.js';
 import { verifyClaims, storedClaims, prepareClaims, defaultSourcesDir, recordSource, resolveSource, findQuote, sha256, mergeFactcheck, factcheckSheet, derivedTextErrors, creativeTextGroups, sourcePaths, SHA_RE } from './claims.js';
@@ -811,7 +811,18 @@ function extractSources(markdown, titled = []) {
   return out;
 }
 
-/** meta.json: { primary_keyword, secondary_keywords[], faq[{q,a}], sources[{title,url}] } (all optional). */
+/**
+ * Target market of a post (owner step 8, Dec 2026; shown in Review): meta.json `market` or a frontmatter `market`,
+ * "india" (India-only readers) or "international". Not set -> null (Review says "Not set"; nothing is guessed).
+ */
+export function marketOf(v) {
+  if (v === undefined || v === null || v === '') return null;
+  const m = String(v).trim().toLowerCase();
+  if (m === 'india' || m === 'international') return m;
+  throw new UsageError(`market must be "india" or "international" (got ${JSON.stringify(String(v).slice(0, 40))})`);
+}
+
+/** meta.json: { primary_keyword, secondary_keywords[], faq[{q,a}], sources[{title,url}], market } (all optional). */
 async function readMeta(file) {
   if (!file) return {};
   const meta = await jsonArg(file, 'meta');
@@ -897,6 +908,7 @@ async function cmdSaveBlog({ opts }) {
     throw err;
   }
   const faq = faqOf(meta, extra);
+  const market = marketOf(meta.market ?? extra.market);
 
   // The go-live slot the owner's Approve will use as it is (schedule.js): never past, one blog a day, the weekly cap.
   // The writer date-checks the post for one day (blog-writing.md 1.9: every deadline against the go-live day) and
@@ -935,6 +947,18 @@ async function cmdSaveBlog({ opts }) {
       : `slug "${check.slug}" is already used by blog item ${clash.id} (${clash.status}); pick another slug`);
   }
 
+  // Duplicate-topic check of a new post, shown to the owner before Approve (never a block; a failed lookup = "Not run").
+  const primaryKeyword = meta.primary_keyword ?? extra.primary_keyword ?? topic?.primary_keyword ?? '';
+  let topicChecked = null;
+  if (!refresh) {
+    try {
+      const [posts, topics] = await Promise.all([listExistingPosts(), store.listRecentTopics(8)]);
+      topicChecked = topicCheck({ keyword: primaryKeyword, title: check.frontmatter.title, slug: check.slug, posts: posts.filter((p) => !p.error), items: others, topics, selfId: itemId ?? null, topicId });
+    } catch (e) {
+      log.warn(`duplicate-topic check not run: ${errorMessage(e)}`);
+    }
+  }
+
   const cover = refresh ? await livePhoto(coverFile) : await makeCover(coverFile, optStr(opts, 'focus'));
   const frontmatter = refresh
     ? { ...check.frontmatter, image: refresh.live.image, date: refresh.live.date, order: refresh.live.order, updated: checkOnly ? (refresh.live.updated || undefined) : slot.date }
@@ -945,11 +969,13 @@ async function cmdSaveBlog({ opts }) {
     markdown: check.markdown,
     word_count: check.words,
     meta: {
-      primary_keyword: meta.primary_keyword ?? extra.primary_keyword ?? topic?.primary_keyword ?? '',
+      primary_keyword: primaryKeyword,
+      ...(market ? { market } : {}),
       secondary_keywords: Array.isArray(meta.secondary_keywords) ? meta.secondary_keywords : Array.isArray(extra.secondary_keywords) ? extra.secondary_keywords : topic?.secondary_keywords ?? [],
       faq,
     },
     sources: extractSources(check.markdown, meta.sources),
+    ...(topicChecked ? { topic_check: topicChecked } : {}),
     claims: storedClaims(ledger.claims),
     claims_check: { passed: true, stats: ledger.stats, warnings: ledger.warnings, checked_at: new Date().toISOString() },
     owner_note: refresh ? refreshOwnerNote(refresh, frontmatter, check.words, ownerNote) : ownerNote,

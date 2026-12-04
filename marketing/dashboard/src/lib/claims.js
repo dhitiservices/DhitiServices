@@ -38,8 +38,8 @@ const normText = (s) => String(s ?? "")
   .replace(/[‐-―−﹘﹣－]/g, "-")
   .replace(/\s+/g, " ")
   .trim();
-const strictForm = (s) => normText(s).toLowerCase().replace(/\s*-\s*/g, "-").replace(/\s+([,.;:!?)\]])/g, "$1").replace(/([(\[])\s+/g, "$1");
-const stripInline = (s) => String(s ?? "")
+export const strictForm = (s) => normText(s).toLowerCase().replace(/\s*-\s*/g, "-").replace(/\s+([,.;:!?)\]])/g, "$1").replace(/([(\[])\s+/g, "$1");
+export const stripInline = (s) => String(s ?? "")
   .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
   .replace(/\[([^\]]+)\]\((?:[^()\s]|\([^)]*\))+\)/g, "$1")
   .replace(/\*\*([^*]+)\*\*/g, "$1")

@@ -355,8 +355,10 @@ The email arrives on a Tuesday morning. ...
 - `lead_magnet` (required in every new post, always the last key): the post's free download, section 11.
 
 Also prepare `$WORK/<slug>/meta.json` (passed to `save-blog --meta`, and used by you for creatives):
-`{"primary_keyword":"","secondary_keywords":[],"faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
-Keywords and FAQ live here, never as extra frontmatter keys. A source the engine could not fetch is never cited
+`{"primary_keyword":"","secondary_keywords":[],"market":"international","faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
+Keywords, market and FAQ live here, never as extra frontmatter keys. `market` is who the post is for: `"india"` when
+it only helps Indian businesses (GST, TDS, RBI, Indian rules or prices), `"international"` otherwise. The owner sees it
+in Review before approving; leave it out only when you truly cannot tell (Review then says "Not set"). A source the engine could not fetch is never cited
 (rewrite or drop the sentence); there is no "unverified" post any more.
 
 Also `$WORK/<slug>/claims.json` (section 1b) and `$WORK/<slug>/factcheck.md` (`blog-editing.md` step 4).

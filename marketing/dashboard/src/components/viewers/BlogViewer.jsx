@@ -13,6 +13,7 @@ import { Button, Counter, Field, Kbd, cx } from "../ui.jsx";
 import { MetaSection, MetaRow } from "./Meta.jsx";
 import { safeHref } from "../../lib/safe.js";
 import { FactsBanner } from "./Facts.jsx";
+import { BeforeApprove } from "./BeforeApprove.jsx";
 import { removedLine } from "../../lib/learning.js";
 import { LinkedInPostCard } from "../linkedin/PostCard.jsx";
 
@@ -78,7 +79,7 @@ export function blogVerdict(b = {}) {
 export const reviewing = (item) => ["pending_review", "changes_requested"].includes(item?.status);
 
 export function BlogArticle({ item, editing, setEditing, onAskFix }) {
-  const { assets, actions, socialPosts } = useData();
+  const { assets, actions, socialPosts, topicById } = useData();
   const review = reviewing(item);
   const fm = item.body?.frontmatter || {};
   const cover = coverOf(assets, item);
@@ -127,6 +128,7 @@ export function BlogArticle({ item, editing, setEditing, onAskFix }) {
         </div>
       )}
       {review && <ChecksCard item={item} onAskFix={onAskFix} />}
+      {review && <BeforeApprove body={item.body} topic={topicById?.get(item.topic_id)} />}
       {review && <FactsBanner body={item.body} />}
       {/* After the owner deleted the files the cover is gone here (the website keeps its own copy). */}
       {item.media_removed_at ? (
@@ -318,7 +320,6 @@ export function BlogMeta({ item, topic }) {
 
       {reviewing(item) && <MetaSection title="Website checks">
         <MetaRow label="Words"><span className={cx("tnum", words < 1000 && "text-warn")}>{Number(words).toLocaleString("en-IN")}</span></MetaRow>
-        <MetaRow label="Reading time">{readMinutes(words)} min</MetaRow>
         <div className={cx("mt-2 flex items-start gap-2 rounded-control px-3 py-2.5 text-footnote font-medium", checks.passed ? "bg-ok-tint text-ok" : "bg-warn-tint text-warn")} data-testid="blog-checks">
           {checks.passed ? <CheckCircle2 className="mt-px h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-px h-4 w-4 shrink-0" />}
           <div className="min-w-0">
