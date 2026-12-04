@@ -53,7 +53,7 @@ How a lead is attributed: `public/site.js` keeps the first page of a visit that 
 or `utm_*` tags) in `sessionStorage` for that tab only: the blog slug and the four `utm_*` values, nothing else, no
 cookie, no identifier, cleared when the tab closes (the privacy notice says so). When Web3Forms confirms an enquiry,
 the email carries the same fields, and the site adds one row to `public.lead_sources` (migration
-`v6_4_leads_per_blog.sql`): the form (business enquiry or training application), the slug, the `utm_*` values and
+`v6_6_leads_per_blog.sql`): the form (business enquiry or training application), the slug, the `utm_*` values and
 the day. Never a name, email, phone, company, message, IP address or time of day. The website may only INSERT those
 columns (publishable key, RLS); nobody reads the rows through the API. `blog_numbers(start, end)` turns them into
 counts for the team only (`is_team()`), and `digest_numbers()` carries them as `blogs`:

@@ -113,7 +113,7 @@ test('site.js sends counts only: the lead_sources row has the form and the sourc
 });
 
 test('migration v6_4: insert-only for the website, no personal columns, counts read through a team-guarded function', () => {
-  const sql = fs.readFileSync(path.join(REPO, 'marketing/supabase/migrations/v6_4_leads_per_blog.sql'), 'utf8');
+  const sql = fs.readFileSync(path.join(REPO, 'marketing/supabase/migrations/v6_6_leads_per_blog.sql'), 'utf8');
   const code = sql.replace(/--[^\n]*/g, '');
   const table = code.match(/create table if not exists public\.lead_sources \(([\s\S]*?)\n\);/)[1];
   const cols = [...table.matchAll(/^\s+([a-z_]+) /gm), ...code.matchAll(/add column if not exists ([a-z_]+)/g)].map((m) => m[1]);

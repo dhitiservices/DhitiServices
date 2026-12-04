@@ -293,7 +293,7 @@ For tests, insert a job through the Supabase connector:
   has been deleted, to clean up orphaned files.
 - SQL cannot delete from `storage.objects`, because Supabase blocks it. Use this action instead.
 
-## Leads per blog (migration `v6_4_leads_per_blog.sql`, owner step 9)
+## Leads per blog (migration `v6_6_leads_per_blog.sql`, owner step 9)
 
 Apply after `v6_3_market_and_digest.sql` (SQL editor or `apply_migration`); it is additive and safe to run again.
 No Edge Function changes: the `intel` function already stores `digest_numbers()` with each digest.
