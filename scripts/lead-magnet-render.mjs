@@ -129,7 +129,7 @@ const footer = ({ postTitle, url, fonts }) => `<style>@font-face{font-family:SFD
 
 /**
  * Prints one lead magnet: { pdf: Buffer, pages, lastFill, rows, gap }. Tightens the layout (--gap, and the template's
- * rows between 15 and 20) until the document is one page or its last page is at least a third full.
+ * rows between 12 and 20) until the document is one page or its last page is at least a third full.
  */
 export async function renderLeadMagnet(browser, { slug, postTitle, leadMagnet, origin = 'https://www.dhitiservices.com', fonts, logo }) {
   const url = `${origin.replace(/\/$/, '')}/blog/${slug}/`;
@@ -140,10 +140,10 @@ export async function renderLeadMagnet(browser, { slug, postTitle, leadMagnet, o
   const pageH = ((landscape ? 210 : 297) - 35) * (96 / 25.4);
   const width = ((landscape ? 297 : 210) - 32) * (96 / 25.4);
   await page.setViewportSize({ width: Math.round(width), height: 1000 });
-  // A template prefers one page (rows of at least 20 pt, as many as fit from 20 down to 15); a list keeps its spacing
-  // unless its last page would be less than a third full.
+  // A template prefers one page (rows of at least 20 pt, as many as fit from 20 down to 15; a tall header with many
+  // columns may leave room for 12 to 14); a list keeps its spacing unless its last page would be less than a third full.
   const tries = [];
-  if (landscape && !week) for (const gap of [1, 0.9, 0.8]) for (const rows of [20, 19, 18, 17, 16, 15]) tries.push({ rows, gap, onePage: true });
+  if (landscape && !week) for (const band of [[20, 19, 18, 17, 16, 15], [14, 13, 12]]) for (const gap of [1, 0.9, 0.8]) for (const rows of band) tries.push({ rows, gap, onePage: true });
   for (const gap of [1, 0.9, 0.8, 0.72]) tries.push({ rows: landscape && !week ? TEMPLATE_ROWS_MAX : 0, gap });
   let best = null;
   for (const t of tries) {
