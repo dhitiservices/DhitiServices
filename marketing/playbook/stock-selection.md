@@ -8,9 +8,13 @@ may call are `stock_search`, `stock_get`, `stock_download` and `account_balance`
 `ai_generated: "excluded"` to `stock_search`, and reject any result whose `aiGenerated` is true.
 <!-- /protected -->
 
-## 1. Owner library first
+## 1. Owner library: only when the owner picks it
 
-The owner uploads their own photos and clips (table `library_assets`). Real Dhiti photos beat any stock photo when
+Owner rule (7 Dec 2026): a blog cover is premium Magnific stock. An owner-library photo is used for a cover only
+when the owner picked it for that post; its stock entry then carries `"owner_pick": true` (save-blog refuses a
+library cover without it). For carousels, graphics and reels the library is still welcome when it fits.
+
+The owner uploads their own photos and clips (table `library_assets`). Real Dhiti photos beat stock in creatives when
 they fit the topic. At the start of the run, list them once with the Supabase connector
 (`mcp__Supabase__execute_sql`, project `yexxrcgxhwsopssfyylo`):
 
@@ -42,17 +46,19 @@ Stock trail entry for a library file: `{"provider":"library","library_asset_id":
 <!-- protected -->
 | Use | Parameters |
 |---|---|
-| Blog cover | `content_type: "photo"`, `orientation: "landscape"`, `people: "include"`, `ai_generated: "excluded"` |
-| Carousel / graphic photo | `content_type: "photo"`, `orientation` to suit the layout (portrait or square for carousel covers, landscape for graphics' landscape panels), `ai_generated: "excluded"` |
+| Blog cover | `content_type: "photo"`, `license: "premium"`, `orientation: "landscape"`, `people: "include"`, `ai_generated: "excluded"` |
+| Carousel / graphic photo | `content_type: "photo"`, `license: "premium"`, `orientation` to suit the layout (portrait or square for carousel covers, landscape for graphics' landscape panels), `ai_generated: "excluded"` |
 | Reel footage | `content_type: "video"`, `video_type: "footage"`, `orientation: "portrait"`, `ai_generated: "excluded"` |
-| Reel still (Ken Burns) | `content_type: "photo"`, `orientation: "portrait"`, `ai_generated: "excluded"` |
+| Reel still (Ken Burns) | `content_type: "photo"`, `license: "premium"`, `orientation: "portrait"`, `ai_generated: "excluded"` |
 <!-- /protected -->
 
 Query craft:
-- 3 to 6 concrete, filmable words: who + doing what + where. "indian woman checking invoices laptop office",
-  "hotel front desk india receptionist", "airport departure board", "hands typing spreadsheet", "travel agent phone
-  call office india", "team meeting whiteboard india office".
-- Add "indian" or "south asian" when people appear. Results without it skew American and European.
+- 3 to 6 concrete, filmable words: who + doing what + where. "finance team reconciling invoices office",
+  "hotel front desk receptionist night", "airport departure board", "hands typing spreadsheet", "travel agent phone
+  call office", "revenue manager laptop hotel office".
+- People match the post's market (`meta.market` and the reviewer's target market): international posts (UK, US,
+  UAE/Middle East, Europe, Australia) show people and places that fit those readers, e.g. "british", "arab",
+  "european", or no qualifier for a mixed team; an India-only post adds "indian". Never one fixed ethnicity for all.
 - No abstract concepts ("efficiency", "growth", "success"), no brand names.
 - Run 3 to 5 query variants per need and look at more than the first page when the first is weak (`page: 2`).
 - Search results return 50 items: `id`, `title`, `previewUrl`, `videoPreviewUrl` (watermarked preview for video),
@@ -92,21 +98,18 @@ second stretch). The Magnific watermark on previews is expected; it is not on th
 ## 4. Selection criteria (all must hold)
 
 - **Authentic and editorial.** Looks like a real moment at real work. Natural posture, not posing, not looking at
-  the camera, no forced smile. Bright, warm natural light; modern Indian office, hotel back office, reservations
-  desk, airport, travel counter.
+  the camera, no forced smile. Editorial look with natural light; a modern office, hotel back office,
+  reservations desk, airport or travel counter that fits the post's market.
 - **Relevant.** The image tells the story of this specific post: the document, the call, the reconciliation, the
   front desk. A cover could not be swapped onto a different post.
-- **India, verified from the provider.** Ethnicity and place come from the provider's title or tags (`stock_get`),
-  never from looking at the face, and the stock entry's `note` records which ("Ethnicity from the provider title
-  (Indian business man); tags are mixed"). A title that does not say Indian or South Asian is not enough, however
-  the person looks. Reject any frame showing a non-Indian airport code (JHB, LHR, DXB on a boarding pass), foreign
-  currency or signage, unless the post is written for that market (a UK post may show LHR or £); otherwise prefer
-  no code at all, or an Indian code (DEL, BOM, BLR). People stay Indian or South Asian: they are Dhiti's team, who
-  serve clients worldwide.
+- **Market, verified from the provider.** People and place match the post's market. Ethnicity and place come from
+  the provider's title or tags (`stock_get`), never from looking at a face, and the stock entry's `note` records the
+  market fit ("UK office team per the provider title; post market: international"). Reject airport codes, currency
+  or signage from a market the post is not written for (an India-only post does not show LHR or £; a UK post may).
 - **Real offices.** Reject home sets (sofa, floor lamp, curtains), trading-floor or stock-chart walls and studio
   backdrops for an office story. A 4K clip whose background fails can still give a clean close-up with `zoom`.
-- **People.** Indian or South Asian professionals in smart-casual office clothes whenever people appear. Real
-  diversity of age and gender across the week. No children. Expression matches the post: concentrated, neutral
+- **People.** Professionals in smart-casual office clothes that fit the post's market whenever people appear. Real
+  diversity of age, gender and background across the week. No children. Expression matches the post: concentrated, neutral
   or mildly concerned for problem topics; no smiling at a lost-money story.
 - **Clean frame.** No readable text, numbers, logos, brand names, airline or hotel liveries, flags, famous
   landmarks, watermarks, uniforms of real companies, or on-screen UI with legible words.
@@ -115,17 +118,28 @@ second stretch). The Magnific watermark on previews is expected; it is not on th
   puzzle pieces, staged high-fives, white-background cutouts, heavy filters or HDR.
 - **Not AI.** `aiGenerated` must be false. Also reject anything that looks synthetic: waxy skin, warped hands or
   fingers, melted text, impossible reflections.
-- **Composition.** Covers: landscape, subject on a third, calm negative space, works when cropped to 1600x900.
+- **Composition.** Covers: landscape, subject on a third, calm negative space, works when cropped to 2400x1350.
   Carousel cover photos: the subject survives a 1080x1350 portrait crop (set `focus` if needed). Reel: portrait
   9:16 footage; landscape clips get centre-cropped and usually lose the subject, so avoid them.
-- **Resolution.** Photos at least 2000 px on the long edge (covers ideally 3000+). Video at least 1080x1920.
+- **Resolution.** Blog covers: the original file is at least 4000 px on the long edge (check `stock_get` before
+  buying; save-blog refuses a smaller file and saves the cover at 2400x1350 WebP q85). Other photos at least 2000 px.
+  Video at least 1080x1920.
 - **Variety.** Do not reuse the same model or set across the three posts in a week; vary settings (office,
   hotel, airport, phone desk).
   Within one blog, one stock file belongs to one creative: the cover stays on the blog (it is every link preview's
   image), and the carousel, each graphic and the reel use different photos and clips. `make-*` refuses a reuse.
   Never use one clip or photo twice in the same reel.
 
-Prefer a free (40-credit) photo when it is as good as a premium one. Pay for premium when it is clearly better.
+Photos are premium licensed stock only (owner, 7 Dec 2026): no free photos, even when one looks as good.
+
+### Blog cover: shortlist 3, buy 1
+
+1. Pick 3 premium options that pass every rule above, each a different scene or angle, none used by another post.
+2. Look at them on one contact sheet (free previews, section 3) next to the post title; drop and replace any that fail.
+3. Buy only the chosen one (section 5). Write `$WORK/<slug>/cover-options.json`: an array of the 3 stock entries
+   (same shape as `stock.json`, each with `"premium": true`, `width` and `height` from `stock_get`), the chosen one
+   among them. save-blog `--cover-options` stores them and the owner sees all 3 on the approval screen, chosen first.
+   If the owner prefers another option, buy that one and save again.
 
 ## 5. Buy and fetch immediately
 
@@ -161,6 +175,8 @@ Reject and choose again if the real file is too small or not what the preview sh
 - Every creative spec carries a top-level `"stock"` array listing each file it uses:
   `[{"file":"/abs/path/3629477.jpg","provider":"magnific","id":3629477,"type":"photo","title":"...","url_preview":"..."}]`
   (library files: `{"file":"...","provider":"library","library_asset_id":"...","title":"..."}`).
+- Report the Magnific credits spent on images to the owner once a week (sum of `credits.jsonl` for the week, and
+  `account_balance` before and after).
 - Append one line per download to `$WORK/credits.jsonl`:
   `{"slug":"<slug>","use":"cover|carousel|graphic|reel","id":3629477,"type":"photo","credit_cost":40}`.
 - Keep files in `$WORK/stock/` named by stock id and check there before buying: never download the same item twice.

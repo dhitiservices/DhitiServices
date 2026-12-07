@@ -127,6 +127,7 @@ export function beforeApprove(b = {}, topic = null) {
     flagged: flaggedClaims(b),
     dup: b.refresh ? { status: "update" } : b.topic_check?.status ? b.topic_check : null,
     review: reviewOf(b.review),
+    covers: coversOf(b.cover_options),
   };
 }
 
@@ -139,4 +140,16 @@ export function reviewOf(r) {
   const scores = r.scores.map((x) => ({ name: String(x.name || x.id || ""), score: Number(x.score) || 0, reason: String(x.reason || "") }));
   const average = Math.round((scores.reduce((n, x) => n + x.score, 0) / scores.length) * 10) / 10;
   return { scores, average, passed: scores.length === 10 && scores.every((x) => x.score >= 9) && average >= 9.5, round: Number(r.round) || null, insight: r.missed_insight || "", market: r.target_market || "", gaps: Array.isArray(r.benchmark?.gaps) ? r.benchmark.gaps : [] };
+}
+
+/**
+ * The 3 premium cover options the writer shortlisted (owner, 7 Dec 2026; save-blog --cover-options, saved as
+ * body.cover_options with the chosen one first). Only https previews are shown. None -> [] (an older post).
+ */
+export function coversOf(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((o) => o && /^https:\/\//.test(String(o.url_preview || "")))
+    .slice(0, 3)
+    .map((o, i) => ({ letter: "ABC"[i], id: String(o.id ?? ""), title: String(o.title || ""), url: String(o.url_preview), chosen: o.chosen === true, size: o.width && o.height ? `${o.width} × ${o.height}` : "" }));
 }

@@ -1,6 +1,7 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { loadPosts, pageTitle, TITLE_SUFFIX, TITLE_MIN, TITLE_MAX } from './blog-data.mjs';
-import { leadMagnetProblems, leadMagnetPdf } from './lead-magnet.mjs';
+import { leadMagnetProblems, leadMagnetPdf, leadMagnetFingerprint, LEAD_MAGNET_MANIFEST } from './lead-magnet.mjs';
 import { withUtm, hasUtm, ctaUtmWarnings } from './utm.mjs';
 import { faqProblems, FAQ_HEADING } from './blog-faq.mjs';
 // Hard rules (owner, 7 Dec 2026). Every post: the FAQ form (scripts/blog-faq.mjs, so the site can build FAQPage
@@ -62,5 +63,10 @@ for (const post of posts) {
   console.log(`${post.words} words | ${post.minutes} min | title ${fullTitle.length} chars | ${post.leadMagnet ? `${post.leadMagnet.type} PDF` : 'no lead magnet'}${post.regulationPost ? ` | regulation post, "Last checked" ${post.lastCheck.day} (from ${post.lastCheck.from})` : ''} | ${post.title}`);
 }
 // Never blocks publishing: posts published before the lead magnet rule (Dec 2026) may not have one yet.
+// Designed PDFs (scripts/lead-magnet-render.mjs): a post whose committed PDF is missing or older than its lead magnet
+// gets the plain built-in PDF until someone runs `npm run lead-magnets` and commits the result.
+const lmManifest = fs.existsSync(LEAD_MAGNET_MANIFEST) ? JSON.parse(fs.readFileSync(LEAD_MAGNET_MANIFEST, 'utf8')) : {};
+const plainPdf = posts.filter((p) => p.leadMagnet && (lmManifest[p.slug] !== leadMagnetFingerprint({ slug: p.slug, postTitle: p.title, leadMagnet: p.leadMagnet }) || !fs.existsSync(`public/resources/${p.slug}.pdf`))).map((p) => p.slug);
+if (plainPdf.length) console.warn(`WARNING: ${plainPdf.length} lead magnet PDF(s) are not designed yet or are out of date, so the plain PDF is served: ${plainPdf.join(', ')}. Run npm run lead-magnets (needs the SF Pro Display files) and commit public/resources/.`);
 if (noLeadMagnet.length) console.warn(`WARNING: ${noLeadMagnet.length} of ${posts.length} posts have no lead_magnet (one downloadable checklist, template or worksheet built from the post's own method; marketing/playbook/blog-writing.md section 11): ${noLeadMagnet.join(', ')}`);
 console.log(`PASS: ${posts.length} articles; ${posts.reduce((n,p) => n+p.words,0)} total words.`);

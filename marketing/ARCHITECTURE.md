@@ -154,7 +154,7 @@ Every command prints a single JSON object to stdout (logs to stderr) and exits n
 | `save-brief <brief.json>` | insert research brief → `{id}` |
 | `save-topics <topics.json>` | insert topics (array) → `[{id,title}]` |
 | `check-blog <draft.md>` | validate a full markdown file with frontmatter using the site's exact rules → `{passed, messages, words, sections}` |
-| `save-blog --topic <id> --md <draft.md> --cover <photo> --stock <stock.json> [--meta <meta.json>] [--owner-note <text>] [--item <id>]` | validates, makes 1600x900 webp cover, uploads, creates (or new version of) blog item `pending_review`, sets `scheduled_for` to a safe go-live slot (topic.planned_publish_date 10:00 IST when still safe; see "Blog-ready fixes" at the end) |
+| `save-blog --topic <id> --md <draft.md> --cover <photo> --stock <stock.json> --cover-options <options.json> [--meta <meta.json>] [--owner-note <text>] [--item <id>]` | validates, makes a 2400x1350 webp q85 cover (premium, source >= 4000 px), stores 3 cover options, uploads, creates (or new version of) blog item `pending_review`, sets `scheduled_for` to a safe go-live slot (topic.planned_publish_date 10:00 IST when still safe; see "Blog-ready fixes" at the end) |
 | `make-carousel --parent <blogItemId> --spec <carousel.json> [--item <id>]` | renders slides + PDF, uploads, item `pending_review` |
 | `make-graphic --parent <blogItemId> --spec <graphic.json> [--item <id>]` | renders 1080² + 1200×627, uploads |
 | `make-video --parent <blogItemId> --spec <video.json> [--item <id>]` | renders reel MP4 + poster, uploads |

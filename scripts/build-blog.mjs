@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { root, esc, loadPosts, pageTitle, AUTHOR } from './blog-data.mjs';
-import { leadMagnetPdf, leadMagnetPath, leadMagnetNoun } from './lead-magnet.mjs';
+import { leadMagnetPdf, leadMagnetPath, leadMagnetNoun, leadMagnetFingerprint, LEAD_MAGNET_MANIFEST } from './lead-magnet.mjs';
 
 const posts = loadPosts();
 const out = path.join(root,'dist');
@@ -15,7 +15,16 @@ fs.copyFileSync(path.join(root,'src/assets/logos/dhiti-logo.webp'),path.join(out
 fs.copyFileSync(path.join(root,'src/assets/logos/dhiti-mark.webp'),path.join(out,'blog/images/dhiti-mark.webp'));
 // Lead magnets (scripts/lead-magnet.mjs): one branded PDF per post that has one, at a stable /resources/<slug>.pdf.
 fs.mkdirSync(path.join(out,'resources'),{recursive:true});
-for (const p of posts) if (p.leadMagnet) fs.writeFileSync(path.join(out,leadMagnetPath(p.slug).slice(1)),leadMagnetPdf({slug:p.slug,postTitle:p.title,leadMagnet:p.leadMagnet,origin}));
+// A designed PDF committed to public/resources/ (scripts/lead-magnet-render.mjs; vite already copied it into dist) is
+// kept when its fingerprint matches the post's lead magnet; otherwise the plain built-in PDF is written in its place.
+const lmManifest = fs.existsSync(path.join(root,LEAD_MAGNET_MANIFEST)) ? JSON.parse(fs.readFileSync(path.join(root,LEAD_MAGNET_MANIFEST),'utf8')) : {};
+for (const p of posts) if (p.leadMagnet) {
+  const designed = lmManifest[p.slug] === leadMagnetFingerprint({slug:p.slug,postTitle:p.title,leadMagnet:p.leadMagnet}) && fs.existsSync(path.join(root,'public',leadMagnetPath(p.slug).slice(1)));
+  if (!designed) fs.writeFileSync(path.join(out,leadMagnetPath(p.slug).slice(1)),leadMagnetPdf({slug:p.slug,postTitle:p.title,leadMagnet:p.leadMagnet,origin}));
+}
+// Designed PDFs of posts that no longer have a lead magnet are not served.
+for (const f of fs.readdirSync(path.join(out,'resources'))) if (f.endsWith('.pdf') && !posts.some(p=>p.leadMagnet && `${p.slug}.pdf`===f)) fs.rmSync(path.join(out,'resources',f));
+fs.rmSync(path.join(out,'resources','lead-magnets.json'),{force:true});
 
 const arrow = '<span aria-hidden="true">↗</span>';
 // Download links use existing components only (db-article-end, db-label, db-read). data-lead-magnet lets blog.js tell

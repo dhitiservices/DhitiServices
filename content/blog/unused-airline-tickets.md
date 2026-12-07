@@ -4,7 +4,7 @@ seo_title: "Unused airline tickets: use or refund them before expiry"
 description: "A practical routine for travel agencies and TMCs to track unused airline tickets, check fare rules and use or refund them before they expire."
 category: "Travel operations"
 image: "unused-airline-tickets.webp"
-imageAlt: "A travel operations specialist checking a list of unused airline tickets and their expiry dates"
+imageAlt: "A pair of travel managers going through a printed list of unused airline tickets next to a laptop"
 order: 26
 date: "2026-11-30"
 ---

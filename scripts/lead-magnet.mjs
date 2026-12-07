@@ -20,6 +20,7 @@
 // serif fallbacks the site's CSS names), Dhiti colours from public/blog.css, no images, no dates (the same input always
 // gives the same bytes).
 
+import { createHash } from 'node:crypto';
 import { withUtm } from './utm.mjs';
 
 // ---- lead magnet rules (marketing/engine/src/blogcheck.js keeps a verbatim copy; test/lead-magnet.test.mjs) ----
@@ -88,6 +89,13 @@ export function leadMagnetProblems(lm, body = '') {
   return { errors, warnings, leadMagnet: errors.length ? null : { title, type, items } };
 }
 // ---- end of lead magnet rules ----
+
+// Designed PDFs (scripts/lead-magnet-render.mjs) are committed to public/resources/<slug>.pdf; this manifest holds the
+// fingerprint of the lead magnet each one was printed from. A stale or missing one falls back to leadMagnetPdf below.
+export const LEAD_MAGNET_MANIFEST = 'public/resources/lead-magnets.json';
+export const LEAD_MAGNET_DESIGN = 2;
+export const leadMagnetFingerprint = ({ slug, postTitle, leadMagnet }) =>
+  createHash('sha256').update(JSON.stringify([LEAD_MAGNET_DESIGN, slug, postTitle, leadMagnet.title, leadMagnet.type, leadMagnet.items])).digest('hex').slice(0, 16);
 
 /** Words for the download link and the PDF label: "Download the checklist (PDF)". */
 export const leadMagnetNoun = (type) => (LEAD_MAGNET_TYPES.includes(type) ? type : 'resource');

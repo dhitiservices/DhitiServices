@@ -4,7 +4,7 @@ seo_title: "Hotel flash report: morning numbers a GM can trust"
 description: "What a hotel flash report should show, why the morning numbers are often wrong, and the checks that make them reliable before the GM's meeting."
 category: "Hotel operations"
 image: "hotel-flash-report.webp"
-imageAlt: "A general manager reviewing the morning numbers on her laptop at a desk in a busy office"
+imageAlt: "A hotel receptionist writing notes in a folder at the front desk, under wall clocks for New York and London"
 order: 29
 date: "2026-12-04"
 updated: "2026-12-07"
