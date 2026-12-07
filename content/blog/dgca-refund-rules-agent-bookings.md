@@ -7,6 +7,7 @@ image: "dgca-refund-rules-agent-bookings.webp"
 imageAlt: "A travel support executive on a headset working through a booking on her laptop in a busy office"
 order: 28
 date: "2026-12-03"
+updated: "2026-12-08"
 ---
 
 Take an illustrative case. A traveller booked a Pune to Delhi flight on your portal on Monday evening. On Tuesday morning he finds a better date and writes in, asking for the free change he read about in the news.
@@ -95,18 +96,22 @@ Approved notes go stale quietly. An airline updates its policy page, nobody tell
 
 The useful measure here is not handling time. It is how often your agents give the same answer to the same question.
 
-## Questions support teams ask about DGCA refund rules
+## Frequently asked questions
 
-**Who refunds a ticket booked through a travel agent or portal?**
+### Who refunds a ticket booked through a travel agent or portal?
+
 DGCA has said that the onus of refund lies with the airline, as agents are its appointed representatives, and that airlines shall ensure the refund process is completed within 14 working days.
 
-**Does the 48-hour look-in option apply to tickets booked through an agent?**
+### Does the 48-hour look-in option apply to tickets booked through an agent?
+
 The regulator's quoted wording can be read more than one way, and Business Standard reads it as limiting the facility to direct website bookings. Answer from each airline's own published policy for agent-issued tickets, and where the airline is silent, check with it before you promise anything.
 
-**Can an airline keep the refund as a credit shell?**
+### Can an airline keep the refund as a credit shell?
+
 Under the revised rules, keeping the refund amount as a credit shell must be the passenger's choice and not a default practice.
 
-**Is there a limit on cancellation charges?**
+### Is there a limit on cancellation charges?
+
 Yes. Reports of the revised rules say airlines cannot levy cancellation charges above the sum of the basic fare and fuel surcharge, and cannot charge an extra fee to process the refund.
 
 ## Who should own the refund answers
