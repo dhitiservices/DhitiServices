@@ -996,7 +996,8 @@ export async function checkBlogText(text, opts = {}) {
     const sp = standardProblems(content, data, { ...st, words, recent, mode: full ? 'full' : 'update' });
     errors.push(...sp.errors);
     warnings.push(...sp.warnings);
-    if (full && (st.requireReview || st.review != null)) {
+    // A new post needs the scores; an update of a live post is scored too when a review is given (owner: every blog 10/10).
+    if ((full && st.requireReview) || st.review != null) {
       const rv = reviewProblems(st.review, { markdown: content, strictHash: st.strictHash !== false });
       errors.push(...rv.errors);
       warnings.push(...rv.warnings);
