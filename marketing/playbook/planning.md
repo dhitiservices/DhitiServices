@@ -75,6 +75,10 @@ supporting brief items.
 
 ## 2. Hard filters (a candidate failing any one is dropped)
 
+0. **The 10/10 topic line** (`blog-editing.md` step 1, line 1): a real, costly problem a travel company feels every
+   week, that fits one Dhiti service, has search demand, is not answered by an existing post, and meets the market
+   rules (section 4). A topic that cannot reach 9 on this line is not planned.
+
 1. **No duplication.** Not the same reader question as any existing post (`ctx.json` existing posts), any
    `recent_topics` entry (last 8 weeks, any status) or `settings.avoid_topics`. A neighbouring subject is fine only
    if the primary keyword **and** the reader's question are clearly different. Check slugs too: the slug you will
@@ -122,11 +126,20 @@ Also balance the set (owner rule, hard requirement):
   Hotels and hospitality, OTAs and travel technology, DMCs, tour operators and agencies). Over any rolling 4 weeks,
   each audience gets at least 2 blogs.
 - **No finance default:** at most 1 accounts/finance/tax topic per week, and never two weeks in a row as the lead topic.
-- **Markets (owner rule, 3 Dec 2026: Dhiti wants international clients too):** at least 2 of the week's 3 topics
-  are written for international buyers (UK, US, Middle East, Europe, Australia) or are market-neutral; at most 1
-  topic per week is India-only (Indian regulation such as GST, DGCA, Indian tax). Over any rolling 4 weeks, at least
-  4 topics name a market outside India in the angle or audience. Record the target market in `audience` (for
-  example "operations heads at mid-sized UK TMCs", "hotel finance teams in the UAE").
+- **International first (owner rule, 7 Dec 2026; replaces the 3 Dec rule).** The default reader is a travel company
+  (agency, TMC, OTA, DMC, hotel) in the UK, US, UAE/Middle East, Europe or Australia. India is one market among them,
+  not the default.
+  - **India-only topics** (GST, DGCA, DPDP, Indian tax, anything only an Indian business can use): at most **1 every
+    2 weeks**, never in two weeks in a row, and **none before 21 December 2026**. `save-blog` refuses an India-only
+    post dated before 21 Dec 2026.
+  - Every other topic is international or market-neutral: its angle names an international market or works for all
+    of them, and its examples use USD, GBP, EUR or AED, international places and businesses, and international or
+    market-neutral rules (GDPR, PCI DSS, IATA/BSP/ARC, VAT). `check-blog` fails such a post with more than 2
+    India-specific mentions.
+  - Record the target market in `audience` (for example "operations heads at mid-sized UK TMCs", "hotel finance teams
+    in the UAE") and `"market": "india"` or `"international"` in the topic's rationale and the post's `meta.json`.
+  - Before saving topics, list the India-only blogs already planned, waiting, approved or published for the 2 weeks
+    before and after each planned date (`recent_topics` and Review) and keep the cadence.
 - Use `context.recent_topics` (service line + audience of past topics) to see what is due; pick the most overdue
   service and audience first, then score. Record `service` and `audience` on every topic.
 - At most two topics in the same category, and no two topics that would compete for the same keyword. If `blogs_per_week` is not

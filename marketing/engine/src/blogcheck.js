@@ -61,6 +61,7 @@ import { pathToFileURL } from 'node:url';
 import { config, BLOG_CATEGORIES } from './config.js';
 import { ctaUtmWarnings } from './utm.js';
 
+import { standardProblems, reviewProblems } from './standard.js';
 const require = createRequire(import.meta.url);
 
 // ---------------------------------------------------------------------------------------------
@@ -101,7 +102,7 @@ const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 
 const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated', 'last_checked'];
 const ymdOf = (v) => (typeof v === 'string' ? v : v instanceof Date ? v.toISOString().slice(0, 10) : '');
 /** The strict options every engine gate passes (check-blog, save-blog, the publisher): the owner's hard rules. */
-export const HARD_RULES = Object.freeze({ strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: true, strictOpening: true, strictSources: true });
+export const HARD_RULES = Object.freeze({ strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: true, strictOpening: true, strictSources: true, strictStandard: true });
 
 export const PAGE_TITLE_SUFFIX = ' | Dhiti';
 export const PAGE_TITLE_MIN = 30;
@@ -984,6 +985,24 @@ export async function checkBlogText(text, opts = {}) {
   recent = recentPosts(recent, { exclude: slug });
   (opts.strictOpening && !bodyUnchanged ? errors : warnings).push(...openingProblems(content, recent));
   (opts.strictSources && !bodyUnchanged ? errors : warnings).push(...vendorSourceProblems(content));
+  // The 10/10 standard (owner, 7 Dec 2026; standard.js). A new post: every mechanical rule plus, where the caller
+  // asks for it (save-blog, the publisher) or passes one (check-blog --review), the fresh reviewer's 10 scores. An
+  // update of a live post that changes the text: the opening and market rules. opts.standard = { keyword, snippet,
+  // market, publishDate, review, requireReview, strictHash }.
+  let review = null;
+  if (opts.strictStandard && !bodyUnchanged) {
+    const st = opts.standard || {};
+    const full = !opts.allowExisting;
+    const sp = standardProblems(content, data, { ...st, words, recent, mode: full ? 'full' : 'update' });
+    errors.push(...sp.errors);
+    warnings.push(...sp.warnings);
+    if (full && (st.requireReview || st.review != null)) {
+      const rv = reviewProblems(st.review, { markdown: content, strictHash: st.strictHash !== false });
+      errors.push(...rv.errors);
+      warnings.push(...rv.warnings);
+      review = rv.summary;
+    }
+  }
 
   const frontmatter = {};
   for (const key of REQUIRED_KEYS) if (data[key] !== undefined) frontmatter[key] = data[key] instanceof Date ? data[key].toISOString().slice(0, 10) : data[key];
@@ -1004,6 +1023,7 @@ export async function checkBlogText(text, opts = {}) {
     frontmatter,
     toc,
     markdown: content,
+    review,
   };
 }
 

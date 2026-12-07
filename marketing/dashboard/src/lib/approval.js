@@ -126,5 +126,17 @@ export function beforeApprove(b = {}, topic = null) {
     red,
     flagged: flaggedClaims(b),
     dup: b.refresh ? { status: "update" } : b.topic_check?.status ? b.topic_check : null,
+    review: reviewOf(b.review),
   };
+}
+
+/**
+ * The fresh reviewer's 10/10 scores (owner, 7 Dec 2026; engine src/standard.js, saved by save-blog as body.review):
+ * every line 9 or 10 and an average of at least 9.5 pass. None -> null (an older post; the panel says so).
+ */
+export function reviewOf(r) {
+  if (!r || !Array.isArray(r.scores) || !r.scores.length) return null;
+  const scores = r.scores.map((x) => ({ name: String(x.name || x.id || ""), score: Number(x.score) || 0, reason: String(x.reason || "") }));
+  const average = Math.round((scores.reduce((n, x) => n + x.score, 0) / scores.length) * 10) / 10;
+  return { scores, average, passed: scores.length === 10 && scores.every((x) => x.score >= 9) && average >= 9.5, round: Number(r.round) || null, insight: r.missed_insight || "", market: r.target_market || "", gaps: Array.isArray(r.benchmark?.gaps) ? r.benchmark.gaps : [] };
 }

@@ -79,7 +79,7 @@ const VERSION = "2.11.0";
  * writes) and refuses to run if its sha256 differs from the pin. Install it after a deploy with
  * `node src/cli.js install-core` (action install_core, which accepts only content with this sha256).
  */
-const CORE_SHA256 = "1ea1c138acdaebfccec51e5a8ce292b01b25b0446b03bc380c0a480113b138d4";
+const CORE_SHA256 = "e48950d2e6112979527179493fa8199bba5be5fdfbb4198ea599476c4caccfd1";
 const CORE_PATH = `code/claims-core-${CORE_SHA256}.js`;
 const BUCKET = "marketing";
 // Public by design (ARCHITECTURE.md): used only to call is_team() as the signed-in owner (owner JWT actions).

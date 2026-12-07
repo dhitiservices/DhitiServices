@@ -10,9 +10,17 @@ files in `content/blog/`). Match their rhythm: short paragraphs, plain sentences
 
 ## 1. Research the post (before drafting)
 
+0. **Benchmark first (owner rule, 7 Dec 2026).** Search the primary keyword and read the top 5 Google results (open
+   each one). List what they all miss: the step nobody names, the field nobody logs, the cause nobody explains, the
+   market they ignore. Write `$WORK/<slug>/benchmark.json`:
+   `{"keyword": "...", "results": [{"rank": 1, "url": "https://...", "title": "..."}], "gaps": ["...", "..."]}`
+   (5 results, at least 2 gaps). The post must cover every gap, and one of them becomes the insight most competing
+   articles miss. The reviewer gets this file (`blog-editing.md` step 1).
 1. Start from the topic's `angle`, `rationale` and the brief URLs it cites.
-2. Find 3 to 6 credible sources for the post's factual claims (WebSearch, then fetch each one). **Prefer primary
-   sources** for every rule, date and deadline: gst.gov.in and tutorial.gst.gov.in (GSTN), cbic-gst.gov.in and
+2. Find 3 to 6 credible sources for the post's factual claims (WebSearch, then fetch each one). **Prefer international
+   primary and industry sources** (owner rule, 7 Dec 2026): IATA, GBTA, AHLA, HFTP, STR/CoStar, UN Tourism, EU and UK
+   regulators (the ICO, the European Commission, the CAA, the DfT), the US DOT, Phocuswire and Skift, over Indian news
+   sites. **Primary sources** for every rule, date and deadline; for an India-only post: gst.gov.in and tutorial.gst.gov.in (GSTN), cbic-gst.gov.in and
    taxinformation.cbic.gov.in (CBIC), gstcouncil.gov.in, pib.gov.in, rbi.org.in, dgca.gov.in, egazette.gov.in and
    the ministry sites. Use trade press only for market statistics, and name the publisher in the sentence
    ("TTR Weekly's report on the ... study says"). Evergreen reference pages are fine for definitions.
@@ -144,9 +152,10 @@ sentence.
     `{"op": "percent_of", "percent": 18, "of": 1000, "result": "180"}`
   - `{"op": "count", "items": ["clause (a)", "clause (aa)"], "result": "Two"}`
   The engine writes the human-readable working (`derived.arithmetic`) itself; the owner sees it.
-- `illustrative`: a made-up example. Its paragraph must **start** with "For example", "For instance", "Illustrative"
-  or "Imagine" (later paragraphs of the same example follow it directly). Never "Take an illustrative case" (banned,
-  section 3). It may not carry a
+- `illustrative`: a made-up example. The **first sentence** of its paragraph must carry the label: the word
+  "illustrative" anywhere in it ("At 9:40 on a Monday, the finance lead at an illustrative London TMC ..."), or a
+  start with "For example" inside the body (later paragraphs of the same example follow it directly). The post's
+  opening never starts with a label or stock opener (section 3). It may not carry a
   section, document number, financial year, percentage, money or a rule word (must, law, deadline). The owner sees
   every example in the fact list.
 - `advice`: Dhiti's own recommendation or a step of the routine, with a `note` saying why it is not a fact. It may
@@ -188,22 +197,33 @@ title. The primary keyword appears naturally in at least one `##` heading.
 
 ## 3. The opening (the most important 120 words)
 
-- Open inside a specific, recognisable moment: a day, a role, a document, a number, a phone call.
-  "The email arrives on a Tuesday morning. An airline has issued a debit memo for a ticket sold in April."
+- **The first sentence starts inside a specific scene (owner rule, 7 Dec 2026):** a person, a time or a place, and a
+  number. "At 9:40 on a Monday, the finance lead at an illustrative London TMC finds 14 refunds with no match."
+  Never start with a connector or stock opener: "Take an illustrative case", "For instance", "For example",
+  "Consider", "Imagine", "Picture this", "Suppose", "However", "In today's". An illustrative scene carries its label
+  inside the first sentence ("an illustrative London TMC", "an illustrative 120-room Dubai hotel"); the claims engine
+  accepts "illustrative" anywhere in the paragraph's first sentence. `check-blog` fails a first sentence without a
+  number, without a person, time or place, or with one of those openers (`engine/src/standard.js`).
+- The reader feels "this happens to us" by sentence 3.
 - Two to four short paragraphs. Build a small tension (two numbers that do not match, a deadline, a client
   waiting).
-- End the opening with **one bold key sentence** (`**...**`): the insight the whole post defends. It reframes the
+- End the opening with **one bold key sentence** (`**...**`), starting within the first 120 words: the insight the
+  whole post defends. It reframes the
   problem as a process problem, not bad luck. Pattern: "X is rarely about Y. Most of the time, it is about Z."
   Exactly one bold sentence of this kind in the post (bold lead-ins on cause paragraphs are separate and fine).
 - The primary keyword appears naturally in the first 100 words.
+- **The snippet answer** comes right after the opening (or as the first paragraph of section 1): one paragraph of 40
+  to 60 words that answers the main question directly, with the primary keyword. Copy it word for word into
+  `meta.json` as `"snippet"`; `check-blog` checks it is there.
 - Never open with a definition, a statistic, a question or a thesis. Never "In today's...".
 - **Every post starts differently (owner rule, 7 Dec 2026).** The opening phrase (the first 4 words of the first
   sentence) must not be "Take an illustrative case" and must not be the opening phrase of any of the last 10
   published posts. Before writing, list them:
   `cd "$ENGINE" && node --input-type=module -e "import {listExistingPosts,recentPosts,openingPhrase} from './src/blogcheck.js'; for (const p of recentPosts(await listExistingPosts())) console.log(openingPhrase(p.content), '|', p.slug)"`
   and also avoid the openings of the blogs waiting in Review. `check-blog`, `save-blog` and the publisher fail a post
-  that repeats one. An illustrative scene still starts with its label ("For example, ...", "Imagine ..."), and the
-  words after the label make the phrase new.
+  that repeats one. The same goes for **section titles and the closing line** (the post's last sentence): none may
+  repeat one of the last 10 posts (`check-blog` fails it).
+- **Legal or background material never comes before the practical part**: the reader gets the method first.
 - Pay the scene off in the last section in one or two sentences.
 
 ## 4. Evidence and numbers
@@ -290,7 +310,7 @@ Follow the house pattern from published posts:
 
 ## 8. Internal links
 
-- 2 or 3 links to existing Dhiti posts where they genuinely help, in the house form `[descriptive anchor](../<slug>/)`
+- 2 to 4 links to existing Dhiti posts where they genuinely help (`check-blog` fails fewer than 2 or more than 4), in the house form `[descriptive anchor](../<slug>/)`
   (relative, trailing slash). Only slugs that exist in `content/blog/` (see `ctx.json`). Never link to the post
   itself or to a post that is not yet published. A boost update of a live post may have up to 4
   (`revisions.md` section 8).
@@ -308,6 +328,8 @@ Follow the house pattern from published posts:
   `words`. The website, the dashboard and `check-blog` all count it the same way (`scripts/reading-time.mjs`).
 - **Reading time** is body words divided by 250 words a minute, rounded up. The site shows "5 min read" for 1,200 to
   1,250 words and "6 min read" for 1,251 to 1,500. `check-blog` prints it as `minutes`.
+- **The 10/10 standard (owner, 7 Dec 2026) makes 1,500 the hard maximum for a new post**: `check-blog` and `save-blog`
+  fail anything longer, whatever `length_reason` says. The rest of this point applies to updates of live posts only.
 - **Up to 1,800 words only when the topic needs it**, and only with a `length_reason` in the frontmatter: one or two
   plain sentences (at least 10 words, ending with a full stop) that say what the extra words are for, for example
   `length_reason: "The guide compares three refund routes with different rules, and each one needs its own worked steps."`
@@ -321,6 +343,12 @@ Follow the house pattern from published posts:
 - Paragraphs of 1 to 4 sentences. Vary sentence length. Every paragraph earns its place.
 - No em dashes, exclamation marks, emoji, raw HTML or images. No banned phrases. At most 2 simple markdown tables,
   only for comparisons or lists of checks or errors (section 5).
+- **International first (owner rule, 7 Dec 2026).** The default reader is a travel company (agency, TMC, OTA, DMC,
+  hotel) in the UK, US, UAE and the Middle East, Europe or Australia; India is one market among them. In every post
+  not marked India-only: examples use USD, GBP, EUR or AED (never ₹), international places and businesses (a London
+  TMC, a Dubai DMC, a US hotel group), and international or market-neutral rules and terms (GDPR, PCI DSS,
+  IATA/BSP/ARC, VAT). `check-blog` fails such a post with more than 2 India-specific mentions (₹, INR, lakh, crore,
+  Indian cities, GST, UPI, DGCA, DPDP). India-only posts: `planning.md` section 4.
 - Write for a worldwide reader (owner rule, 3 Dec 2026). Most posts must work for agencies, TMCs, OTAs, DMCs and
   hotels in the UK, US, Middle East, Europe and Australia as well as India: use international examples, sources and
   terms (BSP and ARC, VAT and GST, PCI DSS, GDPR alongside DPDP). India-only posts (GST, DGCA, Indian tax) are
@@ -378,7 +406,8 @@ The email arrives on a Tuesday morning. ...
 - `lead_magnet` (required in every new post, always the last key): the post's free download, section 11.
 
 Also prepare `$WORK/<slug>/meta.json` (passed to `save-blog --meta`, and used by you for creatives):
-`{"primary_keyword":"","secondary_keywords":[],"market":"international","faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
+`{"primary_keyword":"","secondary_keywords":[],"snippet":"<the 40 to 60 word answer, word for word>","market":"international","faq":[{"q":"","a":""}],"sources":[{"title":"Publisher: page title (Mon YYYY)","url":"https://..."}]}`.
+`primary_keyword`, `snippet` and `market` are required (the 10/10 standard checks them).
 Keywords, market and FAQ live here, never as extra frontmatter keys. `market` is who the post is for: `"india"` when
 it only helps Indian businesses (GST, TDS, RBI, Indian rules or prices), `"international"` otherwise. The owner sees it
 in Review before approving; leave it out only when you truly cannot tell (Review then says "Not set"). A source the engine could not fetch is never cited
