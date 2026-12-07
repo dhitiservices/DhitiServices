@@ -7,7 +7,7 @@ image: "travel-crm-data-cleanup.webp"
 imageAlt: "A pair of travel sales executives reviewing customer records together on a laptop at an office cafe table"
 order: 30
 date: "2026-12-07"
-updated: "2026-12-08"
+updated: "2026-12-07"
 lead_magnet:
   title: "CRM clean-up log"
   type: "template"

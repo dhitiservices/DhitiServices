@@ -7,7 +7,7 @@ image: "hotel-flash-report.webp"
 imageAlt: "A general manager reviewing the morning numbers on her laptop at a desk in a busy office"
 order: 29
 date: "2026-12-04"
-updated: "2026-12-08"
+updated: "2026-12-07"
 ---
 
 Take an illustrative case. It is just after nine on a Thursday morning at a city hotel, and the general manager opens the flash report before the department heads arrive. Occupancy looks strong. Room revenue looks soft.

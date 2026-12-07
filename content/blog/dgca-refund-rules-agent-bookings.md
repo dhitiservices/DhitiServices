@@ -7,7 +7,7 @@ image: "dgca-refund-rules-agent-bookings.webp"
 imageAlt: "A travel support executive on a headset working through a booking on her laptop in a busy office"
 order: 28
 date: "2026-12-03"
-updated: "2026-12-08"
+updated: "2026-12-07"
 ---
 
 Take an illustrative case. A traveller booked a Pune to Delhi flight on your portal on Monday evening. On Tuesday morning he finds a better date and writes in, asking for the free change he read about in the news.
