@@ -4,7 +4,7 @@ seo_title: "Travel CRM data cleanup before DPDP: a practical guide"
 description: "A practical travel CRM data cleanup for tour operators and agencies: merge duplicates safely, record consent and keep enquiry data clean before DPDP."
 category: "Travel operations"
 image: "travel-crm-data-cleanup.webp"
-imageAlt: "A sales coordinator and a colleague checking a printed customer list against the contact records on a laptop"
+imageAlt: "A team lead pointing at a laptop screen as a colleague at her desk goes through the customer records in an open-plan office"
 order: 30
 date: "2026-12-07"
 updated: "2026-12-07"
