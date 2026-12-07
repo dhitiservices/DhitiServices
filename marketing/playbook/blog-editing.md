@@ -5,37 +5,96 @@ demanding, precise and fair. Every post goes out under Dhiti's name to sceptical
 draft as good as the best published posts (`hotel-rate-parity`, `corporate-client-collections`,
 `agency-debit-memos`).
 
-## Step 1: score the draft (write the scores into `$WORK/<slug>/edit-notes.md`)
+## Step 1: the 10/10 standard (owner rule, 7 Dec 2026)
 
-Score each criterion 1 to 5 with one specific note. Be honest; 5 means nothing important could be improved.
+Every blog is scored against the 10 lines of the standard by a **fresh reviewer**: a new sub-agent that did not write
+the post. Every line must score **9 or 10**, and the average must be **at least 9.5**. Below that, the writer rewrites
+(Step 2), the mechanical checks run again (Step 3), and a **new** reviewer scores the new text. At most **3 rounds**. If
+round 3 still fails, drop the topic (`topic --status failed --error "10/10 standard: <lines below 9>"`), plan a
+replacement from the next-best candidate (`planning.md`), and tell the owner in the run summary which lines failed and
+why. `save-blog` refuses a post without a passing `review.json`, and the publisher stops one (`engine/src/standard.js`).
 
-1. **Specificity.** Real documents, fields, systems, deadlines, roles. No generalities a reader could find anywhere.
-2. **Original insight.** The bold sentence reframes the problem. The method contains at least one non-obvious point.
-3. **Opening.** Starts inside a concrete moment, not a definition, statistic, question or thesis. Paid off at the end.
-4. **Structure.** Exactly 8 `##` sections in sentence case, FAQ is section 7, CTA section last. Short paragraphs,
-   bold lead-ins, numbered routines, one blockquote artefact. No walls of text. At most 2 simple tables, each one a
-   comparison or a list of checks or errors that reads better as a table than as prose (`blog-writing.md` section 5).
-5. **Evidence.** 3+ distinct credible https sources inline on descriptive anchors, each supporting the exact claim
-   next to it. Every number traceable to `sources.json`. Illustrations labelled.
-6. **SEO.** Primary keyword in title, first 100 words and one `##` heading, all natural. Secondary keywords used
-   where natural. Description 130 to 155 characters and specific. FAQ questions match real searches.
-7. **Internal links.** 2 or 3 (a boost update of a live post may have up to 4, `revisions.md` section 8), house form `../<slug>/`, existing slugs only, genuinely useful.
-8. **CTA.** Ownership argument, scene payoff, two-sentence Dhiti paragraph in house form. Natural, never pushy.
-   No Dhiti claims beyond `quality-bar.md` section 1.
-9. **Voice and hygiene.** Plain British/Indian English, calm, practical. No em dashes, banned phrases, hype,
-   exclamation marks, filler, repetition or fabricated facts.
-10. **Length.** 1,200 to 1,500 words of body text (`check-blog` prints `words` and `minutes`; `blog-writing.md`
-    section 9 says what counts). Over 1,500 only when the topic needs it, with a `length_reason` sentence in the
-    frontmatter that says why, and never over 1,800. Score 5 only when every section earns its words.
-11. **Currency and accuracy.** Score 5 only when every item of `blog-writing.md` section 1, points 6 to 10, was done
-    and noted: the superseded-rule search for each rule (with what it found), conditions counted exactly, the
-    scenario's causes walked through the system, every deadline computed against the go-live day (the frontmatter `date`, from `cli.js slot`; `updated` for an update of a live post) (and the
-    publish-day case stated with its year), descriptors quoted exactly. A finance reader who knows the law must
-    find nothing out of date. Any score below 5 here blocks saving.
+The 10 lines (the reviewer scores each 1 to 10 with a one-line reason):
+
+1. **Topic.** A real, costly problem a travel company feels every week. Fits one Dhiti service. Has search demand. No
+   existing post covers the same question. Meets the market rules (`planning.md` section 4).
+2. **Opening (first 120 words).** The first sentence starts inside a specific scene with a person, a time or a place,
+   and a number. Never a connector or stock opener ("Take an illustrative case", "For instance", "For example",
+   "Consider", "Imagine", "Picture this"), and never an opening pattern of the last 10 posts. The reader feels "this
+   happens to us" by sentence 3. One bold line states the core insight.
+3. **Insight.** At least one idea most competing articles miss. The reviewer must state it in one sentence
+   (`missed_insight`), or this line scores below 9.
+4. **Practical value.** A method the reader can use tomorrow: numbered steps, a log or template with exact fields, an
+   owner and a weekly routine.
+5. **Evidence.** Every number, date and rule comes from a fetched primary or credible independent source (the claims
+   ledger). At most 1 vendor or software-company page. The source is named in the sentence. Nothing invented.
+6. **Voice.** Reads like a senior operations person, not AI: short paragraphs, varied sentences, concrete nouns, no
+   banned phrases, and no opening, closing line or section title reused from the last 10 posts.
+7. **Structure and length.** 1,200 to 1,500 words, 8 sections, skimmable (bold lead-ins, at most 2 tables, 1 callout).
+   Legal or background material never comes before the practical part.
+8. **SEO.** Primary keyword in the title, `seo_title`, first 100 words and one H2. A 40 to 60 word snippet answer. The
+   `## Frequently asked questions` section with `### Question?` headings. 2 to 4 internal links with descriptive
+   anchors. Title, `seo_title` and description lengths pass.
+9. **Visuals and lead magnet.** A premium licensed Magnific cover that could only belong to this post, with 3 options
+   shortlisted (`stock-selection.md`), and a genuinely useful on-brand lead magnet linked in the post and the CTA.
+10. **Business result.** The CTA follows naturally from the problem, names the matching Dhiti service, and makes a
+    buyer want to talk to us. UTM tags on every link (the site adds them to its own links).
+
+**What the engine checks itself** (`check-blog`, `save-blog` and the publisher fail the post; `standard.js`): the
+first sentence (no connector or stock opener, a number, a person, time or place), the bold insight line in the first
+120 words, no section title or closing line of the last 10 posts, at most 1 callout, 1,200 to 1,500 words (no
+`length_reason` exceptions under the standard), 2 to 4 internal links, the keyword in the title, `seo_title`, first
+100 words and one H2, the snippet answer (`meta.json` `snippet`, 40 to 60 words, a paragraph of its own in the opening
+or the first section), a description of 130 to 155 characters, `meta.json` `market`, at most 2 India-specific
+mentions in a post not marked India-only, no India-only post before 21 December 2026, and the review itself (10
+scores, each 9+, average 9.5+, round 1 to 3, the missed insight, the top-5 benchmark with its gaps, bound to the exact
+text by its sha256). The reviewer judges what a script cannot: is the insight real, is the method usable, does it read
+like a person.
+
+**Run it.** After Step 3 passes, make the sheet (it binds the scores to this exact text):
+
+```bash
+source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js review-sheet --md "$WORK/<slug>/<slug>.md" --meta "$WORK/<slug>/meta.json" --out "$WORK/<slug>/review.json" --round <1|2|3>
+```
+
+Spawn a **new** general-purpose sub-agent (never the writer, never the previous round's reviewer). Give it only the
+post, `meta.json`, `review.json`, `$WORK/<slug>/benchmark.json` (the writer's top 5 results and what they miss,
+`blog-writing.md` section 1 point 0) and the list of the last 10 posts' openings, headings and closing lines (the
+command in `blog-writing.md` section 3). Prompt:
+
+```text
+You are the managing editor of a B2B blog read by sceptical operations leaders at travel companies in the UK, US,
+UAE, Europe, Australia and India. You did not write this post and you have no stake in it passing. Files: the post
+<WORK>/<slug>/<slug>.md, its meta <WORK>/<slug>/meta.json, the benchmark <WORK>/<slug>/benchmark.json (the top 5
+Google results for the keyword and what they miss), and the last 10 posts' openings, headings and closing lines.
+Fill in <WORK>/<slug>/review.json: for each of the 10 lines in "scores", set "score" (an integer 1 to 10, where 10
+means nothing important could be better and 9 means one small thing could) and "reason" (one line, specific to this
+post, naming the weak sentence when the score is below 10). Set "missed_insight" to the one idea most competing
+articles miss, in one sentence of your own; if you cannot name one, line 3 scores below 9. Set "target_market".
+Copy "benchmark" from benchmark.json and check that the post really covers each gap. Do not change "text_sha256",
+"round" or "words". Be strict: a 9 is earned, not given. Also write <WORK>/<slug>/review-notes.md: for every line
+below 10, the exact sentence or section to improve and how.
+```
+
+Then, below the pass mark, rewrite what the reviewer named (Step 2), run Step 3, and start the next round with a new
+sheet (`--round 2`, then 3) and a new reviewer. Keep each round's average and the lines below 9 in `history`. Record
+every round in the run log: average, lines below 9, what changed.
+
+**Any later change to the text** (a fact-check finding in Step 4, an owner fix) changes the text's sha256: the post
+needs a new round from a new reviewer before `save-blog` accepts it.
+
+### The writer's own pass before the reviewer
+
+Before Step 3, re-read the draft against the 10 lines yourself and fix what you can see. Also hold it to these house
+points: real documents, fields, systems and roles; the opening scene paid off at the end; every number traceable to a
+fetched source; the CTA in house form; every item of `blog-writing.md` section 1, points 6 to 10 done and noted (the
+superseded-rule search, conditions counted exactly, the scenario's causes walked through the system, every deadline
+computed against the go-live day, descriptors quoted exactly). A finance reader who knows the law must find nothing
+out of date.
 
 ## Step 2: rewrite
 
-Fix every criterion below 4. Rewrite weak sentences rather than patching words; cut what does not earn its place.
+Fix every line the reviewer scored below 10, starting with those below 9. Rewrite weak sentences rather than patching words; cut what does not earn its place.
 Rules while editing:
 
 - No new statistics, sources or quotes unless you fetch them now with `fetch-source` and add them to
@@ -88,6 +147,8 @@ Then verify by hand:
 - The reader is the travel business (planning filter 5), and the CTA names a buyer type from `quality-bar.md`
   section 1.
 - No relative time ("has just closed", "this month") that stops being true after the go-live day (the frontmatter `date`, or `updated` for an update of a live post).
+- `meta.json` has `primary_keyword`, `snippet` (the 40 to 60 word answer, copied from the post), and `market`
+  (`"international"` unless the post is India-only, `planning.md` section 4).
 - Frontmatter holds only the house keys (title, optional seo_title, description, category, image, imageAlt, order,
   date, updated only in an update of a live post, and length_reason only over 1,500 words); a title longer than 57
   characters needs a seo_title (seo.md section 3; `check-blog` fails without it), and so does a low-CTR update of a
@@ -96,8 +157,9 @@ Then verify by hand:
 - Every link is inline `[text](https://...)`: no reference-style `[text][1]` links or `[1]: url` lines
   (`check-blog` rejects them, along with any non-https scheme).
 
-Repeat Steps 2 and 3 until `check-blog` passes and every rubric score is 4 or 5. If `check-blog` still fails after
-three rounds, read its messages carefully: they are the site's exact rules. Do not save a failing blog.
+Repeat Steps 2 and 3 until `check-blog` passes, then score with Step 1 (at most 3 reviewer rounds). If `check-blog`
+still fails after three rounds, read its messages carefully: they are the site's exact rules. Do not save a failing
+blog.
 
 <!-- protected -->
 ## Step 4: independent fact-check (a fresh sub-agent that did not write the post)

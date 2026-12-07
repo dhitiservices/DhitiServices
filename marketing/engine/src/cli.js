@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import matter from 'gray-matter';
+import { reviewSheet, CRITERIA_IDS } from './standard.js';
 import { config, requireEnv, BLOG_CATEGORIES, STORAGE_LIMIT_BYTES, storageLevel, proposalFile, protectedWords, proposalLocationProblem, PROPOSAL_FILES, LESSON_SCOPES, MAX_PROPOSALS_PER_RETRO, CANDIDATE_MAX_CONFIDENCE, HOUSE_RULE_CONFIDENCE } from './config.js';
 import { log } from './log.js';
 import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage, weekStart, lineDiff, countOccurrences } from './util.js';
@@ -37,8 +38,9 @@ const HELP = `Dhiti marketing engine
   save-topics <topics.json>                 insert topics -> [{id,title,planned_publish_date}]
   fetch-source <url> [<url> ...] [--dir <sources dir>]   the engine SERVER fetches a source page/PDF (sha256 + text); copied locally
   restore-sources --item <blogId> [--dir <sources dir>]  bring back the server-fetched sources of a saved blog (revisions)
-  check-blog <draft.md> [--slug <slug> | --refresh <slug> [--reason low_ctr,boost,regulation,owner_fix] [--recheck <recheck.json>]] [--claims <claims.json> --meta <meta.json>] [--factcheck <factcheck.json>]
+  check-blog <draft.md> [--slug <slug> | --refresh <slug> [--reason low_ctr,boost,regulation,owner_fix] [--recheck <recheck.json>]] [--claims <claims.json> --meta <meta.json>] [--factcheck <factcheck.json>] [--review <review.json>]
   factcheck-sheet --claims <claims.json> --out <sheet.json> [--md <draft.md> --meta <meta.json>]   the sheet the independent fact-checker fills in
+  review-sheet --md <draft.md> --meta <meta.json> --out <review.json> [--round N]   the 10/10 sheet the fresh reviewer scores (blog-editing.md step 1)
   install-core                              after deploying the engine function: install the claims rules it is pinned to
   slot --topic <id> [--item <blogId>]       the go-live day save-blog will use (write and date-check the draft for it)
   slot --refresh <slug> [--item <blogId>]   the go-live day of an update of a live post (it goes in "updated")
@@ -47,7 +49,7 @@ const HELP = `Dhiti marketing engine
             slot (future, 10:00 IST on a publish day, one a day, settings.blogs_per_week a week); updates scheduled_for
             and the topic's planned_publish_date; needs_resave lists blogs to re-save (written for another day, or a
             page title without " | Dhiti")
-  save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --cover <photo> --stock <stock.json> [--meta <meta.json>]
+  save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --review <review.json> --cover <photo> --stock <stock.json> --meta <meta.json>
             [--item <id>] [--focus x,y] [--sources-dir <dir>] [--owner-note "<text shown to the owner above the post>"]
   save-blog --refresh <slug> --reason low_ctr|boost|regulation|owner_fix [--insights <search-insights.json>] [--recheck <recheck.json>] --md <draft.md>
             --claims <claims.json> --factcheck <factcheck.json> [--meta] [--item <id>] [--owner-note]   an UPDATE of a live
@@ -659,10 +661,12 @@ async function cmdCheckBlog({ pos, opts }) {
   const refreshSlug = optStr(opts, 'refresh');
   const refresh = refreshSlug ? await refreshTarget(refreshSlug, opts, { needReason: false }) : null;
   if (refresh && !optStr(opts, 'reason')) refresh.reasons = [];
-  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), ...HARD_RULES, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const meta0 = await readMeta(optStr(opts, 'meta'));
+  const reviewFile = optStr(opts, 'review');
+  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), ...HARD_RULES, standard: await standardOpts(meta0, file, reviewFile ? await jsonArg(reviewFile, 'review') : undefined), ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   const extraProblems = updateProblems(r.frontmatter || {}, r.markdown, refresh);
   if (extraProblems.length) Object.assign(r, { passed: false, messages: [...r.messages, ...extraProblems] });
-  const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
+  const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text), ...(r.review ? { review: { average: r.review.average, min: r.review.min, round: r.review.round } } : {}) };
   const claimsFile = optStr(opts, 'claims');
   if (claimsFile) {
     const meta = await readMeta(optStr(opts, 'meta'));
@@ -672,6 +676,27 @@ async function cmdCheckBlog({ pos, opts }) {
     out.passed = r.passed && ledger.passed;
   } else out.warnings = [...(out.warnings || []), 'no --claims given: save-blog will refuse the post until every factual sentence is in a verified claims.json'];
   return { result: out, exitCode: out.passed ? 0 : 2 };
+}
+
+/**
+ * The 10/10 standard's inputs (standard.js): keyword, snippet answer and market from meta.json, the draft's date as
+ * the publish day, and the fresh reviewer's review.json when given.
+ */
+async function standardOpts(meta, mdFile, review, { requireReview = false } = {}) {
+  let date = null;
+  try {
+    date = matter(await fs.readFile(mdFile, 'utf8'), {}).data?.date ?? null;
+  } catch {
+    /* reported by the check */
+  }
+  return {
+    keyword: meta?.primary_keyword ?? '',
+    snippet: meta?.snippet ?? '',
+    market: meta?.market == null ? null : String(meta.market).trim().toLowerCase(),
+    publishDate: date instanceof Date ? date.toISOString().slice(0, 10) : date,
+    ...(review !== undefined ? { review } : {}),
+    requireReview,
+  };
 }
 
 /** The FAQ the post carries: meta.json's faq wins, else the frontmatter's (check-blog and save-blog use the same). */
@@ -702,6 +727,17 @@ async function cmdInstallCore() {
 }
 
 /** The sheet for the independent fact-checker (playbook/blog-editing.md step 4). */
+async function cmdReviewSheet({ opts }) {
+  const mdFile = path.resolve(need(opts, 'md'));
+  const meta = await readMeta(need(opts, 'meta'));
+  const r = await checkBlogFile(mdFile, { slug: optStr(opts, 'slug') });
+  const round = Number.parseInt(optStr(opts, 'round') || '1', 10);
+  const sheet = reviewSheet({ markdown: r.markdown, frontmatter: r.frontmatter, meta, words: r.words, minutes: r.minutes, round });
+  const out = path.resolve(need(opts, 'out'));
+  await fs.writeFile(out, `${JSON.stringify(sheet, null, 2)}\n`);
+  return { result: { out, text_sha256: sheet.text_sha256, words: r.words, minutes: r.minutes, criteria: CRITERIA_IDS } };
+}
+
 async function cmdFactcheckSheet({ opts }) {
   let claims = await readJsonFile(need(opts, 'claims', 'claims.json'), 'claims');
   if (!Array.isArray(claims)) claims = claims?.claims;
@@ -902,7 +938,9 @@ async function cmdSaveBlog({ opts }) {
     if (!refresh.reasons.length) throw new UsageError('--reason is required: the stored update has no reasons');
   }
   const slug = refresh ? refresh.slug : optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
-  const check = await checkBlogText(text, { file: mdFile, slug, ...HARD_RULES, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const reviewFile = refresh ? optStr(opts, 'review') : need(opts, 'review', 'review.json: the fresh reviewer\'s 10 scores (playbook/blog-editing.md step 1; cli.js review-sheet)');
+  const reviewIn = reviewFile ? await jsonArg(reviewFile, 'review') : undefined;
+  const check = await checkBlogText(text, { file: mdFile, slug, ...HARD_RULES, standard: await standardOpts(meta, mdFile, reviewIn, { requireReview: !refresh }), ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   if (check.passed) check.messages.push(...updateProblems(check.frontmatter, check.markdown, refresh));
   if (check.messages.length) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);
@@ -975,7 +1013,9 @@ async function cmdSaveBlog({ opts }) {
       ...(market ? { market } : {}),
       secondary_keywords: Array.isArray(meta.secondary_keywords) ? meta.secondary_keywords : Array.isArray(extra.secondary_keywords) ? extra.secondary_keywords : topic?.secondary_keywords ?? [],
       faq,
+      ...(typeof meta.snippet === 'string' && meta.snippet.trim() ? { snippet: meta.snippet.trim() } : {}),
     },
+    ...(check.review ? { review: check.review } : {}),
     sources: extractSources(check.markdown, meta.sources),
     ...(topicChecked ? { topic_check: topicChecked } : {}),
     claims: storedClaims(ledger.claims),
@@ -2926,6 +2966,7 @@ const COMMANDS = {
   'check-blog': cmdCheckBlog,
   'fetch-source': cmdFetchSource,
   'factcheck-sheet': cmdFactcheckSheet,
+  'review-sheet': cmdReviewSheet,
   'install-core': cmdInstallCore,
   reslot: cmdReslot,
   slot: cmdSlot,

@@ -43,8 +43,9 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
    server cannot fetch backs nothing: use another primary source or drop the sentence. A search-result snippet is
    never verification. An independent sub-agent fact-checks every claim before the post is saved and records a
    verdict per claim (`blog-editing.md` step 4, `factcheck.json`); without it the post cannot be saved. Creatives
-   and LinkedIn posts may only state what the blog's verified claims say. Illustrative examples are labelled at the
-   start of their paragraph ("For example", "Imagine"; never "Take an illustrative case"). No relative dates.
+   and LinkedIn posts may only state what the blog's verified claims say. Illustrative examples are labelled in the
+   first sentence of their paragraph ("At 9:40 on a Monday, the finance lead at an illustrative London TMC ...");
+   a post never opens with "Take an illustrative case", "For instance", "Consider" or "Imagine". No relative dates.
 4. **No em dashes (—)** anywhere. No banned phrases (`quality-bar.md` section 5).
 5. **Never commit, push or edit files in the repository.** All work files live in `~/dhiti-work/`. Publishing is
    done by GitHub Actions after the owner approves (and by section 6 step 0 when the Action is late). Two
@@ -346,11 +347,12 @@ of time, finished blogs are what the owner needs. For each topic:
    section 1 point 9 (every deadline against that day) and the creatives' `--publish-date`. Write it into
    `state.json` as the topic's `planned_publish_date`. `save-blog` refuses a draft dated for another day.
    **Write** (`blog-writing.md`): research the post, fetch every source with `node src/cli.js fetch-source <url>`
-   (primary sources for every rule and date), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,200 to
-   1,500 words of body text (up to 1,800 only with a `length_reason`, `blog-writing.md` section 9), exactly 8 `##`
-   sections (labelled scenario opening, one bold key sentence, evidence, method, trap, keep-it-working, FAQ,
-   ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/` (a boost update of a
-   live post up to 4), no em dashes, no
+   (primary sources for every rule and date; read the top 5 results first and write `benchmark.json`,
+   `blog-writing.md` section 1 point 0), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,200 to
+   1,500 words of body text (the 10/10 standard has no longer posts), exactly 8 `##`
+   sections (a first sentence inside the scene with a person, a time or place and a number, one bold key sentence in
+   the first 120 words, the 40 to 60 word snippet answer, evidence, method, trap, keep-it-working, FAQ, ownership +
+   Dhiti CTA last), 3+ inline https sources, 2 to 4 internal links `../<slug>/`, no em dashes, no
    relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only), the FAQ as
    `## Frequently asked questions` with `### Question?` headings, an opening phrase no recent post uses (never "Take
    an illustrative case"), at most 1 software vendor source, and one
@@ -361,9 +363,11 @@ of time, finished blogs are what the owner needs. For each topic:
    Do not type contact links into a post: the site adds the tagged ones. If one is needed, it carries
    `?utm_source=blog&utm_medium=cta&utm_campaign=<slug>` (`check-blog` warns otherwise; `site-report.md` "Leads per blog").
    Build `$WORK/<slug>/claims.json` as you write (section 1b). Also `meta.json`.
-3. **Edit** (`blog-editing.md`): score the rubric, rewrite weak parts, run `lint.sh` and
+3. **Edit and the 10/10 standard** (`blog-editing.md` steps 1 to 3): rewrite weak parts, run `lint.sh` and
    `node src/cli.js check-blog "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --meta "$WORK/<slug>/meta.json"`
-   until `passed` is true (site rules and claims) and every rubric score is 4+.
+   until `passed` is true (site rules, the standard's mechanical rules and claims). Then a **fresh reviewer**
+   sub-agent scores the 10 lines (`review-sheet`, `review.json`): every line 9 or 10, average 9.5+, at most 3 rounds
+   with a new reviewer each time; after round 3 the topic is dropped and replaced, and the summary says why.
 3b. **Independent fact-check** (`blog-editing.md` step 4): make the sheet with `factcheck-sheet`; a fresh sub-agent
    that did not write the post gets only the post, the sheet and `$WORK/sources/`, tries to refute every claim and
    find newer law, and writes `$WORK/<slug>/factcheck.json` (a verdict per claim). Fix or drop every finding, re-run
@@ -376,7 +380,7 @@ of time, finished blogs are what the owner needs. For each topic:
    `$WORK/<slug>/stock.json`. Update `imageAlt` to describe the chosen photo, then re-run `check-blog`.
 5. **Save**:
    ```bash
-   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic id>" --md "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --factcheck "$WORK/<slug>/factcheck.json" --cover "$WORK/stock/<id>.jpg" --stock "$WORK/<slug>/stock.json" --meta "$WORK/<slug>/meta.json" | tee "$WORK/<slug>/blog.saved.json"
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic id>" --md "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --factcheck "$WORK/<slug>/factcheck.json" --review "$WORK/<slug>/review.json" --cover "$WORK/stock/<id>.jpg" --stock "$WORK/<slug>/stock.json" --meta "$WORK/<slug>/meta.json" | tee "$WORK/<slug>/blog.saved.json"
    ```
    Record the blog item id in `state.json`. The item is now `pending_review`, scheduled for `.slot.date` 10:00 IST from
    `blog.saved.json` (the day `slot` printed in step 2; if another blog took that day meanwhile, `save-blog` refused
@@ -667,8 +671,9 @@ node src/cli.js fetch-source URL [URL ...]                 -> the server fetches
 node src/cli.js restore-sources --item BLOG_ID            -> the server-fetched sources of a saved blog (revisions)
 node src/cli.js check-blog draft.md --claims claims.json --meta meta.json -> {passed, messages, claims:{...}}
 node src/cli.js factcheck-sheet --claims claims.json --md draft.md --meta meta.json --out sheet.json  -> for the fact-checker
+node src/cli.js review-sheet --md draft.md --meta meta.json --out review.json [--round N]  -> the 10/10 sheet for the fresh reviewer
 node src/cli.js fetch URL --out FILE                      -> {path, bytes, mime} (stock media)
-node src/cli.js save-blog --topic ID --md F --claims claims.json --factcheck factcheck.json --cover F --stock F --meta F [--item ID]
+node src/cli.js save-blog --topic ID --md F --claims claims.json --factcheck factcheck.json --review review.json --cover F --stock F --meta F [--item ID]
 node src/cli.js save-social --blog ID --format carousel|video|graphic --source-item ID --caption F --first-comment F --reason "..." [--item POST_ID]
 node src/cli.js social list --blog ID                     -> the blog's LinkedIn post
 node src/cli.js sweep [--dry-run] [--items-only]          -> stuck generating items cleaned up (never a live run's), storage clean-up (live only when the owner turned it on) + meter

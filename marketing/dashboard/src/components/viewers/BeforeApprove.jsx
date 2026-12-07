@@ -35,6 +35,29 @@ const Rows = ({ rows }) => (
   </ol>
 );
 
+// The 10/10 standard: the fresh reviewer's score per line with its reason, the idea competitors miss, the market.
+const Quality = ({ r }) => (
+  <div className={cx("mt-3 py-3", line)} data-testid="quality">
+    <MetaRow label="Quality score">
+      {r ? <span className={cx("tnum font-semibold", r.passed ? "text-ok" : "text-danger")}>{r.average} / 10{r.round ? ` · round ${r.round}` : ""}</span> : <span className={mute}>Not scored (written before the 10/10 standard)</span>}
+    </MetaRow>
+    {r && (
+      <>
+        <ol className="mt-1.5 space-y-1">
+          {r.scores.map((x) => (
+            <li key={x.name} className="flex gap-2 text-footnote">
+              <span className={cx("tnum w-6 shrink-0 font-semibold", x.score >= 9 ? "text-ok" : "text-danger")}>{x.score}</span>
+              <span className="text-ink-soft"><span className="font-semibold text-ink">{x.name}.</span> {x.reason}</span>
+            </li>
+          ))}
+        </ol>
+        {r.insight && <p className="mt-2 text-footnote text-ink"><span className="font-semibold">Idea competitors miss: </span>{r.insight}</p>}
+        {r.market && <p className="mt-1 text-footnote text-ink-soft"><span className="font-semibold text-ink">Target market: </span>{r.market}</p>}
+      </>
+    )}
+  </div>
+);
+
 export function BeforeApprove({ body, topic }) {
   const s = beforeApprove(body || {}, topic);
   const k = s.red.length;
@@ -51,6 +74,7 @@ export function BeforeApprove({ body, topic }) {
           {k ? `${k} red ${k === 1 ? "flag" : "flags"}: a regulation, a money amount or a claim about Dhiti. Read each one against its source.` : "No red flags"}
         </p>
       </div>
+      <Quality r={s.review} />
       {k > 0 && <Rows rows={s.red} />}
       <div className={cx("mt-3 py-3", line)}>
         <MetaRow label="Length"><span className={cx("tnum", s.length && "text-warn")}>{s.words.toLocaleString("en-IN")} words · {s.minutes} min read</span></MetaRow>

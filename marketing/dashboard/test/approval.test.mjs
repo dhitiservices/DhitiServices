@@ -111,3 +111,13 @@ test("length, keyword, market and the duplicate-topic check: stored values only,
   const tc = { status: "close", checks: [{ phrase: "x", status: "close", by: { title: "Other post" } }] };
   assert.equal(beforeApprove({ topic_check: tc }).dup, tc);
 });
+
+test("reviewOf: the 10/10 scores, average, pass mark (every line 9+, average 9.5+), missed insight", async () => {
+  const { reviewOf } = await import("../src/lib/approval.js");
+  assert.equal(reviewOf(undefined), null);
+  const scores = (a) => a.map((score, i) => ({ id: `c${i}`, name: `Line ${i + 1}`, score, reason: "Reason." }));
+  const ok = reviewOf({ round: 2, scores: scores([10, 10, 9, 10, 9, 10, 10, 9, 10, 10]), missed_insight: "The idea.", target_market: "UK TMCs" });
+  assert.deepEqual([ok.average, ok.passed, ok.round, ok.insight, ok.market], [9.7, true, 2, "The idea.", "UK TMCs"]);
+  assert.equal(reviewOf({ scores: scores([9, 9, 9, 9, 9, 10, 10, 10, 10, 9]) }).passed, false, "average 9.4");
+  assert.equal(reviewOf({ scores: scores([10, 10, 8, 10, 10, 10, 10, 10, 10, 10]) }).passed, false, "one line at 8");
+});

@@ -24,6 +24,7 @@ delete process.env.DRY_RUN_KIND;
 
 const { default: sharp } = await import('sharp');
 const bc = await import('../src/blogcheck.js');
+const std = await import('../src/standard.js');
 const site = await import('../../../scripts/blog-faq.mjs');
 const store = await import('../src/store.js');
 const cli = await import('../src/cli.js');
@@ -101,7 +102,13 @@ const FAQ = '## Frequently asked questions\n\n### Who keeps the shared log?\n\nO
 const bodyOf = (opening, { faq = FAQ, link = 'https://www.example.gov.in/guidance' } = {}) =>
   `${opening} **One shared log keeps every open item on track.** Read the [official guidance](${link}).\n\n${WORDS.map(section).join('\n')}\n${faq}\n## Who should own the routine\n\n${para('ownership')}\n`;
 const LEAD_MAGNET = { title: 'Shared log checklist', type: 'checklist', items: ['Keep one shared log for the routine.', 'Check the log every week.', 'Write down who owns each open item.', 'Keep audits short and predictable.'] };
-const fm = (slug, over = {}) => ({ title: 'A shared log routine for finance teams', description: 'How finance teams keep one shared log, check it every week and name an owner for every open item, so audits stay short.', category: 'Operations', image: `${slug}.webp`, imageAlt: 'A finance executive reviewing a shared log on a laptop in an office', order: 1, date: '2026-12-01', lead_magnet: LEAD_MAGNET, ...over });
+// A post that meets the 10/10 standard too (standard.js): a scene opening with a number, the bold line and the snippet
+// answer in the first 120 words, its own headings and closing line, 2 internal links, the keyword where it belongs.
+const SNIPPET = 'A shared log routine works when one owner keeps every open item in a single log, checks it every Monday, writes down who acts next and by when, and closes nothing without proof, so the month-end close and the audit take hours instead of days for the whole finance team.';
+const goodBody = (tag) => `At 9:40 on a Monday, the finance lead at an illustrative London agency finds 14 open items in the ${tag} log. **One shared log routine keeps every open item on track.** Read the [official guidance](https://www.example.gov.in/guidance), the [night report guide](../live-post/) and the [second report guide](../second-post/).\n\n${SNIPPET}\n\n## Run the shared log routine every week\n\n${para(`${tag} weekly`)}\n\n${WORDS.slice(1).map((w) => `## The ${w} step of the ${tag} log\n\n${para(w)}\n\n${para(`${w} review`)}\n\n${para(`${w} follow-up`)}\n\n${para(`${w} sign-off`)}\n`).join('\n')}\n${FAQ}\n## Who should own the ${tag} log\n\n${para('ownership')} The ${tag} log stays calm with one named owner.\n`;
+const goodReview = (markdown, over = {}) => ({ version: 1, round: 1, text_sha256: std.textHash(markdown), target_market: 'Finance teams at UK and UAE travel agencies', missed_insight: 'Most guides list what to log, but the log only works when one owner closes nothing without proof.', benchmark: { keyword: 'shared log routine', results: [1, 2, 3, 4, 5].map((n) => ({ url: `https://example.com/result-${n}`, title: `Result ${n}` })), gaps: ['No guide names one owner for the log.', 'No guide gives a weekly check with exact fields.'] }, scores: std.CRITERIA.map((c) => ({ id: c.id, score: 10, reason: `Meets the ${c.name} line with specifics.` })), ...over });
+const goodStandard = (markdown, over = {}) => ({ keyword: 'shared log routine', snippet: SNIPPET, market: 'international', publishDate: '2026-12-01', review: goodReview(markdown), requireReview: true, ...over });
+const fm = (slug, over = {}) => ({ title: 'A shared log routine for finance teams', description: 'How finance teams keep one shared log, check it every week and name an owner for every open item, so month-end closes and audits stay short and calm.', category: 'Operations', image: `${slug}.webp`, imageAlt: 'A finance executive reviewing a shared log on a laptop in an office', order: 1, date: '2026-12-01', lead_magnet: LEAD_MAGNET, ...over });
 
 const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' } }).trim();
 await fs.mkdir(path.join(REPO, 'content/blog'), { recursive: true });
@@ -111,6 +118,7 @@ await fs.writeFile(path.join(REPO, 'scripts/check-blog.mjs'), "console.log('Chec
 await fs.symlink(path.resolve(here, '../node_modules'), path.join(REPO, 'node_modules'), 'dir');
 await fs.writeFile(path.join(REPO, '.gitignore'), 'node_modules\n');
 await fs.writeFile(path.join(REPO, 'content/blog/live-post.md'), `${renderFrontmatter(fm('live-post', { order: 1 }))}\n${bodyOf('For example, the night auditor opens the report.')}`);
+await fs.writeFile(path.join(REPO, 'content/blog/second-post.md'), `${renderFrontmatter(fm('second-post', { order: 9 }))}\n${bodyOf('For example, the second report arrives late.')}`);
 git('init', '-q', '-b', 'main');
 git('add', '-A');
 git('commit', '-qm', 'init');
@@ -129,8 +137,8 @@ async function runCli(argv) {
 }
 
 const COVER = await sharp({ create: { width: 1600, height: 900, channels: 3, background: '#557799' } }).jpeg().toBuffer();
-async function approvedBlog(slug, frontmatter, markdown) {
-  const item = await store.insertItem({ type: 'blog', title: frontmatter.title, body: { slug, frontmatter, markdown } });
+async function approvedBlog(slug, frontmatter, markdown, extra = {}) {
+  const item = await store.insertItem({ type: 'blog', title: frontmatter.title, body: { slug, frontmatter, markdown, ...extra } });
   const storagePath = `items/${item.id}/cover.jpg`;
   await store.uploadFile(storagePath, COVER, 'image/jpeg');
   await store.insertAsset({ content_item_id: item.id, kind: 'blog_cover', storage_path: storagePath, mime: 'image/jpeg' });
@@ -139,15 +147,19 @@ async function approvedBlog(slug, frontmatter, markdown) {
 }
 
 test('check-blog and save-blog rules: HARD_RULES make every rule an error; a good post passes', async () => {
-  const good = `${renderFrontmatter(fm('good-post'))}\n${bodyOf('For example, the billing file arrives on a Monday.')}`;
-  const g = await checkBlogText(good, { slug: 'good-post', ...HARD_RULES });
+  const goodMd = goodBody('billing');
+  const good = `${renderFrontmatter(fm('good-post'))}\n${goodMd}`;
+  const g = await checkBlogText(good, { slug: 'good-post', ...HARD_RULES, standard: goodStandard(goodMd) });
   assert.ok(g.words >= 1200 && g.words <= 1500, `fixture length ${g.words}`);
   assert.deepEqual(g.messages, []);
   const badMd = bodyOf('For example, the night auditor opens the day.', { faq: '## Questions teams ask about logs\n\n**Who keeps it?**\nOne owner.\n\n**How often?**\nWeekly.\n' })
     .replace('Read the [official guidance](https://www.example.gov.in/guidance).', 'See [one](https://www.bitrix24.com/a) and [two](https://www.zoho.com/b).');
   const badFm = fm('bad-post', { title: 'A shared log routine for finance teams that is far too long for the page', lead_magnet: undefined });
-  const b = await checkBlogText(`${renderFrontmatter(badFm)}\n${badMd}`, { slug: 'bad-post', ...HARD_RULES });
+  const b = await checkBlogText(`${renderFrontmatter(badFm)}\n${badMd}`, { slug: 'bad-post', ...HARD_RULES, strictStandard: false });
   const all = b.messages.join(' | ');
+  // with the 10/10 standard on as well: the stock opener, the missing keyword data and the missing review
+  const bs = await checkBlogText(`${renderFrontmatter(badFm)}\n${badMd}`, { slug: 'bad-post', ...HARD_RULES, standard: { requireReview: true } });
+  for (const re of [/starts with "for example", a connector or stock opener/, /no primary_keyword/, /no snippet answer/, /"market" must be/, /no review/, /internal link/]) assert.match(bs.messages.join(' | '), re);
   for (const re of [/no lead_magnet/, /add seo_title/, /must be exactly "## Frequently asked questions"/, /how live-post starts/, /2 vendor sources/]) assert.match(all, re);
   // without the strict options (the old publisher path) the same post only warned: the gap that let a post through
   const lax = await checkBlogText(`${renderFrontmatter(badFm)}\n${badMd}`, { slug: 'bad-post' });
@@ -159,7 +171,8 @@ test('check-blog and save-blog rules: HARD_RULES make every rule an error; a goo
 
 test('the publisher STOPS a post that breaks a hard rule: not published, still approved, reported; others still publish', async () => {
   const bad = await approvedBlog('bad-post', fm('bad-post', { lead_magnet: undefined, order: 2 }), bodyOf('Take an illustrative case. It is billing day.'));
-  const good = await approvedBlog('good-post', fm('good-post', { order: 3 }), bodyOf('For example, the billing file arrives on a Monday.'));
+  const goodMd = goodBody('billing');
+  const good = await approvedBlog('good-post', fm('good-post', { order: 3 }), goodMd, { meta: { primary_keyword: 'shared log routine', snippet: SNIPPET, market: 'international' }, review: goodReview(goodMd) });
   // publishBlog itself throws a `stopped` error and writes nothing
   await assert.rejects(publishBlog({ item: bad, cover: COVER, repoRoot: REPO, push: false }), (e) => e.stopped && !e.permanent && e.problems.some((p) => /no lead_magnet/.test(p)) && e.problems.some((p) => /banned opening/.test(p)));
   assert.equal(git('status', '--porcelain'), '');

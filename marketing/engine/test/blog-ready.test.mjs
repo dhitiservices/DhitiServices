@@ -408,7 +408,10 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   // The free download every new post needs (blog-writing.md section 11), built from the post's own routine.
   const LEAD = 'lead_magnet:\n  title: "Shared log routine checklist"\n  type: "checklist"\n  items:\n    - "Keep one shared log for the routine."\n    - "Check the shared log every week."\n    - "Write down who owns each open item."\n    - "Keep the month-end calm with small habits."\n';
   const para = (w) => `The team keeps one shared log for the ${w} routine, checks it every week, and writes down who owns each open item so nothing is lost between people and months. Small habits like this keep the month-end calm and make audits short and predictable for everyone involved in the work.`; // about 1,300 words in all (the house length, 1,200 to 1,500)
-  const md = `---\ntitle: ${JSON.stringify(LONG)}\nseo_title: "Air ticket input tax credit: a guide for TMCs"\ndescription: "How finance teams can keep invoice credit claims clean every month with a short routine, the right owners and simple checks."\ncategory: "Operations"\nimage: "invoice-credit-e2e.webp"\nimageAlt: "A finance executive reviewing invoices at a desk in a bright office"\norder: 91\ndate: "2026-11-30"\n${LEAD}---\n\n${MARKDOWN.trim()} **One shared log keeps every claim on track.** Read the [official guidance](${SRC_URL}) and the [summary page](https://www.example.gov.in/summary).\n\n${words.map((w) => `## The ${w} part of the routine\n\n${para(w)}\n\n${para(`${w} review`)}\n\n${para(`${w} follow-up`)}\n`).join('\n')}`;
+  // The 10/10 standard (standard.js): the snippet answer, the keyword in an H2, 2 internal links, meta.json, review.json.
+  const SNIPPET = 'Air ticket input tax credit stays safe when one person keeps a shared log of every airline invoice, checks it every week against the client list, writes down who owns each open item, and follows up until the record is complete, so the finance team never loses track of a claim.';
+  const heading = (w, i) => (i === 0 ? 'Keep air ticket input tax credit in one shared log' : `The ${w} part of the routine`);
+  const md = `---\ntitle: ${JSON.stringify(LONG)}\nseo_title: "Air ticket input tax credit: a guide for TMCs"\ndescription: "How TMC finance teams keep air ticket input tax credit claims clean every month with a short routine, the right owners and simple weekly checks."\ncategory: "Operations"\nimage: "invoice-credit-e2e.webp"\nimageAlt: "A finance executive reviewing invoices at a desk in a bright office"\norder: 91\ndate: "2026-11-30"\n${LEAD}---\n\n${MARKDOWN.trim()} **One shared log keeps every claim on track.** Read the [official guidance](${SRC_URL}), the [summary page](https://www.example.gov.in/summary), our [rate parity guide](../hotel-rate-parity/) and our [debit memo guide](../agency-debit-memos/).\n\n${SNIPPET}\n\n${words.map((w, i) => `## ${heading(w, i)}\n\n${para(w)}\n\n${para(`${w} review`)}\n\n${para(`${w} follow-up`)}\n`).join('\n')}`;
   const mdFile = path.join(dir, 'invoice-credit-e2e.md');
   await fs.writeFile(mdFile, md);
   await fs.writeFile(path.join(dir, 'claims.json'), JSON.stringify(rawClaims()));
@@ -420,7 +423,13 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   await sharp({ create: { width: 1800, height: 1000, channels: 3, background: '#887766' } }).jpeg().toFile(path.join(dir, 'cover.jpg'));
   await fs.writeFile(path.join(dir, 'stock.json'), JSON.stringify({ id: 123, title: 'Desk', url_preview: 'https://img.example.com/x.jpg' }));
   const tid = await newTopic('2026-11-30'); // planned in the past, like the GST blog
-  const args = ['save-blog', '--topic', tid, '--md', mdFile, '--claims', path.join(dir, 'claims.json'), '--factcheck', path.join(dir, 'fc.json'), '--cover', path.join(dir, 'cover.jpg'), '--stock', path.join(dir, 'stock.json')];
+  await fs.writeFile(path.join(dir, 'meta.json'), JSON.stringify({ primary_keyword: 'air ticket input tax credit', snippet: SNIPPET, market: 'international' }));
+  const rs = await runCli(['review-sheet', '--md', mdFile, '--meta', path.join(dir, 'meta.json'), '--out', path.join(dir, 'review.json')]);
+  assert.equal(rs.code, 0, JSON.stringify(rs.json));
+  const review = JSON.parse(await fs.readFile(path.join(dir, 'review.json'), 'utf8'));
+  const scored = (score) => ({ ...review, target_market: 'Finance teams at UK and UAE TMCs', missed_insight: 'Most guides list the rules, but the credit is lost in the hand-off between the booking and finance teams.', benchmark: { keyword: 'air ticket input tax credit', results: [1, 2, 3, 4, 5].map((n) => ({ url: `https://example.com/r${n}`, title: `Result ${n}` })), gaps: ['No result names one owner for the log.', 'No result gives a weekly check.'] }, scores: review.scores.map((c, i) => ({ ...c, score: i === 2 ? score : 10, reason: 'Specific and complete for this line.' })) });
+  await fs.writeFile(path.join(dir, 'review.json'), JSON.stringify(scored(10)));
+  const args = ['save-blog', '--topic', tid, '--md', mdFile, '--claims', path.join(dir, 'claims.json'), '--factcheck', path.join(dir, 'fc.json'), '--review', path.join(dir, 'review.json'), '--meta', path.join(dir, 'meta.json'), '--cover', path.join(dir, 'cover.jpg'), '--stock', path.join(dir, 'stock.json')];
   // The draft was date-checked for 30 Nov, but the go-live day moved: refused before anything is written.
   const s0 = await runCli(args);
   assert.equal(s0.code, 1);
@@ -438,6 +447,15 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   assert.equal(sNoLead.code, 1);
   assert.match(sNoLead.json.error, /no lead_magnet: every new post needs one free download/);
   await fs.writeFile(mdFile, md.replace('date: "2026-11-30"', `date: "${sl.json.date}"`));
+  // The 10/10 standard: no review, or one line under 9, and nothing is saved.
+  const sNoReview = await runCli(args.filter((a, i) => a !== '--review' && args[i - 1] !== '--review'));
+  assert.equal(sNoReview.code, 1);
+  assert.match(sNoReview.json.error, /--review is required|review\.json/);
+  await fs.writeFile(path.join(dir, 'review.json'), JSON.stringify(scored(8)));
+  const sLow = await runCli(args);
+  assert.equal(sLow.code, 1);
+  assert.match(sLow.json.error, /"Insight" scored 8; every line must score 9 or 10/);
+  await fs.writeFile(path.join(dir, 'review.json'), JSON.stringify(scored(10)));
   const s1 = await runCli(args);
   assert.equal(s1.code, 0, JSON.stringify(s1.json));
   assert.equal(s1.json.slot.date, sl.json.date);
@@ -447,6 +465,7 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   assert.equal(s1.json.slot.moved, true);
   const saved = await store.getItem(s1.json.id);
   assert.equal(saved.body.frontmatter.seo_title, 'Air ticket input tax credit: a guide for TMCs');
+  assert.deepEqual([saved.body.review.average, saved.body.review.scores.length, saved.body.meta.market, saved.body.meta.snippet], [10, 10, 'international', SNIPPET]);
   assert.deepEqual(saved.body.frontmatter.lead_magnet, { title: 'Shared log routine checklist', type: 'checklist', items: ['Keep one shared log for the routine.', 'Check the shared log every week.', 'Write down who owns each open item.', 'Keep the month-end calm with small habits.'] });
   assert.equal(saved.body.frontmatter.date, s1.json.slot.date);
   assert.equal((await store.getTopic(tid)).planned_publish_date, s1.json.slot.date);

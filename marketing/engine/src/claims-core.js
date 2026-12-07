@@ -713,6 +713,10 @@ export function factualReason(sentence, { heading = false, summary = false } = {
 }
 
 const ILLUSTRATIVE_START = /^(?:["'(]*)(for example|for instance|illustrative|illustration|example:|hypothetical|take an illustrative|in an illustrative|an illustrative|imagine|suppose|say)\b/i;
+// Owner, 7 Dec 2026: a post opens inside its scene ("At 9:40 on a Monday, the finance lead at an illustrative London
+// TMC finds 14 refunds with no match."), so the label may also sit anywhere in the paragraph's FIRST sentence.
+const ILLUSTRATIVE_INLINE = /\b(illustrative|hypothetical)\b/i;
+const illustrativeLabelled = (text) => ILLUSTRATIVE_START.test(text) || ILLUSTRATIVE_INLINE.test(splitSentences(text)[0]?.text ?? text);
 const RULE_WORDS = /\b(must|mandatory|compulsory|obligatory|required|deadlines?|due dates?|laws?|legally|statutory|sections?|circulars?|notifications?|penalt(?:y|ies)|fines?|late fees?|interest|rupees?|paise|lakhs?|crores?|entitled|eligible|lapses?|expires?)\b|\b(Act|Acts|Rules)\b/;
 const RULE_WORDS_CI = new RegExp(RULE_WORDS.source.split('|\\b(Act')[0], 'i');
 const RELATIVE_TIME = /\b(recently|recent months|recent years|this year|last year|next year|this financial year|this fiscal|currently|at present|presently|nowadays|these days|as of now|as of today|so far this|this week|this month|in the coming (?:weeks|months)|upcoming|latest (?:rules?|changes?|circular|notification|update))\b/i;
@@ -1304,14 +1308,14 @@ export async function verifyLedger(claimsInput, { markdown, frontmatter = {}, fa
   for (const [a, , ci] of intervals) if (claims[ci]?.kind === 'illustrative') illusUnits.add(unitOf(a));
   const inRun = new Set();
   for (let k = 0; k < units.length; k++) {
-    if (!illusUnits.has(k) || !ILLUSTRATIVE_START.test(units[k].text)) continue;
+    if (!illusUnits.has(k) || !illustrativeLabelled(units[k].text)) continue;
     inRun.add(k);
     for (let j = k + 1; j < units.length && units[j].section === units[k].section && units[j].field === units[k].field && illusUnits.has(j); j++) inRun.add(j);
   }
   for (const [a, , ci] of intervals) {
     if (claims[ci]?.kind !== 'illustrative') continue;
     const k = unitOf(a);
-    if (!inRun.has(k)) errors.push(`claim ${JSON.stringify(String(claims[ci].id))}: illustrative example is not labelled; START its paragraph with "For example" or "Take an illustrative case" (or put it right after such a paragraph)`);
+    if (!inRun.has(k)) errors.push(`claim ${JSON.stringify(String(claims[ci].id))}: illustrative example is not labelled; put "illustrative" in the FIRST sentence of its paragraph ("At 9:40 on a Monday, the finance lead at an illustrative London TMC ...") or start it with "For example" (or put it right after such a paragraph)`);
   }
 
   // (5) detector: factual-looking sentences that no claim covers (every sentence of every unit, title and FAQ too)

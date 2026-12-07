@@ -4,11 +4,11 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 
 ## 1. Pick topics people actually search
 - Every topic targets ONE primary keyword with real search demand (Google suggestions, "People also ask", related searches, several ranking pages) plus 3-6 secondary/long-tail variants. Prefer specific, buyer-intent long-tail phrases a small site can win ("ADM dispute process for travel agencies", "hotel rate parity check checklist") over broad head terms.
-- Check the live SERP before writing: what intent wins (guide, checklist, definition, comparison), what the top 5 cover, and what they miss. Our post must be the most specific, most useful answer for that intent. If the top results are tools, portals or government pages for a navigational query, pick another keyword.
+- Check the live SERP before writing: what intent wins (guide, checklist, definition, comparison), what the top 5 cover, and what they miss. Write it down as `benchmark.json` (`blog-writing.md` section 1 point 0); the fresh reviewer checks the post covers every gap (`blog-editing.md` step 1). Our post must be the most specific, most useful answer for that intent. If the top results are tools, portals or government pages for a navigational query, pick another keyword.
 - Never target a keyword an existing Dhiti post already targets (cannibalisation). Check content/blog and context.recent_topics.
 
 ## 2. Topic clusters (six services x four audiences)
-- Build clusters around the six services (quality-bar.md). Each new post links to 2 or 3 related existing posts (a boost update of a live post up to 4, `revisions.md` section 8) with descriptive anchor text (not "click here"), and names the matching service naturally in the CTA section.
+- Build clusters around the six services (quality-bar.md). Each new post links to 2 to 4 related existing posts (a boost update of a live post up to 4, `revisions.md` section 8) with descriptive anchor text (not "click here"), and names the matching service naturally in the CTA section.
 <!-- protected -->
 - When a new post fits an older post, the revisions run may add one natural link from the older post to the new one (only if the older post is not locked/approved-pending and the sentence stays true).
 <!-- /protected -->
@@ -16,8 +16,8 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 ## 3. On-page checklist (check-blog enforces part of this)
 - Title 50-60 characters ideal (max 80): primary keyword near the start, a clear benefit or number, no clickbait. Description 140-155 characters: who it is for + what they get, includes the keyword.
 - Page title (the `<title>` Google shows): the site renders `<seo_title or title> | Dhiti` and it must be 30-65 characters. If `title` is longer than 57 characters, add `seo_title` (42-57 characters): primary keyword first, same promise as the title, no new claims. The H1 always shows `title`. Without a `seo_title` the page title would drop " | Dhiti", so `check-blog` and `save-blog` fail until you add one (a blog never reaches Review with a broken page title). The `seo_title` may only repeat numbers that the title or description carry (it is not in the claims check), and it is saved and published with the post.
-- Slug: 3-6 words from the primary keyword. H1 = title. Primary keyword in the first 100 words and in one H2. H2s answer real sub-questions (use People also ask wording where natural).
-- A 40-60 word direct answer to the main question early in the post (featured-snippet paragraph), then depth.
+- Slug: 3-6 words from the primary keyword. H1 = title. Primary keyword in the title, the `seo_title`, the first 100 words and one H2 (`check-blog` fails a post that misses one; `meta.json` `primary_keyword`). H2s answer real sub-questions (use People also ask wording where natural).
+- A 40-60 word direct answer to the main question early in the post (featured-snippet paragraph), then depth. It is its own paragraph in the opening or section 1, copied word for word into `meta.json` `snippet`; `check-blog` fails it if missing, the wrong length or not in the post.
 - Steps as numbered lists, so Google can show them. A comparison, or a list of checks or errors, may be a simple markdown table: at most 2 tables per post, 2 to 4 columns, short cells (`blog-writing.md` section 5 has the rules; `check-blog` enforces them). Google can show a clean table as a snippet. Everything else stays as prose or lists.
 - "## Frequently asked questions" section (exactly that heading) with 3-5 "### Question?" headings and short, complete answers. The site turns only this form into FAQPage structured data; `check-blog`, `save-blog` and the publisher fail a custom FAQ heading or bold-line questions (owner rule, 7 Dec 2026).
 - Sources: primary or independent sources rank and earn trust; at most 1 software vendor page per post, never as the main source (`quality-bar.md` section 4 point 8).

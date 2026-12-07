@@ -248,7 +248,10 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
   const markdown = buildMarkdown(body, { date, order });
 
   // Our own check first (clear messages), then the website's.
-  const pre = await checkBlogText(markdown, { repoRoot, slug, ...HARD_RULES });
+  // The 10/10 standard (standard.js): a new post needs the fresh reviewer's passing scores saved with it. An owner's
+  // own edit in Review after the scores is the owner's call, so the text hash is a warning here.
+  const standard = { keyword: body.meta?.primary_keyword ?? '', snippet: body.meta?.snippet ?? '', market: body.meta?.market ?? null, publishDate: date, review: body.review ?? null, requireReview: true, strictHash: false };
+  const pre = await checkBlogText(markdown, { repoRoot, slug, ...HARD_RULES, standard });
   if (!pre.passed) throw stopped(pre.messages);
 
   const webp = await sharp(cover, { failOn: 'none' }).rotate().webp({ quality: 82, effort: 5, smartSubsample: true }).toBuffer();
@@ -375,7 +378,7 @@ async function publishRefresh({ item, body, slug, title, repoRoot, push, today, 
   const updated = checkOnly ? fmValue(currentText, 'updated') || undefined : today < date ? date : today;
   const markdown = buildRefreshMarkdown(body, { date, order, image, updated });
   const liveBody = currentText.replace(/^---[\s\S]*?\n---\n/, '');
-  const pre = await checkBlogText(markdown, { repoRoot, slug, allowExisting: true, liveImage: image, liveBody, ...HARD_RULES });
+  const pre = await checkBlogText(markdown, { repoRoot, slug, allowExisting: true, liveImage: image, liveBody, ...HARD_RULES, standard: { market: body.meta?.market ?? null } });
   if (!pre.passed) throw stopped(pre.messages);
 
   await fs.writeFile(mdFile, markdown);
