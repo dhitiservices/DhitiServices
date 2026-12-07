@@ -254,9 +254,11 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
   const pre = await checkBlogText(markdown, { repoRoot, slug, ...HARD_RULES, standard });
   if (!pre.passed) throw stopped(pre.messages);
 
-  const webp = await sharp(cover, { failOn: 'none' }).rotate().webp({ quality: 82, effort: 5, smartSubsample: true }).toBuffer();
+  // save-blog already made the cover (2400x1350 WebP q85); keep those bytes as they are, re-encode anything else once.
+  const inMeta = await sharp(cover, { failOn: 'none' }).metadata();
+  const webp = inMeta.format === 'webp' && !(inMeta.orientation > 1) ? cover : await sharp(cover, { failOn: 'none' }).rotate().webp({ quality: 85, effort: 5, smartSubsample: true }).toBuffer();
   const meta = await sharp(webp).metadata();
-  if (meta.width < 1200) throw permanent(`cover is only ${meta.width}px wide; expected 1600x900`);
+  if (meta.width < 1200) throw permanent(`cover is only ${meta.width}px wide; expected 2400x1350`);
 
   await fs.mkdir(path.dirname(mdFile), { recursive: true });
   await fs.mkdir(path.dirname(imgFile), { recursive: true });

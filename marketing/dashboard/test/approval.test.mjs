@@ -121,3 +121,14 @@ test("reviewOf: the 10/10 scores, average, pass mark (every line 9+, average 9.5
   assert.equal(reviewOf({ scores: scores([9, 9, 9, 9, 9, 10, 10, 10, 10, 9]) }).passed, false, "average 9.4");
   assert.equal(reviewOf({ scores: scores([10, 10, 8, 10, 10, 10, 10, 10, 10, 10]) }).passed, false, "one line at 8");
 });
+
+test("coversOf: the 3 premium cover options, chosen first, https previews only", async () => {
+  const { coversOf } = await import("../src/lib/approval.js");
+  assert.deepEqual(coversOf(undefined), []);
+  const list = coversOf([
+    { id: 1, title: "Front desk", url_preview: "https://img.magnific.com/a.jpg", chosen: true, width: 6000, height: 4000 },
+    { id: 2, title: "Bad", url_preview: "javascript:alert(1)" },
+    { id: 3, title: "Night audit", url_preview: "https://img.magnific.com/b.jpg" },
+  ]);
+  assert.deepEqual(list.map((o) => [o.letter, o.id, o.chosen, o.size]), [["A", "1", true, "6000 × 4000"], ["B", "3", false, ""]]);
+});

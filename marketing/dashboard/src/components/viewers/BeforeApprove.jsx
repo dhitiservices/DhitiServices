@@ -58,6 +58,26 @@ const Quality = ({ r }) => (
   </div>
 );
 
+// The 3 premium cover options (the chosen one first). To use another, the owner asks for it in the note.
+const Covers = ({ list }) =>
+  list.length > 0 && (
+    <div className={cx("py-3", line)} data-testid="cover-options">
+      <MetaRow label="Cover options">
+        <span className={mute}>{list.length} premium photos · the chosen one is first</span>
+      </MetaRow>
+      <ul className="mt-2 grid grid-cols-3 gap-2">
+        {list.map((o) => (
+          <li key={o.id} className="min-w-0">
+            <img src={o.url} alt={o.title} loading="lazy" className={cx("aspect-video w-full rounded-control object-cover", o.chosen && "ring-2 ring-ink")} />
+            <p className="mt-1 truncate text-caption text-ink-soft" title={o.title}>
+              <span className="font-semibold text-ink">{o.letter}{o.chosen ? " · Chosen" : ""}</span>{o.size ? ` · ${o.size}` : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
 export function BeforeApprove({ body, topic }) {
   const s = beforeApprove(body || {}, topic);
   const k = s.red.length;
@@ -75,6 +95,7 @@ export function BeforeApprove({ body, topic }) {
         </p>
       </div>
       <Quality r={s.review} />
+      <Covers list={s.covers} />
       {k > 0 && <Rows rows={s.red} />}
       <div className={cx("mt-3 py-3", line)}>
         <MetaRow label="Length"><span className={cx("tnum", s.length && "text-warn")}>{s.words.toLocaleString("en-IN")} words · {s.minutes} min read</span></MetaRow>

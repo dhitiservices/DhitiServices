@@ -132,7 +132,7 @@ source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js lesson add --rule 
    `body.meta` (keywords, FAQ) and `body.sources` (titles in "Publisher: page title (Mon YYYY)" form).
 5. Save a new version:
    ```bash
-   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic_id>" --md "$WORK/rev/<id>/<slug>.md" --claims "$WORK/rev/<id>/claims.json" --factcheck "$WORK/rev/<id>/factcheck.json" --cover "<cover file>" --stock "$WORK/rev/<id>/stock.json" --meta "$WORK/rev/<id>/meta.json" --item "<id>"
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic_id>" --md "$WORK/rev/<id>/<slug>.md" --claims "$WORK/rev/<id>/claims.json" --factcheck "$WORK/rev/<id>/factcheck.json" --review "$WORK/rev/<id>/review.json" --cover "<cover file>" --stock "$WORK/rev/<id>/stock.json" --cover-options "$WORK/rev/<id>/cover-options.json" --meta "$WORK/rev/<id>/meta.json" --item "<id>"
    ```
    `save-blog` asks the engine server to check the new version first (`verify_blog`); if the server refuses, nothing
    is changed and the previous version stays in Review: fix what it lists and save again. It keeps the blog's go-live

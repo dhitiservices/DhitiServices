@@ -373,14 +373,16 @@ of time, finished blogs are what the owner needs. For each topic:
    find newer law, and writes `$WORK/<slug>/factcheck.json` (a verdict per claim). Fix or drop every finding, re-run
    step 3 and the fact-check for the changed claims. A claim without a "correct" verdict means the blog is not saved
    (mark the topic failed with the reason, section F).
-4. **Cover photo** (`stock-selection.md`): owner library first, else Magnific photos (landscape, people,
-   `ai_generated: "excluded"`, Indian/South Asian professional context, authentic, no text/logos/watermarks).
-   Inspect previews on a contact sheet before buying. `stock_download`, then **immediately**
+4. **Cover photo** (`stock-selection.md`): premium Magnific photos only (`license: "premium"`, landscape, people,
+   `ai_generated: "excluded"`, people and place matching the post's market, editorial, natural light, no
+   text/logos/liveries, original at least 4000 px on the long edge); an owner-library photo only when the owner
+   picked it. Shortlist 3 on a contact sheet of free previews, buy only the chosen one, and write
+   `$WORK/<slug>/cover-options.json` (the 3 options, shown to the owner on the approval screen). `stock_download`, then **immediately**
    `node src/cli.js fetch "<url>" --out "$WORK/stock/<id>.jpg"`. Verify the pixel size. Write
    `$WORK/<slug>/stock.json`. Update `imageAlt` to describe the chosen photo, then re-run `check-blog`.
 5. **Save**:
    ```bash
-   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic id>" --md "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --factcheck "$WORK/<slug>/factcheck.json" --review "$WORK/<slug>/review.json" --cover "$WORK/stock/<id>.jpg" --stock "$WORK/<slug>/stock.json" --meta "$WORK/<slug>/meta.json" | tee "$WORK/<slug>/blog.saved.json"
+   source ~/dhiti-work/env.sh && cd "$ENGINE" && node src/cli.js save-blog --topic "<topic id>" --md "$WORK/<slug>/<slug>.md" --claims "$WORK/<slug>/claims.json" --factcheck "$WORK/<slug>/factcheck.json" --review "$WORK/<slug>/review.json" --cover "$WORK/stock/<id>.jpg" --stock "$WORK/<slug>/stock.json" --cover-options "$WORK/<slug>/cover-options.json" --meta "$WORK/<slug>/meta.json" | tee "$WORK/<slug>/blog.saved.json"
    ```
    Record the blog item id in `state.json`. The item is now `pending_review`, scheduled for `.slot.date` 10:00 IST from
    `blog.saved.json` (the day `slot` printed in step 2; if another blog took that day meanwhile, `save-blog` refused
@@ -639,15 +641,16 @@ credits; searches and previews are free.
 
 - **Weekly cap:** `settings.magnific_weekly_credit_cap` if set, otherwise 10,000 credits per weekly batch
   (3 blogs). Revisions runs: `settings.magnific_revision_credit_cap` if set, otherwise 1,500 per run.
-- **Per blog plan (default):** cover 40 to 150; carousel cover photo 40 to 150 (graphics usually need no photo);
+- **Per blog plan (default):** cover 150 (premium only); carousel cover photo 150 (premium only) (graphics usually need no photo);
   reel 4 to 5 clips plus at most 1 still (owner library first). About 2,600 to 3,450 credits per blog.
 - **Before every purchase** check the running total
   (`jq -s 'map(.credit_cost) | add' "$WORK/credits.jsonl"`) against the cap and the remaining work. When the
-  remaining budget is tight: prefer free photos, use text-only carousel covers and graphics, cut reel clips to 4,
+  remaining budget is tight: use text-only carousel covers and graphics, cut reel clips to 4,
   then 3, and fill with owner library media; log every compromise. Never reuse the blog cover in a creative to
   save credits. A reel with weak footage is not acceptable; a reel of mostly stills reads as a slideshow.
 - **Low balance:** if `account_balance` shows fewer credits than the plan needs, prioritise in this order: blog
   covers, carousels, graphics, reels. Log a clear owner action ("Magnific credits low: N left").
+- **Weekly report:** tell the owner the Magnific credits spent on images that week (the week's `credits.jsonl` sum).
 - **Never download the same item twice in a run** (check `$WORK/stock/` first). Log every download in
   `$WORK/credits.jsonl` (`stock-selection.md` section 6) and report totals in the run log.
 
@@ -673,7 +676,7 @@ node src/cli.js check-blog draft.md --claims claims.json --meta meta.json -> {pa
 node src/cli.js factcheck-sheet --claims claims.json --md draft.md --meta meta.json --out sheet.json  -> for the fact-checker
 node src/cli.js review-sheet --md draft.md --meta meta.json --out review.json [--round N]  -> the 10/10 sheet for the fresh reviewer
 node src/cli.js fetch URL --out FILE                      -> {path, bytes, mime} (stock media)
-node src/cli.js save-blog --topic ID --md F --claims claims.json --factcheck factcheck.json --review review.json --cover F --stock F --meta F [--item ID]
+node src/cli.js save-blog --topic ID --md F --claims claims.json --factcheck factcheck.json --review review.json --cover F --stock F --cover-options F --meta F [--item ID]
 node src/cli.js save-social --blog ID --format carousel|video|graphic --source-item ID --caption F --first-comment F --reason "..." [--item POST_ID]
 node src/cli.js social list --blog ID                     -> the blog's LinkedIn post
 node src/cli.js sweep [--dry-run] [--items-only]          -> stuck generating items cleaned up (never a live run's), storage clean-up (live only when the owner turned it on) + meter

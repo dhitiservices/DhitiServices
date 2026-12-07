@@ -49,7 +49,7 @@ const HELP = `Dhiti marketing engine
             slot (future, 10:00 IST on a publish day, one a day, settings.blogs_per_week a week); updates scheduled_for
             and the topic's planned_publish_date; needs_resave lists blogs to re-save (written for another day, or a
             page title without " | Dhiti")
-  save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --review <review.json> --cover <photo> --stock <stock.json> --meta <meta.json>
+  save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --review <review.json> --cover <photo> --stock <stock.json> --cover-options <options.json> --meta <meta.json>
             [--item <id>] [--focus x,y] [--sources-dir <dir>] [--owner-note "<text shown to the owner above the post>"]
   save-blog --refresh <slug> --reason low_ctr|boost|regulation|owner_fix [--insights <search-insights.json>] [--recheck <recheck.json>] --md <draft.md>
             --claims <claims.json> --factcheck <factcheck.json> [--meta] [--item <id>] [--owner-note]   an UPDATE of a live
@@ -226,7 +226,7 @@ export function normalizeStock(input, label = 'stock') {
       title: String(s.title ?? s.name ?? '').trim(),
       url_preview: String(s.url_preview ?? s.preview ?? s.preview_url ?? s.thumbnail ?? s.thumbnail_url ?? '').trim(),
     };
-    for (const k of ['url', 'author', 'license', 'type', 'width', 'height', 'duration', 'library_asset_id', 'credit_cost', 'note']) if (s[k] !== undefined && s[k] !== null && s[k] !== '') out[k] = s[k];
+    for (const k of ['url', 'author', 'license', 'premium', 'owner_pick', 'type', 'width', 'height', 'duration', 'library_asset_id', 'credit_cost', 'note']) if (s[k] !== undefined && s[k] !== null && s[k] !== '') out[k] = s[k];
     return out;
   });
 }
@@ -868,24 +868,58 @@ async function readMeta(file) {
   return meta;
 }
 
-/** 1600x900 WebP q82 cover, attention crop (or --focus). Returns { buffer, source: {width,height,format} }. */
-async function makeCover(photo, focus) {
+// Blog covers (owner, 7 Dec 2026): premium licensed stock, at least 4000 px on the long edge, saved at 2400x1350 WebP q85.
+export const COVER_WIDTH = 2400;
+export const COVER_HEIGHT = 1350;
+export const COVER_QUALITY = 85;
+export const COVER_SOURCE_MIN = 4000;
+export const COVER_OPTIONS = 3;
+
+/** Problems with a new post's cover stock entry: premium Magnific stock, or an owner-library photo the owner picked. */
+export function coverStockProblems(s, label = 'cover') {
+  if (!s) return [`${label}: no stock entry`];
+  if (s.provider === 'library') return s.owner_pick === true ? [] : [`${label} (${s.id}) is an owner-library photo; use one only when the owner picked it ("owner_pick": true)`];
+  const premium = s.premium === true || String(s.license ?? '').toLowerCase() === 'premium';
+  return premium ? [] : [`${label} (${s.id}) is not premium stock; covers use premium licensed photos only (stock_search license: "premium")`];
+}
+
+/** 2400x1350 WebP q85 cover, attention crop (or --focus). strict: the source must be >= 4000 px on the long edge. */
+export async function makeCover(photo, focus, { strict = false } = {}) {
   const meta = await sharp(photo, { failOn: 'none', limitInputPixels: false }).metadata();
   if (!meta.width || !meta.height) throw new UsageError(`cover ${photo} is not a readable image`);
   const w = meta.orientation >= 5 ? meta.height : meta.width;
   const h = meta.orientation >= 5 ? meta.width : meta.height;
-  if (w < 1200 || h < 675) throw new UsageError(`cover ${photo} is only ${w}x${h}; download the full-resolution stock file (>= 1600x900)`);
-  if (w < 1600 || h < 900) log.warn(`cover ${photo} is ${w}x${h}; it will be upscaled to 1600x900`);
+  const long = Math.max(w, h);
+  if (strict && long < COVER_SOURCE_MIN) throw new UsageError(`cover ${photo} is only ${w}x${h}; a blog cover needs the full premium file, at least ${COVER_SOURCE_MIN} px on the long edge`);
+  if (w < 1200 || h < 675) throw new UsageError(`cover ${photo} is only ${w}x${h}; download the full-resolution stock file (>= ${COVER_SOURCE_MIN} px on the long edge)`);
+  if (long < COVER_SOURCE_MIN) log.warn(`cover ${photo} is ${w}x${h}; a blog cover needs at least ${COVER_SOURCE_MIN} px on the long edge`);
   let pipeline;
   if (focus) {
     renderersLoaded = true;
     const { loadPhoto } = await import('./render/browser.js');
-    pipeline = await loadPhoto(photo, { width: 1600, height: 900, focus });
+    pipeline = await loadPhoto(photo, { width: COVER_WIDTH, height: COVER_HEIGHT, focus });
   } else {
-    pipeline = sharp(photo, { failOn: 'none', limitInputPixels: false }).rotate().resize({ width: 1600, height: 900, fit: 'cover', position: sharp.strategy.attention });
+    pipeline = sharp(photo, { failOn: 'none', limitInputPixels: false }).rotate().resize({ width: COVER_WIDTH, height: COVER_HEIGHT, fit: 'cover', position: sharp.strategy.attention });
   }
-  const buffer = await pipeline.webp({ quality: 82, effort: 5, smartSubsample: true }).toBuffer();
-  return { buffer, source: { width: w, height: h, format: meta.format } };
+  const buffer = await pipeline.webp({ quality: COVER_QUALITY, effort: 5, smartSubsample: true }).toBuffer();
+  return { buffer, width: COVER_WIDTH, height: COVER_HEIGHT, source: { width: w, height: h, format: meta.format } };
+}
+
+/** --cover-options: exactly 3 distinct premium (non-AI) stock options with previews; the chosen cover is one of them and comes first. */
+async function readCoverOptions(file, chosen) {
+  const list = normalizeStock(await jsonArg(file, 'cover-options'), 'cover-options');
+  const problems = [...coverStockProblems(chosen, 'the cover')];
+  if (list.length !== COVER_OPTIONS) problems.push(`--cover-options has ${list.length} option(s); shortlist exactly ${COVER_OPTIONS}`);
+  if (new Set(list.map(stockKey)).size !== list.length) problems.push('--cover-options repeats a photo');
+  list.forEach((o, i) => {
+    problems.push(...coverStockProblems(o, `cover option ${i + 1}`));
+    if (!/^https:\/\//.test(o.url_preview)) problems.push(`cover option ${i + 1} (${o.id}) needs an https url_preview the owner can see`);
+  });
+  const at = list.findIndex((o) => stockKey(o) === stockKey(chosen));
+  if (chosen.provider !== 'library' && at < 0) problems.push(`the chosen cover (${chosen.id}) is not one of the --cover-options`);
+  if (problems.length) throw new UsageError(problems.join('; '));
+  const pick = (o) => ({ provider: o.provider, id: o.id, title: o.title, url_preview: o.url_preview, ...(o.width ? { width: o.width } : {}), ...(o.height ? { height: o.height } : {}) });
+  return at < 0 ? list.map(pick) : [list[at], ...list.filter((_, i) => i !== at)].map((o, i) => ({ ...pick(o), chosen: i === 0 }));
 }
 
 async function cmdSaveBlog({ opts }) {
@@ -930,6 +964,8 @@ async function cmdSaveBlog({ opts }) {
     throw new UsageError(isRefresh(prev) ? `item ${itemId} is an update of the live post "${prev.body.refresh.slug}"; save it again with --refresh ${prev.body.refresh.slug}` : `item ${itemId} is a new post, not an update of a live post; save it without --refresh`);
   }
   if (prev && refresh && prev.body.refresh.slug !== refresh.slug) throw new UsageError(`item ${itemId} updates "${prev.body.refresh.slug}", not "${refresh.slug}"`);
+  // A new post: a premium cover, and the 3 premium options the owner sees on the approval screen (the chosen one first).
+  const coverOptions = refresh ? null : await readCoverOptions(need(opts, 'cover-options', `JSON array of the ${COVER_OPTIONS} premium cover options shortlisted for the owner (the chosen cover among them)`), stock[0]);
   if (prev && refresh && !refresh.reasons.length) {
     refresh.reasons = Array.isArray(prev.body.refresh.reasons) ? prev.body.refresh.reasons.filter((r) => UPDATE_REASONS.includes(r)) : [];
     refresh.search = prev.body.refresh.search ?? null;
@@ -999,7 +1035,7 @@ async function cmdSaveBlog({ opts }) {
     }
   }
 
-  const cover = refresh ? await livePhoto(coverFile) : await makeCover(coverFile, optStr(opts, 'focus'));
+  const cover = refresh ? await livePhoto(coverFile) : await makeCover(coverFile, optStr(opts, 'focus'), { strict: true });
   const frontmatter = refresh
     ? { ...check.frontmatter, image: refresh.live.image, date: refresh.live.date, order: refresh.live.order, updated: checkOnly ? (refresh.live.updated || undefined) : slot.date }
     : { ...check.frontmatter, image: `${check.slug}.webp`, date: slot.date };
@@ -1023,6 +1059,7 @@ async function cmdSaveBlog({ opts }) {
     owner_note: refresh ? refreshOwnerNote(refresh, frontmatter, check.words, ownerNote) : ownerNote,
     checks: { passed: true, messages: [], warnings: check.warnings, sections: check.sections, minutes: check.minutes, checked_at: new Date().toISOString() },
     cover_stock: { id: stock[0].id, title: stock[0].title, provider: stock[0].provider, url_preview: stock[0].url_preview },
+    ...(coverOptions ? { cover_options: coverOptions } : {}),
     ...(refresh ? { refresh: { slug: refresh.slug, reasons: refresh.reasons, live: refresh.liveRecord, ...(refresh.search ? { search: refresh.search } : {}), ...(refresh.regulation ? { regulation: refresh.regulation } : {}), ...(checkOnly ? { check_only: true } : {}) } } : {}),
   };
   // Every source must be one the engine server fetched (it keeps them under sources/<sha256>/).
@@ -1042,8 +1079,8 @@ async function cmdSaveBlog({ opts }) {
         buffer: cover.buffer,
         mime: 'image/webp',
         kind: 'blog_cover',
-        width: cover.width ?? 1600,
-        height: cover.height ?? 900,
+        width: cover.width ?? COVER_WIDTH,
+        height: cover.height ?? COVER_HEIGHT,
         position: 0,
         meta: { stock, source: cover.source, alt: frontmatter.imageAlt },
       },

@@ -420,8 +420,10 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   assert.match(sheet.json.warnings.join(' '), /"note" removed/);
   const rows = JSON.parse(await fs.readFile(path.join(dir, 'sheet.json'), 'utf8'));
   await fs.writeFile(path.join(dir, 'fc.json'), JSON.stringify(rows.map((r) => ({ ...r, verdict: 'correct', note: 'checked the quote and the worked date', current: true }))));
-  await sharp({ create: { width: 1800, height: 1000, channels: 3, background: '#887766' } }).jpeg().toFile(path.join(dir, 'cover.jpg'));
-  await fs.writeFile(path.join(dir, 'stock.json'), JSON.stringify({ id: 123, title: 'Desk', url_preview: 'https://img.example.com/x.jpg' }));
+  await sharp({ create: { width: 4200, height: 2400, channels: 3, background: '#887766' } }).jpeg().toFile(path.join(dir, 'cover.jpg'));
+  await fs.writeFile(path.join(dir, 'stock.json'), JSON.stringify({ id: 123, title: 'Desk', url_preview: 'https://img.example.com/x.jpg', premium: true }));
+  const option = (id) => ({ id, title: `Option ${id}`, url_preview: `https://img.example.com/${id}.jpg`, premium: true, width: 6000, height: 4000 });
+  await fs.writeFile(path.join(dir, 'options.json'), JSON.stringify([option(456), option(123), option(789)]));
   const tid = await newTopic('2026-11-30'); // planned in the past, like the GST blog
   await fs.writeFile(path.join(dir, 'meta.json'), JSON.stringify({ primary_keyword: 'air ticket input tax credit', snippet: SNIPPET, market: 'international' }));
   const rs = await runCli(['review-sheet', '--md', mdFile, '--meta', path.join(dir, 'meta.json'), '--out', path.join(dir, 'review.json')]);
@@ -429,7 +431,15 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   const review = JSON.parse(await fs.readFile(path.join(dir, 'review.json'), 'utf8'));
   const scored = (score) => ({ ...review, target_market: 'Finance teams at UK and UAE TMCs', missed_insight: 'Most guides list the rules, but the credit is lost in the hand-off between the booking and finance teams.', benchmark: { keyword: 'air ticket input tax credit', results: [1, 2, 3, 4, 5].map((n) => ({ url: `https://example.com/r${n}`, title: `Result ${n}` })), gaps: ['No result names one owner for the log.', 'No result gives a weekly check.'] }, scores: review.scores.map((c, i) => ({ ...c, score: i === 2 ? score : 10, reason: 'Specific and complete for this line.' })) });
   await fs.writeFile(path.join(dir, 'review.json'), JSON.stringify(scored(10)));
-  const args = ['save-blog', '--topic', tid, '--md', mdFile, '--claims', path.join(dir, 'claims.json'), '--factcheck', path.join(dir, 'fc.json'), '--review', path.join(dir, 'review.json'), '--meta', path.join(dir, 'meta.json'), '--cover', path.join(dir, 'cover.jpg'), '--stock', path.join(dir, 'stock.json')];
+  const args = ['save-blog', '--topic', tid, '--md', mdFile, '--claims', path.join(dir, 'claims.json'), '--factcheck', path.join(dir, 'fc.json'), '--review', path.join(dir, 'review.json'), '--meta', path.join(dir, 'meta.json'), '--cover', path.join(dir, 'cover.jpg'), '--stock', path.join(dir, 'stock.json'), '--cover-options', path.join(dir, 'options.json')];
+  // Covers: 3 premium options with the chosen one among them, before anything else is checked.
+  const optArgs = (file) => args.map((x) => (x === path.join(dir, 'options.json') ? file : x));
+  await fs.writeFile(path.join(dir, 'two.json'), JSON.stringify([option(123), option(456)]));
+  await fs.writeFile(path.join(dir, 'free.json'), JSON.stringify([option(123), option(456), { ...option(789), premium: false }]));
+  await fs.writeFile(path.join(dir, 'other.json'), JSON.stringify([option(1), option(2), option(3)]));
+  assert.match((await runCli(optArgs(path.join(dir, 'two.json')))).json.error, /has 2 option\(s\); shortlist exactly 3/);
+  assert.match((await runCli(optArgs(path.join(dir, 'free.json')))).json.error, /cover option 3 \(789\) is not premium stock/);
+  assert.match((await runCli(optArgs(path.join(dir, 'other.json')))).json.error, /chosen cover \(123\) is not one of the --cover-options/);
   // The draft was date-checked for 30 Nov, but the go-live day moved: refused before anything is written.
   const s0 = await runCli(args);
   assert.equal(s0.code, 1);
@@ -466,6 +476,7 @@ test('save-blog end to end: fact-check sheet -> save (slot moved, seo_title kept
   const saved = await store.getItem(s1.json.id);
   assert.equal(saved.body.frontmatter.seo_title, 'Air ticket input tax credit: a guide for TMCs');
   assert.deepEqual([saved.body.review.average, saved.body.review.scores.length, saved.body.meta.market, saved.body.meta.snippet], [10, 10, 'international', SNIPPET]);
+  assert.deepEqual(saved.body.cover_options.map((o) => [o.id, o.chosen]), [['123', true], ['456', false], ['789', false]], 'the chosen cover first, then the other two');
   assert.deepEqual(saved.body.frontmatter.lead_magnet, { title: 'Shared log routine checklist', type: 'checklist', items: ['Keep one shared log for the routine.', 'Check the shared log every week.', 'Write down who owns each open item.', 'Keep the month-end calm with small habits.'] });
   assert.equal(saved.body.frontmatter.date, s1.json.slot.date);
   assert.equal((await store.getTopic(tid)).planned_publish_date, s1.json.slot.date);
