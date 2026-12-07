@@ -19,7 +19,7 @@ import { log } from './log.js';
 import { retry, istToUTC, todayIST, addDays, nextPublishDates, mimeFromPath, extFromMime, errorMessage, weekStart, lineDiff, countOccurrences } from './util.js';
 import { planBlogSlot, slotDateOf, SLOT_STATUSES, dateWarnings, blogReadiness, blogReaderText, isRefresh } from './schedule.js';
 import * as store from './store.js';
-import { checkBlogText, checkBlogFile, listExistingPosts, sameBody } from './blogcheck.js';
+import { checkBlogText, checkBlogFile, listExistingPosts, sameBody, HARD_RULES } from './blogcheck.js';
 import { searchInsights, topicCheck, GSC_INSIGHT_METRICS, OPEN_UPDATE_STATUSES } from './search-insights.js';
 import { regulationDue, recheckProblems, recheckDraftProblems, regulationNoteLines, isOfficialSource, isCheckOnly, SOURCE_FRESH_DAYS } from './regulation.js';
 import { getBrandContext } from './brand.js';
@@ -37,7 +37,7 @@ const HELP = `Dhiti marketing engine
   save-topics <topics.json>                 insert topics -> [{id,title,planned_publish_date}]
   fetch-source <url> [<url> ...] [--dir <sources dir>]   the engine SERVER fetches a source page/PDF (sha256 + text); copied locally
   restore-sources --item <blogId> [--dir <sources dir>]  bring back the server-fetched sources of a saved blog (revisions)
-  check-blog <draft.md> [--slug <slug> | --refresh <slug> [--reason low_ctr,boost,regulation] [--recheck <recheck.json>]] [--claims <claims.json> --meta <meta.json>] [--factcheck <factcheck.json>]
+  check-blog <draft.md> [--slug <slug> | --refresh <slug> [--reason low_ctr,boost,regulation,owner_fix] [--recheck <recheck.json>]] [--claims <claims.json> --meta <meta.json>] [--factcheck <factcheck.json>]
   factcheck-sheet --claims <claims.json> --out <sheet.json> [--md <draft.md> --meta <meta.json>]   the sheet the independent fact-checker fills in
   install-core                              after deploying the engine function: install the claims rules it is pinned to
   slot --topic <id> [--item <blogId>]       the go-live day save-blog will use (write and date-check the draft for it)
@@ -49,7 +49,7 @@ const HELP = `Dhiti marketing engine
             page title without " | Dhiti")
   save-blog --topic <id> --md <draft.md> --claims <claims.json> --factcheck <factcheck.json> --cover <photo> --stock <stock.json> [--meta <meta.json>]
             [--item <id>] [--focus x,y] [--sources-dir <dir>] [--owner-note "<text shown to the owner above the post>"]
-  save-blog --refresh <slug> --reason low_ctr|boost|regulation [--insights <search-insights.json>] [--recheck <recheck.json>] --md <draft.md>
+  save-blog --refresh <slug> --reason low_ctr|boost|regulation|owner_fix [--insights <search-insights.json>] [--recheck <recheck.json>] --md <draft.md>
             --claims <claims.json> --factcheck <factcheck.json> [--meta] [--item <id>] [--owner-note]   an UPDATE of a live
             post (revisions.md section 8): keeps its address, date, order and photo; goes to Review; the publisher
             writes it over content/blog/<slug>.md only after the owner approves it
@@ -93,7 +93,8 @@ const HELP = `Dhiti marketing engine
             most --max a run; other posts past the ~6-month refresh are listed apart. The re-check is saved for
             Review with save-blog --refresh <slug> --reason regulation --recheck <recheck.json>: a changed rule is
             an update (old text, new text, official link); no change is a check-only update (only last_checked)
-  publish [--dry-list]                      publish approved blogs that are due (or have a publish_now job); needs a
+  publish [--dry-list] [--summary <file>]   publish approved blogs that are due (or have a publish_now job); a post that
+            breaks a hard rule is STOPPED (not published, left approved, listed first in --summary and the run); needs a
             publisher token, REPO_ROOT on main and pushing on (GIT_PUSH not 0)
   index-published --result <publish.json> [--summary <file>]   after publish: wait until each new/updated post
             answers 200, ping IndexNow (Bing), list Search Console "Request indexing" links; never fails
@@ -658,7 +659,7 @@ async function cmdCheckBlog({ pos, opts }) {
   const refreshSlug = optStr(opts, 'refresh');
   const refresh = refreshSlug ? await refreshTarget(refreshSlug, opts, { needReason: false }) : null;
   if (refresh && !optStr(opts, 'reason')) refresh.reasons = [];
-  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: !refresh, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), ...HARD_RULES, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   const extraProblems = updateProblems(r.frontmatter || {}, r.markdown, refresh);
   if (extraProblems.length) Object.assign(r, { passed: false, messages: [...r.messages, ...extraProblems] });
   const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text) };
@@ -901,7 +902,7 @@ async function cmdSaveBlog({ opts }) {
     if (!refresh.reasons.length) throw new UsageError('--reason is required: the stored update has no reasons');
   }
   const slug = refresh ? refresh.slug : optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
-  const check = await checkBlogText(text, { file: mdFile, slug, strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: !refresh, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const check = await checkBlogText(text, { file: mdFile, slug, ...HARD_RULES, ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   if (check.passed) check.messages.push(...updateProblems(check.frontmatter, check.markdown, refresh));
   if (check.messages.length) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);
@@ -1068,8 +1069,10 @@ async function blogSlot({ topic, selfId, prev, refresh = false }) {
 // Updates of a live post (save-blog / check-blog / slot --refresh; revisions.md section 8)
 // ---------------------------------------------------------------------------------------------
 
-// Search Console reasons (step 3) and the 60-day re-check of regulation posts (step 4, src/regulation.js).
-const UPDATE_REASONS = ['low_ctr', 'boost', 'regulation'];
+// Search Console reasons (step 3), the 60-day re-check of regulation posts (step 4, src/regulation.js) and a
+// correction the owner asked for (owner_fix, e.g. the hard-rule fixes of 7 Dec 2026; --owner-note says what was asked).
+const UPDATE_REASONS = ['low_ctr', 'boost', 'regulation', 'owner_fix'];
+const SEARCH_REASONS = ['low_ctr', 'boost'];
 
 /**
  * The live post an update replaces: content/blog/<slug>.md in REPO_ROOT (this checkout of main), the reasons
@@ -1087,11 +1090,12 @@ async function refreshTarget(slug, opts, { needReason = true } = {}) {
   if (badReason) throw new UsageError(`--reason "${badReason}" is not one of ${UPDATE_REASONS.join(', ')}`);
   let search = null;
   const insightsFile = optStr(opts, 'insights');
-  if (reasons.some((r) => r !== 'regulation') && needReason) {
+  if (reasons.includes('owner_fix') && needReason && !optStr(opts, 'owner-note')) throw new UsageError('--owner-note "<what the owner asked to change>" is required for an owner_fix update (the owner reads it above the update)');
+  if (reasons.some((r) => SEARCH_REASONS.includes(r)) && needReason) {
     if (!insightsFile) throw new UsageError('--insights <search-insights.json> is required for a low_ctr or boost update (the measured numbers the owner sees)');
     const ins = await readJsonFile(insightsFile, 'search-insights');
     const hits = [...(ins?.low_ctr || []).map((e) => ['low_ctr', e]), ...(ins?.boost || []).map((e) => ['boost', e])].filter(([, e]) => e?.slug === slug);
-    for (const r of reasons.filter((x) => x !== 'regulation')) {
+    for (const r of reasons.filter((x) => SEARCH_REASONS.includes(x))) {
       if (!hits.some(([k]) => k === r)) throw new UsageError(`${insightsFile} does not list "${slug}" under ${r}; run search-insights again and use only what it lists`);
     }
     const e = hits[0][1];
@@ -2635,7 +2639,9 @@ async function cmdPublish({ opts }) {
     log.warn(`could not create a run row: ${e.message}`);
     return null;
   });
-  const result = { run_id: run?.id ?? null, published: [], skipped: [], failed: [], jobs: [] };
+  // stopped: due posts that break a hard rule (publish/blog.js HARD_RULES). They are not published and stay approved
+  // with the reason in their error field; the run is marked failed and the Action summary lists them first.
+  const result = { run_id: run?.id ?? null, published: [], stopped: [], skipped: [], failed: [], jobs: [] };
   let jobs = [];
   // Stop starting new publishes after this long, so the CI job (timeout 30 min, of which up to 10 are for the indexing step) never dies mid-push with jobs held.
   const budgetMs = Number(process.env.PUBLISH_BUDGET_MS) || 12 * 60_000;
@@ -2696,6 +2702,16 @@ async function cmdPublish({ opts }) {
         outcome.set(item.id, { ok: true });
       } catch (err) {
         const msg = errorMessage(err);
+        if (err.stopped) {
+          // Owner, 7 Dec 2026: never publish a post that breaks a hard rule, never mark it failed either. It stays
+          // approved, the dashboard shows why (error), and the other due posts of this run still publish.
+          log.error(`publish STOPPED for ${summary.id} ("${summary.title}"): ${msg}`);
+          result.stopped.push({ id: summary.id, title: summary.title, scheduled_for: summary.scheduled_for ?? null, problems: err.problems, status: 'approved (not published)' });
+          outcome.set(summary.id, { ok: false, error: msg });
+          const note = `Stopped by the publisher, not published (fix it through Review): ${err.problems.join('; ')}`;
+          if (summary.error !== note) await store.updateItem(summary.id, { error: note }).catch((e) => log.warn(`could not record the stop on item ${summary.id}: ${e.message}`));
+          continue;
+        }
         if (err.changed) {
           log.warn(`publish skipped for ${summary.id}: ${msg}`);
           result.skipped.push({ id: summary.id, title: summary.title, reason: msg });
@@ -2736,13 +2752,40 @@ async function cmdPublish({ opts }) {
     if (run) await store.finishRun(run.id, { status: 'failed', error: errorMessage(err) }).catch(() => {});
     throw err;
   }
+  const bad = result.failed.length + result.stopped.length;
   if (run) {
-    const status = result.failed.length ? 'failed' : 'succeeded';
+    const status = bad ? 'failed' : 'succeeded';
+    const error = [
+      ...result.stopped.map((s) => `STOPPED (not published, still approved) ${s.title}: ${s.problems.join('; ')}`),
+      ...result.failed.map((f) => `${f.title}: ${f.error}`),
+    ].join('\n') || undefined;
     await store
-      .finishRun(run.id, { status, error: result.failed.map((f) => `${f.title}: ${f.error}`).join('\n') || undefined, usage: { published: result.published.length, failed: result.failed.length } })
+      .finishRun(run.id, { status, error, usage: { published: result.published.length, stopped: result.stopped.length, failed: result.failed.length } })
       .catch((e) => log.warn(`finish_run: ${e.message}`));
   }
-  return { result, exitCode: result.failed.length ? 1 : 0 };
+  if (opts.summary) {
+    await fs.appendFile(path.resolve(String(opts.summary)), `${publishSummaryMarkdown(result)}\n`).catch((e) => log.warn(`publish: summary not written (${e.message})`));
+  }
+  return { result, exitCode: bad ? 1 : 0 };
+}
+
+/** The publish run in plain English for the GitHub Action summary: stopped posts first, with every reason. */
+export function publishSummaryMarkdown(result = {}) {
+  const lines = ['### Marketing publish', ''];
+  const stoppedPosts = result.stopped || [];
+  if (stoppedPosts.length) {
+    lines.push(`**${stoppedPosts.length} post(s) STOPPED: not published, still approved.** Each breaks a hard rule (marketing/playbook/blog-writing.md); fix it through Review, then approve it again.`, '');
+    for (const s of stoppedPosts) {
+      lines.push(`- **${s.title}** (item ${s.id}${s.scheduled_for ? `, scheduled ${s.scheduled_for}` : ''})`);
+      for (const p of s.problems || []) lines.push(`  - ${p}`);
+    }
+    lines.push('');
+  }
+  for (const p of result.published || []) lines.push(`- Published: ${p.title} ${p.url}${p.already ? ' (already on main)' : ''}`);
+  for (const f of result.failed || []) lines.push(`- FAILED: ${f.title}: ${f.error}`);
+  for (const s of result.skipped || []) if (s.reason !== 'not due yet') lines.push(`- Skipped: ${s.title}: ${s.reason}`);
+  if (lines.length === 2) lines.push('Nothing was due.');
+  return lines.join('\n');
 }
 
 // ---------------------------------------------------------------------------------------------

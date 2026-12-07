@@ -5,9 +5,9 @@
 //   1. frontmatter `regulation: true` makes a post one; `regulation: false` makes it NOT one (the owner's or the
 //      editor's override wins over the words below);
 //   2. otherwise a post is one when a regulator or law name (REGULATORS: DGCA, GST/CGST/IGST/SGST, IATA, BSP, RBI,
-//      FEMA, TDS, income tax) appears in its title, seo_title, description, slug or a `##`/`###` heading, or a law
-//      word (LAW_WORDS: law, regulation, regulatory, circular, notification, gazette, statute, statutory, and
-//      plurals; "Act"/"Acts" with a capital A) appears in its title, seo_title, description or slug. Whole words, any
+//      FEMA, TDS, income tax, DPDP, GDPR) appears in its title, seo_title, description, slug or a `##`/`###` heading,
+//      or a law word (LAW_WORDS: law, regulation, regulatory, circular, notification, gazette, statute, statutory,
+//      "data protection", "privacy law", and plurals; "Act"/"Acts" with a capital A) appears in its title, seo_title, description or slug. Whole words, any
 //      letter case except "Act". "rule" alone does NOT count: operations posts say "field rules", "fare rules",
 //      "matching rules" all the time. A post about a rule that names none of these gets `regulation: true` by hand.
 //
@@ -42,13 +42,14 @@ export const REGULATION_TEXT_MAX = 600;
 
 /**
  * Official sources: Indian government sites (*.gov.in, *.nic.in, which hold DGCA, CBIC, GST, Income Tax, MCA, the
- * Gazette and India Code), the RBI (rbi.org.in) and IATA (iata.org, which runs BSP). Nothing else counts for a rule.
+ * Gazette and India Code; MeitY for the DPDP Act and Rules), the RBI (rbi.org.in), IATA (iata.org, which runs BSP) and
+ * EUR-Lex (eur-lex.europa.eu, the official text of the GDPR). Nothing else counts for a rule.
  */
-export const OFFICIAL_SOURCE_HOSTS = Object.freeze(['gov.in', 'nic.in', 'rbi.org.in', 'iata.org']);
+export const OFFICIAL_SOURCE_HOSTS = Object.freeze(['gov.in', 'nic.in', 'rbi.org.in', 'iata.org', 'eur-lex.europa.eu']);
 
 // ---- regulation post rule (scripts/regulation.mjs keeps a verbatim copy for the website; test/author.test.mjs) ----
-export const REGULATORS = Object.freeze(['DGCA', 'GST', 'CGST', 'IGST', 'SGST', 'IATA', 'BSP', 'RBI', 'FEMA', 'TDS', 'income tax']);
-export const LAW_WORDS = Object.freeze(['law', 'laws', 'regulation', 'regulations', 'regulatory', 'circular', 'circulars', 'notification', 'notifications', 'gazette', 'statute', 'statutes', 'statutory']);
+export const REGULATORS = Object.freeze(['DGCA', 'GST', 'CGST', 'IGST', 'SGST', 'IATA', 'BSP', 'RBI', 'FEMA', 'TDS', 'income tax', 'DPDP', 'GDPR']);
+export const LAW_WORDS = Object.freeze(['law', 'laws', 'regulation', 'regulations', 'regulatory', 'circular', 'circulars', 'notification', 'notifications', 'gazette', 'statute', 'statutes', 'statutory', 'data protection', 'privacy law', 'privacy laws']);
 
 const wordsRe = (list) => new RegExp(`(?<![\\p{L}\\p{N}])(${list.map((w) => w.replace(/ /g, '[\\s-]+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
 const REGULATOR_RE = wordsRe(REGULATORS);

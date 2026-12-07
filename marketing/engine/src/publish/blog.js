@@ -18,6 +18,11 @@
 //   publishBlog({ item, cover, repoRoot?, push?, today?, beforePush?, deadline? }) ->
 //     { slug, url, title, commit, pushed, files: [..], alreadyPublished, date, order }
 //
+// Hard rules (owner, 7 Dec 2026): before anything is written, the post is checked with the same strict rules as
+// check-blog and save-blog (blogcheck.js HARD_RULES: length, lead magnet, page title, FAQ form, opening, vendor
+// sources, tables). A post that breaks one is STOPPED: nothing is written or pushed, and the error carries
+// `stopped: true` and `problems` (the caller leaves the item approved and reports it; it never publishes it). An update
+// whose body text is exactly the live text (a low-CTR or check-only update) is held only to the rules that still apply.
 // Errors carry `permanent: true` when a human must fix the content (validation, collision); otherwise the caller may
 // retry later (network, git push races, a broken OTHER post on main, the item changing during the publish).
 // `beforePush()` runs after the local commit and before the push; throwing there undoes the commit.
@@ -31,9 +36,11 @@ import { config } from '../config.js';
 import { log } from '../log.js';
 import { createHash } from 'node:crypto';
 import { sleep, todayIST } from '../util.js';
-import { checkBlogText, renderFrontmatter, listExistingPosts } from '../blogcheck.js';
+import { checkBlogText, renderFrontmatter, listExistingPosts, HARD_RULES } from '../blogcheck.js';
 
 const permanent = (message) => Object.assign(new Error(message), { permanent: true });
+/** A post that breaks a hard rule: not published, left approved for the owner (cli.js publish reports it). */
+const stopped = (problems) => Object.assign(new Error(`stopped, not published: ${problems.join('; ')}`), { stopped: true, problems });
 
 /** Runs a command without a shell. Resolves { code, stdout, stderr }; rejects on spawn errors or non-zero (unless allowFail). */
 export function run(cmd, args, { cwd, env, allowFail = false, timeoutMs = 10 * 60_000, label } = {}) {
@@ -241,8 +248,8 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
   const markdown = buildMarkdown(body, { date, order });
 
   // Our own check first (clear messages), then the website's.
-  const pre = await checkBlogText(markdown, { repoRoot, slug });
-  if (!pre.passed) throw permanent(`blog check failed: ${pre.messages.join('; ')}`);
+  const pre = await checkBlogText(markdown, { repoRoot, slug, ...HARD_RULES });
+  if (!pre.passed) throw stopped(pre.messages);
 
   const webp = await sharp(cover, { failOn: 'none' }).rotate().webp({ quality: 82, effort: 5, smartSubsample: true }).toBuffer();
   const meta = await sharp(webp).metadata();
@@ -367,8 +374,9 @@ async function publishRefresh({ item, body, slug, title, repoRoot, push, today, 
   if (!date || !Number.isInteger(order) || !image) throw permanent(`${mdRel} has no readable date, order or image; fix the live post first`);
   const updated = checkOnly ? fmValue(currentText, 'updated') || undefined : today < date ? date : today;
   const markdown = buildRefreshMarkdown(body, { date, order, image, updated });
-  const pre = await checkBlogText(markdown, { repoRoot, slug, allowExisting: true, liveImage: image });
-  if (!pre.passed) throw permanent(`blog check failed: ${pre.messages.join('; ')}`);
+  const liveBody = currentText.replace(/^---[\s\S]*?\n---\n/, '');
+  const pre = await checkBlogText(markdown, { repoRoot, slug, allowExisting: true, liveImage: image, liveBody, ...HARD_RULES });
+  if (!pre.passed) throw stopped(pre.messages);
 
   await fs.writeFile(mdFile, markdown);
   const message = checkOnly ? `Blog check: ${title} (rules unchanged)` : `Blog update: ${title}`;

@@ -16,6 +16,13 @@ files in `content/blog/`). Match their rhythm: short paragraphs, plain sentences
    taxinformation.cbic.gov.in (CBIC), gstcouncil.gov.in, pib.gov.in, rbi.org.in, dgca.gov.in, egazette.gov.in and
    the ministry sites. Use trade press only for market statistics, and name the publisher in the sentence
    ("TTR Weekly's report on the ... study says"). Evergreen reference pages are fine for definitions.
+   **Vendor sources (owner rule, 7 Dec 2026):** a software vendor's blog, guide or help page (CRM, PMS, channel
+   manager, GDS, accounting, GST filing, expense or helpdesk software) is never the main source when a primary or
+   independent source says the same thing: use the regulator, the airline or hotel itself, an association or
+   independent research. At most **1** vendor page per post, named as the vendor in the sentence ("Bitrix24's CRM
+   guide argues ..."). `check-blog`, `save-blog` and the publisher fail a post that links more than one vendor page;
+   the vendor list is `VENDOR_SOURCE_DOMAINS` in `engine/src/blogcheck.js` (a domain covers its subdomains). When you
+   meet a software company that is not on it, treat it as a vendor anyway and add its domain to the list in a PR.
 <!-- protected -->
 3. **Fetch every source with the engine** (this is what the claims ledger trusts; WebFetch is for reading only):
    ```bash
@@ -137,8 +144,9 @@ sentence.
     `{"op": "percent_of", "percent": 18, "of": 1000, "result": "180"}`
   - `{"op": "count", "items": ["clause (a)", "clause (aa)"], "result": "Two"}`
   The engine writes the human-readable working (`derived.arithmetic`) itself; the owner sees it.
-- `illustrative`: a made-up example. Its paragraph must **start** with "For example", "Take an illustrative case",
-  "Illustrative" or "Imagine" (later paragraphs of the same example follow it directly). It may not carry a
+- `illustrative`: a made-up example. Its paragraph must **start** with "For example", "For instance", "Illustrative"
+  or "Imagine" (later paragraphs of the same example follow it directly). Never "Take an illustrative case" (banned,
+  section 3). It may not carry a
   section, document number, financial year, percentage, money or a rule word (must, law, deadline). The owner sees
   every example in the fact list.
 - `advice`: Dhiti's own recommendation or a step of the routine, with a `note` saying why it is not a fact. It may
@@ -189,6 +197,13 @@ title. The primary keyword appears naturally in at least one `##` heading.
   Exactly one bold sentence of this kind in the post (bold lead-ins on cause paragraphs are separate and fine).
 - The primary keyword appears naturally in the first 100 words.
 - Never open with a definition, a statistic, a question or a thesis. Never "In today's...".
+- **Every post starts differently (owner rule, 7 Dec 2026).** The opening phrase (the first 4 words of the first
+  sentence) must not be "Take an illustrative case" and must not be the opening phrase of any of the last 10
+  published posts. Before writing, list them:
+  `cd "$ENGINE" && node --input-type=module -e "import {listExistingPosts,recentPosts,openingPhrase} from './src/blogcheck.js'; for (const p of recentPosts(await listExistingPosts())) console.log(openingPhrase(p.content), '|', p.slug)"`
+  and also avoid the openings of the blogs waiting in Review. `check-blog`, `save-blog` and the publisher fail a post
+  that repeats one. An illustrative scene still starts with its label ("For example, ...", "Imagine ..."), and the
+  words after the label make the phrase new.
 - Pay the scene off in the last section in one or two sentences.
 
 ## 4. Evidence and numbers
@@ -234,13 +249,21 @@ title. The primary keyword appears naturally in at least one `##` heading.
 
 ## 6. FAQ section (section 7)
 
-- Heading in sentence case that includes the topic, for example "Questions finance teams ask about ADMs".
+- The heading is always exactly `## Frequently asked questions` (owner rule, 7 Dec 2026). The site builds FAQPage
+  structured data only from that heading with `###` question headings (`scripts/build-blog.mjs` faqFrom()); a custom
+  heading ("Questions finance teams ask about ADMs") or bold question lines get no FAQ rich result.
 - 3 to 5 questions a buyer would actually type into Google (use the primary/secondary keywords naturally).
-- Format each as a bold question line followed by a 1 to 3 sentence plain answer consistent with the post:
+- Format each as a `### Question?` heading (ending in "?") followed by a 1 to 3 sentence plain answer consistent
+  with the post:
   ```
-  **How long does an agency have to dispute an ADM?**
+  ## Frequently asked questions
+
+  ### How long does an agency have to dispute an ADM?
+
   It depends on the airline's ADM policy, ...
   ```
+- `check-blog` (site and engine), `save-blog` and the publisher fail any other FAQ form: a FAQ-like section with
+  another heading, questions as bold lines, a `###` heading without "?" or without an answer, or two FAQ sections.
 - No new facts in answers that are not already sourced in the post. The same questions and answers go into
   `meta.faq` for structured data. Each answer sentence with a fact gets its own claim (reuse the source and quote).
 

@@ -5,16 +5,16 @@
 // section 9). The block below is a verbatim copy, so the site and the engine always agree on which posts are
 // regulation posts and on the last check (marketing/engine/test/author.test.mjs fails if the copies differ).
 //   - regulation post: frontmatter `regulation: true`, or a regulator name (DGCA, GST, IATA, BSP, RBI, FEMA, TDS,
-//     income tax) in the title, seo_title, description, slug or a `##`/`###` heading, or a law word (law,
-//     regulation, circular, notification, gazette, statute, "Act") in the title, seo_title, description or slug;
+//     income tax, DPDP, GDPR) in the title, seo_title, description, slug or a `##`/`###` heading, or a law word (law,
+//     regulation, circular, notification, gazette, statute, "data protection", "privacy law", "Act") in the title, seo_title, description or slug;
 //     `regulation: false` overrides.
 //   - last check (the date shown): the latest of `last_checked`, `updated` and `date`. A post that was never
 //     re-checked has no `last_checked` (a new post's `date` is its first check) and shows its updated date, or its
 //     published date when it was never updated.
 
 // ---- regulation post rule (scripts/regulation.mjs keeps a verbatim copy for the website; test/author.test.mjs) ----
-export const REGULATORS = Object.freeze(['DGCA', 'GST', 'CGST', 'IGST', 'SGST', 'IATA', 'BSP', 'RBI', 'FEMA', 'TDS', 'income tax']);
-export const LAW_WORDS = Object.freeze(['law', 'laws', 'regulation', 'regulations', 'regulatory', 'circular', 'circulars', 'notification', 'notifications', 'gazette', 'statute', 'statutes', 'statutory']);
+export const REGULATORS = Object.freeze(['DGCA', 'GST', 'CGST', 'IGST', 'SGST', 'IATA', 'BSP', 'RBI', 'FEMA', 'TDS', 'income tax', 'DPDP', 'GDPR']);
+export const LAW_WORDS = Object.freeze(['law', 'laws', 'regulation', 'regulations', 'regulatory', 'circular', 'circulars', 'notification', 'notifications', 'gazette', 'statute', 'statutes', 'statutory', 'data protection', 'privacy law', 'privacy laws']);
 
 const wordsRe = (list) => new RegExp(`(?<![\\p{L}\\p{N}])(${list.map((w) => w.replace(/ /g, '[\\s-]+')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
 const REGULATOR_RE = wordsRe(REGULATORS);

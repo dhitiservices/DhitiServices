@@ -112,6 +112,13 @@ they always win.
 6. No banned phrases (section 5). They are the fastest way to sound machine-written.
 7. No raw HTML and no images inside blog markdown. At most 2 simple markdown tables per blog, and only to compare
    things or list checks or errors (`blog-writing.md` section 5).
+8. Sources (owner rule, 7 Dec 2026): primary sources first (the regulator, the law, the airline or hotel itself),
+   then independent ones (associations, research, serious press). A software vendor's blog or help page (CRM, PMS,
+   channel manager, GDS, accounting or GST software) is never the main source when a primary or independent source
+   exists, and a post cites at most 1 vendor page (`blog-writing.md` section 1 point 2; `check-blog` enforces it with
+   the maintained domain list `VENDOR_SOURCE_DOMAINS` in `engine/src/blogcheck.js`).
+9. Every blog opening starts differently: never "Take an illustrative case", never the opening phrase (first 4
+   words) of one of the last 10 published posts (`blog-writing.md` section 3).
 
 ## 5. Banned phrases and patterns
 

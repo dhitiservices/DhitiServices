@@ -44,7 +44,7 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
    never verification. An independent sub-agent fact-checks every claim before the post is saved and records a
    verdict per claim (`blog-editing.md` step 4, `factcheck.json`); without it the post cannot be saved. Creatives
    and LinkedIn posts may only state what the blog's verified claims say. Illustrative examples are labelled at the
-   start of their paragraph ("For example", "Take an illustrative case"). No relative dates.
+   start of their paragraph ("For example", "Imagine"; never "Take an illustrative case"). No relative dates.
 4. **No em dashes (—)** anywhere. No banned phrases (`quality-bar.md` section 5).
 5. **Never commit, push or edit files in the repository.** All work files live in `~/dhiti-work/`. Publishing is
    done by GitHub Actions after the owner approves (and by section 6 step 0 when the Action is late). Two
@@ -351,7 +351,9 @@ of time, finished blogs are what the owner needs. For each topic:
    sections (labelled scenario opening, one bold key sentence, evidence, method, trap, keep-it-working, FAQ,
    ownership + Dhiti CTA last), 3+ inline https sources, 2 to 3 internal links `../<slug>/` (a boost update of a
    live post up to 4), no em dashes, no
-   relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only), and one
+   relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only), the FAQ as
+   `## Frequently asked questions` with `### Question?` headings, an opening phrase no recent post uses (never "Take
+   an illustrative case"), at most 1 software vendor source, and one
    `lead_magnet` in the frontmatter (a checklist, template or worksheet built only from the post's own method, no new
    numbers; `blog-writing.md` section 11; `check-blog` and `save-blog` refuse a new post without one).
    No author name, byline or "about the author" text in the post: the site adds the "Dhiti Operations Team" author
@@ -453,7 +455,10 @@ goes from step 1 straight to step 4.
    Publishing is idempotent: a blog the Action published a moment earlier is skipped (it is no longer `approved`)
    or found already on `main` and only marked published; a blog changed or un-approved meanwhile is never pushed.
    `publish` refuses to run with `GIT_PUSH=0`, because a commit that is not pushed is not live. Report what went
-   live in the summary; a `failed` entry is an owner action with its reason.
+   live in the summary; a `failed` entry is an owner action with its reason. A `stopped` entry (owner rule, 7 Dec
+   2026) is an approved blog that breaks a hard rule (length, lead magnet, page title, FAQ form, opening, vendor
+   sources): it was not published and is still approved. Report each one with its reasons as an owner action; the
+   post must go back through Review before it can be fixed.
    **Indexing** (owner step 7): when something went live, run
    `cd "$ENGINE" && node src/cli.js index-published --result "$WORK/publish.json"` (no token needed). For each post
    pushed live in that run it waits until the live page answers 200 with the post's date (up to ~8 min), then pings

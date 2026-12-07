@@ -76,7 +76,12 @@ const FLAG_FM = { ...GST_FM, title: 'A refund desk routine for travel agencies',
 const OPS_FM = { ...GST_FM, title: 'Data entry quality starts before the first keystroke', description: 'Build data quality checks around the way records will be used, with clear field rules, exception handling and a practical review routine.', order: 8, date: '2026-03-02' };
 
 const liveText = `${renderFrontmatter(GST_FM)}\n${bodyText(OLD_SENTENCE)}`;
-const okText = `${renderFrontmatter(OK_FM)}\n${bodyText()}`;
+// Each fixture post starts differently (owner rule, 7 Dec 2026: an opening phrase may not repeat one of the last 10
+// published posts); every body still states NEW_SENTENCE.
+const OK_BODY = bodyText(`Finance teams track this one closely. ${NEW_SENTENCE}`);
+const okText = `${renderFrontmatter(OK_FM)}\n${OK_BODY}`;
+// An update that changes the body meets every hard rule, the lead magnet included.
+const LEAD_MAGNET = { title: 'Shared log checklist', type: 'checklist', items: ['Keep one shared log for the routine.', 'Check the log every week.', 'Write down who owns each open item.', 'Keep audits short and predictable.'] };
 
 const git = (...a) => execFileSync('git', a, { cwd: REPO, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' } }).trim();
 await fs.mkdir(path.join(REPO, 'content/blog'), { recursive: true });
@@ -87,8 +92,8 @@ await fs.symlink(path.resolve(here, '../node_modules'), path.join(REPO, 'node_mo
 await fs.writeFile(path.join(REPO, '.gitignore'), 'node_modules\n');
 await fs.writeFile(path.join(REPO, `content/blog/${SLUG}.md`), liveText);
 await fs.writeFile(path.join(REPO, `content/blog/${OK_SLUG}.md`), okText);
-await fs.writeFile(path.join(REPO, 'content/blog/refund-desk-routine.md'), `${renderFrontmatter(FLAG_FM)}\n${bodyText()}`);
-await fs.writeFile(path.join(REPO, 'content/blog/data-entry-quality-checks.md'), `${renderFrontmatter(OPS_FM)}\n${bodyText()}`);
+await fs.writeFile(path.join(REPO, 'content/blog/refund-desk-routine.md'), `${renderFrontmatter(FLAG_FM)}\n${bodyText(`Refund desks follow one routine. ${NEW_SENTENCE}`)}`);
+await fs.writeFile(path.join(REPO, 'content/blog/data-entry-quality-checks.md'), `${renderFrontmatter(OPS_FM)}\n${bodyText(`Data entry needs one routine. ${NEW_SENTENCE}`)}`);
 await fs.writeFile(path.join(REPO, 'src/assets/photos/service-data.webp'), await sharp({ create: { width: 1140, height: 641, channels: 3, background: '#557799' } }).webp().toBuffer());
 git('init', '-q', '-b', 'main');
 git('add', '-A');
@@ -217,7 +222,7 @@ test('no rule changed: a check-only update in Review; after approval only last_c
   const rc = (over = {}, ruleOver = {}) => ({ slug: OK_SLUG, checked_on: TODAY, live_sha256: sha(okText), rules: [{ ...rule, ...ruleOver }], ...over });
   const rcFile = path.join(dir, 'recheck.json');
   const mdFile = path.join(dir, 'draft.md');
-  const draft = async (fm, body = bodyText()) => fs.writeFile(mdFile, `${renderFrontmatter(fm)}\n${body}`);
+  const draft = async (fm, body = OK_BODY) => fs.writeFile(mdFile, `${renderFrontmatter(fm)}\n${body}`);
   await draft({ ...OK_FM, last_checked: TODAY });
   const base = ['save-blog', '--refresh', OK_SLUG, '--reason', 'regulation', '--recheck', rcFile, '--md', mdFile, '--claims', path.join(dir, 'claims.json'), '--factcheck', path.join(dir, 'fc.json')];
   const blogCount = async () => (await store.listItems({ type: 'blog' }, { limit: 500 })).length;
@@ -239,7 +244,7 @@ test('no rule changed: a check-only update in Review; after approval only last_c
   await refused(rc({}, { new_text: 'Something else.' }), /an unchanged rule has no new_text/);
   // a check-only update changes nothing but last_checked
   await writeJson(rcFile, rc());
-  await draft({ ...OK_FM, last_checked: TODAY }, bodyText().replace('One shared log', 'A shared log'));
+  await draft({ ...OK_FM, last_checked: TODAY, lead_magnet: LEAD_MAGNET }, OK_BODY.replace('One shared log', 'A shared log'));
   assert.match((await runCli(base)).json.error, /check-only update: the text, title/);
   await draft({ ...OK_FM, last_checked: TODAY, updated: TODAY });
   assert.match((await runCli(base)).json.error, /a check-only update has no updated date/);
@@ -299,7 +304,7 @@ test('a changed rule: an update in Review (old text, new text, official link); l
 
   const sl = await runCli(['slot', '--refresh', SLUG]);
   assert.equal(sl.code, 0, JSON.stringify(sl.json));
-  const draftFm = { ...GST_FM, updated: sl.json.date, last_checked: TODAY };
+  const draftFm = { ...GST_FM, updated: sl.json.date, last_checked: TODAY, lead_magnet: LEAD_MAGNET };
   const mdFile = path.join(dir, 'draft.md');
   const draft = async (fm, body = bodyText()) => fs.writeFile(mdFile, `${renderFrontmatter(fm)}\n${body}`);
   await draft(draftFm);
@@ -356,6 +361,6 @@ test('a changed rule: an update in Review (old text, new text, official link); l
   const pub = await publishBlog({ item: approved, cover, repoRoot: REPO, push: false, today: TODAY });
   assert.equal(pub.alreadyPublished, false);
   const written = await fs.readFile(path.join(REPO, `content/blog/${SLUG}.md`), 'utf8');
-  assert.match(written, new RegExp(`date: "2026-09-01"\\nupdated: "${TODAY}"\\nlast_checked: "${TODAY}"\\n---`));
+  assert.match(written, new RegExp(`date: "2026-09-01"\\nupdated: "${TODAY}"\\nlast_checked: "${TODAY}"\\nlead_magnet:[\\s\\S]*?\\n---`));
   assert.ok(written.includes(NEW_SENTENCE) && !written.includes(OLD_SENTENCE));
 });

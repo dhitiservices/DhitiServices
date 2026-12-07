@@ -19,7 +19,8 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 - Slug: 3-6 words from the primary keyword. H1 = title. Primary keyword in the first 100 words and in one H2. H2s answer real sub-questions (use People also ask wording where natural).
 - A 40-60 word direct answer to the main question early in the post (featured-snippet paragraph), then depth.
 - Steps as numbered lists, so Google can show them. A comparison, or a list of checks or errors, may be a simple markdown table: at most 2 tables per post, 2 to 4 columns, short cells (`blog-writing.md` section 5 has the rules; `check-blog` enforces them). Google can show a clean table as a snippet. Everything else stays as prose or lists.
-- "## Frequently asked questions" section with 3-5 "### Question?" headings and short, complete answers. The site turns this into FAQ structured data automatically.
+- "## Frequently asked questions" section (exactly that heading) with 3-5 "### Question?" headings and short, complete answers. The site turns only this form into FAQPage structured data; `check-blog`, `save-blog` and the publisher fail a custom FAQ heading or bold-line questions (owner rule, 7 Dec 2026).
+- Sources: primary or independent sources rank and earn trust; at most 1 software vendor page per post, never as the main source (`quality-bar.md` section 4 point 8).
 - Cover image: descriptive file name from the slug, alt text that describes the image and context (not keyword stuffing).
 - Length: 1,200 to 1,500 words of body text (about a 6-minute read); up to 1,800 only when the topic needs it and the frontmatter `length_reason` says why (`blog-writing.md` section 9 defines body text and reading time; `check-blog` enforces it). Depth comes from specifics, not padding. Freshness: absolute dates, "As of <month year>" where rules change.
 <!-- protected -->

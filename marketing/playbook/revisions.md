@@ -46,7 +46,9 @@ owner request, with these instructions as the feedback:
 - each listed creative: re-read the listed `date_warnings` against `<date>`; revise the creative (section 3, with
   `--publish-date <date>`) when a line is wrong for that day, or when the blog's revision changed a fact it uses.
 Say in the run log that the engine sent it back for the go-live day or the page title, not the owner. Never touch an
-approved blog: if an approved blog would publish without " | Dhiti", list it in the summary only.
+approved blog: if an approved blog breaks a hard rule (length, lead magnet, page title, FAQ form, opening, vendor
+sources; `blogcheck.js` HARD_RULES), the publisher stops it at go-live and it stays approved, unpublished. List it in
+the summary as an owner action: it needs the owner to send it back to Review (fixing it always needs re-approval).
 
 For each entry, load the current item and its assets:
 
@@ -247,6 +249,10 @@ title, the description and the `updated` date change. Only one update of a post 
      (`facts.internal_links` shows how many it has; `facts.link_suggestions` lists candidates; link only where it
      helps the reader). `facts.words` and `facts.words_room` show the room left.
    - A post in both lists gets both changes in one update.
+   - **`owner_fix`** (a correction the owner asked for in chat or a PR, for example the hard-rule fixes of 7 Dec 2026):
+     `--reason owner_fix --owner-note "<what the owner asked to change>"`, no `--insights`. A change of markup only
+     (the FAQ moved into `### Question?` headings under `## Frequently asked questions`, the same words) counts as an
+     unchanged body: length, lead magnet, opening and vendor sources are then warnings, the FAQ form is not.
 3. The update is checked like a new post, in full:
    - The claims ledger covers every factual sentence of the whole post, not only the new ones. Older posts were
      written before the ledger: build `claims.json` from scratch (`blog-writing.md` section 1b), fetch every
@@ -258,8 +264,12 @@ title, the description and the `updated` date change. Only one update of a post 
      page title and description). `check-blog` and `save-blog` then show the length as a warning, not an error.
      Change any sentence of the body and the whole post must meet the rule.
    - The lead magnet (`blog-writing.md` section 11): keep the live post's `lead_magnet` block as it is, unless a
-     step it repeats changed (then change that line the same way). A live post without one may get one in the update
-     when it can be built from the post's existing method; it is a warning, not an error, for an update.
+     step it repeats changed (then change that line the same way). A live post without one gets one in any update
+     that changes the body text, built from the post's existing method (owner rule, 7 Dec 2026: the publisher stops
+     a post without one). Only an update that leaves the body exactly as live may go without it (a warning).
+   - The other hard rules apply to an update that changes the body, exactly as to a new post: the FAQ as
+     `## Frequently asked questions` with `### Question?` headings (always, even when the body is unchanged), the
+     page title, an opening phrase that none of the last 10 published posts uses, and at most 1 vendor source.
    - The full editing pass from `blog-editing.md`: lint, `check-blog`, the rubric, and the independent fact-check of
      every claim. Run the check with the live post's rules:
      ```bash
@@ -286,17 +296,18 @@ website directly for these: an update reaches the site only through Review and t
 
 ## 9. Regulation posts: re-check every 60 days (owner rule, 4 Dec 2026)
 
-Posts about DGCA, GST, IATA/BSP, RBI or any law go out of date when the rule changes. Each one is re-checked 60
+Posts about DGCA, GST, IATA/BSP, RBI, data protection (DPDP, GDPR) or any law go out of date when the rule changes. Each one is re-checked 60
 days after its last check; every other post keeps the general refresh of about 6 months (`seo.md`). Only the weekly
 run does this, after the Search Console updates of section 8.
 
 **Which posts are regulation posts** (`src/regulation.js`, the engine applies it):
 - frontmatter `regulation: true` makes a post one, and `regulation: false` makes it not one (this wins over the
   words below; set it when the words get a post wrong, as a normal update in Review);
-- otherwise a post is one when DGCA, GST (CGST, IGST, SGST), IATA, BSP, RBI, FEMA, TDS or "income tax" is in its
-  title, `seo_title`, description, slug or a `##`/`###` heading, or a law word (law, regulation, regulatory,
-  circular, notification, gazette, statute, statutory; "Act" with a capital A) is in its title, `seo_title`,
-  description or slug. "Rule" alone does not count: "field rules", "fare rules" and "matching rules" are operations
+- otherwise a post is one when DGCA, GST (CGST, IGST, SGST), IATA, BSP, RBI, FEMA, TDS, "income tax", DPDP or GDPR
+  is in its title, `seo_title`, description, slug or a `##`/`###` heading, or a law word (law, regulation,
+  regulatory, circular, notification, gazette, statute, statutory, "data protection", "privacy law"; "Act" with a
+  capital A) is in its title, `seo_title`, description or slug (owner, 7 Dec 2026: data protection posts such as
+  the DPDP clean-up post are regulation posts). "Rule" alone does not count: "field rules", "fare rules" and "matching rules" are operations
   words, not law.
 
 **The last check** is the latest of `last_checked` (a re-check), `updated` (an update, which re-verifies every claim)
@@ -313,7 +324,8 @@ and `date`.
 2. For each post in `this_run`, start from the live file (`mkdir -p "$WORK/upd/<slug>" && cp "$REPO/content/blog/<slug>.md" "$WORK/upd/<slug>/<slug>.md"`).
    List every rule the post states (`rule_sentences` is a starting point, not the full list: read the whole post).
    For each rule, find the OFFICIAL page that sets it and fetch it with `fetch-source`: `*.gov.in` and `*.nic.in`
-   (DGCA, CBIC and the GST portal, Income Tax, MCA, the Gazette, India Code), `rbi.org.in`, `iata.org` (BSP). A
+   (DGCA, CBIC and the GST portal, Income Tax, MCA, the Gazette, India Code, MeitY for the DPDP Act and Rules),
+   `rbi.org.in`, `iata.org` (BSP), `eur-lex.europa.eu` (the GDPR). A
    news story, a blog, a consultant's summary or a search snippet is never the source for a rule. Read what the page
    says the rule is now.
 3. Write `$WORK/upd/<slug>/recheck.json`:
