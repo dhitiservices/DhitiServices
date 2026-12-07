@@ -1,14 +1,29 @@
 ---
 title: "Travel CRM clean-up: what agencies should fix before DPDP applies"
+seo_title: "Travel CRM data cleanup before DPDP: a practical guide"
 description: "A practical travel CRM data cleanup for tour operators and agencies: merge duplicates safely, record consent and keep enquiry data clean before DPDP."
 category: "Travel operations"
 image: "travel-crm-data-cleanup.webp"
 imageAlt: "A pair of travel sales executives reviewing customer records together on a laptop at an office cafe table"
 order: 30
 date: "2026-12-07"
+updated: "2026-12-07"
+lead_magnet:
+  title: "CRM clean-up log"
+  type: "template"
+  items:
+    - "Record ID and the record it duplicates"
+    - "Match key used: phone or email, confirmed with the name"
+    - "Fields kept from each record"
+    - "Consent purpose: what the person agreed to"
+    - "Consent source: where the agreement was given"
+    - "Consent date and notice version: when they agreed and which notice they saw"
+    - "Withdrawn date, with the action taken"
+    - "Decision: merge, keep, archive or erase"
+    - "Done by and date"
 ---
 
-Take an illustrative case. The sales head at a tour operator is preparing a winter campaign for families who travelled with the company before. She filters the CRM for past customers and finds the same family three times.
+For instance, the sales head at a tour operator is preparing a winter campaign for families who travelled with the company before. She filters the CRM for past customers and finds the same family three times.
 
 One record has the father's mobile number and a Kerala enquiry. One has the mother's email and a booked Rajasthan trip. The third came in through a website form, with a phone number nobody recognises and a note that simply says "call back". None of the three shows how the family agreed to hear from the company, or when.
 
@@ -16,27 +31,7 @@ This is the travel CRM data cleanup that sales teams keep postponing because sel
 
 **A CRM clean-up goes wrong when the merging starts before anyone has decided what the business should keep.**
 
-## Why the DPDP Rules make the clean-up timely
-
-[PIB's fact sheet on the DPDP Rules](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf) says the government notified the Rules in November 2025 and that they introduce an eighteen-month period for phased compliance. [India Data Law's deadline tracker](https://indiadatalaw.org/deadlines/) puts full compliance, covering data principal rights, security safeguards and breach reporting, on 13 May 2027.
-
-The same tracker notes that a MeitY proposal to shorten the eighteen-month window has not been notified, and Privacy Labs reports that accounts differ on whether it covered all Data Fiduciaries or only Significant Data Fiduciaries. Check MeitY's site before you plan, and plan around the date in force, not a date from a headline.
-
-These duties land directly on a sales CRM once they start:
-
-- A request for consent comes with a notice: the fact sheet says the separate consent notice must explain the specific purpose for which personal data is collected and used.
-- Where consent is the basis for using the data, the person has the right to withdraw it at any time, and withdrawing should be as easy as giving it.
-- The fact sheet says requests for access, correction, updating or erasure are to be addressed within a maximum of ninety days.
-
-The fact sheet also lists the penalty tiers: up to ₹250 crore for failing to maintain reasonable security safeguards, up to ₹200 crore each for not notifying a personal data breach and for violating obligations relating to children, and up to ₹50 crore for any other violation of the Act or Rules.
-
-Once its core duties apply, the [Digital Personal Data Protection Act](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf) also says a business shall erase personal data when the person withdraws consent or as soon as it is reasonable to assume the specified purpose is no longer being served, whichever is earlier, unless retention is necessary for compliance with any law in force. So confirm with your adviser which records you are obliged to keep, tax records for example, before you erase anything. For a CRM full of old enquiries, that sentence matters more than any other.
-
-None of this is legal advice for your business. It is the reason the clean-up you have been postponing now has a business case.
-
 ## Where travel CRMs collect their mess
-
-Travel CRMs get messy in predictable places, and knowing them tells you where to look first.
 
 **Every enquiry becomes a new lead.** A past customer fills in the website form for a new trip, and the form creates a fresh lead instead of finding the existing contact. Over a few seasons, your most loyal customers can end up as your most duplicated records.
 
@@ -44,7 +39,7 @@ Travel CRMs get messy in predictable places, and knowing them tells you where to
 
 **Family and group bookings share one contact.** The person who paid, the person who travelled and the person who enquired are often different people. When they all sit on one record, nobody can say whose consent the record holds.
 
-**Old lists were imported without a source.** A trade fair list or a campaign export from years ago was loaded once and never labelled. Nobody can now say how those people came to be in the CRM.
+**Old lists were imported without a source.** A trade fair list or a campaign export was loaded once and never labelled. Nobody can now say how those people came to be in the CRM.
 
 **Identity details end up in the notes field.** When a booking is in a hurry, passport numbers, dates of birth and visa details can end up in free-text notes. That is high-risk identity data sitting in the least controlled field in the system.
 
@@ -59,7 +54,7 @@ Sort every record into a group before anyone presses merge:
 3. **Past customers and leads with no record of consent.** Do not market to them until you have one. Decide with your adviser whether to ask again, archive or erase.
 4. **Records with no source, no activity and no booking.** These are candidates for erasure, not for merging.
 
-The point most teams miss is that merging a record you should not be keeping only makes it tidier. Decide the group first. Merge second.
+Merging a record you should not be keeping only makes it tidier. Decide the group first. Merge second.
 
 ## Merge on rules, not by eye
 
@@ -87,7 +82,17 @@ Add a small set of fields and make them part of every new record:
 
 The withdrawal field is the one that protects you. If a customer withdraws consent and your team keeps calling, no amount of tidy data helps. Make sure the withdrawal reaches every list and every agent who might contact them.
 
-Be honest about what stays with you. The clean-up is operational work. What your notices say, how long you retain booking records and how you answer an erasure request are decisions for the business and its legal adviser. Bitrix24's guide says the same of its own method: deleting personal data for legal reasons is a compliance decision with its own process.
+## Why the DPDP Rules make the clean-up timely
+
+[PIB's fact sheet on the DPDP Rules](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf) says the government notified the Rules in November 2025 and that they introduce an eighteen-month period for phased compliance. [India Data Law's deadline tracker](https://indiadatalaw.org/deadlines/) puts full compliance, covering data principal rights, security safeguards and breach reporting, on 13 May 2027. Check MeitY's site for any change before you plan around that date.
+
+These duties land directly on a sales CRM once they start:
+
+- A request for consent comes with a notice: the fact sheet says the separate consent notice must explain the specific purpose for which personal data is collected and used.
+- Where consent is the basis for using the data, the person has the right to withdraw it at any time, and withdrawing should be as easy as giving it.
+- The fact sheet says requests for access, correction, updating or erasure are to be addressed within a maximum of ninety days.
+
+Once its core duties apply, the [Digital Personal Data Protection Act](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf) also says a business shall erase personal data when the person withdraws consent or as soon as it is reasonable to assume the specified purpose is no longer being served, whichever is earlier, unless retention is necessary for compliance with any law in force. So confirm with your adviser which records you are obliged to keep, tax records for example, before you erase anything. None of this is legal advice for your business.
 
 ## Keep the CRM clean every week
 
@@ -96,29 +101,26 @@ A clean-up is a project. Keeping it clean is a routine, and the routine is cheap
 - **Run a duplicate report every week** on records created since the last report, and resolve them before they age.
 - **Review new records against the entry checks.** Missing source, missing consent fields or identity details in notes go back to the agent who created them.
 - **Process withdrawals and data requests the day they arrive.** Log the date received and the date answered, so the business can show it responded.
-- **Sample a handful of merges each month** and check the master record was chosen by the written test.
 
-Our guide to [moving admin off your sales team's desk](../travel-sales-support/) shows how much selling time this kind of work takes when it sits with the people meant to be selling.
+## Frequently asked questions
 
-## Questions travel teams ask about CRM clean-up and DPDP
+### When do the DPDP Rules start to apply to a travel CRM?
 
-**When do the DPDP Rules start to apply to a travel CRM?**
 The government's fact sheet says the Rules introduce an eighteen-month period for phased compliance, and India Data Law's tracker puts full compliance on 13 May 2027. Check MeitY's site for any change before you plan around that date.
 
-**How should we find duplicate leads in a travel CRM?**
-Normalise phone numbers first, match on phone or email, confirm with the name, and merge only proven duplicates. Keep a log of every merge.
+### Should we delete old enquiries?
 
-**Should we delete old enquiries?**
 Decide by group, not record by record. Records with no source, no activity and no booking are candidates for erasure; past customers without a consent record should not receive marketing until you have one. Confirm your retention approach with your adviser.
 
-**What should a consent record in the CRM show?**
+### What should a consent record in the CRM show?
+
 The purpose the person agreed to, where they agreed, the date and notice version, and the date of any withdrawal with the action taken.
 
 ## Who should own the CRM clean-up
 
-The CRM belongs to everyone and so to nobody. Sales creates the records, marketing sends the campaigns, operations holds the booking details and finance holds the payments. Each assumes another team keeps the data straight.
+The CRM belongs to everyone and so to nobody.
 
-Give it one owner with a written set of matching criteria, a weekly routine and the authority to send a bad record back. Cleaning records, merging duplicates and keeping consent fields complete is steady, repeatable work, and it is a natural process to hand to a trained back-office team so your salespeople can sell. Our [handover checklist](../business-process-handover-checklist/) explains how to hand it over without losing the know-how.
+Give it one owner with written matching criteria, a weekly routine and the authority to send a bad record back. Cleaning records, merging duplicates and keeping consent fields complete is steady, repeatable work, and a natural process to hand to a trained back-office team so your salespeople can sell. Our [handover checklist](../business-process-handover-checklist/) explains how to hand it over without losing the know-how.
 
 The sales head with one family spread across several records does not need a new CRM. She needs one record per family, with a clear answer to whether she may write to them.
 

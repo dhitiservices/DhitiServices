@@ -14,7 +14,7 @@ import { claimSummary, isDhiti, isExample, strictForm, stripInline } from "./cla
 // a capital A) and the same sentence test as its ruleSentences(). The engine's test/before-approve.test.mjs checks
 // every one of its words against this, so a word added there fails the test until it is added here.
 // No lookbehind anywhere in this file: Safari before 16.4 cannot parse it and the whole Review screen would fail.
-const RULE_RE = /(?:^|[^\p{L}\p{N}])(?:DGCA|[CIS]?GST|IATA|BSP|RBI|FEMA|TDS|income[\s-]+tax|laws?|regulations?|regulatory|circulars?|notifications?|gazette|statutes?|statutory)(?![\p{L}\p{N}])/iu;
+const RULE_RE = /(?:^|[^\p{L}\p{N}])(?:DGCA|[CIS]?GST|IATA|BSP|RBI|FEMA|TDS|income[\s-]+tax|DPDP|GDPR|laws?|regulations?|regulatory|circulars?|notifications?|gazette|statutes?|statutory|data[\s-]+protection|privacy[\s-]+laws?)(?![\p{L}\p{N}])/iu;
 const ACT_RE = /(?:^|[^\p{L}\p{N}])Acts?(?![\p{L}\p{N}])/u;
 /** A sentence that states a rule a regulator or a law sets. */
 export const isRule = (s) => RULE_RE.test(s) || ACT_RE.test(s);

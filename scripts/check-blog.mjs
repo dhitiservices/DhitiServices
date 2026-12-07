@@ -2,6 +2,16 @@ import assert from 'node:assert/strict';
 import { loadPosts, pageTitle, TITLE_SUFFIX, TITLE_MIN, TITLE_MAX } from './blog-data.mjs';
 import { leadMagnetProblems, leadMagnetPdf } from './lead-magnet.mjs';
 import { withUtm, hasUtm, ctaUtmWarnings } from './utm.mjs';
+import { faqProblems, FAQ_HEADING } from './blog-faq.mjs';
+// Hard rules (owner, 7 Dec 2026). Every post: the FAQ form (scripts/blog-faq.mjs, so the site can build FAQPage
+// schema) and a page title within TITLE_MAX (a title too long for " | Dhiti" needs a seo_title). Posts dated on or
+// after RULES_FROM (written under the house rules, marketing/playbook/blog-writing.md sections 9 and 11) also need
+// 1,200 to 1,500 words of body text (up to 1,800 with a length_reason) and a lead_magnet. Older posts are listed only.
+const RULES_FROM = '2026-12-05';
+const BODY_MIN = 1200, BODY_TARGET_MAX = 1500, BODY_MAX = 1800;
+// FAQ form: the questions must be ### headings under "## Frequently asked questions".
+assert.deepEqual(faqProblems(`## ${FAQ_HEADING}\n\n### Is it due?\n\nYes.\n`).errors, []);
+assert.equal(faqProblems('## Questions teams ask about refunds\n\n**Is it due?**\nYes.\n\n**Is it late?**\nNo.\n').errors.length, 3);
 // pageTitle() rules: seo_title wins; otherwise the " | Dhiti" suffix is dropped when it would exceed TITLE_MAX.
 assert.equal(pageTitle({ title: 'Short title for a guide', seo_title: 'Short SEO title' }), `Short SEO title${TITLE_SUFFIX}`);
 assert.equal(pageTitle({ title: 'A title that fits within the limit' }), `A title that fits within the limit${TITLE_SUFFIX}`);
@@ -37,9 +47,13 @@ for (const post of posts) {
   if (String(post.seo_title || '').includes('—')) throw new Error(`${post.slug}: remove em dashes from seo_title`);
   const fullTitle = pageTitle(post);
   if (post.seo_title && (fullTitle.length > TITLE_MAX || fullTitle.length < TITLE_MIN)) throw new Error(`${post.slug}: page title "${fullTitle}" is ${fullTitle.length} characters; seo_title must make it ${TITLE_MIN}-${TITLE_MAX} (main keyword first)`);
-  if (!post.seo_title && `${post.title}${TITLE_SUFFIX}`.length > TITLE_MAX) {
-    // Never blocks publishing: the build drops the suffix instead. Add a seo_title to get a short, branded title.
-    console.warn(`WARNING ${post.slug}: "${post.title}${TITLE_SUFFIX}" exceeds ${TITLE_MAX} characters; the page title falls back to "${fullTitle}" (${fullTitle.length}). Add a seo_title.`);
+  if (!post.seo_title && `${post.title}${TITLE_SUFFIX}`.length > TITLE_MAX) throw new Error(`${post.slug}: "${post.title}${TITLE_SUFFIX}" is ${post.title.length + TITLE_SUFFIX.length} characters (max ${TITLE_MAX}); add a seo_title (42-57 characters, main keyword first)`);
+  const faq = faqProblems(post.content);
+  if (faq.errors.length) throw new Error(`${post.slug}: ${faq.errors.join('; ')}`);
+  if (String(post.date) >= RULES_FROM) {
+    const reason = typeof post.length_reason === 'string' && post.length_reason.trim();
+    if (post.words < BODY_MIN || post.words > BODY_MAX || (post.words > BODY_TARGET_MAX && !reason)) throw new Error(`${post.slug}: ${post.words} words of body text; a post dated ${RULES_FROM} or later needs ${BODY_MIN}-${BODY_TARGET_MAX} (up to ${BODY_MAX} only with a length_reason)`);
+    if (!post.leadMagnet) throw new Error(`${post.slug}: a post dated ${RULES_FROM} or later needs a valid lead_magnet (marketing/playbook/blog-writing.md section 11)`);
   }
   if (!post.leadMagnet) noLeadMagnet.push(post.slug);
   for (const w of post.leadMagnetWarnings) console.warn(`WARNING ${post.slug}: ${w}`);

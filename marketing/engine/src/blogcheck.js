@@ -47,7 +47,13 @@
 // re-checked against their official sources (src/regulation.js, revisions.md section 9). `regulation` (optional):
 // true or false, unquoted; marks a post as a regulation post (60-day re-check) or not, overriding the word rule.
 // `lead_magnet` ({ title, type, items }, leadMagnetProblems below): the post's free download; opts.strictLeadMagnet
-// (check-blog and save-blog of a new post) makes a missing one an error.
+// (check-blog, save-blog and the publisher) makes a missing one an error.
+// Hard rules (owner, 7 Dec 2026): the FAQ form (faqProblems: "## Frequently asked questions" with "### Question?"
+// headings) is always an error; opts.strictOpening (openingProblems: not a banned opening, not the opening phrase of
+// any of the last 10 published posts) and opts.strictSources (vendorSourceProblems: at most 1 software vendor page)
+// make those errors. HARD_RULES below is the full set the engine's check-blog, save-blog and publisher pass, so a post
+// the owner approved can never break them at publish time. With opts.liveBody equal to the draft's body (an update
+// that leaves the live text as it is), length, lead magnet, opening, vendor sources and page title are warnings.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -94,6 +100,9 @@ const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 
 /** Optional house keys that are validated here and kept through save and publish (renderFrontmatter writes them). */
 const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated', 'last_checked'];
 const ymdOf = (v) => (typeof v === 'string' ? v : v instanceof Date ? v.toISOString().slice(0, 10) : '');
+/** The strict options every engine gate passes (check-blog, save-blog, the publisher): the owner's hard rules. */
+export const HARD_RULES = Object.freeze({ strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: true, strictOpening: true, strictSources: true });
+
 export const PAGE_TITLE_SUFFIX = ' | Dhiti';
 export const PAGE_TITLE_MIN = 30;
 export const PAGE_TITLE_MAX = 65;
@@ -262,6 +271,15 @@ export function lengthReasonProblem(reason) {
  * (check-blog, save-blog) every breach is an error; otherwise (the publisher) a warning. Returns { errors, warnings }.
  */
 /** True when two markdown bodies are the same text (line endings and outer whitespace aside). */
+/**
+ * The words a reader reads in a body: markdown markup (#, *, _, >, `) and the heading of a FAQ-like section removed.
+ * Two bodies with the same reader text differ only in markup, for example a FAQ moved into the required form
+ * (faqProblems) with the same questions and answers: such an update is held to the rules for an unchanged body.
+ */
+export const readerText = (md) => String(md ?? '').replace(/\r\n/g, '\n').split('\n')
+  .filter((l) => !(/^##\s/.test(l) && !/^###/.test(l) && FAQ_LIKE_H2_RE.test(l.replace(/^##\s+/, ''))))
+  .join('\n').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
+export const sameReaderText = (a, b) => readerText(a) === readerText(b);
 export const sameBody = (a, b) => String(a ?? '').replace(/\r\n/g, '\n').trim() === String(b ?? '').replace(/\r\n/g, '\n').trim();
 
 export function lengthProblems(words, data = {}, { strict = false } = {}) {
@@ -297,6 +315,163 @@ function siteToc(content, marked) {
     return `<h2 id="${id}">${text}</h2>`;
   });
   return toc;
+}
+
+// ---- FAQ form rule (scripts/blog-faq.mjs keeps a verbatim copy for the website; test/hard-rules.test.mjs) ----
+// Owner, 7 Dec 2026: the site turns a FAQ into FAQPage structured data (scripts/build-blog.mjs faqFrom()) only when it
+// is a `## Frequently asked questions` section whose questions are `### Question?` headings, each followed by its
+// answer. Any other FAQ-like section (a custom heading such as "Questions travel teams ask about ...", or questions
+// written as bold lines) gets no FAQ rich result, so it is an error everywhere (site check, engine checks, publisher).
+export const FAQ_HEADING = 'Frequently asked questions';
+/** A `##` heading that announces a FAQ ("FAQ", "Frequently asked ...", "Questions ... ask", "Common questions"). */
+const FAQ_LIKE_H2 = /\bfaqs?\b|frequently[\s-]+asked|^(?:common |key |top |your )?questions\b/i;
+/** A line that is only a bold question: "**How long does it take?**". */
+const BOLD_QUESTION = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?\*\*[^*\n]+\?\s*\*\*\s*$/;
+
+/**
+ * FAQ form problems of a markdown body -> { errors, faq: [{ q, a }], section: heading | null }.
+ * A section is FAQ-like when its `##` heading reads like a FAQ, or it holds 2+ bold question lines or 2+ `###`
+ * question headings. At most one FAQ-like section; it must be headed exactly `## Frequently asked questions`, every
+ * question must be a `###` heading ending in "?" with answer text under it, and there must be at least one.
+ */
+export function faqProblems(markdown = '') {
+  const errors = [];
+  const sections = [];
+  let cur = null;
+  let fence = false;
+  for (const line of String(markdown ?? '').replace(/\r\n/g, '\n').split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (fence) continue;
+    const h2 = /^##\s+(.+?)\s*#*\s*$/.exec(line);
+    if (h2 && !/^###/.test(line)) {
+      cur = { title: h2[1].trim(), h3: [], bold: 0 };
+      sections.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    const h3 = /^###\s+(.+?)\s*#*\s*$/.exec(line);
+    if (h3 && !/^####/.test(line)) cur.h3.push({ q: h3[1].trim(), a: '' });
+    else if (BOLD_QUESTION.test(line)) cur.bold += 1;
+    else if (cur.h3.length && line.trim()) cur.h3[cur.h3.length - 1].a += `${line.trim()} `;
+  }
+  const faqLike = sections.filter((s) => FAQ_LIKE_H2.test(s.title) || s.bold >= 2 || s.h3.filter((h) => /\?$/.test(h.q)).length >= 2);
+  if (faqLike.length > 1) errors.push(`${faqLike.length} FAQ-like sections (${faqLike.map((s) => `"## ${s.title}"`).join(', ')}); use one "## ${FAQ_HEADING}" section`);
+  const s = faqLike[0];
+  if (!s) return { errors, faq: [], section: null };
+  const how = `write the FAQ as "## ${FAQ_HEADING}" with each question as a "### Question?" heading and its answer under it (playbook/blog-writing.md section 6), or the site builds no FAQPage schema`;
+  if (s.title !== FAQ_HEADING) errors.push(`FAQ heading "## ${s.title}" must be exactly "## ${FAQ_HEADING}": ${how}`);
+  if (s.bold) errors.push(`the FAQ has ${s.bold} question(s) written as bold lines: ${how}`);
+  const qs = s.h3.filter((h) => h.q);
+  if (!qs.length) errors.push(`the FAQ has no "### Question?" headings: ${how}`);
+  for (const h of qs) {
+    if (!/\?$/.test(h.q)) errors.push(`FAQ heading "### ${h.q}" must be a question ending in "?"`);
+    if (!h.a.trim()) errors.push(`FAQ question "### ${h.q}" has no answer under it`);
+  }
+  return { errors, faq: qs.map((h) => ({ q: h.q, a: h.a.trim() })), section: s.title };
+}
+// ---- end of FAQ form rule ----
+const FAQ_LIKE_H2_RE = FAQ_LIKE_H2;
+
+// ---------------------------------------------------------------------------------------------
+// Openings (owner, 7 Dec 2026; playbook/blog-writing.md section 3)
+// ---------------------------------------------------------------------------------------------
+// Every post must start differently. The opening phrase is the first OPENING_WORDS words of the first sentence of the
+// body (markdown, links and case removed). A post fails when its opening phrase is one of BANNED_OPENINGS or the
+// opening phrase of any of the last RECENT_OPENINGS_N published posts (content/blog, newest `updated`/`date` first,
+// the post itself excluded).
+export const OPENING_WORDS = 4;
+export const RECENT_OPENINGS_N = 10;
+export const BANNED_OPENINGS = Object.freeze(['take an illustrative case']);
+
+/** The first sentence of the body's first paragraph before the first `##` (quotes, tables, images skipped), as plain text. */
+export function firstSentence(markdown = '') {
+  const intro = String(markdown ?? '').replace(/\r\n/g, '\n').split(/^##\s/m)[0];
+  const para = intro.split(/\n\s*\n/).map((p) => p.trim())
+    .find((p) => p && !/^(#|>|\||!\[|```|~~~|-{3,}|<)/.test(p));
+  if (!para) return '';
+  const plain = para.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+  return (/^.*?[.!?](?=\s|$)/.exec(plain)?.[0] ?? plain).trim();
+}
+
+/** The opening phrase compared between posts: the first OPENING_WORDS words, lower case, no punctuation. */
+export function openingPhrase(markdown = '') {
+  return firstSentence(markdown).toLowerCase().replace(/[‘’]/g, "'").split(/[^\p{L}\p{N}']+/u).filter(Boolean).slice(0, OPENING_WORDS).join(' ');
+}
+
+/** The last `n` published posts (content/blog), newest first by `updated` or `date`, then `order`. */
+export function recentPosts(posts = [], { n = RECENT_OPENINGS_N, exclude = '' } = {}) {
+  const day = (p) => String(p.updated || p.date || '');
+  return posts.filter((p) => !p.error && p.slug !== exclude)
+    .sort((a, b) => day(b).localeCompare(day(a)) || (Number(b.order) || 0) - (Number(a.order) || 0))
+    .slice(0, n);
+}
+
+/** Opening problems of a body against `recent` posts ([{ slug, content }]) -> string[]. */
+export function openingProblems(markdown = '', recent = []) {
+  const phrase = openingPhrase(markdown);
+  if (!phrase) return ['the post has no opening paragraph before its first "##" section'];
+  const out = [];
+  const banned = BANNED_OPENINGS.find((b) => phrase === b || phrase.startsWith(`${b} `) || `${phrase} `.startsWith(`${b} `));
+  if (banned) out.push(`the opening starts with "${firstSentence(markdown).split(/\s+/).slice(0, OPENING_WORDS).join(' ')}", a banned opening; start inside the scene in words no recent post uses (playbook/blog-writing.md section 3)`);
+  const same = recent.filter((p) => openingPhrase(p.content) === phrase).map((p) => p.slug);
+  if (same.length) out.push(`the opening "${phrase}..." is how ${same.join(', ')} start${same.length === 1 ? 's' : ''} (one of the last ${RECENT_OPENINGS_N} published posts); every post must start differently (playbook/blog-writing.md section 3)`);
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vendor sources (owner, 7 Dec 2026; playbook/quality-bar.md section 4, blog-writing.md section 1)
+// ---------------------------------------------------------------------------------------------
+// A vendor source is a page on the site of a company that sells software or technology to the reader (CRM, PMS,
+// channel manager, GDS, accounting, GST filing, expense and helpdesk software): its blog, guide or help centre. Primary
+// and independent sources come first; at most MAX_VENDOR_SOURCES vendor source per post. VENDOR_SOURCE_DOMAINS is the
+// maintained list (a domain matches itself and its subdomains): add a vendor's domain when one turns up, and note it in
+// the PR. Airlines, hotels and regulators are not vendors: an airline's own policy page is the primary source for it.
+export const MAX_VENDOR_SOURCES = 1;
+export const VENDOR_SOURCE_DOMAINS = Object.freeze([
+  // CRM, sales, marketing and helpdesk software
+  'activecampaign.com', 'agilecrm.com', 'bitrix24.com', 'freshdesk.com', 'freshworks.com', 'helpscout.com', 'hubspot.com',
+  'insightly.com', 'intercom.com', 'keap.com', 'kylas.io', 'leadsquared.com', 'mailchimp.com', 'monday.com', 'pipedrive.com',
+  'salesforce.com', 'sprinklr.com', 'vtiger.com', 'zendesk.com', 'zoho.com', 'zoho.in',
+  // travel technology (GDS, booking, tour and agency software)
+  'amadeus.com', 'lemax.net', 'sabre.com', 'tourplan.com', 'tourwriter.com', 'travelcarma.com', 'travelport.com', 'trawex.com',
+  // hotel technology (PMS, channel managers, revenue and guest software)
+  'actabl.com', 'axisrooms.com', 'channex.io', 'cloudbeds.com', 'djubo.com', 'duettocloud.com', 'ezeeabsolute.com', 'ezeetechnosys.com',
+  'hotellinksolutions.com', 'hotelogix.com', 'hotelrunner.com', 'ideas.com', 'littlehotelier.com', 'mews.com', 'mylighthouse.com',
+  'oracle.com', 'otainsight.com', 'rategain.com', 'revinate.com', 'roomraccoon.com', 'siteminder.com', 'staah.com',
+  'stayntouch.com', 'triptease.com',
+  // finance, tax, payments and expense software
+  'cashfree.com', 'chargebee.com', 'clear.in', 'cleartax.in', 'concur.com', 'emburse.com', 'expensify.com', 'freshbooks.com',
+  'gimbooks.com', 'happay.com', 'intuit.com', 'mastersindia.co', 'navan.com', 'razorpay.com', 'sap.com', 'tallysolutions.com',
+  'vyaparapp.in', 'xero.com', 'zaggle.in',
+]);
+
+/** The vendor domain an https URL belongs to, or null. */
+export function vendorDomain(url) {
+  let host = '';
+  try {
+    host = new URL(url).hostname.toLowerCase().replace(/\.$/, '');
+  } catch {
+    return null;
+  }
+  return VENDOR_SOURCE_DOMAINS.find((d) => host === d || host.endsWith(`.${d}`)) ?? null;
+}
+
+/** Vendor sources linked from a body: distinct pages (URL without #fragment) -> [{ url, domain }]. */
+export function vendorSources(markdown = '') {
+  const seen = new Map();
+  for (const m of String(markdown ?? '').matchAll(/\]\((https?:\/\/[^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g)) {
+    const url = (m[1] || m[2]).replace(/#.*$/, '');
+    const domain = vendorDomain(url);
+    if (domain && !seen.has(url)) seen.set(url, { url, domain });
+  }
+  return [...seen.values()];
+}
+
+/** More than MAX_VENDOR_SOURCES vendor pages -> one problem naming them; else []. */
+export function vendorSourceProblems(markdown = '') {
+  const v = vendorSources(markdown);
+  if (v.length <= MAX_VENDOR_SOURCES) return [];
+  return [`${v.length} vendor sources (${v.map((x) => x.url).join(', ')}); a post may cite at most ${MAX_VENDOR_SOURCES} software vendor's page, and only where no primary or independent source says it: replace the others with the regulator, the airline or hotel itself, an association or independent research (playbook/quality-bar.md section 4)`];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -598,6 +773,10 @@ export async function checkBlogText(text, opts = {}) {
     if (nd) errors.push(`${label}.md: non-ASCII digit "${nd[0]}" in the ${name}; write numbers with 0-9`);
   }
   const words = bodyWords(content);
+  // An update of a live post that leaves the body text exactly as it is live (opts.liveBody; a low-CTR update or a
+  // check-only regulation re-check) is not held back by the rules for text being written: length, lead magnet,
+  // opening, vendor sources and the page title are warnings for it (blog-writing.md section 9; revisions.md section 8).
+  const bodyUnchanged = typeof opts.liveBody === 'string' && (sameBody(content, opts.liveBody) || sameReaderText(content, opts.liveBody));
   let toc = [];
   try {
     toc = siteToc(content, marked);
@@ -647,8 +826,8 @@ export async function checkBlogText(text, opts = {}) {
   // scripts/check-blog.mjs + blog-data.mjs pageTitle(): the page <title> is `${seo_title || title} | Dhiti`, 30-65 chars.
   // Without seo_title, a title too long for the suffix publishes as the bare title. The site only warns; the engine
   // refuses it before review (opts.strictPageTitle: check-blog, save-blog), so no blog reaches the owner with a
-  // broken page title. The publisher keeps the site's rule (a warning), so blogs approved earlier still publish.
-  const pt = pageTitleProblems(data, { strict: Boolean(opts.strictPageTitle) });
+  // broken page title. The publisher applies the same rule (owner, 7 Dec 2026: it stops such a post, never publishes it).
+  const pt = pageTitleProblems(data, { strict: Boolean(opts.strictPageTitle) && !bodyUnchanged });
   errors.push(...pt.errors);
   warnings.push(...pt.warnings);
   for (const key of ['title', 'seo_title', 'description', 'imageAlt', 'length_reason']) {
@@ -780,20 +959,31 @@ export async function checkBlogText(text, opts = {}) {
   // of a live post that leaves the body text exactly as it is live (opts.liveBody; a low-CTR update that changes only
   // the page title and description) is not held back by it either: the rule is for text being written, and a live
   // post is never held back by it (blog-writing.md section 9; revisions.md section 8).
-  const bodyUnchanged = typeof opts.liveBody === 'string' && sameBody(content, opts.liveBody);
   const lp = lengthProblems(words, data, { strict: Boolean(opts.strictLength) && !bodyUnchanged });
   if (bodyUnchanged && lp.warnings.length) lp.warnings.unshift('the body text is the live post\'s, unchanged: the length rule below is a warning for this update (change any sentence and the whole post must meet it)');
   errors.push(...lp.errors);
   warnings.push(...lp.warnings);
 
-  // Lead magnet: required before Review for a new post (opts.strictLeadMagnet), a warning otherwise; its text is
-  // checked like the rest of the post (no new numbers, plain text the PDF prints).
+  // Lead magnet: required with opts.strictLeadMagnet (check-blog, save-blog and the publisher, for a new post and for
+  // an update that changes the body), a warning otherwise; its text is checked like the rest of the post (no new
+  // numbers, plain text the PDF prints).
   const lm = leadMagnetProblems(data.lead_magnet, content);
   errors.push(...lm.errors);
   warnings.push(...lm.warnings);
   if (data.lead_magnet === undefined || data.lead_magnet === null) {
-    (opts.strictLeadMagnet ? errors : warnings).push('no lead_magnet: every new post needs one free download (a checklist, template or worksheet built only from the post\'s own method; playbook/blog-writing.md section 11)');
+    (opts.strictLeadMagnet && !bodyUnchanged ? errors : warnings).push('no lead_magnet: every new post needs one free download (a checklist, template or worksheet built only from the post\'s own method; playbook/blog-writing.md section 11)');
   }
+
+  // Owner, 7 Dec 2026. FAQ form: an error everywhere (the site check fails it too). Openings and vendor sources:
+  // errors with opts.strictOpening / opts.strictSources (check-blog, save-blog, the publisher), warnings otherwise.
+  const fq = faqProblems(content);
+  errors.push(...fq.errors);
+  if (!fq.section) warnings.push(`no "## ${FAQ_HEADING}" section with "### Question?" headings (playbook/blog-writing.md section 6)`);
+  let recent = opts.recentPosts;
+  if (!Array.isArray(recent)) recent = await listExistingPosts({ repoRoot }).catch(() => []);
+  recent = recentPosts(recent, { exclude: slug });
+  (opts.strictOpening && !bodyUnchanged ? errors : warnings).push(...openingProblems(content, recent));
+  (opts.strictSources && !bodyUnchanged ? errors : warnings).push(...vendorSourceProblems(content));
 
   const frontmatter = {};
   for (const key of REQUIRED_KEYS) if (data[key] !== undefined) frontmatter[key] = data[key] instanceof Date ? data[key].toISOString().slice(0, 10) : data[key];

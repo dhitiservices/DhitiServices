@@ -1,11 +1,13 @@
 ---
 title: "Hotel flash report: the morning numbers a GM can actually trust"
+seo_title: "Hotel flash report: morning numbers a GM can trust"
 description: "What a hotel flash report should show, why the morning numbers are often wrong, and the checks that make them reliable before the GM's meeting."
 category: "Hotel operations"
 image: "hotel-flash-report.webp"
 imageAlt: "A general manager reviewing the morning numbers on her laptop at a desk in a busy office"
 order: 29
 date: "2026-12-04"
+updated: "2026-12-07"
 ---
 
 Take an illustrative case. It is just after nine on a Thursday morning at a city hotel, and the general manager opens the flash report before the department heads arrive. Occupancy looks strong. Room revenue looks soft.
@@ -81,18 +83,22 @@ A good flash report is a habit, not a template. These routines keep it that way.
 
 The aim is simple: the GM should be able to act on the report without asking whether it is right.
 
-## Questions hotel teams ask about the flash report
+## Frequently asked questions
 
-**What is a hotel flash report?**
+### What is a hotel flash report?
+
 It is the short daily summary, also called the daily business report or manager report, that shows the previous day's room revenue, occupancy, RevPAR and budget comparison, along with what is planned for today. Printed, it should run to no more than one legal page.
 
-**When should the flash report be run?**
+### When should the flash report be run?
+
 After the night audit is complete. Cloudbeds' guide says the best time to run night audit reports is after 2:00 am the following day, once the previous day's business has been processed.
 
-**What are sleepers on a flash report?**
+### What are sleepers on a flash report?
+
 Sleepers are rooms that did not get checked out on the right day. Actabl's guidance says the count should always be zero, so any sleeper on the report needs checking before it is sent.
 
-**Who should prepare the flash report?**
+### Who should prepare the flash report?
+
 Give it to one named person, whether that is the night auditor, a revenue executive or a finance executive, and have them check it before it is sent. The general manager then reviews it in the morning meeting with the revenue centre heads.
 
 ## Who should own the flash report

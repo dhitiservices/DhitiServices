@@ -142,15 +142,28 @@ jobs:
           PUBLISH_BUDGET_MS: '720000'
           # Search Console property for the search_console_url in the publish JSON (default sc-domain:dhitiservices.com).
           GSC_PROPERTY: ${{ vars.GSC_PROPERTY }}
+        # A post that breaks a hard rule (length, lead magnet, page title, FAQ form, opening, vendor sources) is STOPPED:
+        # not published, left approved, listed first in the summary and as an error annotation; the step then fails so
+        # the run is red. Other due posts in the same run still publish.
         run: |
           set -o pipefail
-          node marketing/engine/src/cli.js publish | tee publish-result.json
+          status=0
+          node marketing/engine/src/cli.js publish --summary "$GITHUB_STEP_SUMMARY" | tee publish-result.json || status=$?
+          node -e '
+            const fs = require("node:fs");
+            let r = {};
+            try { r = JSON.parse(fs.readFileSync("publish-result.json", "utf8")); } catch {}
+            for (const s of r.stopped || []) console.log(`::error title=Blog stopped, not published::${s.title}: ${(s.problems || []).join("; ").replace(/\r?\n/g, " ")}`);
+          ' || true
           {
-            echo '### Marketing publish'
+            echo '<details><summary>Publish result (JSON)</summary>'
+            echo
             echo '```json'
-            cat publish-result.json
+            cat publish-result.json 2>/dev/null || true
             echo '```'
+            echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
       - name: Indexing (IndexNow ping + Search Console links)
         # Runs after a partly failed publish too (posts that did go live still get indexed), never fails the job.
