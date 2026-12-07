@@ -431,9 +431,10 @@ lead_magnet:
     - "Cancel or charge each guaranteed no-show according to its booking terms, and note the reason."
 ```
 
-- `type`: `checklist` (steps to tick: the method's numbered steps or the blockquote artefact's checks), `template`
-  (the fields of a log or form the post describes, for example the blockquote artefact's columns; the PDF adds lines
-  to fill in) or `worksheet` (questions the post tells the reader to answer about their own process; the PDF adds
+- `type`: `checklist` (steps to tick: the method's numbered steps or the blockquote artefact's checks; a short
+  lead-in before a colon prints in bold, "Before 31 December: ..."), `template` (the fields of a log or form the post
+  describes, for example the blockquote artefact's columns; the PDF is a landscape table with one column per item and
+  15 to 20 empty rows, so 4 to 9 short fields work best, each "Field name: short hint") or `worksheet` (questions the post tells the reader to answer about their own process; the PDF adds
   lines to answer). Pick the one the method already is; do not invent a new tool.
 - `title`: at most 70 characters, says what it is ("... checklist", "... template", "... worksheet").
 - `items`: 4 to 12 lines, at most 160 characters each, in the order of the post. Each one restates a step, check,
@@ -442,6 +443,12 @@ lead_magnet:
 - **No new facts.** Nothing the post does not say: no new numbers, deadlines, rules, sources or claims about Dhiti.
   `check-blog` fails any number that is not already in the body, so every number is covered by the body's claims
   ledger (section 1b). Same voice and hard rules as the post (`quality-bar.md` sections 3 to 5).
+- **Design** (owner, 7 Dec 2026): `npm run lead-magnets` (repo root) prints the designed PDF with Chromium: Dhiti
+  logo top-left, SF Pro Display (the owner's licensed files from `LM_FONT_DIR` or
+  `marketing/engine/templates/fonts/private/`, never committed), Dhiti red as an accent only, the guide's title and
+  link in every footer, never a near-empty last page. Commit `public/resources/<slug>.pdf` and
+  `public/resources/lead-magnets.json`. Until then (or after the lead magnet changes) the site serves a plain PDF
+  and `check:blog` warns. Run it after each publish and open a PR with the PDFs.
 - `check-blog` and `save-blog` FAIL a new post without one; the publisher and updates of live posts only warn
   (`revisions.md`: an update keeps the live post's lead magnet as it is unless a step it repeats changed). A
   malformed lead magnet always fails (the site build refuses it). An item that shares almost no words with the post
