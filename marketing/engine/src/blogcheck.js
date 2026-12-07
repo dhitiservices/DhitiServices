@@ -169,6 +169,8 @@ export const readMinutes = (words) => Math.max(1, Math.ceil((Number(words) || 0)
 // build refuses it).
 // ---- lead magnet rules (marketing/engine/src/blogcheck.js keeps a verbatim copy; test/lead-magnet.test.mjs) ----
 export const LEAD_MAGNET_TYPES = ['checklist', 'template', 'worksheet'];
+// layout "week": a checklist printed as a weekly sheet (checks as rows, Monday to Sunday columns for initials).
+export const LEAD_MAGNET_LAYOUTS = ['week'];
 export const LEAD_MAGNET_ITEMS_MIN = 4;
 export const LEAD_MAGNET_ITEMS_MAX = 12;
 export const LEAD_MAGNET_TITLE_MAX = 70;
@@ -194,7 +196,7 @@ export function leadMagnetProblems(lm, body = '') {
     errors.push('lead_magnet must be a block with title, type and items');
     return { errors, warnings, leadMagnet: null };
   }
-  for (const k of Object.keys(lm)) if (!['title', 'type', 'items'].includes(k)) errors.push(`lead_magnet: unknown key "${k}" (use title, type and items)`);
+  for (const k of Object.keys(lm)) if (!['title', 'type', 'items', 'layout'].includes(k)) errors.push(`lead_magnet: unknown key "${k}" (use title, type, items and optionally layout)`);
   const plain = String(body).replace(/\]\([^)]*\)/g, ']').replace(/https?:\/\/\S+/g, ' ');
   const bodyWords = lmWords(plain);
   const text = (v, label, max) => {
@@ -217,6 +219,9 @@ export function leadMagnetProblems(lm, body = '') {
   const title = text(lm.title, 'title', LEAD_MAGNET_TITLE_MAX);
   const type = typeof lm.type === 'string' ? lm.type.trim() : '';
   if (!LEAD_MAGNET_TYPES.includes(type)) errors.push(`lead_magnet type must be one of ${LEAD_MAGNET_TYPES.join(', ')}`);
+  const layout = lm.layout === undefined ? null : lm.layout;
+  if (layout !== null && !LEAD_MAGNET_LAYOUTS.includes(layout)) errors.push(`lead_magnet layout must be one of ${LEAD_MAGNET_LAYOUTS.join(', ')} (or left out)`);
+  if (layout === 'week' && type !== 'checklist') errors.push('lead_magnet layout "week" is for a checklist only');
   const items = [];
   if (!Array.isArray(lm.items)) errors.push(`lead_magnet items must be a list of ${LEAD_MAGNET_ITEMS_MIN} to ${LEAD_MAGNET_ITEMS_MAX} lines`);
   else {
@@ -230,7 +235,7 @@ export function leadMagnetProblems(lm, body = '') {
       items.push(s);
     });
   }
-  return { errors, warnings, leadMagnet: errors.length ? null : { title, type, items } };
+  return { errors, warnings, leadMagnet: errors.length ? null : { title, type, items, ...(layout ? { layout } : {}) } };
 }
 // ---- end of lead magnet rules ----
 // ---- end of the verbatim copy ----

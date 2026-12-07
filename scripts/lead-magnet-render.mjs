@@ -52,10 +52,15 @@ export function leadMagnetHtml({ slug, postTitle, leadMagnet, origin = 'https://
   const { title, type, items } = leadMagnet;
   const url = `${origin.replace(/\/$/, '')}/blog/${slug}/`;
   const link = withUtm(url, 'pdf', slug);
-  const landscape = type === 'template';
+  const week = leadMagnet.layout === 'week';
+  const landscape = type === 'template' || week;
   const noun = leadMagnetNoun(type);
   let body;
-  if (type === 'checklist') {
+  if (week) {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const lead = (t) => { const [h, rest] = splitHead(t); return rest ? `<b>${esc(h)}:</b> ${esc(rest)}` : esc(t); };
+    body = `<p class="weekof">Week of <i></i> Property <i></i></p><table class="log week"><thead><tr><th class="n">#</th><th class="what">Check</th>${days.map((d) => `<th class="day">${d}</th>`).join('')}</tr></thead><tbody>${items.map((t, i) => `<tr><td class="n">${i + 1}</td><td class="what">${lead(t)}</td>${days.map(() => '<td></td>').join('')}</tr>`).join('')}<tr class="sign"><td class="n"></td><td class="what"><b>Signed off before the meeting</b> (initials)</td>${days.map(() => '<td></td>').join('')}</tr></tbody></table>`;
+  } else if (type === 'checklist') {
     const lead = (t) => { const [h, rest] = splitHead(t); return rest ? `<b>${esc(h)}:</b> ${esc(rest)}` : esc(t); };
     body = `<ol class="check">${items.map((t) => `<li><span class="box" aria-hidden="true"></span><span>${lead(t)}</span></li>`).join('')}</ol>`;
   } else if (type === 'template') {
@@ -98,6 +103,14 @@ h1{font-weight:700;font-size:${landscape ? 22 : 27}pt;line-height:1.12;letter-sp
 .log td:last-child{border-right:0}
 .log .n{width:20pt;color:var(--muted);font-size:7.5pt;text-align:center;vertical-align:middle}
 .log tr{break-inside:avoid}
+.week .what{width:auto;font-size:9pt;line-height:1.35;padding:calc(6pt * var(--gap)) 8pt;vertical-align:middle}
+.week th.what{font-size:8pt}
+.week .what b{font-weight:500}
+.week .day{width:44pt;text-align:center}
+.week td{height:calc(26pt * var(--gap))}
+.week tr.sign td{border-top:1.2pt solid var(--ink)}
+.weekof{display:flex;gap:8pt;align-items:flex-end;font-size:9pt;color:var(--muted);margin-bottom:calc(10pt * var(--gap))}
+.weekof i{display:inline-block;width:130pt;border-bottom:.75pt solid var(--ink);margin-right:18pt}
 .notes{margin-top:calc(22pt * var(--gap));break-inside:avoid}
 .notes h2{font-size:8pt;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .notes i{display:block;height:24pt;border-bottom:.75pt solid var(--line)}
@@ -120,7 +133,8 @@ const footer = ({ postTitle, url, fonts }) => `<style>@font-face{font-family:SFD
  */
 export async function renderLeadMagnet(browser, { slug, postTitle, leadMagnet, origin = 'https://www.dhitiservices.com', fonts, logo }) {
   const url = `${origin.replace(/\/$/, '')}/blog/${slug}/`;
-  const landscape = leadMagnet.type === 'template';
+  const week = leadMagnet.layout === 'week';
+  const landscape = leadMagnet.type === 'template' || week;
   const page = await browser.newPage();
   // Printable height in CSS px: A4 minus the @page margins (15 mm + 20 mm).
   const pageH = ((landscape ? 210 : 297) - 35) * (96 / 25.4);
@@ -129,8 +143,8 @@ export async function renderLeadMagnet(browser, { slug, postTitle, leadMagnet, o
   // A template prefers one page (rows of at least 20 pt, as many as fit from 20 down to 15); a list keeps its spacing
   // unless its last page would be less than a third full.
   const tries = [];
-  if (landscape) for (const gap of [1, 0.9, 0.8]) for (const rows of [20, 19, 18, 17, 16, 15]) tries.push({ rows, gap, onePage: true });
-  for (const gap of [1, 0.9, 0.8, 0.72]) tries.push({ rows: landscape ? TEMPLATE_ROWS_MAX : 0, gap });
+  if (landscape && !week) for (const gap of [1, 0.9, 0.8]) for (const rows of [20, 19, 18, 17, 16, 15]) tries.push({ rows, gap, onePage: true });
+  for (const gap of [1, 0.9, 0.8, 0.72]) tries.push({ rows: landscape && !week ? TEMPLATE_ROWS_MAX : 0, gap });
   let best = null;
   for (const t of tries) {
     await page.setContent(leadMagnetHtml({ slug, postTitle, leadMagnet, origin, fonts, logo, rows: t.rows || undefined }), { waitUntil: 'load' });
@@ -145,7 +159,7 @@ export async function renderLeadMagnet(browser, { slug, postTitle, leadMagnet, o
     if (pages === 1 || lastFill >= 1 / 3) break;
   }
   // A checklist or worksheet fills the rest of its last page with ruled lines for notes.
-  if (!landscape) {
+  if (!landscape || week) {
     const free = pageH * best.pages - (await page.evaluate(() => document.body.getBoundingClientRect().height));
     const line = 24 * (96 / 72);
     const n = Math.floor((free - 60) / line);
