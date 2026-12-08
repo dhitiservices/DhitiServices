@@ -158,21 +158,30 @@ export async function renderLeadMagnet(browser, { slug, postTitle, leadMagnet, o
     best = { rows: t.rows, gap: t.gap, pages, lastFill };
     if (pages === 1 || lastFill >= 1 / 3) break;
   }
-  // A checklist or worksheet fills the rest of its last page with ruled lines for notes.
+  // A checklist or worksheet fills the rest of its last page with ruled lines for notes. The estimate ignores the space
+  // that page breaks leave (items never split), so the printed page count is checked and the lines trimmed until the
+  // notes add no page.
+  const print = () => page.pdf({ format: 'A4', landscape, printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer({ postTitle, url, fonts }) });
+  const countPages = (buf) => (buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+  let pdf = await print();
+  const printed = countPages(pdf);
   if (!landscape || week) {
     const free = pageH * best.pages - (await page.evaluate(() => document.body.getBoundingClientRect().height));
     const line = 24 * (96 / 72);
-    const n = Math.floor((free - 60) / line);
-    if (n >= 3) {
-      await page.evaluate((k) => {
+    for (let k = Math.min(Math.floor((free - 60) / line), 14); k >= 3; k -= 1) {
+      await page.evaluate((n) => {
+        document.querySelector('section.notes')?.remove();
         const sec = document.createElement('section');
         sec.className = 'notes';
-        sec.innerHTML = `<h2>Notes</h2>${'<i></i>'.repeat(k)}`;
+        sec.innerHTML = `<h2>Notes</h2>${'<i></i>'.repeat(n)}`;
         document.querySelector('.note').before(sec);
-      }, Math.min(n, 14));
+      }, k);
+      const withNotes = await print();
+      if (countPages(withNotes) <= printed) { pdf = withNotes; break; }
+      await page.evaluate(() => document.querySelector('section.notes')?.remove());
     }
   }
-  const pdf = await page.pdf({ format: 'A4', landscape, printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer({ postTitle, url, fonts }) });
+  best.pages = countPages(pdf);
   await page.close();
   return { pdf, ...best };
 }
