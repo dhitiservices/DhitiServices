@@ -26,7 +26,7 @@ Use consistent names for these events. If the word “completed” means differe
 
 Throughput can describe how many items moved through a stage. Accepted output describes work that met the agreed acceptance criteria. Reporting both can show whether increased processing is accompanied by increased usable delivery.
 
-For an illustrative example, imagine 120 records were submitted for review and 100 were accepted without changes. That does not automatically mean 20 records were permanently unusable. They may need correction, additional information or a different decision. Keep those outcomes separate.
+For example, imagine 120 records were submitted for review and 100 were accepted without changes. That does not automatically mean 20 records were permanently unusable. They may need correction, additional information or a different decision. Keep those outcomes separate.
 
 Do not present a sample’s acceptance rate as a precise measure of every item unless your method supports that interpretation. State how many items were reviewed, how they were selected and what the review covered. A percentage without that context can look more certain than the evidence allows.
 

@@ -12,7 +12,7 @@ A customer support playbook should make a good response easier, not turn every c
 
 The useful middle ground is a set of reliable guardrails. Agents should not have to invent refund rules or improvise commitments. They should also be able to acknowledge a specific problem without sounding as if they ignored the message in front of them.
 
-This guide is a suggested operating structure for a support team. The scenarios are illustrative, and the proposed checks should be adapted to your products, customer promises, risk and approval requirements.
+This guide is a suggested operating structure for a support team. The scenarios are examples, and the proposed checks should be adapted to your products, customer promises, risk and approval requirements.
 
 ## Organise around customer intent
 
@@ -34,7 +34,7 @@ Make the source easy to reach from the workflow. If an agent must search several
 
 Break a response into useful components: acknowledgement, understanding of the issue, the action being taken, anything needed from the customer and the next update. Let the agent choose wording that fits the situation while preserving factual accuracy.
 
-Consider an illustrative delayed-request response. “We understand your concern” is generic. “You submitted the change on Monday and have not received confirmation” shows that the agent understood the actual sequence. Follow it with an action the team can perform, not an unsupported promise.
+For example, consider a delayed-request response. “We understand your concern” is generic. “You submitted the change on Monday and have not received confirmation” shows that the agent understood the actual sequence. Follow it with an action the team can perform, not an unsupported promise.
 
 Include examples of wording to avoid. Do not promise completion by a particular time unless the process can support that commitment. Do not describe an issue as resolved when all that happened was a transfer to another team. A clear update can be helpful even when the final answer is not yet available.
 

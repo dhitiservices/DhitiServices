@@ -126,7 +126,7 @@ export function standardProblems(markdown, data = {}, opts = {}) {
   const starts = BANNED_OPENING_STARTS.find((b) => firstNorm === b || firstNorm.startsWith(`${b} `));
   if (!first) errors.push('standard: the post has no opening paragraph');
   else {
-    if (starts) errors.push(`standard: the first sentence starts with "${starts}", a connector or stock opener; start inside the scene (a person, a time or place, a number), e.g. "At 9:40 on a Monday, the finance lead at an illustrative London TMC finds 14 refunds with no match." (blog-writing.md section 3)`);
+    if (starts) errors.push(`standard: the first sentence starts with "${starts}", a connector or stock opener; start inside the scene (a person, a time or place, a number), e.g. "Twenty minutes before your 9:30 meeting, the flash report for your 200-room hotel shows 14 rooms with no rate." (blog-writing.md section 3)`);
     if (!HAS_NUMBER.test(first)) errors.push('standard: the first sentence has no number; the opening scene needs one (a time, a count, an amount; blog-writing.md section 3)');
     const proper = /\s[A-Z][a-z]{2,}/.test(` ${first.split(/\s+/).slice(1).join(' ')}`);
     if (!TIME_CUE.test(first) && !PERSON_CUE.test(first) && !PLACE_CUE.test(first) && !proper) errors.push('standard: the first sentence has no person, time or place; open inside a specific scene (blog-writing.md section 3)');

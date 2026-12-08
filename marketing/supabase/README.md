@@ -10,8 +10,8 @@ Contract: `marketing/ARCHITECTURE.md` (v2). Source: `functions/engine/index.ts` 
 - URL: `https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/engine`
 - Deployed with **verify_jwt = false**, because the function does its own authentication.
 - `GET` on the URL returns `{ok:true, data:{service:"dhiti-engine", version, core_sha256}}`. Use it as a health check. It
-  needs no token. Current: version `2.8.0`, claims rules `claims-core.js` 4.2.0
-  (`core_sha256` `e48950d2e6112979527179493fa8199bba5be5fdfbb4198ea599476c4caccfd1`).
+  needs no token. Current: version `2.8.0`, claims rules `claims-core.js` 4.3.0
+  (`core_sha256` `61f6028db761fb9c187e702d846bdee16d737d35f426ee0ccaacce499696f28b`).
 - Migrations of this folder: `migrations/v5_*.sql` (the v5 storage lifecycle and learning loop) and
   `migrations/v5_1_hardening.sql` (v5.1: applied as migrations `v5_1_hardening` and `v5_1_topics_grant`). Earlier
   migrations live only in the database (`list_migrations`); the LinkedIn ones are in `functions/linkedin/migrations/`.

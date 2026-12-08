@@ -40,7 +40,8 @@
 //        liveImage (an update of a live post, revisions.md section 8: the photo the live post already uses, which may
 //        be a shared site photo instead of "<slug>.webp"),
 //        liveBody (an update of a live post: the live body text; when the draft's body is exactly that, the length
-//        rule is a warning even with strictLength) }
+//        rule is a warning even with strictLength),
+//        faq (meta.json's FAQ, [{q, a}]: checked with the frontmatter's for the word "illustrative", see below) }
 // `updated` (optional, an update of a live post only): a quoted YYYY-MM-DD on or after `date`; the site uses it as
 // dateModified (scripts/build-blog.mjs).
 // `last_checked` (optional): a quoted YYYY-MM-DD on or after `date`, the day the rules the post states were last
@@ -421,6 +422,36 @@ export function openingProblems(markdown = '', recent = []) {
   if (banned) out.push(`the opening starts with "${firstSentence(markdown).split(/\s+/).slice(0, OPENING_WORDS).join(' ')}", a banned opening; start inside the scene in words no recent post uses (playbook/blog-writing.md section 3)`);
   const same = recent.filter((p) => openingPhrase(p.content) === phrase).map((p) => p.slug);
   if (same.length) out.push(`the opening "${phrase}..." is how ${same.join(', ')} start${same.length === 1 ? 's' : ''} (one of the last ${RECENT_OPENINGS_N} published posts); every post must start differently (playbook/blog-writing.md section 3)`);
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The word "illustrative" (owner, 8 Dec 2026; playbook/blog-writing.md section 3)
+// ---------------------------------------------------------------------------------------------
+// The word "illustrative" (any case, any form: "Illustrative", "illustratively") never appears in a post: not in the
+// body, the title, seo_title, description, image alt text, the FAQ (frontmatter or meta.json), the meta.json snippet
+// or the lead magnet. A made-up example is still marked as one (claims-core.js exampleLabelled): its paragraph's first
+// sentence starts with "For example", "For instance", "Say", "Suppose" or "Imagine", or speaks to the reader as their
+// own scenario with "your".
+export const ILLUSTRATIVE_WORD = /illustrativ\w*/i;
+export const ILLUSTRATIVE_RULE = 'the owner\'s rule: the word "illustrative" never appears in a post. Mark a made-up example with "For example", "Say" or "Suppose" at the start of its paragraph, or write it as the reader\'s own scenario with "your" ("Twenty minutes before your 9:30 meeting, the flash report for your 200-room hotel shows ...")';
+
+/** Every place of a post that says "illustrative" -> string[] (one error per field). */
+export function illustrativeWordProblems({ markdown = '', data = {}, faq = [], snippet = '' } = {}) {
+  const fields = [['body', markdown], ['title', data.title], ['seo_title', data.seo_title], ['description', data.description], ['imageAlt', data.imageAlt]];
+  const faqs = [...(Array.isArray(data.faq) ? data.faq : []), ...(Array.isArray(faq) ? faq : [])];
+  faqs.forEach((f, i) => {
+    if (f && typeof f === 'object') fields.push([`FAQ ${i + 1}`, [f.q, f.question, f.a, f.answer].filter((x) => x != null).join(' ')]);
+    else fields.push([`FAQ ${i + 1}`, f]);
+  });
+  fields.push(['meta.json snippet', snippet]);
+  const lm = data.lead_magnet;
+  if (lm && typeof lm === 'object') fields.push(['lead_magnet', [lm.title, ...(Array.isArray(lm.items) ? lm.items : [])].filter((x) => x != null).join(' ')]);
+  const out = [];
+  for (const [name, value] of fields) {
+    const m = String(value ?? '').match(ILLUSTRATIVE_WORD);
+    if (m) out.push(`the ${name} says "${m[0]}"; ${ILLUSTRATIVE_RULE}`);
+  }
   return out;
 }
 
@@ -990,6 +1021,8 @@ export async function checkBlogText(text, opts = {}) {
   recent = recentPosts(recent, { exclude: slug });
   (opts.strictOpening && !bodyUnchanged ? errors : warnings).push(...openingProblems(content, recent));
   (opts.strictSources && !bodyUnchanged ? errors : warnings).push(...vendorSourceProblems(content));
+  // Owner, 8 Dec 2026: never the word "illustrative", in any post, new or live (always an error).
+  errors.push(...illustrativeWordProblems({ markdown: content, data, faq: opts.faq, snippet: opts.standard?.snippet }));
   // The 10/10 standard (owner, 7 Dec 2026; standard.js). A new post: every mechanical rule plus, where the caller
   // asks for it (save-blog, the publisher) or passes one (check-blog --review), the fresh reviewer's 10 scores. An
   // update of a live post that changes the text: the opening and market rules. opts.standard = { keyword, snippet,

@@ -43,9 +43,12 @@ Contract: `marketing/ARCHITECTURE.md` (v2 with the v3 to v5 addenda). Detailed r
    server cannot fetch backs nothing: use another primary source or drop the sentence. A search-result snippet is
    never verification. An independent sub-agent fact-checks every claim before the post is saved and records a
    verdict per claim (`blog-editing.md` step 4, `factcheck.json`); without it the post cannot be saved. Creatives
-   and LinkedIn posts may only state what the blog's verified claims say. Illustrative examples are labelled in the
-   first sentence of their paragraph ("At 9:40 on a Monday, the finance lead at an illustrative London TMC ...");
-   a post never opens with "Take an illustrative case", "For instance", "Consider" or "Imagine". No relative dates.
+   and LinkedIn posts may only state what the blog's verified claims say. Made-up examples are labelled in the
+   first sentence of their paragraph: it starts with "For example", "For instance", "Say", "Suppose" or "Imagine",
+   or it is the reader's own scenario with "your" ("Twenty minutes before your 9:30 meeting, the flash report for
+   your 200-room hotel shows ..."). **The word "illustrative" never appears in a post (owner rule, 8 Dec 2026).** A
+   post never opens with a label or stock opener ("For instance", "For example", "Say", "Consider", "Imagine"). No
+   relative dates.
 4. **No em dashes (—)** anywhere. No banned phrases (`quality-bar.md` section 5).
 5. **Never commit, push or edit files in the repository.** All work files live in `~/dhiti-work/`. Publishing is
    done by GitHub Actions after the owner approves (and by section 6 step 0 when the Action is late). Two
@@ -354,8 +357,8 @@ of time, finished blogs are what the owner needs. For each topic:
    the first 120 words, the 40 to 60 word snippet answer, evidence, method, trap, keep-it-working, FAQ, ownership +
    Dhiti CTA last), 3+ inline https sources, 2 to 4 internal links `../<slug>/`, no em dashes, no
    relative dates, at most 2 simple markdown tables (comparisons or lists of checks or errors only), the FAQ as
-   `## Frequently asked questions` with `### Question?` headings, an opening phrase no recent post uses (never "Take
-   an illustrative case"), at most 1 software vendor source, and one
+   `## Frequently asked questions` with `### Question?` headings, an opening phrase no recent post uses (never a label
+   or stock opener), no "illustrative" anywhere, at most 1 software vendor source, and one
    `lead_magnet` in the frontmatter (a checklist, template or worksheet built only from the post's own method, no new
    numbers; `blog-writing.md` section 11; `check-blog` and `save-blog` refuse a new post without one).
    No author name, byline or "about the author" text in the post: the site adds the "Dhiti Operations Team" author
@@ -414,8 +417,8 @@ the planning-time date) and resolve its date `warnings` (`quality-bar.md` sectio
 4. Creative copy follows the claims rule too, and `make-*` (and the engine server) refuse anything else: every
    number, date, section or rule on a slide, graphic, caption, on-screen line or voiceover line must be in a verified
    claim of the blog, in the same context (a shared word), written the same way (18% for 18%, not "nearly a fifth").
-   Example numbers need an "Illustrative" / "For example" label on that slide or scene (or the one before it) and
-   must match the blog's own example. "Step 2" labels and counts of the creative's own items ("Three things ...")
+   Example numbers need a "For example" / "Say" label (or the reader's own scenario with "your", or an "Example"
+   eyebrow) on that slide or scene (or the one before it) and must match the blog's own example. "Step 2" labels and counts of the creative's own items ("Three things ...")
    are layout. A day of the month from the routine ("by the 15th") may come from the blog's advice.
 5. **LinkedIn post** (`linkedin.md`): recommend ONE format with a one-line reason the owner sees, write the caption
    and the first-comment line in Dhiti's voice, and save it with `node src/cli.js save-social --blog <blog item id>

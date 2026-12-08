@@ -663,7 +663,7 @@ async function cmdCheckBlog({ pos, opts }) {
   if (refresh && !optStr(opts, 'reason')) refresh.reasons = [];
   const meta0 = await readMeta(optStr(opts, 'meta'));
   const reviewFile = optStr(opts, 'review');
-  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), ...HARD_RULES, standard: await standardOpts(meta0, file, reviewFile ? await jsonArg(reviewFile, 'review') : undefined), ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const r = await checkBlogFile(file, { slug: refresh ? refresh.slug : optStr(opts, 'slug'), ...HARD_RULES, faq: faqOf(meta0), standard: await standardOpts(meta0, file, reviewFile ? await jsonArg(reviewFile, 'review') : undefined), ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   const extraProblems = updateProblems(r.frontmatter || {}, r.markdown, refresh);
   if (extraProblems.length) Object.assign(r, { passed: false, messages: [...r.messages, ...extraProblems] });
   const out = { passed: r.passed, messages: r.messages, warnings: r.warnings, words: r.words, sections: r.sections, tables: r.tables, minutes: r.minutes, slug: r.slug, toc: r.toc.map((t) => t.text), ...(r.review ? { review: { average: r.review.average, min: r.review.min, round: r.review.round } } : {}) };
@@ -976,7 +976,7 @@ async function cmdSaveBlog({ opts }) {
   const slug = refresh ? refresh.slug : optStr(opts, 'slug') || (prev?.body?.slug && !extra.slug && extra.image === `${prev.body.slug}.webp` ? prev.body.slug : undefined);
   const reviewFile = refresh ? optStr(opts, 'review') : need(opts, 'review', 'review.json: the fresh reviewer\'s 10 scores (playbook/blog-editing.md step 1; cli.js review-sheet)');
   const reviewIn = reviewFile ? await jsonArg(reviewFile, 'review') : undefined;
-  const check = await checkBlogText(text, { file: mdFile, slug, ...HARD_RULES, standard: await standardOpts(meta, mdFile, reviewIn, { requireReview: !refresh }), ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
+  const check = await checkBlogText(text, { file: mdFile, slug, ...HARD_RULES, faq: faqOf(meta), standard: await standardOpts(meta, mdFile, reviewIn, { requireReview: !refresh }), ...(refresh ? { allowExisting: true, liveImage: refresh.live.image, liveBody: refresh.live.content } : {}) });
   if (check.passed) check.messages.push(...updateProblems(check.frontmatter, check.markdown, refresh));
   if (check.messages.length) {
     const err = new Error(`blog check failed: ${check.messages.join('; ')}`);

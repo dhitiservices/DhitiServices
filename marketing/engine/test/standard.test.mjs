@@ -12,19 +12,19 @@ const opts = (over = {}) => ({ keyword: 'refund log routine', snippet: SNIPPET, 
 const errs = (md, o = {}, d = data) => std.standardProblems(md, d, opts(o)).errors.join(' | ');
 
 test('a post that meets the mechanical rules passes', () => {
-  assert.equal(errs(body('At 9:40 on a Monday, the refunds lead at an illustrative London agency finds 14 refunds with no match.')), '');
+  assert.equal(errs(body('At 9:40 on a Monday, the refunds lead at your London agency finds 14 refunds with no match.')), '');
 });
 
 test('opening: connectors and stock openers fail; the first sentence needs a number and a scene', () => {
   for (const o of ['Take an illustrative case. It is Monday and 14 refunds wait.', 'For instance, 14 refunds wait on Monday.', 'Imagine 14 refunds on a Monday.', 'Consider 14 refunds on a Monday.', 'Picture this: 14 refunds on a Monday.', 'However, 14 refunds wait on Monday.']) {
     assert.match(errs(body(o)), /connector or stock opener/, o);
   }
-  assert.match(errs(body('The refunds lead at an illustrative agency finds refunds with no match.')), /no number/);
+  assert.match(errs(body('The refunds lead at your agency finds refunds with no match.')), /no number/);
   assert.match(errs(body('Fourteen refunds are unmatched.')), /no person, time or place/);
 });
 
 test('headings and the closing line are not reused from the last 10 posts; one callout; 2 to 4 internal links', () => {
-  const md = body('At 9:40 on a Monday, the refunds lead at an illustrative London agency finds 14 refunds with no match.');
+  const md = body('At 9:40 on a Monday, the refunds lead at your London agency finds 14 refunds with no match.');
   const recent = [{ slug: 'old-post', content: '## Run the refund log routine weekly\n\nText.\n\n## End\n\nThe refund log closes with one owner.\n' }];
   const e = errs(md, { recent });
   assert.match(e, /section title "Run the refund log routine weekly" is also used by old-post/);
@@ -34,7 +34,7 @@ test('headings and the closing line are not reused from the last 10 posts; one c
 });
 
 test('SEO: keyword in title, seo_title, first 100 words and one H2; the snippet is its own 40 to 60 word paragraph', () => {
-  const md = body('At 9:40 on a Monday, the refunds lead at an illustrative London agency finds 14 refunds with no match.');
+  const md = body('At 9:40 on a Monday, the refunds lead at your London agency finds 14 refunds with no match.');
   assert.match(errs(md, {}, { ...data, title: 'How agencies stop losing money' }), /title does not contain the primary keyword/);
   assert.match(errs(md, {}, { ...data, seo_title: 'Stop losing money on airline returns' }), /seo_title does not contain/);
   assert.match(errs(md.replace('## Run the refund log routine weekly', '## Run it weekly')), /no "##" heading contains/);
@@ -45,7 +45,7 @@ test('SEO: keyword in title, seo_title, first 100 words and one H2; the snippet 
 });
 
 test('international first: at most 2 India-specific mentions unless India-only; no India-only post before 21 Dec', () => {
-  const md = body('At 9:40 on a Monday, the refunds lead at an illustrative London agency finds 14 refunds with no match.', ' The agency in Mumbai pays ₹500 and files GST and the DGCA form.');
+  const md = body('At 9:40 on a Monday, the refunds lead at your London agency finds 14 refunds with no match.', ' The agency in Mumbai pays ₹500 and files GST and the DGCA form.');
   assert.match(errs(md), /4 India-specific mentions \(Mumbai, ₹, GST, DGCA\)/);
   assert.doesNotMatch(errs(md, { market: 'india', publishDate: '2026-12-21' }), /India/);
   assert.match(errs(md, { market: 'india', publishDate: '2026-12-16' }), /cannot go live before 2026-12-21/);
@@ -69,12 +69,14 @@ test('review: 10 scores, each 9 or 10, average at least 9.5, round 1 to 3, the m
   assert.match(std.reviewProblems(null).errors.join(), /no review/);
 });
 
-test('claims: an illustrative opening may carry its label inside the first sentence (claims-core)', async () => {
+test('claims: a made-up opening is labelled by the reader\'s own scenario ("your") in its first sentence (claims-core)', async () => {
   const cl = await import('../src/claims.js');
   const line = (who) => `At 9:40 on a Monday, the finance lead at ${who} London TMC finds 14 refunds with no match.`;
   const run = (text) => cl.verifyClaims([{ id: 'o', kind: 'illustrative', claim_text: text }], { markdown: `${text}\n`, frontmatter: {}, faq: [] });
-  const ok = await run(line('an illustrative'));
+  const ok = await run(line('your'));
   assert.equal(ok.passed, true, ok.messages.join(' | '));
-  const bad = await run(line('a'));
-  assert.match(bad.messages.join(' | '), /illustrative example is not labelled/);
+  for (const who of ['a', 'an illustrative', 'a hypothetical']) {
+    const bad = await run(line(who));
+    assert.match(bad.messages.join(' | '), /made-up example is not labelled.*"For example".*"your".*Never write "illustrative"/, who);
+  }
 });

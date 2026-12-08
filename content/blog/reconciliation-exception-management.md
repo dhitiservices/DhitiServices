@@ -20,7 +20,7 @@ State the relationship you expect between the sources. Is each request supposed 
 
 Identify the fields that support a match. A stable reference may be stronger than a name, but even a reference can be missing, reused or formatted differently. Write down the allowed matching logic and the conditions that require human review.
 
-Do not treat identical totals as proof of record-level agreement. In an illustrative batch, one missing item and one duplicate item could leave the total count unchanged. If the business needs confidence in individual records, design the reconciliation at that level.
+Do not treat identical totals as proof of record-level agreement. In a batch, for example, one missing item and one duplicate item could leave the total count unchanged. If the business needs confidence in individual records, design the reconciliation at that level.
 
 ## Align the time boundary
 
