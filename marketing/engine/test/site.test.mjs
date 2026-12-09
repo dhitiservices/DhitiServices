@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { crawl, uptime, CHECKS, parseRobots, robotsAllowed, parseHtml, sameUrl, SOFT_404_PATH } from '../src/site/crawl.js';
 import { psi, psiMetrics } from '../src/site/psi.js';
-import { buildJwt, parseServiceAccount, collectGoogle, explainGoogleError, SCOPES, gscPageDimension, mergeGscRows } from '../src/site/google.js';
+import { buildJwt, parseServiceAccount, collectGoogle, explainGoogleError, SCOPES, gscPageDimension, mergeGscRows, collectIndexing, collectIndexingWithEnv } from '../src/site/google.js';
 import { buildReport, lastWeekStart, THRESHOLDS } from '../src/site/report.js';
 import { collect, main, parseArgs, dedupeMetrics } from '../src/site/collect.js';
 import { scrub, registerSecret, istDate, isMondayIST } from '../src/site/common.js';
@@ -769,4 +769,73 @@ test('summarise: the printed summary never carries the report text (public Actio
   const s = summarise({ body, day: '2026-11-30' });
   assert.deepEqual(s.report, { week_start: '2026-11-30', nothing_material: false });
   assert.doesNotMatch(JSON.stringify(s), /clicks|65/);
+});
+
+// ---------------------------------------------------------------- indexing (URL Inspection + sitemaps)
+
+function fakeIndexing({ sitemaps = 200, inspect = {} } = {}) {
+  const calls = [];
+  const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, body: url.includes('index:inspect') ? JSON.parse(init.body) : null });
+    if (url === 'https://oauth2.googleapis.com/token') return json(200, { access_token: 'ya29.fake-access-token-123456', expires_in: 3600 });
+    if (url.endsWith('/sitemaps')) {
+      if (sitemaps !== 200) return json(sitemaps, { error: { message: 'User does not have sufficient permission' } });
+      return json(200, { sitemap: [{ path: 'https://www.example.test/sitemap.xml', lastDownloaded: '2026-11-28T10:00:00Z', errors: '0', warnings: '1', contents: [{ type: 'web', submitted: '3' }] }] });
+    }
+    if (url.includes('urlInspection/index:inspect')) {
+      const u = JSON.parse(init.body).inspectionUrl;
+      const r = inspect[u];
+      if (typeof r === 'number') return json(r, { error: { message: 'Quota exceeded' } });
+      return json(200, { inspectionResult: { indexStatusResult: r || { verdict: 'PASS', coverageState: 'Submitted and indexed', lastCrawlTime: '2026-11-27T08:00:00Z' } } });
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  return { fetchImpl, calls };
+}
+
+test('indexing: sitemaps and URL Inspection become gsc rows with Google\'s own coverage words', async () => {
+  const urls = ['https://www.example.test/', 'https://www.example.test/blog/a/', 'https://www.example.test/blog/b/', 'https://www.example.test/blog/a/'];
+  const { fetchImpl, calls } = fakeIndexing({ inspect: {
+    'https://www.example.test/blog/b/': { verdict: 'NEUTRAL', coverageState: 'Discovered - currently not indexed' },
+  } });
+  const r = await collectIndexing({ token: 't', property: 'sc-domain:example.test', urls, today: '2026-11-30', fetchImpl, siteHost: 'www.example.test' });
+  assert.equal(r.source.status, 'ok');
+  assert.doesNotMatch(r.source.detail, /\d/); // no counts in the public log
+  const inspected = calls.filter((c) => c.url.includes('index:inspect'));
+  assert.equal(inspected.length, 3); // duplicates dropped
+  assert.equal(inspected[0].body.siteUrl, 'sc-domain:example.test');
+  const get = (metric, dimension = '') => r.metrics.find((m) => m.metric === metric && m.dimension === dimension)?.value;
+  assert.equal(get('sitemaps_known'), 1);
+  assert.equal(get('sitemap_submitted', 'https://www.example.test/sitemap.xml'), 3);
+  assert.equal(get('sitemap_warnings', 'https://www.example.test/sitemap.xml'), 1);
+  assert.equal(get('sitemap_downloaded_days_ago', 'https://www.example.test/sitemap.xml'), 1); // whole days only
+  assert.equal(get('index_inspected'), 3);
+  assert.equal(get('index_indexed'), 2);
+  assert.equal(get('index_not_indexed'), 1);
+  assert.equal(get('url_indexed', '/blog/a/'), 1);
+  assert.equal(get('url_indexed', '/blog/b/'), 0);
+  assert.equal(get('url_coverage', '/blog/b/ | Discovered - currently not indexed'), 1);
+  assert.equal(get('url_last_crawl_days', '/blog/a/'), 2);
+  assert.equal(get('url_last_crawl_days', '/blog/b/'), undefined); // never crawled: no row, never a guess
+  assert.ok(r.metrics.every((m) => m.source === 'gsc' && m.day === '2026-11-30'));
+});
+
+test('indexing: a quota answer stops further requests and keeps what was measured; no key is not_connected', async () => {
+  const urls = ['https://www.example.test/a/', 'https://www.example.test/b/', 'https://www.example.test/c/'];
+  const { fetchImpl, calls } = fakeIndexing({ sitemaps: 403, inspect: { 'https://www.example.test/b/': 429 } });
+  const r = await collectIndexing({ token: 't', urls, today: '2026-11-30', fetchImpl, siteHost: 'www.example.test' });
+  assert.equal(calls.filter((c) => c.url.includes('index:inspect')).length, 2);
+  assert.equal(r.source.status, 'ok');
+  assert.match(r.source.detail, /sitemaps unavailable/);
+  assert.match(r.source.detail, /part of the sitemap pages/);
+  assert.equal(r.metrics.find((m) => m.metric === 'index_inspected').value, 1);
+
+  const none = await collectIndexingWithEnv({ env: {}, urls, today: '2026-11-30', fetchImpl });
+  assert.equal(none.source.status, 'not_connected');
+  assert.deepEqual(none.metrics, []);
+
+  const withKey = await collectIndexingWithEnv({ env: { GOOGLE_SA_JSON: JSON.stringify(SA) }, urls: urls.slice(0, 1), today: '2026-11-30', fetchImpl: fakeIndexing().fetchImpl });
+  assert.equal(withKey.source.status, 'ok', withKey.source.detail);
+  assert.equal(withKey.metrics.find((m) => m.metric === 'url_indexed').dimension, 'https://www.example.test/a/'); // other host: full address kept
 });

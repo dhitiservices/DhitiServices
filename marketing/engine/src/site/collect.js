@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import { CANONICAL_ORIGIN, istDate, isMondayIST, source, scrub, registerSecret } from './common.js';
 import { crawl, uptime } from './crawl.js';
 import { psi, DEFAULT_PSI_PATHS } from './psi.js';
-import { collectGoogle } from './google.js';
+import { collectGoogle, collectIndexingWithEnv } from './google.js';
 import { buildReport, lastWeekStart } from './report.js';
 
 export const SITE_FUNCTION_URL = 'https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/site';
@@ -99,10 +99,18 @@ export async function collect(opts, { env = process.env, fetchImpl = globalThis.
   }
   const psiRes = await isolated('psi', () => psi({ base: opts.base, paths: psiPaths, apiKey: env.PSI_API_KEY, fetchImpl, day }), { metrics: [], results: [] });
 
+  // Indexing: Google's URL Inspection for every sitemap page the crawl read with HTTP 200 (public form), plus the
+  // sitemaps Search Console knows. Same read-only key; stored as gsc rows. Its status goes into the run notes, so
+  // the existing five sources (and the weekly report) are unchanged.
+  const indexUrls = (crawlRes.pages || []).filter((p) => p.status === 200).map((p) => p.url);
+  const indexRes = (env.GOOGLE_SA_JSON || '').trim()
+    ? await isolated('indexing', () => collectIndexingWithEnv({ env, urls: indexUrls, today: day, fetchImpl }), { metrics: [] })
+    : { source: source('not_connected', 'GOOGLE_SA_JSON secret is not set'), metrics: [] };
+
   const sources = { gsc: gsc.source, ga4: ga4.source, psi: psiRes.source, crawl: crawlRes.source, uptime: uptimeRes.source };
   // One row per (day, source, metric, dimension): a duplicate key would make the whole ingest fail.
   const { metrics, dropped: duplicateMetrics } = dedupeMetrics([...(gsc.metrics || []), ...(ga4.metrics || []), ...(psiRes.metrics || []),
-    ...(crawlRes.metrics || []), ...(uptimeRes.metrics || [])]);
+    ...(crawlRes.metrics || []), ...(uptimeRes.metrics || []), ...(indexRes.metrics || [])]);
   // When the crawl did not complete, send no checked lists so the server marks nothing as fixed.
   const crawlOk = crawlRes.source?.status === 'ok';
   const issues = crawlOk ? crawlRes.issues : [];
@@ -128,6 +136,7 @@ export async function collect(opts, { env = process.env, fetchImpl = globalThis.
   nextState = { ...(nextState || {}), last_run: { day, started_at: startedAt, ok, sources: Object.fromEntries(Object.entries(sources).map(([k, s]) => [k, s.status])) } };
 
   const notes = [`base ${opts.base}`, reportDue ? `weekly report for ${weekStart}` : null, opts.dryRun ? 'dry run' : null,
+    `indexing ${indexRes.source?.status || 'error'}: ${indexRes.source?.detail || 'no detail'}`,
     duplicateMetrics ? `${duplicateMetrics} duplicate metric rows dropped` : null].filter(Boolean).join('; ');
   const body = {
     action: 'ingest',
