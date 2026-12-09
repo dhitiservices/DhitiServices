@@ -27,6 +27,16 @@ for (const f of fs.readdirSync(path.join(out,'resources'))) if (f.endsWith('.pdf
 fs.rmSync(path.join(out,'resources','lead-magnets.json'),{force:true});
 
 const arrow = '<span aria-hidden="true">↗</span>';
+// Link bases (scripts/build-site.mjs explains the two modes). Production: root-relative clean addresses, so a post works
+// at /blog/<slug>/, /blog/<slug>/index.html and /blog/<slug> alike. Preview: relative paths, as a review copy needs.
+const landingHome = preview ? '../' : '/', landingBlog = preview ? './' : '/blog/';
+const postHome = preview ? '../../' : '/', postBlog = preview ? '../' : '/blog/';
+// Production: a relative link typed in a post ("../other-post/") becomes its root-relative clean address
+// ("/blog/other-post/"), resolved against the post's own address; a trailing index.html is dropped.
+const rootRelative = (html, page) => preview ? html : html.replace(/\b(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)([^"]*)"/gi, (_, attr, href) => {
+  const u = new URL(href, `https://site.invalid${page}`);
+  return `${attr}="${u.pathname.replace(/\/index\.html$/, '/')}${u.search}${u.hash}"`;
+});
 // Download links use existing components only (db-article-end, db-label, db-read). data-lead-magnet lets blog.js tell
 // GTM about the click; GA4 counts the download itself (file_download), with no personal data.
 const leadLink = (p,placement) => `<a class="db-read" href="${leadMagnetPath(p.slug)}" download data-lead-magnet="${esc(p.slug)}" data-placement="${placement}">Download the ${leadMagnetNoun(p.leadMagnet.type)} (PDF) ${arrow}</a>`;
@@ -40,7 +50,7 @@ function withLeadMagnet(p) {
 }
 // Author and trust (owner step 6): a team byline and an author box on every post, using existing components only
 // (db-article-end, db-label, db-byline, db-author-mark). No invented people, credentials or client results.
-const authorBox = `<div class="db-article-end"><span class="db-label">About the author</span><div class="db-byline"><img class="db-author-mark" src="../images/dhiti-mark.webp" alt="" width="44" height="44" loading="lazy"><div><strong>${esc(AUTHOR.name)}</strong><span>${esc(AUTHOR.line)}</span></div></div></div>`;
+const authorBox = `<div class="db-article-end"><span class="db-label">About the author</span><div class="db-byline"><img class="db-author-mark" src="${postBlog}images/dhiti-mark.webp" alt="" width="44" height="44" loading="lazy"><div><strong>${esc(AUTHOR.name)}</strong><span>${esc(AUTHOR.line)}</span></div></div></div>`;
 // Regulation posts only (scripts/regulation.mjs, the engine's rule): the day the rules were last checked against their
 // official sources, i.e. the latest of last_checked, updated and date, written like the published date.
 const lastChecked = p => p.regulationPost && p.lastCheck.day ? ` · Last checked: <time datetime="${p.lastCheck.day}">${readableDate(p.lastCheck.day)}</time>` : '';
@@ -116,25 +126,25 @@ function card(p,blog,index) {
     <a class="db-read" href="${blog}${p.slug}/" aria-label="Read ${esc(p.title)}">Read the guide ${arrow}</a></article>`;
 }
 const f=posts[0];
-const landing = `${meta(null,'../','./')}<main id="main">
+const landing = `${meta(null,landingHome,landingBlog)}<main id="main">
   <section class="db-intro db-wrap"><div><p class="db-label">The Dhiti blog</p><h1>People. Process.<br><span>Better work.</span></h1></div><p class="db-intro-note">Practical ideas for the everyday work<br class="db-desktop"> that keeps a business moving.<br><span>For teams. For leaders. For people starting out.</span></p></section>
-  <section class="db-feature db-wrap" aria-label="Featured article"><a class="db-feature-photo" href="./${f.slug}/" tabindex="-1" aria-hidden="true"><img src="./images/${f.image}" alt="${esc(f.imageAlt)}" width="1000" height="750" fetchpriority="high"><span class="db-photo-label">The operating playbook</span></a>
-    <div class="db-feature-copy"><p class="db-label">${f.date===posts[posts.length-1].date?'Editor’s pick':'Latest'} / ${esc(f.category)}</p><h2><a href="./${f.slug}/">${esc(f.title)}</a></h2><p>${esc(f.description)}</p><div class="db-feature-end"><span>${f.minutes} min read · A practical guide</span><a class="db-round" href="./${f.slug}/" aria-label="Read the featured guide">${arrow}</a></div></div></section>
+  <section class="db-feature db-wrap" aria-label="Featured article"><a class="db-feature-photo" href="${landingBlog}${f.slug}/" tabindex="-1" aria-hidden="true"><img src="${landingBlog}images/${f.image}" alt="${esc(f.imageAlt)}" width="1000" height="750" fetchpriority="high"><span class="db-photo-label">The operating playbook</span></a>
+    <div class="db-feature-copy"><p class="db-label">${f.date===posts[posts.length-1].date?'Editor’s pick':'Latest'} / ${esc(f.category)}</p><h2><a href="${landingBlog}${f.slug}/">${esc(f.title)}</a></h2><p>${esc(f.description)}</p><div class="db-feature-end"><span>${f.minutes} min read · A practical guide</span><a class="db-round" href="${landingBlog}${f.slug}/" aria-label="Read the featured guide">${arrow}</a></div></div></section>
   <section class="db-library db-wrap" id="articles"><div class="db-section-title"><div><p class="db-label">A little clarity goes a long way</p><h2>Notes for the work ahead.</h2></div><p>${posts.length} in-depth guides</p></div>
     <div class="db-tools"><div class="db-filters" role="group" aria-label="Filter articles by category"><button class="selected" data-filter="All" aria-pressed="true">All articles</button>${categories.map(c=>`<button data-filter="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}</div><label class="db-search"><span class="sr-only">Search articles</span><input type="search" placeholder="Find a useful read" aria-label="Search articles"><span aria-hidden="true">⌕</span></label></div>
-    <p class="db-result-count sr-only" aria-live="polite">${posts.length} articles</p><div class="db-grid">${posts.map((p,i)=>card(p,'./',i)).join('')}</div>
+    <p class="db-result-count sr-only" aria-live="polite">${posts.length} articles</p><div class="db-grid">${posts.map((p,i)=>card(p,landingBlog,i)).join('')}</div>
     <div class="db-empty" hidden><h3>No articles match that search.</h3><p>Try another phrase or explore all our guides.</p><button class="db-button db-reset">Clear filters</button></div>
   </section><aside class="db-editor-note db-wrap"><span class="db-label">Our editorial approach</span><p>Useful over impressive. Specific over sweeping. These guides offer practical starting points, not promises of results. Made-up examples are marked as examples, and external references are linked where used.</p>${preview?'<span class="db-preview-note">Editorial preview. Prepared for review before publication.</span>':''}</aside>
-  </main>${footer('../','./')}</body></html>`;
+  </main>${footer(landingHome,landingBlog)}</body></html>`;
 fs.writeFileSync(path.join(out,'blog/index.html'),landing);
 for (const p of posts) {
   const related = posts.filter(x=>x.slug!==p.slug).sort((a,b)=>(b.category===p.category)-(a.category===p.category)).slice(0,3);
-  const html = `${meta(p,'../../','../')}<div class="db-reading-progress" aria-hidden="true"></div><main id="main">
-    <header class="db-article-head db-wrap"><a class="db-back" href="../">← All articles</a><div class="db-meta"><span>${esc(p.category)}</span><span>${p.minutes} min read</span></div><h1>${esc(p.title)}</h1><p class="db-deck">${esc(p.description)}</p><div class="db-byline"><img class="db-author-mark" src="../images/dhiti-mark.webp" alt="" width="44" height="44"><div><strong>${esc(AUTHOR.name)}</strong><span>${preview?'Prepared':'Published'} <time datetime="${p.date}">${readableDate(p.date)}</time>${lastChecked(p)} · ${p.words.toLocaleString('en-IN')} words</span></div><button class="db-share">Copy article link</button><span class="db-share-status sr-only" role="status"></span></div></header>
-    <figure class="db-article-cover db-wrap"><img src="../images/${p.image}" alt="${esc(p.imageAlt)}" width="1180" height="650" fetchpriority="high"></figure>
-    <div class="db-reading-layout db-wrap"><aside class="db-toc"><p class="db-label">In this guide</p><nav aria-label="Article contents">${p.toc.map(t=>`<a href="#${t.id}">${t.text}</a>`).join('')}</nav><a class="db-back" href="../">Browse all guides ${arrow}</a></aside><article class="db-prose">${withLeadMagnet(p)}<div class="db-article-end"><span class="db-label">A note on this guide</span><p>Examples and suggested targets are made up to show the method, not Dhiti client results or contractual commitments. Adapt the approach to your process, risk and team.</p></div>${authorBox}</article></div>
-    <section class="db-related db-wrap"><div class="db-section-title"><h2>Keep the good work going.</h2><a class="db-read" href="../">All articles ${arrow}</a></div><div class="db-grid">${related.map((x,i)=>card(x,'../',posts.indexOf(x))).join('')}</div></section>
-    </main>${footer('../../','../',p)}</body></html>`;
+  const html = `${meta(p,postHome,postBlog)}<div class="db-reading-progress" aria-hidden="true"></div><main id="main">
+    <header class="db-article-head db-wrap"><a class="db-back" href="${postBlog}">← All articles</a><div class="db-meta"><span>${esc(p.category)}</span><span>${p.minutes} min read</span></div><h1>${esc(p.title)}</h1><p class="db-deck">${esc(p.description)}</p><div class="db-byline"><img class="db-author-mark" src="${postBlog}images/dhiti-mark.webp" alt="" width="44" height="44"><div><strong>${esc(AUTHOR.name)}</strong><span>${preview?'Prepared':'Published'} <time datetime="${p.date}">${readableDate(p.date)}</time>${lastChecked(p)} · ${p.words.toLocaleString('en-IN')} words</span></div><button class="db-share">Copy article link</button><span class="db-share-status sr-only" role="status"></span></div></header>
+    <figure class="db-article-cover db-wrap"><img src="${postBlog}images/${p.image}" alt="${esc(p.imageAlt)}" width="1180" height="650" fetchpriority="high"></figure>
+    <div class="db-reading-layout db-wrap"><aside class="db-toc"><p class="db-label">In this guide</p><nav aria-label="Article contents">${p.toc.map(t=>`<a href="#${t.id}">${t.text}</a>`).join('')}</nav><a class="db-back" href="${postBlog}">Browse all guides ${arrow}</a></aside><article class="db-prose">${rootRelative(withLeadMagnet(p),`/blog/${p.slug}/`)}<div class="db-article-end"><span class="db-label">A note on this guide</span><p>Examples and suggested targets are made up to show the method, not Dhiti client results or contractual commitments. Adapt the approach to your process, risk and team.</p></div>${authorBox}</article></div>
+    <section class="db-related db-wrap"><div class="db-section-title"><h2>Keep the good work going.</h2><a class="db-read" href="${postBlog}">All articles ${arrow}</a></div><div class="db-grid">${related.map((x,i)=>card(x,postBlog,posts.indexOf(x))).join('')}</div></section>
+    </main>${footer(postHome,postBlog,p)}</body></html>`;
   fs.mkdirSync(path.join(out,'blog',p.slug),{recursive:true});
   fs.writeFileSync(path.join(out,'blog',p.slug,'index.html'),html);
 }

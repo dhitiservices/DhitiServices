@@ -76,7 +76,8 @@
   if (document.body.dataset.home === 'true') {
     const oldLinks = {services:'services',training:'how-we-work',impact:'about',story:'about',about:'about',business:'contact',careers:'careers',contact:'contact'};
     const target = oldLinks[location.hash.slice(1)];
-    if (target) location.replace(`./${target}/index.html`);
+    // Production goes to the clean address (/contact/); a review preview keeps its file-based links.
+    if (target) location.replace(document.body.dataset.preview === 'true' ? `./${target}/index.html` : `/${target}/`);
   }
 
   // Leads per blog (owner step 9; marketing/playbook/site-report.md "Leads per blog"). The first page of a visit

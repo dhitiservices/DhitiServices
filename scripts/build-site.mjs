@@ -17,8 +17,12 @@ fs.cpSync(path.join(root, 'src/assets/logos'), path.join(out, 'media/logos'), {r
 const sourceHead = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tracking = [...sourceHead.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/g)]
   .map(m=>m[0]).filter(s=>!s.includes('/src/')&&!s.includes('src="/consent.js"')).join('\n');
-const prefix = route => route ? '../'.repeat(route.split('/').length) : './';
-const url = (base, route='') => `${base}${route?route+'/':''}index.html`;
+// Production: root-relative clean addresses ("/", "/blog/<slug>/", "/media/..."), so every link works whether a page is
+// opened as /x/, /x/index.html or /x (no slash), and only the canonical /x/ form is ever linked.
+// Preview (BLOG_PUBLISH=0): relative links to explicit index.html files, so a review copy opened from files or hosted
+// under a subpath (where "/" is not the site root and folders may not serve index.html) still navigates.
+const prefix = route => preview ? (route ? '../'.repeat(route.split('/').length) : './') : '/';
+const url = (base, route='') => `${base}${route?route+'/':''}${preview?'index.html':''}`;
 // Real source dimensions reserve the right space before images decode.
 const photoDimensions = {
   'band-team.webp':[1600,620], 'door-business.webp':[1140,641],
@@ -86,12 +90,13 @@ function cta(base, title='Let’s make your everyday work run better.', subtitle
 // The visible page names above are short; search results need a more descriptive <title>.
 // Keep the full <title> (incl. " | Dhiti Services") between 30 and 65 characters; verify-site.mjs checks it.
 const seoTitles = {
+  '': 'Back-Office & Customer Support Outsourcing',
   'services': 'Back-Office, Support and Audit Services',
   'how-we-work': 'How We Work: Understand, Train, Pilot, Scale',
 };
-function head(route, title, description, active, blog=false) {
+function head(route, title, description, active, blog=false, seoTitle=seoTitles[route]) {
   const base=prefix(route), canonical=`${origin}/${route?route+'/':''}`;
-  const pageTitle=seoTitles[route]||title;
+  const pageTitle=seoTitle||title;
   const structured = {'@context':'https://schema.org','@type':'WebPage',name:title,description,url:canonical,isPartOf:{'@type':'WebSite',name:'Dhiti Services',url:origin}};
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(pageTitle)} | Dhiti Services</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${preview?'noindex, nofollow':'index, follow'}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(pageTitle)} | Dhiti Services"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin}/og-image.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(pageTitle)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${origin}/og-image.jpg"><link rel="icon" href="${base}favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${base}site.css"><script src="${base}site.js" defer></script>${preview?'':`${tracking}<script src="${base}consent.js" defer></script>`}<script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body class="ds" data-preview="${preview}" data-home="${!route}">${header(base,active,blog)}`;
 }
@@ -130,8 +135,8 @@ function form(base,career=false) {
 
 // Home: a concise business entry point, with deeper pages for each audience.
 {
-  const b='./';
-  save('', 'Reliable Operations. Meaningful Careers.', 'Dhiti builds trained teams for data, back-office work, customer support and quality review. Dependable operations and meaningful careers, built in the village.',
+  const b=prefix('');
+  save('', 'Reliable Operations. Meaningful Careers.', 'Outsource back-office operations, data management, customer support and quality review to a trained team in India. 200+ specialists. Start with a pilot.',
   `<section class="ds-homehero ds-wrap"><div>${label('Operations & talent. Built in the village.')}<h1>Good people.<br>Better <span>operations.</span></h1><p class="ds-lede">Dependable teams for the work that keeps your business moving. Data, support and back-office processes, delivered with discipline and care.</p><div class="ds-actions">${button(b)}${textLink(b,'Explore our services','services')}</div><div class="ds-hero-foot"><span class="ds-dot"></span>Process-trained teams. A named owner. A pilot first.</div></div><figure class="ds-heroimage">${image(b,'story.webp','Dhiti’s existing workplace imagery showing people at work',true)}<figcaption class="ds-image-note"><strong>Built around the work. Rooted in community.</strong><span>Skilled careers, closer to home.</span></figcaption></figure></section>
   <section class="ds-logos"><div class="ds-wrap ds-logos-inner"><p>Brands that<br>trust Dhiti</p><div class="ds-logorow">${[['vervotech','Vervotech'],['zentrumhub','ZentrumHub'],['zealconnect','Zeal Connect'],['techspian','Techspian'],['xeni','Xeni'],['ahotel','@hotel']].map(([f,n])=>`<img src="${b}media/logos/${f}.webp" alt="${n}" width="110" height="36" loading="lazy">`).join('')}</div></div></section>
   <section class="ds-section ds-wrap"><div class="ds-sectionhead"><div>${label('What we do')}<h2>Your essential work.<br>Our everyday focus.</h2></div><p>Four focused service lines. Teams trained on the process they own, with quality built into the way work gets done.</p></div>${serviceCards(b)}</section>
@@ -143,11 +148,11 @@ function form(base,career=false) {
 
 // Services hub and substantial, independently addressable detail pages.
 {
-  const b='../';
+  const b=prefix('services');
   save('services','Our Services','Explore Dhiti’s data and back-office operations, customer support, quality review and dedicated operational teams. Start with a clearly scoped pilot.',
     `<section class="ds-wrap ds-intro">${label('Our services')}<h1>Operational work.<br>Owned end to end.</h1><p>Choose the process you need help with. We’ll work through the inputs, quality requirements and handover before recommending a team or a timeline.</p></section><section class="ds-section ds-wrap" style="padding-top:var(--space-6)">${serviceCards(b)}</section>${process(b)}${faq(b)}`,'services');
   for(const s of services) {
-    const base='../../';
+    const base=prefix('services/'+s.slug);
     const related=posts.filter(p=>p.slug===s.guide);
     save('services/'+s.slug,s.full,s.intro,
       hero(base,s.eyebrow,s.headline,s.intro,s.image,s.full)+
@@ -159,7 +164,7 @@ function form(base,career=false) {
   }
 }
 {
- const b='../';
+ const b=prefix('travel-operations');
  save('travel-operations','Travel Operations','Discuss travel data, catalogue maintenance, customer queries and back-office workflows with Dhiti. Process-specific teams and a pilot-first approach.',
  hero(b,'For travel businesses','Keep the details moving.<br>Keep your team focused.','Travel is personal. The operations behind it need to be precise. We help scope dependable support for the repeatable work behind your customers’ experience.','service-group.webp','Dhiti operations imagery','Discuss your travel workflow')+
  `<section class="ds-wrap ds-fit">${label('Built around your process')}<p>For travel businesses that need support with recurring data, customer and administrative workflows. We assess your systems, permissions and specialist requirements before committing to delivery.</p></section>
@@ -172,7 +177,7 @@ function form(base,career=false) {
  <section class="ds-soft"><div class="ds-section ds-wrap ds-story">${image(b,'train-mentor.webp','Mentoring and process training')}<div>${label('Set the boundaries first')}<h2>Your systems.<br>Your rules.<br>A clear handover.</h2><p>Before a pilot, we clarify what the team may update, what needs approval and what must be escalated. Booking changes, payments, refunds and ticketing are never assumed to be authorised.</p><p>Coverage hours, language needs, access controls and any specialist travel-system skills are agreed during scoping.</p>${textLink(b,'Understand our approach','how-we-work')}</div></div></section>${process(b)}${faq(b)}`,'travel-operations');
 }
 {
- const b='../';
+ const b=prefix('how-we-work');
  save('how-we-work','How We Work','See how Dhiti scopes a process, trains a team, validates delivery through a pilot and scales with clear quality checks and accountable ownership.',
  hero(b,'A considered start. A steadier operation.','Good delivery begins<br>before the first task.','We do not put an unprepared team onto live work. Training, clear instructions and a practical pilot come first.','train-mentor.webp','A mentor supporting workplace learning')+
  `<section class="ds-section ds-wrap ds-process"><div class="ds-processintro">${label('Your engagement')}<h2>Four stages.<br>One accountable relationship.</h2><p>We agree the scope together. The process becomes the shared reference point for the team doing the work and the people reviewing it.</p></div>${steps()}</section>
@@ -185,7 +190,7 @@ function form(base,career=false) {
  <section class="ds-section ds-wrap ds-handover"><div>${label('Before a pilot')}<h2>Agree what good looks like.</h2><ul class="ds-list"><li>Scope, sample volume and turnaround expectations</li><li>Quality rules and acceptance criteria</li><li>Access permissions and data handling</li><li>Escalation contacts and approval boundaries</li></ul></div><div>${label('Before expanding')}<h2>Review the real work.</h2><ul class="ds-list"><li>Check the output against your criteria</li><li>Resolve gaps in the working instructions</li><li>Review exceptions and handover quality</li><li>Agree capacity and ongoing review cadence</li></ul></div></section>${faq(b)}`,'how-we-work');
 }
 {
- const b='../';
+ const b=prefix('about');
  save('about','About & Impact','Dhiti brings operational work and skilled careers to villages. Meet the idea, the people and the training-led approach behind our business.',
  hero(b,'The idea behind Dhiti','Talent is everywhere.<br>Opportunity should be, too.','We bring the work to the people. We train properly. And we build careers that do not begin with leaving home.','problem.webp','Dhiti’s existing village imagery','Explore our services','services')+
  `<section class="ds-section ds-wrap ds-story">${image(b,'story.webp','Dhiti’s existing workplace imagery')}<div>${label('Our story')}<h2>Work that keeps<br>giving back.</h2><p>Dhiti began with a question: what does welfare look like years from now, not just on the day it is handed over?</p><p>Our answer is skilled work. Instead of asking people to move to a city, we build operational teams close to where they already live. Businesses get dependable execution. People get a path into a career.</p><p>The name Dhiti means steadfastness and resolve. That is the standard we want to bring to every process we take on.</p></div></section>
@@ -200,7 +205,7 @@ function form(base,career=false) {
  <section class="ds-section ds-wrap ds-process"><div>${label('Two ways to be part of it')}<h2>Good work.<br>Good careers.</h2></div><div class="ds-steps"><div class="ds-step"><span>01</span><div><h3>Bring your process to Dhiti.</h3><p>Explore a trained team for your operational work.</p>${textLink(b,'Talk about your requirements','contact')}</div></div><div class="ds-step"><span>02</span><div><h3>Build a career closer to home.</h3><p>Explore the training path and tell us about yourself.</p>${textLink(b,'Explore careers & training','careers')}</div></div></div></section>`,'about');
 }
 {
- const b='../';
+ const b=prefix('careers');
  save('careers','Careers & Training','Explore a career with Dhiti. Learn communication, computer and process skills through structured training and mentoring, with work closer to home.',
  hero(b,'For people starting out','Your first opportunity.<br>Not your last step.','You do not need a polished résumé to begin. If you can read and write comfortably and are willing to learn, tell us about yourself.','door-careers.webp','Dhiti’s existing career and training imagery','Ask about training','careers') .replace(`href="${url(b,'careers')}"`,'href="#apply"')+
  `<section class="ds-wrap ds-fit">${label('Know the path')}<p>Training comes first. You are paid once you move onto live work. We will explain the process and any available opportunities when we speak; an enquiry is not a job offer.</p></section>
@@ -214,7 +219,7 @@ function form(base,career=false) {
  ])}`,'',false);
 }
 {
- const b='../';
+ const b=prefix('contact');
  save('contact','Contact Dhiti','Tell Dhiti about your data, back-office, support or quality-review requirements. Discuss process fit, training and a pilot with our team.',
  `<section class="ds-wrap ds-intro">${label('Let’s talk')}<h1>Tell us what needs<br>a steadier pair of hands.</h1><p>Share the work, the volume and what is getting in the way. We’ll start with fit, not a sales pitch.</p></section>
  <section class="ds-wrap ds-contact"><div class="ds-contactcopy"><h2>A clear conversation.<br>A practical next step.</h2><p>We review your process, clarify the requirements and discuss whether a pilot makes sense. Timelines and commercials follow the scope.</p><a class="ds-link" href="mailto:info@dhitiservices.com">info@dhitiservices.com ${arrow}</a><p>Dawadi, Pune District,<br>Maharashtra, India</p><div class="ds-contactnote"><h3>Looking for a career?</h3><p>Use the training enquiry page so we can understand your background and location.</p>${textLink(b,'Careers & training','careers')}</div></div>${form(b)}</section>`,'',false);
@@ -238,9 +243,9 @@ for (const route of ['blog', ...posts.map(p=>'blog/'+p.slug)]) {
   }
   html=html.replace('</head>',`<link rel="stylesheet" href="${b}site.css"><script src="${b}site.js" defer></script></head>`);
   html=html.replace(/<body class="db">/,`<body class="db" data-preview="${preview}">`);
-  // All internal links resolve as actual files, including in hosted previews.
-  html=html.replace(/href="((?:\.\.\/|\.\/)[^"#?]*\/|\.\/|\.\.\/)"/g, (_,h)=>`href="${h}index.html"`);
   if(preview) {
+    // Preview only: internal links resolve as actual files, including in hosted previews.
+    html=html.replace(/href="((?:\.\.\/|\.\/)[^"#?]*\/|\.\/|\.\.\/)"/g, (_,h)=>`href="${h}index.html"`);
     html=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,s=>/googletagmanager|consent\.js|localStorage/.test(s)?'':s);
     html=html.replace(/<noscript>[\s\S]*?<\/noscript>/g,'');
     html=html.replace(/<span class="db-preview-note">[\s\S]*?<\/span>/g,'');
@@ -250,14 +255,14 @@ for (const route of ['blog', ...posts.map(p=>'blog/'+p.slug)]) {
 
 // Retain the live privacy wording and controls, with a consistent shell.
 {
- const b='../', raw=fs.readFileSync(path.join(root,'public/privacy/index.html'),'utf8');
+ const b=prefix('privacy'), raw=fs.readFileSync(path.join(root,'public/privacy/index.html'),'utf8');
  let content=raw.match(/<main class="wrap">([\s\S]*?)<\/main>/)[1];
  if(preview) content=content.replace(/<div class="notice" id="analytics-choices">[\s\S]*?<\/div>/,
    '<div class="notice" id="analytics-choices"><p>This preview does not load analytics. Your live website’s analytics preferences are unchanged.</p></div>');
  fs.writeFileSync(path.join(out,'privacy/index.html'),
  `${head('privacy','Privacy Notice','How Dhiti Services handles website, enquiry and analytics information.','').replace('content="index, follow"','content="noindex, follow"')}<main id="main" class="ds-wrap ds-privacy">${content}</main>${footer(b)}</body></html>`);
 }
-const notFound = `${head('','Page not found','Find your way back to Dhiti Services.','').replace('data-home="true"','data-home="false"')}<main id="main" class="ds-wrap ds-404">${label('Page not found')}<h1>Let’s find the<br>right way forward.</h1><p>This page may have moved, or the address may be incomplete.</p><div class="ds-actions">${button('./','Back to home','')}${textLink('./','Explore our services','services')}</div></main>${footer('./')}</body></html>`;
+const notFound = `${head('','Page not found','Find your way back to Dhiti Services.','',false,null).replace('data-home="true"','data-home="false"')}<main id="main" class="ds-wrap ds-404">${label('Page not found')}<h1>Let’s find the<br>right way forward.</h1><p>This page may have moved, or the address may be incomplete.</p><div class="ds-actions">${button('./','Back to home','')}${textLink('./','Explore our services','services')}</div></main>${footer('./')}</body></html>`;
 fs.writeFileSync(path.join(out,'404.html'),notFound.replaceAll('href="./','href="/').replaceAll('src="./','src="/'));
 const allRoutes=[...pagePaths,'blog',...posts.map(p=>'blog/'+p.slug)];
 // Sitemap: canonical folder addresses only (/blog/<slug>/, never .../index.html). Each post's lastmod is its updated
