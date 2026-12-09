@@ -76,7 +76,8 @@
   if (document.body.dataset.home === 'true') {
     const oldLinks = {services:'services',training:'how-we-work',impact:'about',story:'about',about:'about',business:'contact',careers:'careers',contact:'contact'};
     const target = oldLinks[location.hash.slice(1)];
-    if (target) location.replace(`./${target}/index.html`);
+    // Production goes to the clean address (/contact/); a review preview keeps its file-based links.
+    if (target) location.replace(document.body.dataset.preview === 'true' ? `./${target}/index.html` : `/${target}/`);
   }
 
   // Leads per blog (owner step 9; marketing/playbook/site-report.md "Leads per blog"). The first page of a visit
@@ -86,7 +87,7 @@
   /* attribution:start */
   function attributionFrom(search, pathname, referrer, host) {
     const clean = (v, max) => { const t = String(v || '').trim().toLowerCase(); return t.length <= max && /^[a-z0-9][a-z0-9._-]*$/.test(t) ? t : null; };
-    const slugOf = p => { const m = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(?:index\.html)?$/.exec(p || ''); return m ? m[1] : null; };
+    const slugOf = p => { const m = /^\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:index\.html)?)?$/.exec(p || ''); return m ? m[1] : null; };
     const q = new URLSearchParams(search || '');
     const a = { source_blog: slugOf(pathname), utm_source: clean(q.get('utm_source'), 40), utm_medium: clean(q.get('utm_medium'), 40), utm_campaign: clean(q.get('utm_campaign'), 100) };
     if (!a.source_blog && /^(blog|linkedin|youtube)$/.test(a.utm_source || '') && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(a.utm_campaign || '')) a.source_blog = a.utm_campaign;

@@ -10,7 +10,7 @@
     "build:preview": "BLOG_PUBLISH=0 npm run build",
     "check:blog": "node scripts/check-blog.mjs",
     "lead-magnets": "node scripts/lead-magnet-render.mjs",
-    "test:blog": "node scripts/check-blog.mjs && node scripts/verify-built-blog.mjs",
+    "test:blog": "node scripts/check-blog.mjs && node scripts/verify-built-blog.mjs && node scripts/verify-site.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

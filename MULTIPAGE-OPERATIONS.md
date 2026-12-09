@@ -40,7 +40,7 @@ Run `node scripts/check-blog.mjs` to verify all ten articles still meet their ex
 - `/blog/` and all ten existing article URLs
 - `/privacy/`
 
-Internal navigation uses explicit `index.html` filenames for static-preview compatibility. Canonicals and the sitemap use clean directory URLs. Legacy homepage anchors for services, training, impact, story, business, careers and contact route to the relevant new page.
+Production builds link only to root-relative clean addresses (`/`, `/services/`, `/blog/<slug>/`, `/media/...`), so links work whether a page is opened as `/x/`, `/x/index.html` or `/x`; `scripts/verify-site.mjs` fails a production build that contains a relative (`../`, `./`) or `index.html` link. Preview builds (`npm run build:preview`) keep relative links to explicit `index.html` files so a review copy still works from files or under a subpath. Canonicals and the sitemap use clean directory URLs. Legacy homepage anchors for services, training, impact, story, business, careers and contact route to the relevant new page.
 
 ## Production review
 

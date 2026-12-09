@@ -6,9 +6,13 @@ const root=path.resolve('dist');
 function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(f=>f.isDirectory()?files(path.join(dir,f.name)):[path.join(dir,f.name)]);}
 const pages=files(root).filter(f=>f.endsWith('.html'));
 const posts=pages.filter(f=>/blog[\\/][a-z0-9-]+[\\/]index\.html$/.test(f)).length;
-let links=0,images=0;
+let links=0,images=0,cleanLinks=0;
 for(const file of pages){
  const h=fs.readFileSync(file,'utf8'), name=path.relative(root,file);
+ // Production pages link only to root-relative clean addresses (/, /blog/<slug>/, /media/...): a relative link ("../x/")
+ // breaks when a page is opened without its trailing slash (/blog/x), and ".../index.html" makes a duplicate address.
+ // Preview pages (data-preview="true") keep relative index.html links on purpose (scripts/build-site.mjs).
+ const production=!h.includes('data-preview="true"');
  assert.equal((h.match(/<h1[ >]/g)||[]).length,1,`${name}: H1`);
  assert(h.includes('class="ds-header"'),`${name}: shared header`);
  assert(h.includes('class="ds-footer"'),`${name}: shared footer`);
@@ -20,10 +24,17 @@ for(const file of pages){
  for(const im of h.matchAll(/<img [^>]+>/g)){assert.match(im[0],/ alt="/,`${name}: image alt`);images++;}
  for(const m of h.matchAll(/(?:src|href)="([^"]+)"/g)){
    const link=m[1].replaceAll('&amp;','&');
-   if(/^(https?:|mailto:|tel:|data:)/.test(link))continue;
+   if(production&&/^https?:\/\/(?:www\.)?dhitiservices\.com(?:[/?#]|$)/i.test(link))assert(!/\/index\.html(?:[?#]|$)/i.test(link),`${name}: ${link} must use the clean folder address, not index.html`);
+   if(/^(https?:|mailto:|tel:|data:|\/\/)/.test(link))continue;
    const [p,fragment]=link.split('#'), clean=p.split('?')[0];
+   if(production&&clean){
+     assert(clean.startsWith('/'),`${name}: internal link ${link} must be root-relative (/path/), not relative`);
+     assert(!/(?:^|\/)index\.html$/i.test(clean),`${name}: internal link ${link} must use the clean folder address, not index.html`);
+     cleanLinks++;
+   }
    let target=clean?(clean.startsWith('/')?path.join(root,clean):path.resolve(path.dirname(file),clean)):file;
    assert(fs.existsSync(target),`${name}: missing ${link}`);
+   if(production&&clean&&fs.statSync(target).isDirectory())assert(clean.endsWith('/'),`${name}: internal link ${link} must end with / (the clean folder address)`);
    if(fs.statSync(target).isDirectory())target=path.join(target,'index.html');
    if(fragment&&target.endsWith('.html'))assert(fs.readFileSync(target,'utf8').includes(`id="${fragment}"`),`${name}: missing fragment ${link}`);
    links++;
@@ -51,4 +62,4 @@ assert(tagged>=posts,`contact links on posts carry UTM tags (${tagged})`);
 const indexNowKeys=fs.readdirSync(root).filter(f=>/^[0-9a-f]{32}\.txt$/.test(f));
 assert.equal(indexNowKeys.length,1,'one IndexNow key file at the site root');
 assert.equal(fs.readFileSync(path.join(root,indexNowKeys[0]),'utf8').trim(),indexNowKeys[0].slice(0,-4),'IndexNow key file holds its own key');
-console.log(`PASS: ${pages.length} HTML pages, ${links} local links/resources, ${images} image alt attributes; shared navigation, metadata, structured data and fragments verified.`);
+console.log(`PASS: ${pages.length} HTML pages, ${links} local links/resources (${cleanLinks} checked as root-relative clean addresses), ${images} image alt attributes; shared navigation, metadata, structured data and fragments verified.`);
