@@ -34,6 +34,7 @@ for(const file of pages){
    }
    let target=clean?(clean.startsWith('/')?path.join(root,clean):path.resolve(path.dirname(file),clean)):file;
    assert(fs.existsSync(target),`${name}: missing ${link}`);
+   if(production&&clean&&fs.statSync(target).isDirectory())assert(clean.endsWith('/'),`${name}: internal link ${link} must end with / (the clean folder address)`);
    if(fs.statSync(target).isDirectory())target=path.join(target,'index.html');
    if(fragment&&target.endsWith('.html'))assert(fs.readFileSync(target,'utf8').includes(`id="${fragment}"`),`${name}: missing fragment ${link}`);
    links++;
