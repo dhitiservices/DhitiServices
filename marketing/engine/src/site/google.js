@@ -344,6 +344,97 @@ function breakdownReason(e, propertyId) {
   return mask(explainGoogleError('ga4', e.status, e.body, '<property>'));
 }
 
+const INSPECT_API = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
+export const INSPECT_MAX = 200; // URL Inspection quota is 2,000 per day and 600 per minute per property
+
+const daysSince = (iso, today) => {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return null;
+  return Math.max(0, Math.floor((Date.parse(`${today}T00:00:00Z`) - t) / 86400000));
+};
+
+/**
+ * Indexing (read-only, the same webmasters.readonly scope): the sitemaps Search Console knows for the property,
+ * and Google's URL Inspection result for each page address given (normally the sitemap pages the crawl read).
+ * Stores, as source 'gsc' on `today`:
+ *   sitemaps_known (count), sitemap_submitted / sitemap_errors / sitemap_warnings / sitemap_downloaded_days_ago
+ *   (dimension: the sitemap address), index_inspected, index_indexed, index_not_indexed (counts),
+ *   url_indexed (dimension: path, 1 when Google's verdict is PASS, else 0),
+ *   url_coverage (dimension: "path | Google's coverage state", value 1),
+ *   url_last_crawl_days (dimension: path, days since Google last crawled it; absent when never crawled).
+ * Google's own words are stored as they are; nothing is estimated. Returns {source, metrics}. The source detail
+ * carries no counts, because it is printed in the public Action log.
+ */
+export async function collectIndexing({ token, property = DEFAULT_GSC_PROPERTY, urls = [], today, fetchImpl = globalThis.fetch, siteHost = 'www.dhitiservices.com' }) {
+  const metrics = [];
+  const push = (metric, dimension, value) => { if (Number.isFinite(value)) metrics.push({ day: today, source: 'gsc', metric, dimension: dimOf(dimension), value }); };
+  const notes = [];
+  try {
+    const r = await fetchImpl(`${GSC_API}/${encodeURIComponent(property)}/sitemaps`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ApiError(r.status, body, `HTTP ${r.status}`);
+    const maps = body.sitemap || [];
+    push('sitemaps_known', '', maps.length);
+    for (const s of maps) {
+      const submitted = (s.contents || []).reduce((a, c) => a + (Number(c.submitted) || 0), 0);
+      push('sitemap_submitted', s.path, submitted);
+      push('sitemap_errors', s.path, Number(s.errors) || 0);
+      push('sitemap_warnings', s.path, Number(s.warnings) || 0);
+      const d = daysSince(s.lastDownloaded, today);
+      if (d != null) push('sitemap_downloaded_days_ago', s.path, d);
+    }
+    notes.push(maps.length ? 'sitemaps listed' : 'no sitemap is submitted in Search Console');
+  } catch (e) {
+    notes.push(`sitemaps unavailable (${e instanceof ApiError ? explainGoogleError('gsc', e.status, e.body, property) : scrub(e?.message || e)})`);
+  }
+  const list = [...new Set(urls.filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)))].slice(0, INSPECT_MAX);
+  let inspected = 0;
+  let indexed = 0;
+  let failed = '';
+  for (const url of list) {
+    try {
+      const res = await postJson(INSPECT_API, token, { inspectionUrl: url, siteUrl: property, languageCode: 'en-US' }, fetchImpl);
+      const st = res.inspectionResult?.indexStatusResult || {};
+      const path = gscPageDimension(url, siteHost);
+      const pass = st.verdict === 'PASS';
+      inspected++;
+      if (pass) indexed++;
+      push('url_indexed', path, pass ? 1 : 0);
+      push('url_coverage', `${path} | ${st.coverageState || st.verdict || 'unknown'}`, 1);
+      const d = daysSince(st.lastCrawlTime, today);
+      if (d != null) push('url_last_crawl_days', path, d);
+    } catch (e) {
+      failed = e instanceof ApiError ? explainGoogleError('gsc', e.status, e.body, property) : scrub(e?.message || e);
+      if (e instanceof ApiError && [401, 403, 429].includes(e.status)) break; // access or quota: stop asking
+    }
+  }
+  if (inspected) {
+    push('index_inspected', '', inspected);
+    push('index_indexed', '', indexed);
+    push('index_not_indexed', '', inspected - indexed);
+    notes.push(failed ? `URL inspection done for part of the sitemap pages (stopped: ${failed})` : 'URL inspection done for the sitemap pages');
+  } else if (list.length) {
+    notes.push(`URL inspection unavailable (${failed || 'no answer'})`);
+  } else {
+    notes.push('no page addresses to inspect');
+  }
+  return { source: source(inspected || metrics.length ? 'ok' : 'error', notes.join('; ')), metrics };
+}
+
+/** Indexing for the given page addresses with its own access token. Missing key -> not_connected. */
+export async function collectIndexingWithEnv({ env = process.env, urls = [], today, fetchImpl = globalThis.fetch } = {}) {
+  const raw = (env.GOOGLE_SA_JSON || '').trim();
+  if (!raw) return { source: source('not_connected', 'GOOGLE_SA_JSON secret is not set (see marketing/GOOGLE-ACCESS.md)'), metrics: [] };
+  const property = (env.GSC_PROPERTY || '').trim() || DEFAULT_GSC_PROPERTY;
+  let token;
+  try {
+    token = await getAccessToken(parseServiceAccount(raw), { fetchImpl });
+  } catch (e) {
+    return { source: source('error', scrub(e?.message || e)), metrics: [] };
+  }
+  return collectIndexing({ token, property, urls, today, fetchImpl });
+}
+
 /** Both Google sources. Missing configuration -> not_connected with a plain reason; nothing else is attempted. */
 export async function collectGoogle({ env = process.env, today, fetchImpl = globalThis.fetch, weekStart = null } = {}) {
   const raw = (env.GOOGLE_SA_JSON || '').trim();

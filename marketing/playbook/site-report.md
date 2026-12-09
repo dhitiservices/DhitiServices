@@ -18,6 +18,11 @@ charts stay complete) (`permissions: contents: read`). Deterministic scripts, no
 - **PageSpeed Insights**: home plus the top 3 Search Console pages (or /services/, /contact/, /blog/), mobile and
   desktop.
 - **Search Console and GA4** through a read-only service account (owner setup: `marketing/GOOGLE-ACCESS.md`).
+- **Indexing** with the same read-only key: the sitemaps Search Console knows (`sitemaps_known`, `sitemap_submitted`,
+  `sitemap_errors`, `sitemap_warnings`, `sitemap_downloaded_days_ago`) and Google's URL Inspection for every sitemap
+  page that answered 200 (`index_inspected`, `index_indexed`, `index_not_indexed`; per page `url_indexed` 1/0,
+  `url_coverage` with Google's own coverage words such as "Discovered - currently not indexed", and
+  `url_last_crawl_days`). Stored as `gsc` rows on the run day. GA4 cannot show indexing; this is the source for it.
 
 Results go to the `site` edge function: `site_runs`, `metrics_daily`, `site_issues`, and on Mondays `site_reports`.
 Every number is MEASURED. A source that is not set up or failed is `not_connected` or `error` and the dashboard
