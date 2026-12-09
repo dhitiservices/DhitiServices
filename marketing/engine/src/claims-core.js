@@ -17,7 +17,7 @@
 //      Circular or Notification, whatever its kind,
 //   6. carries a stored verdict from the independent fact-checker, bound to the exact claim (claim_hash).
 
-export const CORE_VERSION = '4.2.0';
+export const CORE_VERSION = '4.3.0';
 export const SOURCED_KINDS = ['fact', 'law', 'stat', 'date', 'quote'];
 export const CLAIM_KINDS = [...SOURCED_KINDS, 'dhiti', 'illustrative', 'advice'];
 export const QUOTE_MIN_WORDS = 8;
@@ -712,11 +712,20 @@ export function factualReason(sentence, { heading = false, summary = false } = {
   return m ? `"${m[0]}"` : '';
 }
 
-const ILLUSTRATIVE_START = /^(?:["'(]*)(for example|for instance|illustrative|illustration|example:|hypothetical|take an illustrative|in an illustrative|an illustrative|imagine|suppose|say)\b/i;
-// Owner, 7 Dec 2026: a post opens inside its scene ("At 9:40 on a Monday, the finance lead at an illustrative London
-// TMC finds 14 refunds with no match."), so the label may also sit anywhere in the paragraph's FIRST sentence.
-const ILLUSTRATIVE_INLINE = /\b(illustrative|hypothetical)\b/i;
-const illustrativeLabelled = (text) => ILLUSTRATIVE_START.test(text) || ILLUSTRATIVE_INLINE.test(splitSentences(text)[0]?.text ?? text);
+// Example labels (owner, 8 Dec 2026: the word "illustrative" never appears in a post). A made-up example is still
+// marked as one: the FIRST sentence of its paragraph either starts with "For example", "For instance", "Say",
+// "Suppose" or "Imagine", or speaks to the reader as their own scenario, with the word "your" ("Twenty minutes before
+// your 9:30 meeting, the flash report for your 200-room hotel shows ...", "At your 200-room hotel, the threshold is
+// ..."). "illustrative", "illustration" and "hypothetical" are no longer labels; blogcheck.js fails a post that uses
+// "illustrative" at all. The claim kind `illustrative` is internal (claims.json) and never shown on the site.
+export const EXAMPLE_START = /^(?:["'(*_\u2018\u201c]*)(for example|for instance|say|suppose|imagine)\b/i;
+export const READER_SCENARIO = /\byour\b/i;
+/** True when the first sentence of `text` labels a made-up example (EXAMPLE_START or READER_SCENARIO). */
+export function exampleLabelled(text) {
+  const t = String(text ?? '').trim();
+  const first = splitSentences(t)[0]?.text ?? t;
+  return EXAMPLE_START.test(first) || READER_SCENARIO.test(first);
+}
 const RULE_WORDS = /\b(must|mandatory|compulsory|obligatory|required|deadlines?|due dates?|laws?|legally|statutory|sections?|circulars?|notifications?|penalt(?:y|ies)|fines?|late fees?|interest|rupees?|paise|lakhs?|crores?|entitled|eligible|lapses?|expires?)\b|\b(Act|Acts|Rules)\b/;
 const RULE_WORDS_CI = new RegExp(RULE_WORDS.source.split('|\\b(Act')[0], 'i');
 const RELATIVE_TIME = /\b(recently|recent months|recent years|this year|last year|next year|this financial year|this fiscal|currently|at present|presently|nowadays|these days|as of now|as of today|so far this|this week|this month|in the coming (?:weeks|months)|upcoming|latest (?:rules?|changes?|circular|notification|update))\b/i;
@@ -1302,20 +1311,20 @@ export async function verifyLedger(claimsInput, { markdown, frontmatter = {}, fa
     verified.push(out);
   }
 
-  // illustrative claims must sit in a run of paragraphs that STARTS with an example label
+  // illustrative claims must sit in a run of paragraphs that STARTS with an example label (exampleLabelled)
   const unitOf = (pos) => units.findIndex((u) => pos >= u.start && pos < u.end + 1);
   const illusUnits = new Set();
   for (const [a, , ci] of intervals) if (claims[ci]?.kind === 'illustrative') illusUnits.add(unitOf(a));
   const inRun = new Set();
   for (let k = 0; k < units.length; k++) {
-    if (!illusUnits.has(k) || !illustrativeLabelled(units[k].text)) continue;
+    if (!illusUnits.has(k) || !exampleLabelled(units[k].text)) continue;
     inRun.add(k);
     for (let j = k + 1; j < units.length && units[j].section === units[k].section && units[j].field === units[k].field && illusUnits.has(j); j++) inRun.add(j);
   }
   for (const [a, , ci] of intervals) {
     if (claims[ci]?.kind !== 'illustrative') continue;
     const k = unitOf(a);
-    if (!inRun.has(k)) errors.push(`claim ${JSON.stringify(String(claims[ci].id))}: illustrative example is not labelled; put "illustrative" in the FIRST sentence of its paragraph ("At 9:40 on a Monday, the finance lead at an illustrative London TMC ...") or start it with "For example" (or put it right after such a paragraph)`);
+    if (!inRun.has(k)) errors.push(`claim ${JSON.stringify(String(claims[ci].id))}: made-up example is not labelled; start the FIRST sentence of its paragraph with "For example", "For instance", "Say", "Suppose" or "Imagine", or write it as the reader's own scenario with "your" ("Twenty minutes before your 9:30 meeting, the flash report for your 200-room hotel shows ..."), or put it right after such a paragraph. Never write "illustrative" (owner rule)`);
   }
 
   // (5) detector: factual-looking sentences that no claim covers (every sentence of every unit, title and FAQ too)
@@ -1414,8 +1423,12 @@ export function creativeTextGroups(type, body) {
   return groups;
 }
 
-const EXAMPLE_LABEL = /^(?:["'(*]*)(for example|for instance|illustrative|an illustrative|example\b|hypothetical|say\b|imagine|suppose)/i;
-const EXAMPLE_ANY = /\billustrative\b|\(an illustrative [a-z]+\.?\)|\bfor example\b/i;
+// Derived text (slides, scenes, captions) uses the blog's labels (exampleLabelled: "For example", "For instance",
+// "Say", "Suppose", "Imagine" at the start of a field's first sentence, or the reader's own scenario with "your"), plus
+// "Example" at the start of a field. "illustrative" is no longer a label (owner, 8 Dec 2026).
+const EXAMPLE_FIELD_START = /^(?:["'(*_\u2018\u201c]*)example\b/i;
+const exampleField = (text) => exampleLabelled(text) || EXAMPLE_FIELD_START.test(String(text ?? '').trim());
+const EXAMPLE_ANY = /\b(for example|for instance|example)\b/i;
 
 /**
  * Checks that every factual sentence of derived text is backed by the blog's verified claims:
@@ -1423,8 +1436,8 @@ const EXAMPLE_ANY = /\billustrative\b|\(an illustrative [a-z]+\.?\)|\bfor exampl
  *     content word with the sentence's group (so "14%" can never borrow the "14th" of another claim);
  *   - a factual sentence without tokens ("you must file before the deadline") needs a claim that shares at least
  *     half of its content words;
- *   - illustrative numbers are allowed only in a group labelled as an example, and only when the blog's own
- *     illustrative example has them; law, %, money, FY and ids always need a sourced claim.
+ *   - example numbers are allowed only in a group labelled as an example (exampleField), and only when the blog's
+ *     own example (kind illustrative) has them; law, %, money, FY and ids always need a sourced claim.
  * groups: [{name, fields: [{field, text}]}]. claims: body.claims of the blog. Returns [error messages].
  */
 export function derivedTextErrors(groups, claims, { what = 'text' } = {}) {
@@ -1447,7 +1460,7 @@ export function derivedTextErrors(groups, claims, { what = 'text' } = {}) {
     const groupText = g.fields.map((f) => f.text).join('. ');
     const groupStems = contentStems(groupText);
     const eyebrow = g.fields.find((f) => /eyebrow/.test(f.field))?.text ?? '';
-    let labelled = g.fields.some((f) => EXAMPLE_LABEL.test(normText(stripInlineMarkdown(f.text)))) || EXAMPLE_ANY.test(eyebrow);
+    let labelled = g.fields.some((f) => exampleField(normText(stripInlineMarkdown(f.text)))) || EXAMPLE_ANY.test(eyebrow) || READER_SCENARIO.test(eyebrow);
     // the next slide or scene continues an example until a new section ("Step 1", "The fix") starts
     const seq = (n) => n.replace(/\s*\d+$/, '');
     if (!labelled && prevLabelled && seq(g.name) === seq(prevName) && /^(slide|scene)$/.test(seq(g.name)) && !/^\s*(step|tip|fix|the fix|the payoff|how)\b/i.test(eyebrow)) labelled = true;
@@ -1480,7 +1493,7 @@ export function derivedTextErrors(groups, claims, { what = 'text' } = {}) {
           const dayOfMonth = t.type === 'num' && t.unit === 'ord' && Number(t.key) >= 1 && Number(t.key) <= 31;
           const pools = strict || !fieldLabelled ? (dayOfMonth ? [S, A] : [S]) : dayOfMonth ? [S, I, A] : [S, I];
           const ok = pools.some((P) => P.some((x) => tokenCovered(t, x.ev) && [...groupStems].some((w) => x.stems.has(w))));
-          if (!ok) errors.push(`${what} ${where}: ${tokenLabel(t)} is not backed by a verified claim of the blog in this context${!strict && !fieldLabelled ? ' (an example number needs an "Illustrative" / "For example" label and must match the blog\'s own example)' : ''}`);
+          if (!ok) errors.push(`${what} ${where}: ${tokenLabel(t)} is not backed by a verified claim of the blog in this context${!strict && !fieldLabelled ? ' (an example number needs a "For example" / "Say" label, or the reader\'s own scenario with "your", and must match the blog\'s own example)' : ''}`);
         }
       }
     }

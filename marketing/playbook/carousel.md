@@ -25,11 +25,11 @@ reviewed with `cli.js preview carousel`, saved with `cli.js make-carousel`.
      The `headline` never repeats the number; it says what it means. Keep the source's qualifier in `stat`
      ("55%+", ">55%", "about 1 in 2") and its exact wording in the headline ("particularly", never sharpened to
      "mostly"); put a small sample next to the number (eyebrow "Survey of 25 enterprises"). Confirm the render.
-     Only numbers the post attributes to a linked source; never an illustrative number.
+     Only numbers the post attributes to a linked source; never a made-up example number.
    - `kind: "quote"` only for a sourced sentence from a named external source that appears in the post. Never
      quote Dhiti as an authority for an unsourced claim. To make the post's key point concrete, use a `point` slide
-     with the labelled illustrative scenario instead (eyebrow "Illustrative month", headline "**11** of 42 flights
-     missing from GSTR-2B", body the breakdown).
+     with the labelled example scenario instead (eyebrow "Example month" or "Your month", headline "**11** of 42
+     flights missing from GSTR-2B", body the breakdown). Never the word "illustrative" (owner rule, 8 Dec 2026).
    - Otherwise `kind: "point"`.
    - At most two stat slides and one quote slide. Keep one voice per slide ("your GSTIN ... your own IMS").
    - Never place more than two slides of the same kind and background in a row. Use one photo point slide or a
@@ -53,8 +53,9 @@ Blog URL: `https://www.dhitiservices.com/blog/<slug>/`.
   paragraphs of 1 to 3 lines with blank lines between them, telling the story with 2 or 3 concrete specifics from
   the post. Then one line pointing to the full guide with the URL exactly. Last line: 3 relevant hashtags.
   At most one question in the whole caption. No "Excited to share", no "Swipe", no engagement bait.
-- Numbers from the blog's illustrative scene stay illustrative in captions; never generalise them ("every month
-  across India").
+- Numbers from the blog's example scene stay labelled as an example in captions ("For example, ...", "Say ...", or
+  the reader's own scenario with "your"); never generalise them ("every month across India"), and never write
+  "illustrative".
 - `caption_instagram`: 60 to 120 words, warmer and shorter, line breaks between short paragraphs, ending with the
   line "Full guide: link in bio." No hashtags in this caption.
 - `hashtags`: **8 to 15** Instagram hashtags, each starting with `#`, no spaces, CamelCase, a mix of specific

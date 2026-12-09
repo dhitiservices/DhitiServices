@@ -139,8 +139,10 @@ number, date, financial year, section and document number of the claim is matche
 unit in the quotes (no digits from form names or labels), in the same context, or produced by `derived.steps` (a
 machine-checked date / FY / sum / count derivation); rule words keep their sense (negation, conditions); superseded
 provisions and old values ("from X to Y") are refused as current; a claim naming a sub-section takes its numbers
-from that sub-section's text; anything about law cites a government source first; illustrative examples start their
-paragraph with a label and carry no law, %, money or FY; advice carries no facts or rule words; no factual-looking
+from that sub-section's text; anything about law cites a government source first; made-up examples (kind
+`illustrative`) are labelled by their paragraph's first sentence ("For example", "For instance", "Say", "Suppose",
+"Imagine" at the start, or the reader's own scenario with "your"; never the word "illustrative", which `check-blog`
+fails anywhere in a post) and carry no law, %, money or FY; advice carries no facts or rule words; no factual-looking
 sentence (digits or number words, rule words, dates) is uncovered anywhere; no relative dates; every claim has the
 fact-checker's "correct" verdict bound to its `claim_hash`. Creatives (`make-*`) and LinkedIn posts (`save-social`)
 may only state facts the blog's verified claims state (`derivedTextErrors`), and the server checks that too.

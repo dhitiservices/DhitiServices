@@ -251,7 +251,7 @@ export async function publishBlog({ item, cover, repoRoot = config.repoRoot, pus
   // The 10/10 standard (standard.js): a new post needs the fresh reviewer's passing scores saved with it. An owner's
   // own edit in Review after the scores is the owner's call, so the text hash is a warning here.
   const standard = { keyword: body.meta?.primary_keyword ?? '', snippet: body.meta?.snippet ?? '', market: body.meta?.market ?? null, publishDate: date, review: body.review ?? null, requireReview: true, strictHash: false };
-  const pre = await checkBlogText(markdown, { repoRoot, slug, ...HARD_RULES, standard });
+  const pre = await checkBlogText(markdown, { repoRoot, slug, ...HARD_RULES, faq: body.meta?.faq, standard });
   if (!pre.passed) throw stopped(pre.messages);
 
   // save-blog already made the cover (2400x1350 WebP q85); keep those bytes as they are, re-encode anything else once.

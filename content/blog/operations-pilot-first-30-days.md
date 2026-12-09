@@ -10,7 +10,7 @@ date: "2026-09-21"
 
 An operations pilot should answer a business question, not simply fill a month with activity. Can this team deliver usable output? Are the instructions clear enough? What does the client need to provide? What happens when the work does not follow the normal path?
 
-The first 30 days can provide a useful structure for answering those questions, but the calendar is not a guarantee of readiness. A simple workflow may need less time. A sensitive, seasonal or complex workflow may need much more. Treat the plan below as an illustrative sequence and adjust it to the actual risk.
+The first 30 days can provide a useful structure for answering those questions, but the calendar is not a guarantee of readiness. A simple workflow may need less time. A sensitive, seasonal or complex workflow may need much more. Treat the plan below as an example sequence and adjust it to the actual risk.
 
 Before the pilot begins, write down the decision it will support. If nobody can explain what evidence would justify expansion, the pilot is not yet designed well enough to start.
 

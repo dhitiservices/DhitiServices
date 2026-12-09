@@ -38,9 +38,9 @@ address.
    show the post's object in the first frame (the invoice, ledger, rooming list, refund email or desk where it
    happens), close or medium. Silhouettes, skylines and airport windows are establishing shots and are not
    allowed as hooks. The hook is this reel's own line: never the carousel cover's hook or any other creative's
-   headline. If it comes from the post's illustrative scene, label it (eyebrow "Illustrative month", VO "Say
-   eleven flights are missing ..."). The renderer shows the hook text fully from frame 0 and animates only its
-   highlight, and the poster is taken from this scene.
+   headline. If it comes from the post's example scene, label it (eyebrow "Example month" or "Your month", VO "Say
+   eleven flights are missing ..."; never "illustrative"). The renderer shows the hook text fully from frame 0 and
+   animates only its highlight, and the poster is taken from this scene.
 2. **Problem and cause scenes (2 scenes).** Why it happens, one concrete detail each. A sourced number from the
    post may be used exactly as written.
 3. **Method scenes (2 to 3 scenes).** The practical routine, one step per scene.

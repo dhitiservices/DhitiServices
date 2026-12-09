@@ -49,6 +49,13 @@ for (const post of posts) {
   const fullTitle = pageTitle(post);
   if (post.seo_title && (fullTitle.length > TITLE_MAX || fullTitle.length < TITLE_MIN)) throw new Error(`${post.slug}: page title "${fullTitle}" is ${fullTitle.length} characters; seo_title must make it ${TITLE_MIN}-${TITLE_MAX} (main keyword first)`);
   if (!post.seo_title && `${post.title}${TITLE_SUFFIX}`.length > TITLE_MAX) throw new Error(`${post.slug}: "${post.title}${TITLE_SUFFIX}" is ${post.title.length + TITLE_SUFFIX.length} characters (max ${TITLE_MAX}); add a seo_title (42-57 characters, main keyword first)`);
+  // Owner, 8 Dec 2026: the word "illustrative" (any form) never appears in a post. Mark a made-up example with
+  // "For example" / "Say" / "Suppose" at the start of its paragraph, or as the reader's own scenario with "your".
+  const lm = post.lead_magnet && typeof post.lead_magnet === 'object' ? [post.lead_magnet.title, ...(Array.isArray(post.lead_magnet.items) ? post.lead_magnet.items : [])] : [];
+  for (const [name, value] of [['body', post.content], ['title', post.title], ['seo_title', post.seo_title], ['description', post.description], ['imageAlt', post.imageAlt], ['lead_magnet', lm.join(' ')]]) {
+    const m = String(value ?? '').match(/illustrativ\w*/i);
+    if (m) throw new Error(`${post.slug}: the ${name} says "${m[0]}"; the owner's rule: the word "illustrative" never appears in a post. Mark a made-up example with "For example", "Say" or "Suppose" at the start of its paragraph, or write it as the reader's own scenario with "your"`);
+  }
   const faq = faqProblems(post.content);
   if (faq.errors.length) throw new Error(`${post.slug}: ${faq.errors.join('; ')}`);
   if (String(post.date) >= RULES_FROM) {

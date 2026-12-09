@@ -10,7 +10,7 @@ date: "2026-12-03"
 updated: "2026-12-07"
 ---
 
-Take an illustrative case. A traveller booked a Pune to Delhi flight on your portal on Monday evening. On Tuesday morning he finds a better date and writes in, asking for the free change he read about in the news.
+A traveller booked a Pune to Delhi flight on your portal on Monday evening. On Tuesday morning he finds a better date and writes in, asking for the free change he read about in the news.
 
 The first agent who picks up the chat says yes. The second, an hour later, says the free change only applies to tickets bought on the airline's own website. The traveller now has screenshots of both replies and a complaint drafted.
 

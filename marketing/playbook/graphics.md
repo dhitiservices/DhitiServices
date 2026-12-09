@@ -10,7 +10,7 @@ seen the post and be worth saving or sharing. Output: `$WORK/<slug>/graphic-1.js
   `stat`: the number exactly as the post writes it ("63%", "₹900", "1 in 4"); keep it short (up to 6 characters is
   ideal). `headline` (up to 12 words): what the number means for the reader. `body` (up to 25 words): the context
   or the so-what. `attribution`: the source exactly as the post names it, with year ("RateGain report, 2026").
-  Only numbers the post attributes to a linked source; never an illustrative number.
+  Only numbers the post attributes to a linked source; never a made-up example number.
   Tie the number to the reader's problem, and date a change instead of calling it news ("since Sept 2025", never
   "now carries"). Optional `compare`: 2 or 3 cells that give the number its context, for example
   `[{"label":"Economy","value":"5%"},{"label":"Before Sept 2025","value":"12%"}]` (add `"active": true` to the

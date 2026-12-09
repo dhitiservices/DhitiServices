@@ -105,7 +105,7 @@ sentence.
    "claim_text": "For invoices of 2025-26, the cut-off is 30 November 2026: credit not taken in a return filed by then is lost.",
    "source_url": "...", "source_title": "...", "quote": "...after the thirtieth day of November following the end of financial year...",
    "derived": {"steps": [{"op": "after_fy", "fy": "2025-26", "date": "30 November", "result": "30 November 2026"}]}},
-  {"id": "intro", "kind": "illustrative", "claim_text": "Take an illustrative case. It is the 15th of the month, ..."},
+  {"id": "intro", "kind": "illustrative", "claim_text": "It is the 15th of the month, and your billing desk ..."},
   {"id": "gst-fields", "kind": "advice", "claim_text": "Set the GST fields so a corporate booking cannot be saved without them, ...", "note": "Dhiti's recommended booking-tool setting, not a legal requirement"},
   {"id": "cta", "kind": "dhiti", "claim_text": "Dhiti supports ..., with more than 200 trained specialists."}
 ]
@@ -152,12 +152,20 @@ sentence.
     `{"op": "percent_of", "percent": 18, "of": 1000, "result": "180"}`
   - `{"op": "count", "items": ["clause (a)", "clause (aa)"], "result": "Two"}`
   The engine writes the human-readable working (`derived.arithmetic`) itself; the owner sees it.
-- `illustrative`: a made-up example. The **first sentence** of its paragraph must carry the label: the word
-  "illustrative" anywhere in it ("At 9:40 on a Monday, the finance lead at an illustrative London TMC ..."), or a
-  start with "For example" inside the body (later paragraphs of the same example follow it directly). The post's
-  opening never starts with a label or stock opener (section 3). It may not carry a
-  section, document number, financial year, percentage, money or a rule word (must, law, deadline). The owner sees
-  every example in the fact list.
+- `illustrative`: a made-up example (the kind name is internal to `claims.json` and never shown on the site). **The
+  word "illustrative" never appears in a post (owner rule, 8 Dec 2026)**, in any form, anywhere: body, title,
+  seo_title, description, image alt text, FAQ, `meta.json` snippet or lead magnet; `check-blog` fails it. A made-up
+  example is still marked as one, because invented data is never presented as a real case. The **first sentence**
+  of its paragraph is the label, in one of two ways:
+  - it starts with "For example", "For instance", "Say", "Suppose" or "Imagine" ("For example, a London TMC finds
+    14 refunds with no match on a Monday."; "Say your desk issues 400 tickets a month."), or
+  - it speaks to the reader as their own scenario, with the word "your" ("Twenty minutes before your 9:30 meeting,
+    the flash report for your 200-room hotel shows 14 rooms with no rate."; "At your 200-room hotel, the threshold
+    is ...").
+  "Illustrative", "illustration" and "hypothetical" are not labels. Later paragraphs of the same example follow the
+  labelled one directly. The post's opening never starts with a label or stock opener (section 3), so a made-up
+  opening scene uses "your". An example may not carry a section, document number, financial year, percentage,
+  money or a rule word (must, law, deadline). The owner sees every example in the fact list.
 - `advice`: Dhiti's own recommendation or a step of the routine, with a `note` saying why it is not a fact. It may
   name a day of the month ("by the 15th") and nothing else that could be a fact: no number, duration, date, money or
   percentage, and no rule words (must, mandatory, required, deadline, law, section, penalty, fee, interest). Phrase it
@@ -198,12 +206,13 @@ title. The primary keyword appears naturally in at least one `##` heading.
 ## 3. The opening (the most important 120 words)
 
 - **The first sentence starts inside a specific scene (owner rule, 7 Dec 2026):** a person, a time or a place, and a
-  number. "At 9:40 on a Monday, the finance lead at an illustrative London TMC finds 14 refunds with no match."
-  Never start with a connector or stock opener: "Take an illustrative case", "For instance", "For example",
-  "Consider", "Imagine", "Picture this", "Suppose", "However", "In today's". An illustrative scene carries its label
-  inside the first sentence ("an illustrative London TMC", "an illustrative 120-room Dubai hotel"); the claims engine
-  accepts "illustrative" anywhere in the paragraph's first sentence. `check-blog` fails a first sentence without a
-  number, without a person, time or place, or with one of those openers (`engine/src/standard.js`).
+  number. "Twenty minutes before your 9:30 meeting, the flash report for your 200-room hotel shows 14 rooms with no
+  rate." Never start with a connector, stock opener or example label: "For instance", "For example", "Say",
+  "Consider", "Imagine", "Picture this", "Suppose", "However", "In today's". A made-up opening scene is the
+  reader's own scenario: "your" in the first sentence is its label ("At 9:40 on a Monday, the finance lead at your
+  London TMC finds 14 refunds with no match."; "your 120-room Dubai hotel"). Never the word "illustrative" (owner
+  rule, 8 Dec 2026). `check-blog` fails a first sentence without a number, without a person, time or place, or with
+  one of those openers (`engine/src/standard.js`), and a post that says "illustrative" anywhere.
 - The reader feels "this happens to us" by sentence 3.
 - Two to four short paragraphs. Build a small tension (two numbers that do not match, a deadline, a client
   waiting).
@@ -217,7 +226,7 @@ title. The primary keyword appears naturally in at least one `##` heading.
   `meta.json` as `"snippet"`; `check-blog` checks it is there.
 - Never open with a definition, a statistic, a question or a thesis. Never "In today's...".
 - **Every post starts differently (owner rule, 7 Dec 2026).** The opening phrase (the first 4 words of the first
-  sentence) must not be "Take an illustrative case" and must not be the opening phrase of any of the last 10
+  sentence) must not be a banned opening and must not be the opening phrase of any of the last 10
   published posts. Before writing, list them:
   `cd "$ENGINE" && node --input-type=module -e "import {listExistingPosts,recentPosts,openingPhrase} from './src/blogcheck.js'; for (const p of recentPosts(await listExistingPosts())) console.log(openingPhrase(p.content), '|', p.slug)"`
   and also avoid the openings of the blogs waiting in Review. `check-blog`, `save-blog` and the publisher fail a post
@@ -235,8 +244,9 @@ title. The primary keyword appears naturally in at least one `##` heading.
 - **Numbers come only from sources** the engine fetched (`fetch-source`), written exactly as the source states them
   (you may round "50.8%" to "about half" but never sharpen "about half" into "51%"). Each one is a claim in
   `claims.json`.
-- Illustrative numbers and scenarios are labelled: "In an illustrative month of 400 refunds...", "Take an
-  illustrative 60-room hotel...". Never present an illustration as data.
+- Made-up numbers and scenarios are labelled as examples: "For example, in a month of 400 refunds...", "Say your
+  60-room hotel...", "At your 60-room hotel, ...". Never present an invented example as data, and never write the
+  word "illustrative" (owner rule, 8 Dec 2026).
 - Name the publisher and, where it helps, the sample and date ("HOTREC's distribution study of 1,882 European
   hotels, published this September").
 

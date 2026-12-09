@@ -30,7 +30,7 @@ export const VOICE_RULES = Object.freeze([
   'Open with a short, concrete scenario (a person, a queue, a deadline), then name the problem.',
   'Exactly one bold key sentence (**...**) near the top that states the core insight.',
   'Cite real external sources inline as markdown links to https URLs. Never invent statistics.',
-  'Label illustrative examples as illustrative. No client names, no promised results.',
+  'Mark every made-up example: start its paragraph with "For example", "Say" or "Suppose", or write it as the reader\'s own scenario with "your". Never write the word "illustrative". No client names, no promised results.',
   'No hype, no buzzwords, no em dashes (—). Short paragraphs, active voice.',
   'Exactly 8 "##" sections, 1,200 to 1,500 words of body text (up to 1,800 only with a frontmatter length_reason sentence; playbook/blog-writing.md section 9), no raw HTML, no "#" H1.',
   'Link 2-5 related Dhiti posts with relative links like ../<slug>/ where they genuinely help.',

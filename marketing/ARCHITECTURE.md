@@ -134,7 +134,8 @@ Local file fields are stripped/replaced by stock metadata before saving to the D
   dashboard uses `#C20600` for brand-coloured text so it meets WCAG AA.
 - Logo: `src/assets/logos/dhiti-logo.webp` (wordmark), `src/assets/logos/dhiti-mark.webp` (mark).
 - Voice: read recent posts in `content/blog/` — practical, specific, plain English, scenario openings, a bold key
-  sentence, real external sources cited inline, no hype, no em dashes (—), illustrative examples labelled.
+  sentence, real external sources cited inline, no hype, no em dashes (—), made-up examples labelled ("For example",
+  "Say" or the reader's own "your"; never the word "illustrative").
 - Website blog rules (`scripts/check-blog.mjs`): ≥1000 words of body text (`scripts/reading-time.mjs`; the engine's
   house length is 1,200 to 1,500, `playbook/blog-writing.md` section 9), ≥5 `##` sections, no "—", description ≤160 chars,
   ≥1 `](https:` link, no raw HTML, category from existing set

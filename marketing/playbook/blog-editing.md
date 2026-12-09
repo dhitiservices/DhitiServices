@@ -19,8 +19,9 @@ The 10 lines (the reviewer scores each 1 to 10 with a one-line reason):
 1. **Topic.** A real, costly problem a travel company feels every week. Fits one Dhiti service. Has search demand. No
    existing post covers the same question. Meets the market rules (`planning.md` section 4).
 2. **Opening (first 120 words).** The first sentence starts inside a specific scene with a person, a time or a place,
-   and a number. Never a connector or stock opener ("Take an illustrative case", "For instance", "For example",
-   "Consider", "Imagine", "Picture this"), and never an opening pattern of the last 10 posts. The reader feels "this
+   and a number. Never a connector, stock opener or example label ("For instance", "For example", "Say",
+   "Consider", "Imagine", "Picture this"), and never an opening pattern of the last 10 posts. A made-up scene is the
+   reader's own ("Twenty minutes before your 9:30 meeting, ..."); never the word "illustrative". The reader feels "this
    happens to us" by sentence 3. One bold line states the core insight.
 3. **Insight.** At least one idea most competing articles miss. The reviewer must state it in one sentence
    (`missed_insight`), or this line scores below 9.
@@ -127,8 +128,9 @@ Claims messages and what to do:
 - `the claim says "..." where its quote says "..."`: the claim flips or drops a "not", "unless", "only if" or
   "even when". Write it in the same sense as the source.
 - `superseded` / `is the OLD value`: the source still carries old law or an old rate. Cite the current rule.
-- `sentence with ... has no claim`: add a claim (sourced, `illustrative` with its label at the start of the
-  paragraph, or `advice` with a note), or cut the sentence. `(the part outside the claim changes its meaning)`:
+- `sentence with ... has no claim`: add a claim (sourced, `illustrative` with its paragraph's first sentence
+  starting "For example" / "Say" / "Suppose" or written as the reader's own scenario with "your", or `advice` with a
+  note), or cut the sentence. `(the part outside the claim changes its meaning)`:
   the claim must cover the "but ..." or "unless ..." too.
 - `advice cannot state rules` / `advice cannot carry facts`: split the fact into a sourced claim, or rephrase it as a
   recommendation without numbers.
@@ -190,8 +192,9 @@ and must stay true for 12 months.
 2. Check for missing or outdated law: for each rule, search the web for later circulars, notifications, GST Council
    decisions, Finance Acts, GSTN advisories, RBI or DGCA updates (search "<rule> circular <year>", the latest GST
    Council press release and newsletter). Report anything that changes or adds to a rule, with its URL.
-3. Check the advice and illustrative rows: is any of them really a factual claim without a source? Is every example
-   clearly an example?
+3. Check the advice and example (kind `illustrative`) rows: is any of them really a factual claim without a source?
+   Is every example clearly an example (its paragraph starts "For example" / "Say" / "Suppose" or is the reader's
+   own scenario with "your")? The word "illustrative" never appears in the post.
 4. Check for relative dates and for anything that depends on the day the post goes live.
 Write <WORK>/<slug>/factcheck.json: a JSON array with one object per row:
   {"id": <row id>, "claim_hash": <row claim_hash, copied>, "verdict": "correct" | "wrong" | "unsure",

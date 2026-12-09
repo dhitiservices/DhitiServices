@@ -67,6 +67,10 @@
 //     GSC_INSIGHT_METRICS) for one day, by default the newest day that has them. The engine's `search-insights`
 //     command turns them into topic candidates, low-CTR and boost updates (marketing/engine/src/search-insights.js).
 //     Nothing else changes; claims-core is unchanged.
+//   - claims-core 4.3.0 (owner, 8 Dec 2026: the word "illustrative" never appears in a post): a made-up example is
+//     labelled by the first sentence of its paragraph, which starts with "For example", "For instance", "Say",
+//     "Suppose" or "Imagine" or speaks to the reader as their own scenario ("your"); "illustrative", "illustration"
+//     and "hypothetical" are no longer labels. Only CORE_SHA256 changes here (deploy, then install-core).
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { marked } from "npm:marked@15.0.12";
@@ -79,7 +83,7 @@ const VERSION = "2.11.0";
  * writes) and refuses to run if its sha256 differs from the pin. Install it after a deploy with
  * `node src/cli.js install-core` (action install_core, which accepts only content with this sha256).
  */
-const CORE_SHA256 = "e48950d2e6112979527179493fa8199bba5be5fdfbb4198ea599476c4caccfd1";
+const CORE_SHA256 = "61f6028db761fb9c187e702d846bdee16d737d35f426ee0ccaacce499696f28b";
 const CORE_PATH = `code/claims-core-${CORE_SHA256}.js`;
 const BUCKET = "marketing";
 // Public by design (ARCHITECTURE.md): used only to call is_team() as the signed-in owner (owner JWT actions).

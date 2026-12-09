@@ -19,7 +19,7 @@ Ten original practical guides, each above 1,000 words. Total: 11,953 words.
 | When records disagree, build a better exception queue | 1,160 |
 | Let AI assist the work. Keep a person accountable. | 1,177 |
 
-Counts exclude YAML metadata and link destinations, but include headings and list text. Each guide contains inline external references and links to related guides. Examples are labelled as illustrative, not client results.
+Counts exclude YAML metadata and link destinations, but include headings and list text. Each guide contains inline external references and links to related guides. Made-up examples are labelled as examples ("For example", "Say" or the reader's own scenario with "your"), not client results; the word "illustrative" never appears in a post.
 
 ## Automated checks
 

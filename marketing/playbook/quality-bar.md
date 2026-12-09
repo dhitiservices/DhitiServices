@@ -50,8 +50,9 @@ stated as fact.
 **Never invent:** client names (the logos on the website are not permission to name anyone in content), case
 studies, results, percentages of improvement, turnaround times, prices, certifications, awards, testimonials,
 quotes from Dhiti's leaders, or headcounts other than the above. If an example would help, make it a clearly
-labelled illustrative example about a generic business ("an illustrative 60-room hotel", "a mid-sized travel
-company"), never about a Dhiti client.
+labelled example about a generic business ("For example, a 60-room hotel ...", "Say a mid-sized travel company
+...") or the reader's own scenario ("your 60-room hotel"), never about a Dhiti client. **The word "illustrative"
+never appears in a post (owner rule, 8 Dec 2026)**; `blog-writing.md` section 1 has the labels.
 
 **Rules and regulations** (DGCA, GST, IATA/BSP, RBI or any law): state a rule only from the official page that sets
 it (`*.gov.in`, `*.nic.in`, `rbi.org.in`, `iata.org`), fetched by the engine, never from a news story, a blog or a
@@ -107,7 +108,9 @@ they always win.
    comma, colon or brackets. Avoid spaced en dashes (–) as punctuation too.
 2. No exclamation marks. No emoji in blogs; at most one functional emoji in a social caption, and none is better.
 3. Never fabricate statistics, quotes, studies, sources, URLs, people, companies or Dhiti results.
-4. Label illustrative numbers and scenarios as illustrative.
+4. Label made-up numbers and scenarios as examples: start the paragraph with "For example", "Say" or "Suppose", or
+   write it as the reader's own scenario with "your". The word "illustrative" never appears in a post (owner rule,
+   8 Dec 2026; `check-blog` fails it).
 5. Do not name competitors in published copy (competitor research stays in the brief).
 6. No banned phrases (section 5). They are the fastest way to sound machine-written.
 7. No raw HTML and no images inside blog markdown. At most 2 simple markdown tables per blog, and only to compare
@@ -117,10 +120,11 @@ they always win.
    channel manager, GDS, accounting or GST software) is never the main source when a primary or independent source
    exists, and a post cites at most 1 vendor page (`blog-writing.md` section 1 point 2; `check-blog` enforces it with
    the maintained domain list `VENDOR_SOURCE_DOMAINS` in `engine/src/blogcheck.js`).
-9. Every blog opening starts differently: never "Take an illustrative case", never the opening phrase (first 4
-   words) of one of the last 10 published posts (`blog-writing.md` section 3). The first sentence starts inside a
-   scene with a person, a time or place and a number; never a connector or stock opener ("For instance", "Consider",
-   "Imagine", "Picture this").
+9. Every blog opening starts differently: never a banned opening, never the opening phrase (first 4 words) of one
+   of the last 10 published posts (`blog-writing.md` section 3). The first sentence starts inside a scene with a
+   person, a time or place and a number; never a connector, stock opener or example label ("For instance", "For
+   example", "Say", "Consider", "Imagine", "Picture this"). A made-up opening scene is the reader's own: "Twenty
+   minutes before your 9:30 meeting, the flash report for your 200-room hotel shows 14 rooms with no rate."
 10. **The 10/10 standard (owner rule, 7 Dec 2026).** Every blog is scored line by line by a fresh reviewer that did
    not write it: every line 9 or 10, average at least 9.5, at most 3 rounds, else the topic is dropped and replaced
    (`blog-editing.md` step 1). Nothing below that reaches Review.
@@ -231,7 +235,8 @@ A piece is done only when all of these are true. If one is not, fix it before sa
   passed, or falls on the publish day, as urgent. Give dated claims their year ("14 November 2027") or make them
   evergreen. `preview --publish-date <date>` and `make-*` print a `warnings` list of dates to re-check.
 - **No self-quotes of unsourced claims.** Dhiti never quotes itself as an authority; a "most"/"rarely" line without
-  a source becomes a softened plain statement or a labelled illustrative example.
+  a source becomes a softened plain statement or a labelled example ("For example, ...", "Say ...", or the reader's
+  own scenario with "your").
 - **People: Indian context, verified from the provider.** Ethnicity comes from the provider's title or tags, never
   from looking at the photo, and the spec's `stock[].note` says which. Reject frames with non-Indian airport codes,
   currency, signage, home sets, or trading-floor/stock-market screens.

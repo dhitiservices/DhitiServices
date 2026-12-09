@@ -12,7 +12,7 @@ A business process handover should make work easier to run, not merely move the 
 
 Think of the handover as a small operating agreement. It should explain what arrives, what good output looks like, who makes decisions and what happens when the normal steps do not apply. This guide offers a practical way to build that agreement without turning a straightforward process into a documentation project.
 
-The examples below are illustrative. They are not descriptions of a particular Dhiti client, a guaranteed transition timeline or a promise that every process can be transferred in the same way.
+The examples below are made up for this guide. They are not descriptions of a particular Dhiti client, a guaranteed transition timeline or a promise that every process can be transferred in the same way.
 
 ## Start with the outcome, not the task list
 

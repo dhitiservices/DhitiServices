@@ -67,7 +67,7 @@ Numbers alone are not a report. Add a short summary at the top, written in plain
 
 > *"September spend was 8% above budget, driven mainly by last-minute bookings for the Frankfurt project. Policy compliance held steady at 91%. Moving Frankfurt bookings to at least 14 days ahead would likely bring next month back within budget."*
 
-That is an illustrative example, but notice what it does. It names **the problem, the cause and a next step**. Your client can forward those three lines to their boss without editing a word, which is exactly what you want them to do.
+That is a made-up example, but notice what it does. It names **the problem, the cause and a next step**. Your client can forward those three lines to their boss without editing a word, which is exactly what you want them to do.
 
 ## Make the monthly routine independent of one person
 
