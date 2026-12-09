@@ -90,7 +90,11 @@ supporting brief items.
    and what ranks for it today is beatable (thin vendor pages, old listicles), not government or airline pages the
    reader needs instead of us. Not a pure news query that will be stale in a month. Reject navigational queries
    (download, login, portal, "by PNR", a brand name plus "invoice"): if the top 5 results are self-service pages,
-   the keyword fails.
+   the keyword fails. **News-led exception (owner, 9 Dec 2026):** a travel-industry change announced on an official
+   page (airline, IATA/BSP/ARC, GDS or supplier policy) that changes the reader's daily work may be planned within
+   days as a news-led post. Its primary keyword is the change plus the task ("<airline> ADM policy change checks"),
+   the rule is quoted from the official page only, and the post still passes the full 10/10 pipeline. At most 1 a
+   week; it replaces a planned topic rather than adding a fourth.
 5. **Right reader.** The reader is a travel-industry business (agency, TMC, tour operator, OTA, DMC, travel-tech
    company, hotel), not that business's customer. A topic about the customer's pain (a corporate client's lost
    tax credit, a traveller's refund) is allowed only when it is written to the travel company that has to fix it
@@ -119,9 +123,10 @@ Choose exactly `blogs_per_week` topics from the top scorers, with this mix (for 
    example "what to test in an operations pilot", "cost of handling refunds in-house versus a trained team").
 
 Also balance the set (owner rule, hard requirement):
-- **Services:** the week's 3 topics map to 3 DIFFERENT services from the six in `quality-bar.md` (Back-office
-  operations, Accounts and finance support, Reporting and MIS, Customer and partner support, Sales and marketing
-  support, Quality and audit). Over any rolling 2 weeks (6 blogs), every one of the six services appears once.
+- **Services:** the week's 3 topics map to 3 DIFFERENT services from the five named in content (`quality-bar.md`
+  section 1, owner 9 Dec 2026: Back-office operations, Accounts and finance support, Customer and partner support,
+  Sales and marketing support, Quality and audit). Over any rolling 2 weeks (6 blogs), every one of the five appears
+  once. Reporting and MIS is not planned as a service topic for now; no data-entry topics; no local topics.
 - **Audiences:** the week's 3 topics speak to at least 3 different audiences of the four (Corporate travel and TMCs,
   Hotels and hospitality, OTAs and travel technology, DMCs, tour operators and agencies). Over any rolling 4 weeks,
   each audience gets at least 2 blogs.

@@ -31,6 +31,13 @@ stated as fact.
      source, required fields complete, exceptions logged for the client's owner).
 - **Four audiences ("Who we work with" on the site):** Corporate travel and TMCs; Hotels and hospitality; OTAs and
   travel technology; DMCs, tour operators and agencies.
+- **Content naming (owner, 9 Dec 2026):** blog posts, captions and site copy name five services: back-office
+  operations, accounts and finance support, customer and partner support, sales and marketing support (sales support
+  and marketing operations: campaign checks, tracking and list upkeep, CRM work), and quality and audit. **Reporting and
+  MIS** and **phone support** are not named as services for now: reporting work may appear as a step inside another
+  service, never as an offer. The travel-industry focus stays. No data-entry topics and no local (city or India-only)
+  topics. A travel-industry news item that changes the reader's daily work (an airline, IATA, BSP or supplier policy
+  change) may become a quick news-led post (`planning.md` section 2, filter 4).
 - **Topic balance (owner rule):** Dhiti is NOT a finance-only company. Content must cover all six services and all
   four audiences over time. Finance/tax topics are one service out of six, never the default.
 - **How people are prepared:** Recruit, Train, Mentor, Deliver. Every hire is trained on the specific process and

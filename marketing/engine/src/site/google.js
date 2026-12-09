@@ -11,7 +11,7 @@ const TOKEN_URI = 'https://oauth2.googleapis.com/token';
 const GSC_API = 'https://searchconsole.googleapis.com/webmasters/v3/sites';
 const GA4_API = 'https://analyticsdata.googleapis.com/v1beta/properties';
 export const DAILY_DAYS = 16; // two full weeks plus slack, so the weekly report can compare week on week
-export const TOP_N = 25;
+export const TOP_N = 250;
 
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
