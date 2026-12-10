@@ -94,10 +94,12 @@ const seoTitles = {
   'services': 'Back-Office, Support and Audit Services',
   'how-we-work': 'How We Work: Understand, Train, Pilot, Scale',
 };
+// The company's own profiles, so search engines can tie them to the site (Organization sameAs).
+const organization = {'@type':'Organization',name:'Dhiti Services',url:`${origin}/`,logo:`${origin}/media/logos/dhiti-logo.webp`,sameAs:['https://www.linkedin.com/company/dhitiservices/']};
 function head(route, title, description, active, blog=false, seoTitle=seoTitles[route]) {
   const base=prefix(route), canonical=`${origin}/${route?route+'/':''}`;
   const pageTitle=seoTitle||title;
-  const structured = {'@context':'https://schema.org','@type':'WebPage',name:title,description,url:canonical,isPartOf:{'@type':'WebSite',name:'Dhiti Services',url:origin}};
+  const structured = {'@context':'https://schema.org','@type':'WebPage',name:title,description,url:canonical,isPartOf:{'@type':'WebSite',name:'Dhiti Services',url:origin,publisher:organization}};
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(pageTitle)} | Dhiti Services</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${preview?'noindex, nofollow':'index, follow'}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(pageTitle)} | Dhiti Services"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin}/og-image.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(pageTitle)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${origin}/og-image.jpg"><link rel="icon" href="${base}favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${base}site.css"><script src="${base}site.js" defer></script>${preview?'':`${tracking}<script src="${base}consent.js" defer></script>`}<script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body class="ds" data-preview="${preview}" data-home="${!route}">${header(base,active,blog)}`;
 }
 function save(route,title,description,content,active='',end=true) {
