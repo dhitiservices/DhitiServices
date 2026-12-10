@@ -180,6 +180,21 @@ sentence.
   was published"): write the absolute date. When a fact can change, say "As of <date>". The post may go live later
   than planned, so nothing may depend on the publish day.
 
+**Fact-check failures seen on 9 Dec 2026 (check these yourself before the fact-checker does; each one cost a round):**
+- **A threshold keeps every condition.** Pew does not publish a group with "fewer than 100 raw interviews or an
+  effective sample size of less than 50": quote both conditions, and never credit a source for a number you chose
+  yourself ("use 50 as your own working floor", not "Pew's floor of 50").
+- **Keep the source's hedge.** "Generally", "often", "usually" stay in the sentence when the source has them. An ADM
+  is raised "usually because" a ticket broke a rule, not "because".
+- **Seasonal facts run both ways.** Clock changes, peak seasons and fare deadlines differ between spring and autumn or
+  between markets: check each direction before writing one sentence for both.
+- **No "every", "all", "never" unless the source says so.** Scope the sentence to what the source covers ("US zones
+  that observe daylight saving time").
+- **The FAQ restates the body.** An FAQ answer never carries a fact the body does not; when the body changes, change
+  the FAQ in the post and in `meta.json` together.
+- **A general claim without a source is the reader's case or advice.** Write "In your queue, that can mean ..." rather
+  than stating it as a fact, and never contradict a quoted expert in the next sentence.
+
 After the post and `claims.json` pass `check-blog --claims`, the independent fact-check of `blog-editing.md` step 4
 runs and writes `factcheck.json`; `save-blog` needs it (`--factcheck`), and every claim must have the verdict
 "correct" for exactly its current text.
