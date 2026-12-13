@@ -82,7 +82,7 @@ function footer(base) {
     <div><strong>Our services</strong>${services.map(s=>`<a href="${url(base,'services/'+s.slug)}">${s.name}</a>`).join('')}</div>
     <div><strong>Explore Dhiti</strong>${[['Travel operations','travel-operations'],['How we work','how-we-work'],['About & impact','about'],['Careers & training','careers'],['The Dhiti blog','blog']].map(([t,r])=>`<a href="${url(base,r)}">${t}</a>`).join('')}</div>
     <div><strong>Start a conversation</strong><a href="mailto:info@dhitiservices.com">info@dhitiservices.com</a><p>Dawadi, Pune District,<br>Maharashtra, India</p><a href="${url(base,'contact')}">Bring your work to Dhiti ${arrow}</a></div>
-    </div><div class="ds-footerbottom"><span>© ${new Date().getFullYear()} Dhiti Services</span><div><a href="${url(base,'privacy')}">Privacy notice</a><a href="${url(base,'privacy')}#analytics-choices">Analytics settings</a><a href="${base}blog/feed.xml">RSS feed</a></div></div></div></footer>`;
+    </div><div class="ds-footerbottom"><span>© ${new Date().getFullYear()} Dhiti Services</span><div>${socials.map(([n,u])=>`<a href="${u}" rel="me noopener" target="_blank">${n}</a>`).join('')}<a href="${url(base,'privacy')}">Privacy notice</a><a href="${url(base,'privacy')}#analytics-choices">Analytics settings</a><a href="${base}blog/feed.xml">RSS feed</a></div></div></div></footer>`;
 }
 function cta(base, title='Let’s make your everyday work run better.', subtitle='Start with a conversation. Prove the fit with a pilot.', extra='') {
   return `<section class="ds ds-cta"><div class="ds-wrap"><div>${label('A practical next step')}<h2>${title}</h2><p>${subtitle}</p>${extra}</div>${button(base)}</div></section>`;
@@ -90,15 +90,52 @@ function cta(base, title='Let’s make your everyday work run better.', subtitle
 // The visible page names above are short; search results need a more descriptive <title>.
 // Keep the full <title> (incl. " | Dhiti Services") between 30 and 65 characters; verify-site.mjs checks it.
 const seoTitles = {
-  '': 'Back-Office & Customer Support Outsourcing',
+  '': 'Dhiti Services | Operations Partner for Travel Businesses',
   'services': 'Back-Office, Support and Audit Services',
   'how-we-work': 'How We Work: Understand, Train, Pilot, Scale',
 };
+// Structured data (schema.org). Google uses WebSite for the site name shown above each result, and Organization for
+// the logo and the official social profiles. Keep these facts in step with what the visible pages say.
+const orgId=`${origin}/#organization`, siteId=`${origin}/#website`;
+const socials=[
+  ['LinkedIn','https://www.linkedin.com/company/dhitiservices'],
+  ['Instagram','https://www.instagram.com/dhitiservices'],
+  ['YouTube','https://www.youtube.com/@dhitiservices']
+];
+const organization={'@type':'Organization','@id':orgId,name:'Dhiti Services',alternateName:'Dhiti',url:`${origin}/`,
+  logo:{'@type':'ImageObject','@id':`${origin}/#logo`,url:`${origin}/dhiti-logo-square.png`,contentUrl:`${origin}/dhiti-logo-square.png`,width:600,height:600,caption:'Dhiti Services'},
+  image:`${origin}/og-image.jpg`,
+  description:'Dhiti Services is an operations partner for travel businesses. Trained teams handle back-office operations, data management, customer support and quality review, starting with a pilot.',
+  slogan:'Your business operations partner for the travel industry',
+  email:'info@dhitiservices.com',
+  address:{'@type':'PostalAddress',addressLocality:'Dawadi, Pune District',addressRegion:'Maharashtra',postalCode:'410505',addressCountry:'IN'},
+  contactPoint:{'@type':'ContactPoint',contactType:'sales',email:'info@dhitiservices.com',url:`${origin}/contact/`},
+  knowsAbout:['Travel operations','Back-office operations','Data management','Customer support','Quality review'],
+  sameAs:socials.map(([,u])=>u)};
+const pageTypes={'about':'AboutPage','contact':'ContactPage','services':'CollectionPage'};
+function schemaFor(route, title, description, canonical, isHome) {
+  const page={'@type':pageTypes[route]||'WebPage','@id':`${canonical}#webpage`,name:title,description,url:canonical,
+    isPartOf:{'@id':siteId},about:{'@id':orgId},publisher:{'@id':orgId},inLanguage:'en'};
+  const graph=[page];
+  if(isHome){
+    graph.push({'@type':'WebSite','@id':siteId,name:'Dhiti Services',alternateName:['Dhiti','dhitiservices.com'],url:`${origin}/`,publisher:{'@id':orgId},inLanguage:'en'},organization);
+  } else if(route) {
+    const parts=route.split('/'), crumbs=[{'@type':'ListItem',position:1,name:'Home',item:`${origin}/`}];
+    if(parts[0]==='services'&&parts.length>1) crumbs.push({'@type':'ListItem',position:2,name:'Services',item:`${origin}/services/`});
+    crumbs.push({'@type':'ListItem',position:crumbs.length+1,name:title,item:canonical});
+    page.breadcrumb={'@id':`${canonical}#breadcrumb`};
+    graph.push({'@type':'BreadcrumbList','@id':`${canonical}#breadcrumb`,itemListElement:crumbs});
+  }
+  return {'@context':'https://schema.org','@graph':graph};
+}
 function head(route, title, description, active, blog=false, seoTitle=seoTitles[route]) {
   const base=prefix(route), canonical=`${origin}/${route?route+'/':''}`;
   const pageTitle=seoTitle||title;
-  const structured = {'@context':'https://schema.org','@type':'WebPage',name:title,description,url:canonical,isPartOf:{'@type':'WebSite',name:'Dhiti Services',url:origin}};
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(pageTitle)} | Dhiti Services</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${preview?'noindex, nofollow':'index, follow'}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(pageTitle)} | Dhiti Services"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin}/og-image.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(pageTitle)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${origin}/og-image.jpg"><link rel="icon" href="${base}favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${base}site.css"><script src="${base}site.js" defer></script>${preview?'':`${tracking}<script src="${base}consent.js" defer></script>`}<script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body class="ds" data-preview="${preview}" data-home="${!route}">${header(base,active,blog)}`;
+  // Home already carries the brand at the front of its title; every other page (and the 404) gets " | Dhiti Services".
+  const isHome=!route&&Boolean(seoTitle);
+  const fullTitle=isHome?pageTitle:`${pageTitle} | Dhiti Services`;
+  const structured = schemaFor(route, title, description, canonical, isHome);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(fullTitle)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${preview?'noindex, nofollow':'index, follow'}"><link rel="canonical" href="${canonical}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(fullTitle)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin}/og-image.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(pageTitle)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${origin}/og-image.jpg"><link rel="icon" href="${base}favicon.ico"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${base}site.css"><script src="${base}site.js" defer></script>${preview?'':`${tracking}<script src="${base}consent.js" defer></script>`}<script type="application/ld+json">${JSON.stringify(structured).replace(/</g,'\\u003c')}</script></head><body class="ds" data-preview="${preview}" data-home="${!route}">${header(base,active,blog)}`;
 }
 function save(route,title,description,content,active='',end=true) {
   const base=prefix(route);
@@ -136,7 +173,7 @@ function form(base,career=false) {
 // Home: a concise business entry point, with deeper pages for each audience.
 {
   const b=prefix('');
-  save('', 'Reliable Operations. Meaningful Careers.', 'Outsource back-office operations, data management, customer support and quality review to a trained team in India. 200+ specialists. Start with a pilot.',
+  save('', 'Reliable Operations. Meaningful Careers.', 'Your operations partner for the travel industry. 200+ trained specialists run back-office, data, customer support and quality work. Start with a pilot.',
   `<section class="ds-homehero ds-wrap"><div>${label('Operations & talent. Built in the village.')}<h1>Good people.<br>Better <span>operations.</span></h1><p class="ds-lede">Dependable teams for the work that keeps your business moving. Data, support and back-office processes, delivered with discipline and care.</p><div class="ds-actions">${button(b)}${textLink(b,'Explore our services','services')}</div><div class="ds-hero-foot"><span class="ds-dot"></span>Process-trained teams. A named owner. A pilot first.</div></div><figure class="ds-heroimage">${image(b,'story.webp','Dhiti’s existing workplace imagery showing people at work',true)}<figcaption class="ds-image-note"><strong>Built around the work. Rooted in community.</strong><span>Skilled careers, closer to home.</span></figcaption></figure></section>
   <section class="ds-logos"><div class="ds-wrap ds-logos-inner"><p>Brands that<br>trust Dhiti</p><div class="ds-logorow">${[['vervotech','Vervotech'],['zentrumhub','ZentrumHub'],['zealconnect','Zeal Connect'],['techspian','Techspian'],['xeni','Xeni'],['ahotel','@hotel']].map(([f,n])=>`<img src="${b}media/logos/${f}.webp" alt="${n}" width="110" height="36" loading="lazy">`).join('')}</div></div></section>
   <section class="ds-section ds-wrap"><div class="ds-sectionhead"><div>${label('What we do')}<h2>Your essential work.<br>Our everyday focus.</h2></div><p>Four focused service lines. Teams trained on the process they own, with quality built into the way work gets done.</p></div>${serviceCards(b)}</section>
