@@ -77,7 +77,7 @@ function meta(p,home,blog) {
   let schema = p ? {
     '@context':'https://schema.org','@type':'BlogPosting',headline:p.title,description,
     datePublished:p.date,dateModified:p.updated||p.date,author:{'@type':'Organization',name:AUTHOR.name,description:AUTHOR.line,url:origin,parentOrganization:{'@type':'Organization',name:'Dhiti Services',url:origin}},
-    publisher:{'@type':'Organization',name:'Dhiti Services',logo:{'@type':'ImageObject',url:`${origin}/blog/images/logo.webp`}},
+    publisher:{'@type':'Organization',name:'Dhiti Services',url:`${origin}/`,sameAs:['https://www.linkedin.com/company/dhitiservices/'],logo:{'@type':'ImageObject',url:`${origin}/blog/images/logo.webp`}},
     image:[image],mainEntityOfPage:url,wordCount:p.words,articleSection:p.category,inLanguage:'en'
   } : {'@context':'https://schema.org','@type':'Blog',name:'Dhiti Blog',url,description,
     blogPost:posts.map(x=>({'@type':'BlogPosting',headline:x.title,url:`${origin}/blog/${x.slug}/`}))};
