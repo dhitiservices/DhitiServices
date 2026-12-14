@@ -4,7 +4,7 @@ seo_title: "Travel agency chargebacks: evidence that wins disputes"
 description: "Why travel agency chargebacks end up as debit memos or lost revenue, and a simple evidence routine that answers airline and bank requests on time."
 category: "Travel operations"
 image: "travel-agency-chargebacks.webp"
-imageAlt: "A travel agency finance specialist compares a printed booking record with highlighted rows on her screen"
+imageAlt: "A travel agency finance specialist compares a printed booking confirmation with a case list on her laptop"
 order: 32
 date: "2026-12-14"
 lead_magnet:
