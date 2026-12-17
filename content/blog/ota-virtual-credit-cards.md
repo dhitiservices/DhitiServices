@@ -4,7 +4,7 @@ seo_title: "OTA virtual credit cards: stop losing hotel payments"
 description: "Why hotels leave OTA virtual credit card payments uncharged, how Expedia and Booking.com cards expire, and a daily routine that collects every payment on time."
 category: "Hotel operations"
 image: "ota-virtual-credit-cards.webp"
-imageAlt: "A hotel finance specialist checks a list of OTA virtual card payments on her laptop at the back office desk"
+imageAlt: "A hotel finance specialist checks OTA virtual card payments on her laptop beside a card terminal, with the hotel lobby behind her"
 order: 33
 date: "2026-12-17"
 lead_magnet:
