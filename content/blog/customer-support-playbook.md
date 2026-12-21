@@ -52,7 +52,7 @@ An escalation should transfer understanding, not just a ticket number. Include t
 
 Give the customer a realistic explanation of what happens next. If a specialist team is reviewing the case, say so. Where possible, state when the customer should expect an update, even if the underlying issue may take longer to resolve.
 
-Assign ownership while the ticket is waiting. Otherwise, a handover can create a gap in which everyone believes someone else is communicating. The original agent does not need to solve every specialist problem, but the process should identify who keeps the customer informed.
+Assign ownership while the ticket is waiting. Otherwise, a handover can create a gap in which everyone believes someone else is communicating. The original agent does not need to solve every specialist problem, but the process should identify who keeps the customer informed. Our [customer escalation matrix template](../customer-escalation-matrix/) sets out severity levels, response targets and owners you can adapt.
 
 ## Measure the quality of the answer
 
