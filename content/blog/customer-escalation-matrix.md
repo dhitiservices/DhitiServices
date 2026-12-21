@@ -4,7 +4,7 @@ seo_title: "Customer escalation matrix: template for travel support"
 description: "Build a customer escalation matrix for travel support: four severity levels, response targets, clear owners and a handover note, with a free template to copy."
 category: "Customer support"
 image: "customer-escalation-matrix.webp"
-imageAlt: "A travel support specialist with a headset handles an urgent customer call at her desk"
+imageAlt: "A travel support specialist with a headset helps a traveller late at night from a quiet office with city lights behind her"
 order: 34
 date: "2026-12-21"
 lead_magnet:
