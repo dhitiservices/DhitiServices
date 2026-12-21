@@ -7,9 +7,12 @@ image: "service-support.webp"
 imageAlt: "A customer support professional at a workstation"
 order: 3
 date: "2026-09-21"
+updated: "2026-12-21"
 ---
 
-A customer support playbook should make a good response easier, not turn every conversation into the same script. Start by deciding what the customer needs to understand, what the agent is allowed to do and where a decision requires someone else.
+A customer support playbook is a shared guide that tells agents how to handle each type of customer request: the approved answer, what they can decide on their own, when to escalate and what to tell the customer next. It keeps answers accurate and consistent while leaving room for judgement.
+
+A good playbook should make a good response easier, not turn every conversation into the same script. Start by deciding what the customer needs to understand, what the agent is allowed to do and where a decision requires someone else.
 
 The useful middle ground is a set of reliable guardrails. Agents should not have to invent refund rules or improvise commitments. They should also be able to acknowledge a specific problem without sounding as if they ignored the message in front of them.
 

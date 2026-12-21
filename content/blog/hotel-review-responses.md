@@ -7,6 +7,7 @@ image: "hotel-review-responses.webp"
 imageAlt: "A hotel guest relations manager replying to guest reviews on a laptop beside the lobby"
 order: 16
 date: "2026-11-06"
+updated: "2026-12-21"
 ---
 
 A couple is choosing between two hotels for a family trip. The rooms look similar and the prices are close. So they do what most travellers do: they open the reviews.
@@ -38,9 +39,11 @@ As an illustration, a 120-room hotel receiving around 150 reviews a month across
 
 For hotel groups with several properties, the numbers multiply quickly, and so does the risk of each property sounding completely different online.
 
-## What a good reply looks like
+## What a good hotel review response looks like
 
-Good replies are short, specific and human. They follow a simple shape:
+A good hotel review response thanks the guest by name, mentions something specific from their review, acknowledges any problem honestly, says what the hotel has done about it and invites them back. Keep it short, sign it with a real name and reply to positive and negative reviews alike.
+
+In practice, good replies follow a simple shape:
 
 > **Thank them by name**, and mention something specific from their review.
 >

@@ -7,6 +7,7 @@ image: "agency-debit-memos.webp"
 imageAlt: "A travel accounts specialist reviewing an airline debit memo against the original ticket record"
 order: 23
 date: "2026-11-23"
+updated: "2026-12-21"
 ---
 
 The email arrives on a Tuesday morning. An airline has issued a debit memo for a ticket sold in April. The fare was booked in one class, ticketed in another, and the airline now wants the difference, plus an administration fee.
@@ -17,7 +18,7 @@ One memo like that is an annoyance. Fifty of them a year is a real cost, and mos
 
 ## What an ADM actually is
 
-An agency debit memo, or ADM, is a charge an airline raises against a travel agency when it believes a ticket broke its rules. It is collected through the same settlement system the agency uses to pay for tickets, so if nobody acts, the money simply leaves the account.
+An agency debit memo, or ADM (often called an airline debit memo), is a charge an airline raises against a travel agency when it believes a ticket broke its rules. It is collected through the same settlement system the agency uses to pay for tickets, so if nobody acts, the money simply leaves the account.
 
 Some memos are fair. Many are avoidable. And some are simply wrong. The problem is that all three look the same when they land, and the team has very little time to tell them apart.
 

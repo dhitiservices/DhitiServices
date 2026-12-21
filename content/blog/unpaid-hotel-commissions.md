@@ -7,6 +7,7 @@ image: "unpaid-hotel-commissions.webp"
 imageAlt: "A finance specialist checking printed statements against an expected-versus-received commission report"
 order: 20
 date: "2026-11-16"
+updated: "2026-12-21"
 ---
 
 A finance manager at a travel company runs a simple check one afternoon. She lists every hotel booking from last year that should have earned a commission, then lists every commission payment that actually arrived.
@@ -14,6 +15,8 @@ A finance manager at a travel company runs a simple check one afternoon. She lis
 The two lists do not match. Two hundred bookings show a stay, a rate and a commission percentage, but no payment. Some are six months old. A few are from hotels that have since changed owners.
 
 Nobody stole anything, and nobody made one big mistake. **The money was simply never collected, because nobody was watching for it.**
+
+Hotel commission recovery is the work of finding hotel bookings that earned a commission but were never paid, matching them against the payments that did arrive, and chasing each hotel with the booking details until the money comes in. The sooner it starts after checkout, the easier it is.
 
 ## A problem big enough to need a watch list
 
