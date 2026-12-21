@@ -93,6 +93,7 @@ const seoTitles = {
   '': 'Dhiti Services | Operations Partner for Travel Businesses',
   'services': 'Back-Office, Support and Audit Services',
   'how-we-work': 'How We Work: Understand, Train, Pilot, Scale',
+  'about': 'About Dhiti: Travel Operations and Rural Talent',
 };
 // Structured data (schema.org). Google uses WebSite for the site name shown above each result, and Organization for
 // the logo and the official social profiles. Keep these facts in step with what the visible pages say.
@@ -228,7 +229,7 @@ function form(base,career=false) {
 }
 {
  const b=prefix('about');
- save('about','About & Impact','Dhiti brings operational work and skilled careers to villages. Meet the idea, the people and the training-led approach behind our business.',
+ save('about','About & Impact','Dhiti Services is a business operations partner for the travel industry that builds trained teams in villages. Meet the idea and people behind it.',
  hero(b,'The idea behind Dhiti','Talent is everywhere.<br>Opportunity should be, too.','We bring the work to the people. We train properly. And we build careers that do not begin with leaving home.','problem.webp','Dhiti’s existing village imagery','Explore our services','services')+
  `<section class="ds-section ds-wrap ds-story">${image(b,'story.webp','Dhiti’s existing workplace imagery')}<div>${label('Our story')}<h2>Work that keeps<br>giving back.</h2><p>Dhiti began with a question: what does welfare look like years from now, not just on the day it is handed over?</p><p>Our answer is skilled work. Instead of asking people to move to a city, we build operational teams close to where they already live. Businesses get dependable execution. People get a path into a career.</p><p>The name Dhiti means steadfastness and resolve. That is the standard we want to bring to every process we take on.</p></div></section>
  <section class="ds-quote"><div class="ds-wrap"><h2>No one should have to leave home to do work that matters.</h2><p>The work comes to the village. The wages stay local. The skills grow at home.</p></div></section>
