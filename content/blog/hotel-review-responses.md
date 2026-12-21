@@ -1,7 +1,7 @@
 ---
 title: "Every unanswered hotel review is a sales message you didn't send"
-seo_title: "Hotel review responses: why every review needs a reply"
-description: "How hotels can respond to every guest review with care and consistency, turn reviews into bookings and build a simple daily process that lasts."
+seo_title: "Hotel review responses: how to reply to every review"
+description: "How hotels can reply to every guest review with care and consistency, handle hard reviews well and build a daily routine that turns reviews into bookings."
 category: "Travel operations"
 image: "hotel-review-responses.webp"
 imageAlt: "A hotel guest relations manager replying to guest reviews on a laptop beside the lobby"

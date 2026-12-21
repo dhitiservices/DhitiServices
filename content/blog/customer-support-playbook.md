@@ -1,6 +1,7 @@
 ---
 title: "A customer support playbook that leaves room to listen"
-description: "Create a support playbook with clear answers, sensible escalation rules and enough judgement to handle customers as people."
+seo_title: "Customer support playbook: answers, escalation, judgement"
+description: "How to build a customer support playbook: approved answers by customer intent, clear escalation rules and room for agents to treat customers as people."
 category: "Customer support"
 image: "service-support.webp"
 imageAlt: "A customer support professional at a workstation"

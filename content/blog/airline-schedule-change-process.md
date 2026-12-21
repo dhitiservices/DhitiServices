@@ -1,7 +1,7 @@
 ---
 title: "Airline schedule change process: the daily queue routine for agencies and OTAs"
-seo_title: "Airline schedule change process for agencies and OTAs"
-description: "A daily airline schedule change process for agency and OTA desks: triage the queue by risk, match ticket to PNR, tell travellers first, log refund tests."
+seo_title: "Airline schedule changes: a daily process for agents"
+description: "How agency and OTA desks handle airline schedule changes daily: triage by risk, match ticket to PNR, tell travellers first, apply the refund test."
 category: "Travel operations"
 image: "airline-schedule-change-process.webp"
 imageAlt: "A servicing agent on the phone checks a clipboard against her screens at a desk with a world map behind her"
