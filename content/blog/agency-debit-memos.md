@@ -68,7 +68,7 @@ The hardest disputes are the ones that arrive late. If the ticket was sold six m
 
 Agencies that win more disputes keep a basic record for every complex booking at the time it is made: screenshots of the fare rules, the client's written approval of changes, and notes on anything unusual. It takes a minute per booking. It can save hours, and real money, months later.
 
-The same habit helps your month-end close. Accepted memos need to be posted against the right client, ticket and period, or they turn into unexplained differences. Our guides to [why month-end drags](../travel-month-end-close/) and [managing reconciliation exceptions](../reconciliation-exception-management/) explain how to keep those items from piling up.
+The same habit helps your month-end close. Accepted memos need to be posted against the right client, ticket and period, or they turn into unexplained differences. Our guide to [BSP reconciliation](../bsp-reconciliation-travel-agencies/) shows how to catch a memo on the billing before you pay it. Our guides to [why month-end drags](../travel-month-end-close/) and [managing reconciliation exceptions](../reconciliation-exception-management/) explain how to keep those items from piling up.
 
 ## Turn memos into a monthly lesson
 
