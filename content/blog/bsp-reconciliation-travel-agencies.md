@@ -4,7 +4,7 @@ seo_title: "BSP reconciliation: a step-by-step guide for agencies"
 description: "BSP reconciliation for travel agencies, step by step: match the billing to your sales, clear the four common gaps and dispute errors before remittance day."
 category: "Travel operations"
 image: "bsp-reconciliation-travel-agencies.webp"
-imageAlt: "A travel agency finance specialist compares two printed reports side by side at her laptop"
+imageAlt: "A travel agency finance specialist compares two printed reports at her desk beside a laptop, calculator and model plane"
 order: 35
 date: "2026-12-23"
 lead_magnet:
