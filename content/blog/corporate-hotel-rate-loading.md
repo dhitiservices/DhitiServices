@@ -74,6 +74,8 @@ A light routine works well:
 >
 > **Quarterly:** compare negotiated rates with what travellers actually paid.
 
+If you also use a tool that rebooks rooms when prices drop, read [hotel rate audit vs price assurance](../hotel-rate-audit-price-assurance/) first. A reported saving can hide a contract rate that was never loaded.
+
 As an illustration, a company with 200 negotiated hotels might find 40 problems in the first audit. Fixing them in January protects the whole year. Finding them in October protects only a few weeks.
 
 ## Turn findings into better negotiations
