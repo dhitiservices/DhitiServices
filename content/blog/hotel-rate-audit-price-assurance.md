@@ -4,7 +4,7 @@ seo_title: "Hotel rate audit vs price assurance: what each finds"
 description: "Hotel rate audit vs price assurance: what each check catches, why a reported saving can hide a failed rate, and how to audit negotiated rates in January."
 category: "Travel operations"
 image: "hotel-rate-audit-price-assurance.webp"
-imageAlt: "A business traveller checks in at a hotel reception desk as the receptionist hands back her passport"
+imageAlt: "A corporate travel manager compares a hotel rate on her laptop with a printed contract in a hotel lobby"
 order: 36
 date: "2026-12-27"
 lead_magnet:
