@@ -77,7 +77,7 @@ Agree a short scorecard before the first item moves. For most back-office work, 
 
 Watch the trend rather than one bad day, and always ask why a number moved. Our guide to [operations metrics that matter](../operations-metrics-that-matter/) explains how to keep this light.
 
-When you speak to a potential partner, ask how they will learn your process, what happens when an item does not fit the rules, who checks quality, and how you would scale back if you needed to. Specific answers are a good sign. Big promises about speed and savings, made before anyone has seen your work, are not.
+When you speak to a potential partner, ask how they will learn your process, what happens when an item does not fit the rules, who checks quality, and how you would scale back if you needed to. Specific answers are a good sign. Big promises about speed and savings, made before anyone has seen your work, are not. To check a quote against your own numbers, use our guide to [travel back office outsourcing cost](../travel-back-office-outsourcing-cost/).
 
 ## Where to go from here
 

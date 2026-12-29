@@ -60,7 +60,7 @@ These companies sell such services, and the BCD figures are several years old. Y
 
 Go back to the Boston booking and put the three prices side by side.
 
-| Boston, per night | Amount |
+| Boston, per night | Price |
 |---|---|
 | Contract rate, with breakfast | $189 |
 | Price the traveller booked | $224 |
