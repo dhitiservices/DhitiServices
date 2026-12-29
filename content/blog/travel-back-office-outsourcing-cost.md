@@ -4,7 +4,7 @@ seo_title: "Travel back office outsourcing cost vs in-house"
 description: "Travel back office outsourcing cost is more than the quote. See how to price in-house work, count your own hours and find the break-even before you sign."
 category: "Travel operations"
 image: "travel-back-office-outsourcing-cost.webp"
-imageAlt: "A finance specialist compares figures on a printed page with her laptop in a bright office"
+imageAlt: "A travel company finance manager compares two printed cost reports at her desk with a laptop and calculator"
 order: 37
 date: "2026-12-29"
 lead_magnet:
