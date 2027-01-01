@@ -81,7 +81,9 @@ for(const filename of pages) {
   }
   if(filename!=='blog/index.html'){
     assert.equal((html.match(/class="db-card"/g)||[]).length,3,'three related articles');
-    assert.equal((html.match(/<h2 id=/g)||[]).length,8,'eight content sections');
+    // Every section of the post is on the page and in its contents list. There is no fixed number (owner, 1 Jan 2027).
+    const sections=posts.find(x=>filename===`blog/${x.slug}/index.html`).toc.length;
+    assert.equal((html.match(/<h2 id=/g)||[]).length,sections,`${filename}: all content sections`);
   }
 }
 const sitemap=fs.readFileSync(path.join(dist,'sitemap.xml'),'utf8');

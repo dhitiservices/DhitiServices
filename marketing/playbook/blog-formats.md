@@ -83,3 +83,6 @@ it and fails it for: a missing or repeated format, no `new_here`, the same numbe
 weekday or clock opening, a reused heading or opening, 8 words in a row copied from a recent post, the stock ending, a
 FAQ in 3 of 4 posts, or a desk cover. The code is `scripts/blog-variety.mjs`. Passing it is the floor: read the post
 next to the last three and ask whether a stranger would think one machine wrote them all. If yes, start again.
+
+**Cover size.** 1770 x 975. The site crops it three ways, so keep everything that matters inside x 190 to 1580 and
+y 160 to 815 (the article page cuts the top and bottom, the blog list cuts the sides).
