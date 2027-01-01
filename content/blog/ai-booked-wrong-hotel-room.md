@@ -60,7 +60,7 @@ This one is close to settled, at least as a warning. A Canadian tribunal [held A
 
 A guest rarely knows which of the four happened. They know a name on a statement. Before anyone argues about AI, check who took the payment.
 
-| Who charged the guest | Who the guest's bank will contact | What you do first |
+| Who charged the guest | Where a dispute lands | What you do first |
 |---|---|---|
 | Your hotel | Your hotel | Pull the rate, the terms and the confirmation |
 | A booking site | The booking site | Send it your record, and do not refund twice |
