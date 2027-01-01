@@ -1,26 +1,26 @@
 ---
 title: "AI booked the wrong hotel room. Who pays?"
-description: "Visa says the guest. A Citi executive says the AI company. See the four kinds of AI hotel booking, and who has to answer first when one goes wrong."
+description: "Four ways AI can lead to a hotel booking, who handles the complaint, and what to check before deciding on a refund."
 category: "Hotel operations"
 image: "ai-booked-wrong-hotel-room.webp"
 imageAlt: "A map of four ways an AI assistant can lead to a hotel booking, and who answers first for a mistake in each one"
 order: 38
 date: "2027-01-01"
 format: "decision"
-new_here: "A map of four kinds of AI hotel booking that shows Visa's new cardholder rule reaches only one of them, with what to save for each."
+new_here: "A map of four kinds of AI hotel booking that distinguishes qualifying agentic payments from other booking paths, with what to save for each."
 ---
 
 Nobody has settled this yet, and the companies that could settle it disagree in public.
 
-Here is the working answer. When an AI assistant books the wrong hotel room, the complaint goes first to whoever charged the card: the hotel, or the booking site. Who carries the cost in the end depends on how the booking was made, which card was used, and what the guest was shown before paying.
+Here is the working answer. When an AI assistant books the wrong hotel room, a guest may contact the hotel or the booking site first. If a payment is disputed, start by identifying who charged the card. Who carries the cost in the end depends on how the booking was made, which card was used, and what the guest was shown before paying.
 
 So the useful question for a hotel or a travel agency is not "who is to blame?" It is "what kind of AI booking was this?" There are four, and they do not end the same way.
 
 ## Three big names, three answers
 
-**Visa says the cardholder.** The [Visa rulebook dated 24 October 2026](https://usa.visa.com/dam/VCOM/download/about-visa/visa-rules-public.pdf) has a section on software that buys for people. Rule 4.1.23.10 makes the cardholder responsible for what a registered buying agent does for them, as if they had made the payment themselves.
+**Visa has a rule for qualifying agentic payments.** The [Visa rulebook dated 24 October 2026](https://usa.visa.com/dam/VCOM/download/about-visa/visa-rules-public.pdf#page=268), section 4.1.23.10, treats actions by an agentic payment provider in a qualifying Agentic Transaction as the cardholder's own. It does not settle every booking dispute. The rulebook also says [merchants cannot require cardholders to give up their issuer dispute rights](https://usa.visa.com/dam/VCOM/download/about-visa/visa-rules-public.pdf#page=392).
 
-**Citi says the AI company.** One of its executives told a Skift event in November that the company behind the agent should carry the loss, [Hospitality Net reported](https://www.hospitalitynet.org/opinion/4135539/who-pays-when-an-ai-agent-books-the-wrong-rate-visa-says-the-guest-citi-says-the-ai-company). That is an opinion about how things should work. It is not a rule.
+**A Citi executive argues the AI company should pay.** Abhinav Anand told the Skift Commerce Summit in November that the company behind the agent should carry the loss, [Skift reported](https://skift.com/2026/11/11/citi-says-ai-companies-should-pay-when-their-agents-book-the-wrong-travel/). This is a view on how liability should work, not a Citi policy or a network rule.
 
 **American Express says it will, one day.** Its [planned protection](https://www.americanexpress.com/en-us/company/agentic-commerce/) would cover some agent mistakes on US credit cards. The agent must be registered, the guest must first try to return the purchase, and vague requests may not count. Amex gives "really nice" as an example of a request it may not be able to check. Anyone who has asked an assistant for a really nice hotel can see the problem.
 
@@ -44,11 +44,11 @@ Does Visa treat this as a purchase by an agent, or by a person using a new kind 
 
 ### 3. The agent paid by itself
 
-This is the case Visa wrote its rule for. The guest gives an agent a budget and some instructions, and it buys without the guest dealing with the hotel at all.
+This is the type of payment the Visa rule addresses when it qualifies as an Agentic Transaction. The guest gives an agent a budget and some instructions, and it buys without the guest dealing with the hotel at all.
 
-The rulebook also puts duties on the agent's company. It has to buy only within the limits the cardholder set, and keep an order confirmation available for at least 120 days. That record matters to you. If the guest asked for a refundable room and the agent bought a non-refundable one, it broke the instructions, and the confirmation may be the only place that shows it.
+The rulebook also puts duties on the agent's company. It has to buy only within the limits the cardholder set, and keep an order confirmation available for at least 120 days. That record matters to you. If the guest asked for a refundable room and the agent bought a non-refundable one, compare the confirmation with the original purchase instructions or approval, where available. The confirmation records what was bought, not necessarily what the guest authorised.
 
-What the rule does not say is how a bank should judge that argument. The guest can still raise a dispute, and it will still arrive at the business that charged the card.
+What the rule does not say is how a bank should judge that argument. The cardholder can still raise a dispute with their issuer. A formal payment dispute is handled through the relevant payment parties, usually involving the merchant that charged the card.
 
 ### 4. It was your own assistant
 
