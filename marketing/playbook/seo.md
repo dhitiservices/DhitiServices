@@ -22,6 +22,7 @@ Read with planning.md, blog-writing.md and voice.md. Accuracy and human voice co
 - "## Frequently asked questions" section (exactly that heading) with 3-5 "### Question?" headings and short, complete answers. The site turns only this form into FAQPage structured data; `check-blog`, `save-blog` and the publisher fail a custom FAQ heading or bold-line questions (owner rule, 7 Dec 2026).
 - Sources: primary or independent sources rank and earn trust; at most 1 software vendor page per post, never as the main source (`quality-bar.md` section 4 point 8).
 - Cover image: descriptive file name from the slug, alt text that describes the image and context (not keyword stuffing).
+- Posts from 1 January 2027: length, FAQ and headings follow `blog-formats.md`. Older posts:
 - Length: 1,200 to 1,500 words of body text (about a 6-minute read); up to 1,800 only when the topic needs it and the frontmatter `length_reason` says why (`blog-writing.md` section 9 defines body text and reading time; `check-blog` enforces it). Depth comes from specifics, not padding. Freshness: absolute dates, "As of <month year>" where rules change.
 <!-- protected -->
 - E-E-A-T: show first-hand operating detail, cite primary sources (claims ledger), name Dhiti's real process; no invented credentials or client results.

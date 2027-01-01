@@ -199,7 +199,10 @@ After the post and `claims.json` pass `check-blog --claims`, the independent fac
 runs and writes `factcheck.json`; `save-blog` needs it (`--factcheck`), and every claim must have the verdict
 "correct" for exactly its current text.
 
-## 2. Structure: exactly 8 `##` sections
+## 2. Structure: exactly 8 `##` sections (posts of 2026 only)
+
+> **Posts dated from 1 January 2027: read [blog-formats.md](blog-formats.md) first. It replaces sections 2, 3, 7 and the
+> length rule of section 9 of this file.** What follows is for updates of older posts.
 
 The site's QA requires **exactly 8** `##` headings and no `#` H1 in the body (the title renders separately).
 Use `###` only if truly needed. The proven arc:
@@ -218,7 +221,7 @@ Headings: sentence case, plain statements or instructions ("Where payments actua
 as a weekly routine", "Fix the cause, not just the price"). No questions as headings except in the FAQ section's
 title. The primary keyword appears naturally in at least one `##` heading.
 
-## 3. The opening (the most important 120 words)
+## 3. The opening (posts of 2026 only; new posts: blog-formats.md section 3)
 
 - **The first sentence starts inside a specific scene (owner rule, 7 Dec 2026):** a person, a time or a place, and a
   number. "Twenty minutes before your 9:30 meeting, the flash report for your 200-room hotel shows 14 rooms with no
@@ -312,7 +315,7 @@ title. The primary keyword appears naturally in at least one `##` heading.
 - No new facts in answers that are not already sourced in the post. The same questions and answers go into
   `meta.faq` for structured data. Each answer sentence with a fact gets its own claim (reuse the source and quote).
 
-## 7. The CTA section (section 8, always last)
+## 7. The CTA section (posts of 2026 only; new posts do not have one)
 
 Follow the house pattern from published posts:
 
@@ -342,6 +345,9 @@ Follow the house pattern from published posts:
 - Anchor text describes the destination: "our guide to [managing reconciliation exceptions](../reconciliation-exception-management/)".
 
 ## 9. Length and style
+
+New posts (from 1 January 2027): 1,000 to 2,000 words, `blog-formats.md` section 3. The length points below are for
+updates of older posts; the style points are for all posts.
 
 - **Length: 1,200 to 1,500 words of body text**, about a 6-minute read. Say each thing once, well: no padding to
   reach a number, and no cutting a step the reader needs.
@@ -396,6 +402,8 @@ image: "agency-debit-memos.webp"
 imageAlt: "A travel agency finance executive reviewing an airline debit memo against a ticket record"
 order: 26
 date: "2026-12-02"
+format: "decision"                # from 2027: blog-formats.md section 2
+new_here: "One sentence on what this post has that no other page has."   # blog-formats.md section 1
 ---
 
 The email arrives on a Tuesday morning. ...

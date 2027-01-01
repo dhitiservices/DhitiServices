@@ -349,6 +349,8 @@ of time, finished blogs are what the owner needs. For each topic:
    Use `.date` as the publish date everywhere below: the frontmatter `date`, the date check of `blog-writing.md`
    section 1 point 9 (every deadline against that day) and the creatives' `--publish-date`. Write it into
    `state.json` as the topic's `planned_publish_date`. `save-blog` refuses a draft dated for another day.
+   **From 1 January 2027 `playbook/blog-formats.md` sets the shape of a post** (format, sections, opening, length,
+   ending, cover); the 8 sections, scene, CTA and word count named below are for updates of older posts.
    **Write** (`blog-writing.md`): research the post, fetch every source with `node src/cli.js fetch-source <url>`
    (primary sources for every rule and date; read the top 5 results first and write `benchmark.json`,
    `blog-writing.md` section 1 point 0), write `$WORK/<slug>/<slug>.md` with house frontmatter, 1,200 to

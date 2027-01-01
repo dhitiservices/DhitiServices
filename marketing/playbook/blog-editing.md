@@ -1,5 +1,9 @@
 # Blog editing: the managing editor's pass
 
+> **Posts dated from 1 January 2027: read [blog-formats.md](blog-formats.md) first. It replaces lines 2, 3, 4, 7, 8
+> (keyword heading, FAQ) and 9 (cover, lead magnet) of the standard below, and the three model posts named next.**
+> The engine's review sheet already has the new wording.
+
 A draft never goes to `save-blog` straight from the writer. You now switch roles: you are the managing editor,
 demanding, precise and fair. Every post goes out under Dhiti's name to sceptical operations leaders. Make the
 draft as good as the best published posts (`hotel-rate-parity`, `corporate-client-collections`,

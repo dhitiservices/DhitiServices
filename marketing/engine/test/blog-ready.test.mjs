@@ -14,6 +14,7 @@ import path from 'node:path';
 
 const TMP = await fs.mkdtemp(path.join(os.tmpdir(), 'dhiti-blog-ready-'));
 process.env.DRY_RUN = '1';
+process.env.BLOG_VARIETY_FROM = '2999-01-01'; // these samples use the rules of 2026 posts; test/variety.test.mjs covers the new ones
 process.env.LOG_QUIET = '1';
 process.env.OUT_DIR = path.join(TMP, 'out');
 process.env.SOURCES_DIR = path.join(TMP, 'sources');

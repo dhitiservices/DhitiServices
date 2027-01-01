@@ -29,15 +29,15 @@ export const INDIA_ONLY_FROM = '2026-12-21';
 /** The 10 lines of the standard, in order. The reviewer scores each 1 to 10 with a one-line reason. */
 export const CRITERIA = Object.freeze([
   { id: 'topic', name: 'Topic', test: 'A real, costly problem a travel company feels every week; fits one Dhiti service; has search demand; no existing post answers the same question; meets the market rules.' },
-  { id: 'opening', name: 'Opening', test: 'The first sentence starts inside a specific scene (a person, a time or place, a number); no connector or stock opener; no pattern from the last 10 posts; "this happens to us" by sentence 3; one bold line states the core insight.' },
-  { id: 'insight', name: 'Insight', test: 'At least one idea most competing articles miss. The reviewer states it in one sentence (missed_insight), or this scores below 9.' },
-  { id: 'practical', name: 'Practical value', test: 'A method the reader can use tomorrow: numbered steps, a log or template with exact fields, an owner and a weekly routine.' },
+  { id: 'opening', name: 'Opening', test: 'The first two sentences give the reader the real point, fact or person; no weekday or clock scene; no connector or stock opener; nothing like the last 10 posts.' },
+  { id: 'insight', name: 'Insight', test: 'Something no competing page has: our own test, figures, tool, a real person, or a clearer answer (the new_here line of the post is true). The reviewer states it in one sentence (missed_insight), or this scores below 9.' },
+  { id: 'practical', name: 'Practical value', test: 'The reader can decide or do something after reading. What that is follows from the format (playbook/blog-formats.md), not from a fixed list of parts.' },
   { id: 'evidence', name: 'Evidence', test: 'Every number, date and rule comes from a fetched primary or credible independent source in the claims ledger; at most 1 vendor source; the source is named in the sentence; nothing invented.' },
-  { id: 'voice', name: 'Voice', test: 'Reads like a senior operations person, not AI: short paragraphs, varied sentences, concrete nouns, no banned phrases, no opening, closing line or section title reused from the last 10 posts.' },
-  { id: 'structure', name: 'Structure and length', test: '1,200 to 1,500 words, 8 sections, skimmable (bold lead-ins, at most 2 tables, 1 callout); legal or background material never comes before the practical part.' },
-  { id: 'seo', name: 'SEO', test: 'Primary keyword in the title, seo_title, first 100 words and one H2; a 40 to 60 word snippet answer; the FAQ form; 2 to 4 internal links with descriptive anchors; title, seo_title and description lengths pass.' },
-  { id: 'visuals', name: 'Visuals and lead magnet', test: 'A premium licensed cover that could only belong to this post (3 options shortlisted), and a genuinely useful on-brand lead magnet linked in the post and the CTA.' },
-  { id: 'business', name: 'Business result', test: 'The CTA follows from the problem, names the matching Dhiti service and makes a buyer want to talk to us; UTM tags on every link.' },
+  { id: 'voice', name: 'Voice', test: 'Reads like a senior operations person, not AI: short paragraphs, varied sentences, concrete nouns, no banned phrases, no sentence, opening, ending or section title that could belong to one of the last 10 posts.' },
+  { id: 'structure', name: 'Structure and length', test: 'The shape comes from the subject and the format, and differs from the last two posts; 1,000 to 2,000 words with no padding; easy to skim.' },
+  { id: 'seo', name: 'SEO', test: 'Primary keyword in the title, seo_title and first 100 words; a 40 to 60 word direct answer near the top; a FAQ only when readers ask those questions; 1 to 4 internal links with descriptive anchors; title, seo_title and description lengths pass.' },
+  { id: 'visuals', name: 'Visuals and lead magnet', test: 'A cover that shows this subject and no other (real Dhiti photo, own data graphic, or a licensed photo of the place or object), never a person at a desk; a download only when it helps.' },
+  { id: 'business', name: 'Business result', test: 'A buyer would trust Dhiti more after reading. Dhiti is mentioned only where it fits, in words written for this post; UTM tags on every link.' },
 ]);
 export const CRITERIA_IDS = Object.freeze(CRITERIA.map((c) => c.id));
 
@@ -111,6 +111,7 @@ export const textHash = (markdown) => crypto.createHash('sha256').update(String(
 /**
  * Mechanical rules of the standard -> { errors, warnings }.
  * opts: { keyword, snippet, market ('india'|'international'), recent: [{slug, content}] (last 10 posts), words,
+ *         varied (a post dated from 2027: no fixed opening, bold line, length or keyword heading; blog-variety.mjs),
  *         publishDate, mode: 'full' (a new post or a rewrite) | 'update' (a changed live post: opening and market only) }
  */
 export function standardProblems(markdown, data = {}, opts = {}) {
@@ -127,9 +128,9 @@ export function standardProblems(markdown, data = {}, opts = {}) {
   if (!first) errors.push('standard: the post has no opening paragraph');
   else {
     if (starts) errors.push(`standard: the first sentence starts with "${starts}", a connector or stock opener; start inside the scene (a person, a time or place, a number), e.g. "Twenty minutes before your 9:30 meeting, the flash report for your 200-room hotel shows 14 rooms with no rate." (blog-writing.md section 3)`);
-    if (!HAS_NUMBER.test(first)) errors.push('standard: the first sentence has no number; the opening scene needs one (a time, a count, an amount; blog-writing.md section 3)');
+    if (!opts.varied && !HAS_NUMBER.test(first)) errors.push('standard: the first sentence has no number; the opening scene needs one (a time, a count, an amount; blog-writing.md section 3)');
     const proper = /\s[A-Z][a-z]{2,}/.test(` ${first.split(/\s+/).slice(1).join(' ')}`);
-    if (!TIME_CUE.test(first) && !PERSON_CUE.test(first) && !PLACE_CUE.test(first) && !proper) errors.push('standard: the first sentence has no person, time or place; open inside a specific scene (blog-writing.md section 3)');
+    if (!opts.varied && !TIME_CUE.test(first) && !PERSON_CUE.test(first) && !PLACE_CUE.test(first) && !proper) errors.push('standard: the first sentence has no person, time or place; open inside a specific scene (blog-writing.md section 3)');
   }
   if (!full) {
     if (opts.market === 'international') {
@@ -141,7 +142,7 @@ export function standardProblems(markdown, data = {}, opts = {}) {
   // The bold insight line starts within the first 120 words of the body.
   const bodyWordsBefore = (idx) => words(String(markdown).slice(0, idx)).length;
   const bold = /\*\*([^*\n]{20,})\*\*/.exec(String(markdown));
-  if (!bold || bodyWordsBefore(bold.index) > OPENING_WINDOW_WORDS) errors.push(`standard: no bold insight line (**...**) in the first ${OPENING_WINDOW_WORDS} words; the opening ends with one bold sentence that states the core insight`);
+  if (!opts.varied && (!bold || bodyWordsBefore(bold.index) > OPENING_WINDOW_WORDS)) errors.push(`standard: no bold insight line (**...**) in the first ${OPENING_WINDOW_WORDS} words; the opening ends with one bold sentence that states the core insight`);
 
   // 6. Headings and the closing line are not reused from the last 10 posts.
   const recent = Array.isArray(opts.recent) ? opts.recent : [];
@@ -157,18 +158,18 @@ export function standardProblems(markdown, data = {}, opts = {}) {
   // 7. Structure: at most 1 callout (blockquote), 1,200 to 1,500 words.
   const quotes = paragraphs(markdown).filter((p) => /^>/.test(p)).length;
   if (quotes > MAX_CALLOUTS) errors.push(`standard: ${quotes} callouts (blockquotes); at most ${MAX_CALLOUTS}, the copyable artefact`);
-  if (Number.isFinite(opts.words) && opts.words > STANDARD_WORDS_MAX) errors.push(`standard: ${opts.words} words of body text; the standard is 1,200 to ${STANDARD_WORDS_MAX.toLocaleString('en-GB')} (no length_reason exceptions)`);
+  if (!opts.varied && Number.isFinite(opts.words) && opts.words > STANDARD_WORDS_MAX) errors.push(`standard: ${opts.words} words of body text; the standard is 1,200 to ${STANDARD_WORDS_MAX.toLocaleString('en-GB')} (no length_reason exceptions)`);
 
   // 8. SEO: internal links, keyword placement, snippet answer, description length.
   const internal = new Set([...String(markdown).matchAll(/\]\((?:\.\.\/|\/blog\/)([a-z0-9-]+)\/?[^)]*\)/g)].map((m) => m[1]));
-  if (internal.size < INTERNAL_LINKS_MIN || internal.size > INTERNAL_LINKS_MAX) errors.push(`standard: ${internal.size} internal link(s) to other posts; ${INTERNAL_LINKS_MIN} to ${INTERNAL_LINKS_MAX} with descriptive anchors`);
+  if (internal.size < (opts.varied ? 1 : INTERNAL_LINKS_MIN) || internal.size > INTERNAL_LINKS_MAX) errors.push(`standard: ${internal.size} internal link(s) to other posts; ${INTERNAL_LINKS_MIN} to ${INTERNAL_LINKS_MAX} with descriptive anchors`);
   const kw = String(opts.keyword ?? '').trim();
   if (!kw) errors.push('standard: no primary_keyword (meta.json); the keyword checks cannot run');
   else {
     if (!hasKeyword(data.title, kw)) errors.push(`standard: the title does not contain the primary keyword "${kw}"`);
     if (data.seo_title && !hasKeyword(data.seo_title, kw)) errors.push(`standard: the seo_title does not contain the primary keyword "${kw}"`);
     if (!hasKeyword(words(markdown).slice(0, KEYWORD_WINDOW_WORDS).join(' '), kw)) errors.push(`standard: the primary keyword "${kw}" is not in the first ${KEYWORD_WINDOW_WORDS} words`);
-    if (!sections.some((s) => hasKeyword(s.title, kw))) errors.push(`standard: no "##" heading contains the primary keyword "${kw}"`);
+    if (!opts.varied && !sections.some((s) => hasKeyword(s.title, kw))) errors.push(`standard: no "##" heading contains the primary keyword "${kw}"`);
   }
   const snippet = stripMd(opts.snippet ?? '');
   if (!snippet) errors.push('standard: no snippet answer (meta.json "snippet": the 40 to 60 word paragraph that answers the main question)');

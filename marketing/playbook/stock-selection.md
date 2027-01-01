@@ -1,5 +1,8 @@
 # Stock selection: photos and footage (licensed stock only)
 
+> Blog covers from 1 January 2027: [blog-formats.md](blog-formats.md) section 4 decides what the cover shows (never a
+> person at a desk or screen). The licensing rules below still apply to every stock photo.
+
 <!-- protected -->
 Every image and clip Dhiti publishes is either the owner's own media (the library) or licensed Magnific (Freepik)
 stock. **Never** call any Magnific generation or editing tool (`images_generate`, `video_generate`, upscale,

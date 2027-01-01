@@ -233,7 +233,9 @@ test('published posts are never blocked by the length rule on the publisher path
 test('the writer brief (brand.js VOICE_RULES, sent in ctx.json) states the same length rule', async () => {
   const { VOICE_RULES } = await import('../src/brand.js');
   const rules = VOICE_RULES.join('\n');
-  assert.match(rules, /1,200 to 1,500 words of body text/);
-  assert.match(rules, /up to 1,800 only with a frontmatter length_reason/);
+  // Owner, 1 Jan 2027: new posts follow scripts/blog-variety.mjs, not the 1,200 to 1,500 words of 2026 posts.
+  const v = await import('../../../scripts/blog-variety.mjs');
+  const n = (x) => x.toLocaleString('en-US');
+  assert.ok(rules.includes(`${n(v.VARIETY_WORDS_MIN)} to ${n(v.VARIETY_WORDS_MAX)} words`));
   assert.doesNotMatch(rules, /1600|1,600|sweet spot|at least 1000 words/);
 });

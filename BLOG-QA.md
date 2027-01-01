@@ -27,7 +27,7 @@ Counts exclude YAML metadata and link destinations, but include headings and lis
 - All ten article URLs return HTTP 200 and contain full article HTML.
 - Eleven blog pages, 411 local resource/link references, ten RSS entries and twelve sitemap URLs pass static validation.
 - Canonical links, descriptions, Open Graph tags and JSON-LD are present.
-- Each article contains eight linked content sections and three related article cards.
+- The ten launch articles contain eight linked content sections each (a count, not a rule) and three related article cards. New posts: `marketing/playbook/blog-formats.md`.
 - No client-side errors recorded during tested flows.
 - Runtime dependency audit reports zero vulnerabilities. Six pre-existing development-tool dependency advisories remain; this blog change does not attempt an unrelated build-tool major-version upgrade.
 

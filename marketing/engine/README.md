@@ -89,7 +89,7 @@ taken from `image`. Keywords and FAQ belong in `--meta meta.json` (extra frontma
 `secondary_keywords` and `faq` are still read as a fallback and never published). Optional keys: `seo_title` (right
 after `title`), `length_reason` (after `date`, a sentence; required over 1,500 words of body text) and `lead_magnet`
 (last; `{title, type, items}`, required for a new post in check-blog and save-blog, playbook/blog-writing.md section 11). The body needs
-**1,200 to 1,500 words of body text** (up to 1,800 with `length_reason`; never more; the site's own floor is 1,000;
+(posts dated from 1 January 2027 follow `scripts/blog-variety.mjs` instead: no fixed shape) **1,200 to 1,500 words of body text** (up to 1,800 with `length_reason`; never more; the site's own floor is 1,000;
 body text and the 250 words-a-minute reading time are defined once in `scripts/reading-time.mjs`, copied in
 `blogcheck.js`; `playbook/blog-writing.md` section 9) and **exactly 8 `##` sections**, because
 `npm run test:blog` asserts eight. It may not contain an em dash, raw HTML, a `#` H1 or inline images, and it

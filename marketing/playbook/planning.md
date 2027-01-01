@@ -1,5 +1,9 @@
 # Planning: choose this week's topics
 
+> **Posts dated from 1 January 2027: read [blog-formats.md](blog-formats.md) first. It replaces the service and audience quotas of section 4 as the
+> way to pick subjects, and adds the `new_here` test.** From 2027 quality comes before count: 2 strong posts a week, and a
+> topic may come from AI, guest experience, new rules, hiring or training, not only back-office processes.
+
 Goal: exactly `settings.blogs_per_week` topics (3 unless settings say otherwise) that solve a real operational
 problem for a Dhiti buyer, can be found in search, and lead naturally to a conversation with Dhiti.
 Output: `$WORK/topics.json`, saved with `node src/cli.js save-topics`.

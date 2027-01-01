@@ -63,6 +63,8 @@ import { config, BLOG_CATEGORIES } from './config.js';
 import { ctaUtmWarnings } from './utm.js';
 
 import { standardProblems, reviewProblems } from './standard.js';
+// One copy for the site and the engine: the variety rules (owner, 1 Jan 2027; playbook/blog-formats.md).
+import { varietyProblems, VARIETY_FROM } from '../../../scripts/blog-variety.mjs';
 const require = createRequire(import.meta.url);
 
 // ---------------------------------------------------------------------------------------------
@@ -100,7 +102,7 @@ export const siteSlugify = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g,
 
 const REQUIRED_KEYS = ['title', 'description', 'category', 'image', 'imageAlt', 'order', 'date'];
 /** Optional house keys that are validated here and kept through save and publish (renderFrontmatter writes them). */
-const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated', 'last_checked'];
+const OPTIONAL_KEYS = ['seo_title', 'length_reason', 'updated', 'last_checked', 'format', 'new_here', 'people_approved'];
 const ymdOf = (v) => (typeof v === 'string' ? v : v instanceof Date ? v.toISOString().slice(0, 10) : '');
 /** The strict options every engine gate passes (check-blog, save-blog, the publisher): the owner's hard rules. */
 export const HARD_RULES = Object.freeze({ strictPageTitle: true, strictTables: true, strictLength: true, strictLeadMagnet: true, strictOpening: true, strictSources: true, strictStandard: true });
@@ -542,6 +544,7 @@ export async function listExistingPosts({ repoRoot = config.repoRoot } = {}) {
         last_checked: ymdOf(data.last_checked),
         regulation: typeof data.regulation === 'boolean' ? data.regulation : null,
         length_reason: typeof data.length_reason === 'string' ? data.length_reason : '',
+        format: typeof data.format === 'string' ? data.format : '',
         order: data.order ?? null,
         image: data.image ?? '',
         imageAlt: data.imageAlt ?? '',
@@ -761,6 +764,7 @@ export function renderFrontmatter(fm) {
     ...(fm.last_checked ? [`last_checked: ${q(fm.last_checked)}`] : []),
     ...(typeof fm.regulation === 'boolean' ? [`regulation: ${fm.regulation}`] : []),
     ...(fm.length_reason ? [`length_reason: ${q(fm.length_reason)}`] : []),
+    ...['format', 'new_here', 'people_approved'].filter((k) => fm[k]).map((k) => `${k}: ${q(fm[k])}`),
     ...(fm.lead_magnet && typeof fm.lead_magnet === 'object' ? ['lead_magnet:', `  title: ${q(fm.lead_magnet.title)}`, `  type: ${q(fm.lead_magnet.type)}`, '  items:', ...(fm.lead_magnet.items || []).map((x) => `    - ${q(x)}`)] : []),
     '---',
     '',
@@ -814,6 +818,10 @@ export async function checkBlogText(text, opts = {}) {
   // check-only regulation re-check) is not held back by the rules for text being written: length, lead magnet,
   // opening, vendor sources and the page title are warnings for it (blog-writing.md section 9; revisions.md section 8).
   const bodyUnchanged = typeof opts.liveBody === 'string' && (sameBody(content, opts.liveBody) || sameReaderText(content, opts.liveBody));
+  // Posts dated on or after VARIETY_FROM have no fixed shape: scripts/blog-variety.mjs replaces the length, lead magnet,
+  // section and scene rules for them (playbook/blog-formats.md).
+  // BLOG_VARIETY_FROM is for the tests of the older rules only; no script or workflow sets it.
+  const varied = typeof data.date === 'string' && data.date >= (process.env.BLOG_VARIETY_FROM || VARIETY_FROM);
   let toc = [];
   try {
     toc = siteToc(content, marked);
@@ -824,7 +832,7 @@ export async function checkBlogText(text, opts = {}) {
 
   // ---- check-blog.mjs ----
   if (words < SITE_WORDS_MIN) errors.push(`${label}: only ${words} words`);
-  if (toc.length < 5) errors.push(`${label}: add useful sections`);
+  if (!varied && toc.length < 5) errors.push(`${label}: add useful sections`);
   if (content.includes('—')) errors.push(`${label}: remove em dashes`);
   if (data.description != null && data.description.length > 160) errors.push(`${label}: description exceeds 160 characters`);
   if (!/\]\(https:/.test(content)) errors.push(`${label}: missing source reference`);
@@ -990,13 +998,13 @@ export async function checkBlogText(text, opts = {}) {
   // Leads per blog (utm.js): a contact link typed into a post must carry its UTM tags, so the lead is counted.
   warnings.push(...ctaUtmWarnings(content, slug));
   if (externalHttps < 2) warnings.push(`only ${externalHttps} external https source link(s); cite real sources inline where they help`);
-  if (!/\*\*[^*\n]+\*\*/.test(content)) warnings.push('no bold key sentence (**...**) found; house style uses one');
+  if (!varied && !/\*\*[^*\n]+\*\*/.test(content)) warnings.push('no bold key sentence (**...**) found; house style uses one');
   if (/–/.test(content)) warnings.push('en dash (–) found; prefer a hyphen or rewrite');
   // House length (body text): an error before Review (opts.strictLength), a warning on the publisher's path. An update
   // of a live post that leaves the body text exactly as it is live (opts.liveBody; a low-CTR update that changes only
   // the page title and description) is not held back by it either: the rule is for text being written, and a live
   // post is never held back by it (blog-writing.md section 9; revisions.md section 8).
-  const lp = lengthProblems(words, data, { strict: Boolean(opts.strictLength) && !bodyUnchanged });
+  const lp = varied ? { errors: [], warnings: [] } : lengthProblems(words, data, { strict: Boolean(opts.strictLength) && !bodyUnchanged });
   if (bodyUnchanged && lp.warnings.length) lp.warnings.unshift('the body text is the live post\'s, unchanged: the length rule below is a warning for this update (change any sentence and the whole post must meet it)');
   errors.push(...lp.errors);
   warnings.push(...lp.warnings);
@@ -1007,7 +1015,7 @@ export async function checkBlogText(text, opts = {}) {
   const lm = leadMagnetProblems(data.lead_magnet, content);
   errors.push(...lm.errors);
   warnings.push(...lm.warnings);
-  if (data.lead_magnet === undefined || data.lead_magnet === null) {
+  if (!varied && (data.lead_magnet === undefined || data.lead_magnet === null)) {
     (opts.strictLeadMagnet && !bodyUnchanged ? errors : warnings).push('no lead_magnet: every new post needs one free download (a checklist, template or worksheet built only from the post\'s own method; playbook/blog-writing.md section 11)');
   }
 
@@ -1015,11 +1023,15 @@ export async function checkBlogText(text, opts = {}) {
   // errors with opts.strictOpening / opts.strictSources (check-blog, save-blog, the publisher), warnings otherwise.
   const fq = faqProblems(content);
   errors.push(...fq.errors);
-  if (!fq.section) warnings.push(`no "## ${FAQ_HEADING}" section with "### Question?" headings (playbook/blog-writing.md section 6)`);
+  if (!varied && !fq.section) warnings.push(`no "## ${FAQ_HEADING}" section with "### Question?" headings (playbook/blog-writing.md section 6)`);
   let recent = opts.recentPosts;
   if (!Array.isArray(recent)) recent = await listExistingPosts({ repoRoot }).catch(() => []);
   recent = recentPosts(recent, { exclude: slug });
   (opts.strictOpening && !bodyUnchanged ? errors : warnings).push(...openingProblems(content, recent));
+  if (varied) {
+    const before = recent.filter((p) => String(p.date || '') <= data.date);
+    (opts.strictStandard && !bodyUnchanged && !opts.allowExisting ? errors : warnings).push(...varietyProblems({ ...data, slug, content, words }, before).map((m) => `variety: ${m}`));
+  }
   (opts.strictSources && !bodyUnchanged ? errors : warnings).push(...vendorSourceProblems(content));
   // Owner, 8 Dec 2026: never the word "illustrative", in any post, new or live (always an error).
   errors.push(...illustrativeWordProblems({ markdown: content, data, faq: opts.faq, snippet: opts.standard?.snippet }));
@@ -1031,7 +1043,7 @@ export async function checkBlogText(text, opts = {}) {
   if (opts.strictStandard && !bodyUnchanged) {
     const st = opts.standard || {};
     const full = !opts.allowExisting;
-    const sp = standardProblems(content, data, { ...st, words, recent, mode: full ? 'full' : 'update' });
+    const sp = standardProblems(content, data, { ...st, words, recent, varied, mode: full ? 'full' : 'update' });
     errors.push(...sp.errors);
     warnings.push(...sp.warnings);
     // A new post needs the scores; an update of a live post is scored too when a review is given (owner: every blog 10/10).
