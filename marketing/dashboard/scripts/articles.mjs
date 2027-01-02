@@ -82,6 +82,9 @@ export function articlesPlugin() {
     const index = buildArticles(); const plan = buildPlan();
     // Without these, Studio would call live posts "not on the website yet". So an upload of this folder alone must fail.
     if (!index.articles.length || !plan.articles.length) throw new Error("No articles or editorial plan found. Build Studio inside a full checkout of the repository, not from this folder alone.");
+    // Without its row in the content map an article counts for no kind of work, and the coverage in Growth would be wrong.
+    const bare = index.articles.filter((x) => !x.map?.capability).map((x) => x.slug);
+    if (bare.length) throw new Error(`${bare.length} live articles have no row in marketing/content-map.json: ${bare.slice(0, 5).join(", ")}`);
     return { ...index, plan };
   };
   return {
