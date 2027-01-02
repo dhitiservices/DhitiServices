@@ -13,7 +13,9 @@ create function public.secret() returns text language sql security definer as $$
 create function public.touch() returns trigger language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
 create table public.companies (id uuid primary key default gen_random_uuid(), name text not null, tags text[] default '{}', weeks integer[] default '{1,2}', note jsonb, amount numeric default 0.3, d date default ((now() at time zone 'Asia/Kolkata'::text))::date, updated_at timestamptz default now(), status text default 'new' check (status in ('new', 'Old', 'cancelled')));
 create table public."Zeta_items" (id bigint primary key, company_id uuid references public.companies(id) on delete cascade);
-create table public.alpha_empty (id uuid primary key);
+create table public.alpha_empty (id uuid primary key, gone int, kept text); alter table public.alpha_empty drop column gone;
+-- one of the v8_0 tables: a backup made after that step must compare it too
+create table public.channel_posts (id int primary key, body text); insert into public.channel_posts values (1, 'Made Up Tours post');
 create unique index one_open on public.companies (name, d) where (status <> 'cancelled');
 create trigger touch before update on public.companies for each row execute function public.touch();
 create view public.company_names with (security_invoker = true) as select id, name from public.companies; create view public.counts as select count(*) n from public.companies;

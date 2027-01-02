@@ -12,13 +12,16 @@ Never type a password in a chat, in a command or in a file. Only the black windo
    installer by EDB. Take version **17**, not 18: the live database is 17, and the script compares like with like. Keep "PostgreSQL
    Server" and "Command Line Tools"; pgAdmin and Stack Builder are not needed. The installer asks for a password of its
    own: a new one, **not** the Supabase one. You will not need it for this.
+   It leaves a PostgreSQL service running on the computer. That is harmless; when you need no more backups, remove it in
+   Settings, Apps.
 2. **The Supabase certificate:** Supabase, the project, Database, Settings, "SSL Configuration", "Download certificate".
    Leave it in Downloads. With it the script checks that it talks to Supabase before it sends the password
    ([Supabase: connecting](https://supabase.com/docs/guides/database/connecting-to-postgres)).
 3. **The database password.** Supabase never shows it again. Look in your password manager first. Only if it is lost, and
    when you decide so yourself: "Reset database password" on the same page. Studio and its engine do not use it; any
    other tool that signs in to the database directly stops until it has the new one.
-4. **The script:** right click the ZIP, Properties, tick "Unblock" if it is there, OK. Then "Extract All", to a folder
+4. **The script:** the file `dhiti-backup-windows.zip` from Claude in this chat (the same files as
+   `marketing/supabase` on the branch `studio-v8`). Right click the ZIP, Properties, tick "Unblock" if it is there, OK. Then "Extract All", to a folder
    outside OneDrive.
 5. The disk should be locked with BitLocker or "Device encryption" (Settings, Privacy & security). While the script
    works, an unlocked copy is on the disk for a minute, readable by you only. It is deleted at the end, but deleting
@@ -37,13 +40,13 @@ Never type a password in a chat, in a command or in a file. Only the black windo
 Good is:
 
 ```
-ok: 38 tables and 11 kinds of rules are the same in the restored copy
+ok: 38 tables and 10 kinds of rules are the same in the restored copy
 ok: backup saved in C:\Users\...\dhiti-backup\dhiti-....dump.enc
 ok: no unlocked copy is left on this computer
 ```
 
-The three `ok` lines may go into the chat, nothing else: not the file, not its `.check.txt`, no password. The number of
-kinds of rules may differ a little; the number of tables must be 38 until the v8 database step.
+The three `ok` lines may go into the chat, nothing else: not the file, not its `.check.txt`, no password. It must be 38
+tables before the v8 database step, and 42 after it.
 
 ## Check it again, on any later day
 
@@ -63,7 +66,15 @@ no records, and the check needs it. Do this once before the v8 database step.
 | The restored copy is not the same | It names the part. Keep that text, and the database step waits |
 | NOT CLEAN | Restart the computer, then delete the folder it names |
 
-Closed the window by accident? Start it again: it first stops and removes what the cut-off try left.
+**Closed the window, or the computer went off, while it worked?** Then an unlocked copy is still in `dhiti-backup\work`. Start
+the script again straight away: the first thing it does is remove that. Ctrl+C is safe: it cleans up by itself.
+
+A letter such as é or अ in your Windows user name can make PostgreSQL stop. Then unpack the ZIP to `C:\dhiti`, open a
+Command Prompt and run:
+
+```bat
+C:\dhiti\owner-backup.cmd -Folder C:\dhiti-backup
+```
 
 ## What is in it, and a real restore
 
@@ -81,7 +92,7 @@ the live database does not reach a file.
 
 On made-up data, in PowerShell 7 on Linux, with PostgreSQL 16 in place of 17, typed into a real terminal
 (`tests/owner-backup-windows-test.py`): a good copy; wrong password; wrong certificate; a copy that lost a row or a rule; a
-change meanwhile; a failed restore; a damaged file; a cut-off try; refused folders and connection lines; no password in
+change meanwhile; a failed restore; a damaged file; Ctrl+C; a cut-off try; refused folders and connection lines; no password in
 any command, file or on the screen. The file also opens with plain `openssl`, without the script.
 
 **Not tested:** a real Windows computer (PowerShell 5.1, folder rights through `icacls`, the `.cmd` files, the Windows

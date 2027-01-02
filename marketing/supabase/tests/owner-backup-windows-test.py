@@ -49,7 +49,7 @@ def tools(name, **wrap):
     return str(b)
 
 LINE = f"postgresql://postgres:[YOUR-PASSWORD]@localhost:{PORT}/postgres"
-def run(name, answers, args=(), env=None, kill_at=None, home=None, limit=40):
+def run(name, answers, args=(), env=None, kill_at=None, cancel_at=None, home=None, limit=40):
     """Types each answer when its question shows. Returns (exit code, everything the terminal showed, home)."""
     home = home or root / ("home " + name); home.mkdir(exist_ok=True)
     if ROOT: shutil.chown(home, "postgres")
@@ -68,6 +68,7 @@ def run(name, answers, args=(), env=None, kill_at=None, home=None, limit=40):
             seen += re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", b.decode("utf8", "replace"))
         if todo and todo[0][0] in seen[mark:]:
             mark = len(seen); q, t = todo.pop(0); time.sleep(0.25); os.write(fd, (t + "\r").encode())
+        if cancel_at and not killed and cancel_at in seen: time.sleep(1.5); killed = True; os.write(fd, b"\x03")
         if kill_at and not killed and kill_at in seen:
             time.sleep(1.5); killed = True
             for q in glob.glob("/proc/[0-9]*"):
@@ -89,7 +90,7 @@ def check(name, ok, out=""):
 
 def good():
     b = tools("bin good"); c, o, h = run("good", typed(), opts("good", b, "ca.cer")); k = h / "keep me"; enc = list(k.glob("*.enc"))
-    check("a backup is made, restored, compared and locked", c == 0 and "ok: 4 tables and" in o and len(enc) == 1 and "no unlocked copy is left" in o, o)
+    check("a backup is made, restored, compared and locked", c == 0 and "ok: 5 tables and 10 kinds" in o and len(enc) == 1 and "no unlocked copy is left" in o, o)
     if not enc: return
     check("only the locked file, its check file and the note stay", [re.sub(r"\d", "0", x) for x in left(h)] == ["keep me/dhiti-0000-00-00-000000.dump.enc", "keep me/dhiti-0000-00-00-000000.dump.enc.check.txt", "keep me/dhiti-backup-folder.txt"], str(left(h)))
     check("the folder is closed to others", oct(k.stat().st_mode)[-3:] == "700")
@@ -97,9 +98,9 @@ def good():
     check("no password and no record on the screen, in a command or in the check file", not any(x in t for x in ("db-secret", "long enough", "Made Up") for t in (o, (root / "args").read_text(), note)) and b"Made Up" not in raw, o)
     r = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-pass", "env:K", "-in", str(enc[0])], capture_output=True, env={**os.environ, "K": KEY})
     n = subprocess.run([f"{BIN}/pg_restore", "--list"], input=r.stdout, capture_output=True).stdout.count(b"TABLE DATA public")
-    check("openssl opens the same file without this script", n == 4, str(n))
+    check("openssl opens the same file without this script", n == 5, str(n))
     A = ["-PgBin", b, "-Folder", str(k), "-Check", str(enc[0])]; asked = "Password of the backup file"
-    c, o, _ = run("good", [(asked, KEY)], A, home=h); check("-Check opens it, restores it and finds it the same, with no connection to the source", c == 0 and "opens and restores. 4 tables" in o and "Paste" not in o, o)
+    c, o, _ = run("good", [(asked, KEY)], A, home=h); check("-Check opens it, restores it and finds it the same, with no connection to the source", c == 0 and "opens and restores. 5 tables" in o and "Paste" not in o, o)
     c, o, _ = run("good", [(asked, "not the right key")], A, home=h); check("-Check: a wrong file password is refused", c == 1 and "file password is not right" in o, o)
     bad = bytearray(raw); bad[len(bad) // 2] ^= 1; enc[0].write_bytes(bad)
     c, o, _ = run("good", [], A, home=h); check("-Check: a damaged file is refused", c == 1 and "changed since it was made" in o, o); enc[0].write_bytes(raw)
@@ -107,9 +108,9 @@ def good():
     c, o, _ = run("good", [(asked, KEY)], A, home=h); check("-Check: a copy that is not what was noted is refused, and the part is named", c == 1 and "rows: companies" in o and "not the same" in o, o)
     check("nothing unlocked is left after any of these", len(left(h)) == 3, str(left(h)))
 
-def refused(name, title, words, answers=None, tool=None, cert="ca.crt", env=None, args=None):
+def refused(name, title, words, answers=None, tool=None, cert="ca.crt", env=None, args=None, parts=()):
     b = tools("bin " + name, **(tool or {})); c, o, h = run(name, typed() if answers is None else answers, opts(name, b, cert) if args is None else args(b), env)
-    check(title, c == 1 and words in o and not list(h.rglob("*.enc*")) and not list(h.rglob("*.dump")) and "Made Up" not in o and "db-secret" not in o, o + str(left(h)))
+    check(title, c == 1 and words in o and all(x in o for x in parts) and not list(h.rglob("*.enc*")) and not list(h.rglob("*.dump")) and "Made Up" not in o and "db-secret" not in o, o + str(left(h)))
 
 def killed():
     b = tools("bin killed", pg_restore='sleep 20; exec "$real" "$@"'); a = opts("killed", b); c, o, h = run("killed", typed(), a, kill_at="2 of 4"); w = h / "keep me/work"
@@ -117,6 +118,10 @@ def killed():
     (root / "bin killed/pg_restore").write_text(f'#!/bin/bash\nexec "{BIN}/pg_restore" "$@"\n'); pid = (w / "db/postmaster.pid").read_text().split()[0] if was else "0"
     c, o, _ = run("killed", typed(), a, home=h)
     check("a try that was cut off is stopped and cleared by the next one", was and c == 0 and not w.exists() and not os.path.exists(f"/proc/{pid}"), f"{was} {o}")
+
+def cancelled():
+    b = tools("bin cancelled", pg_restore='sleep 20; exec "$real" "$@"'); c, o, h = run("cancelled", typed(), opts("cancelled", b), cancel_at="2 of 4"); subprocess.run(["pkill", "-f", "sleep 20"])
+    check("Ctrl+C says so, keeps nothing and clears the unlocked copy", "STOPPED: cancelled" in o and "ok:" not in o and left(h) == ["keep me/dhiti-backup-folder.txt"], o + str(left(h)))
 
 def other():
     b = tools("bin other"); k = str(root / "home other/x")
@@ -137,16 +142,16 @@ def other():
 
 try:
     setup(); before = fp()
-    LOSE = f'"$real" "$@" && "{BIN}/psql" "${{@:1:8}}" -q -c \'delete from public."Zeta_items" where id = 7\' -c "drop policy visit on public.companies"'
+    LOSE = f'"$real" "$@" && "{BIN}/psql" "${{@:1:8}}" -q -c \'delete from public."Zeta_items" where id = 7\' -c "drop policy visit on public.companies" -c "delete from public.channel_posts" -c "alter table public.companies disable row level security"'
     jobs = [good, killed, other,
         lambda: refused("wrongpw", "a wrong database password makes nothing", "password is not right", typed(pw="nope-nope-nope")),
         lambda: refused("wrongca", "a server that the certificate does not prove gets no password", "could not be proved", cert="other.crt"),
-        lambda: refused("lost", "a copy that lost a row or a rule is refused", "not the same as the original", tool={"pg_restore": LOSE}),
+        lambda: refused("lost", "a copy that lost a row or a rule is refused", "not the same as the original", tool={"pg_restore": LOSE}, parts=("rows: Zeta_items", "rows: channel_posts", "policies", "row security")),
         lambda: refused("error", "a failed restore is refused, and its message is not shown", "could not be restored", tool={"pg_restore": 'echo "pg_restore: error: COPY companies, line 5: Made Up Tours" >&2; exit 1'}),
         lambda: refused("moved", "a database that changed meanwhile is refused", "Something changed", tool={"psql": f'f="{root}/seen"; case "$*" in *fingerprint.sql*) "$real" "$@" | if [ -e "$f" ]; then sed "s/^rows: companies|.*/rows: companies|301 x/"; else touch "$f"; cat; fi;; *) exec "$real" "$@";; esac'}),
         lambda: refused("empty", "a check that comes back empty is refused", "incomplete", tool={"psql": 'case "$*" in *fingerprint.sql*) exit 0;; *) exec "$real" "$@";; esac'}),
         lambda: refused("newer", "a newer live database is refused", "is version 18", tool={"psql": 'case "$*" in *server_version_num*) echo 180001;; *) exec "$real" "$@";; esac'}),
-        lambda: refused("nocert", "a file that is no certificate is refused before any password", "not a certificate", answers=[], cert="san")]
+        lambda: refused("nocert", "a file that is no certificate is refused before any password", "not a certificate", answers=[], cert="san"), cancelled]
     if os.environ.get("ONLY"): jobs = [jobs[int(n)] for n in os.environ["ONLY"].split(",")]
     with ThreadPoolExecutor(4) as ex:
         for f in [ex.submit(j) for j in jobs]: f.result()

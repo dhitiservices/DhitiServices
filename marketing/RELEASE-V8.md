@@ -86,8 +86,9 @@ the chat. What the file holds and does not hold, a later check, and a real resto
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in <file>.dump.enc -out dhiti.dump
 ```
 
-Two faults of the first version were found and fixed on 2 Jan 2027: a good copy was refused when a table had decimal
-numbers, and the server was not proved before the password was sent. Tested on made-up data on Linux
+Faults of the first version, found and fixed on 2 Jan 2027: a good copy was refused when a table had decimal numbers; the
+server was not proved before the password was sent; and a backup made after the v8_0 step would not have compared its four
+new tables. An independent review passed the first backup; its eight notes are fixed. Tested on made-up data on Linux
 (`tests/owner-backup-test.sh`, `tests/owner-backup-windows-test.py`), not on a real Mac or Windows computer, and not
 against the live database.
 

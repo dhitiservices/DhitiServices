@@ -121,11 +121,11 @@ function Tool([string]$name) { return (Join-Path $script:bin ($name + $Exe)) }
 # Counts and hashes of every table, rule, right and function; never a record.
 function Fingerprint([string[]]$where, [hashtable]$vars, [string]$of) {
   $a = $where + @('-w', '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1')
-  foreach ($s in 'default_transaction_read_only = on', "timezone = 'UTC'", "datestyle = 'ISO, MDY'", "intervalstyle = 'postgres'", 'extra_float_digits = 1', 'search_path = public') { $a += @('-c', "set $s") }
+  foreach ($s in 'default_transaction_read_only = on', "timezone = 'UTC'", "datestyle = 'ISO, MDY'", "intervalstyle = 'postgres'", 'extra_float_digits = 1', "dhiti.whole = 'on'", 'search_path = public') { $a += @('-c', "set $s") }
   $r = Run (Tool 'psql') ($a + @('-f', $script:fp)) $vars
   if ($r.Code -ne 0) { Stop-Here "Could not read ${of}: $(Reason $r.Err). Nothing was kept." }
   $l = @($r.Out -split '\r?\n' | Where-Object { $_ -ne '' -and $_ -notlike 'scheduled jobs|*' })
-  foreach ($need in 'rows: *', 'columns|?*', 'policies|?*', 'functions|?*', 'table grants|?*') { if (@($l | Where-Object { $_ -like $need }).Count -eq 0) { Stop-Here "The check of $of came back incomplete. Nothing was kept." } }
+  foreach ($need in 'rows: *', 'columns|?*', 'policies|?*', 'functions|?*', 'row security|?*', 'table grants|?*') { if (@($l | Where-Object { $_ -like $need }).Count -eq 0) { Stop-Here "The check of $of came back incomplete. Nothing was kept." } }
   return , $l
 }
 function Differences($a, $b) { return @(Compare-Object @($a) @($b) | ForEach-Object { ($_.InputObject -split '\|')[0] } | Sort-Object -Unique) }
@@ -182,7 +182,7 @@ drop schema public cascade;
 
 function Words($l) { $t = @($l | Where-Object { $_ -like 'rows: *' }).Count; return "$t tables and $(@($l).Count - $t) kinds of rules" }
 
-$work = ''; $bin = ''; $lock = $null; $dbPassword = ''; $fileKey = ''; $exit = 1
+$work = ''; $bin = ''; $lock = $null; $dbPassword = ''; $fileKey = ''; $exit = 1; $told = $false
 try {
   $fp = Join-Path (Join-Path $PSScriptRoot 'tests') 'fingerprint.sql'
   if (-not (Test-Path -LiteralPath $fp)) { Stop-Here 'tests\fingerprint.sql is missing. Unpack the whole ZIP first, then start it from there.' }
@@ -239,7 +239,7 @@ try {
     Say "ok: the backup opens and restores. $(Words $was) are the same as on the day it was made"
   } else {
     # --- the certificate of Supabase: it proves that the password goes to Supabase and to nobody else
-    if (-not $Certificate) { $Certificate = @($PSScriptRoot, (Join-Path $profileDir 'Downloads') | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ | Where-Object { $_.Name -match '^prod-ca-\d+.*\.(crt|cer)$' } | ForEach-Object { $_.FullName } }) | Select-Object -First 1 }
+    if (-not $Certificate) { $Certificate = @($PSScriptRoot, (Join-Path $profileDir 'Downloads') | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ | Where-Object { $_.Name -match '^prod-ca-\d+.*\.(crt|cer)$' } } | Sort-Object -Property LastWriteTime -Descending | ForEach-Object { $_.FullName }) | Select-Object -First 1 }
     if (-not $Certificate) { $Certificate = (Read-Host -Prompt 'Supabase certificate file (drag it into this window)').Trim().Trim('"') }
     if (-not $Certificate -or -not (Test-Path -LiteralPath $Certificate -PathType Leaf)) { Stop-Here 'The Supabase certificate is not there. See WINDOWS-BACKUP.md, step 2.' }
     $ca = Join-Path $work 'ca.crt'
@@ -300,14 +300,17 @@ try {
     Say "ok: $(Words $before) are the same in the restored copy"
     Say "ok: backup saved in $keep"
   }
-  $exit = 0
+  $exit = 0; $told = $true
 } catch [System.OperationCanceledException] {
+  $told = $true
   Say "STOPPED: $($_.Exception.Message)"
 } catch {
+  $told = $true
   # the kind and the place, not the text: that could quote something private
   Say "STOPPED: an unexpected problem ($($_.Exception.GetType().Name), line $($_.InvocationInfo.ScriptLineNumber)). Nothing was kept as a backup."
 } finally {
   $dbPassword = ''; $fileKey = ''
+  if (-not $told) { Say ''; Say 'STOPPED: cancelled. Removing the unlocked copies.' } # Ctrl+C
   $clean = $true
   if ($lock) { try { if ($work) { $clean = Clear-Work } } catch { $clean = $false }; $lock.Dispose(); Remove-Item -LiteralPath (Join-Path $Folder 'running.lock') -Force -ErrorAction SilentlyContinue }
   if (-not $clean) { Say "NOT CLEAN: an unlocked copy is still in $work. Restart the computer and delete that folder."; $exit = 2 }

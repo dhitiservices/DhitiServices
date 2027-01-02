@@ -50,7 +50,7 @@ mine="$("$bin/pg_dump" --version | grep -oE '[0-9]+' | head -1)"
 [ "$mine" = "$((server / 10000))" ] || stop "The database is version $((server / 10000)) and this computer has $mine. Use the same one, or the comparison is not fair."
 
 # --- copy, with a fingerprint (counts and hashes only) before and after, so a change in between is noticed
-mark() { "$bin/psql" "$@" -X -q -A -t -v ON_ERROR_STOP=1 -c "set timezone = 'UTC'" -c "set extra_float_digits = 1" -c "set search_path = public" -f "$fp" | grep -v '^scheduled jobs|'; }
+mark() { "$bin/psql" "$@" -X -q -A -t -v ON_ERROR_STOP=1 -c "set timezone = 'UTC'" -c "set extra_float_digits = 1" -c "set dhiti.whole = 'on'" -c "set search_path = public" -f "$fp" | grep -v '^scheduled jobs|'; }
 say "1 of 4  Reading the database"
 mark "${live[@]}" > "$work/before.txt"
 "$bin/pg_dump" "${live[@]}" --format=custom --schema=public --no-owner --file="$work/live.dump"
@@ -60,7 +60,8 @@ unset PGPASSWORD
 
 # --- the proof: restore it here and compare
 say "2 of 4  Restoring it into a throwaway database on this computer"
-"$bin/initdb" -D "$work/db" -U postgres -A trust -E UTF8 --no-locale >/dev/null
+PGPASSWORD="$(openssl rand -hex 24)"; export PGPASSWORD; printf '%s\n' "$PGPASSWORD" > "$work/local" # of the throwaway database only
+"$bin/initdb" -D "$work/db" -U postgres -A scram-sha-256 --pwfile="$work/local" -E UTF8 --no-locale >/dev/null; rm "$work/local"
 lport=$((20000 + RANDOM % 20000)); export PGSSLMODE=disable; unset PGSSLROOTCERT PGHOST PGUSER PGDATABASE PGPORT || true
 "$bin/pg_ctl" -D "$work/db" -l "$work/log" -o "-p $lport -c listen_addresses=127.0.0.1 -c unix_socket_directories=''" -w start >/dev/null
 copy=(-h 127.0.0.1 -p "$lport" -U postgres -d postgres)
