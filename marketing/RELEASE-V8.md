@@ -10,6 +10,7 @@ email, and no step changes, moves or withdraws an old post.
 | Website article fixes, 2 Jan 2027 | `main` moved from `27d5250` to `fc40fc9`, one commit, 35 article files. All 50 pages of the sitemap, `sitemap.xml` and `robots.txt` were byte for byte the reviewed build. Undo: `git revert fc40fc9` |
 | Cost article, example sums, 2 Jan 2027 | `main` at `c03777b`, one file. Live page shows $1,200, $6,225 and $2,325; all 50 pages, sitemap and robots are the reviewed build. Undo: `git revert c03777b` |
 | Dashboard, without the database part, 2 Jan 2027 | `main` at `061406e` (3 commits, only `marketing/dashboard`, the content map and the January plan). Netlify `dhiti-studio`, deploy `6b38f7f65223d0555e9915c9`, 2 redirect and 3 header rules, team sign-in still needed for every deploy. The 52 website addresses and every row of the database were the same before and after. Undo: Netlify, Deploys, `6b16c9dbf5906e0072832d5c` (7 Dec), "Publish deploy" |
+| Dashboard, second update, 2 Jan 2027 | `main` moved from `061406e` to `562eb22`, 13 files, all in `marketing/dashboard`. Netlify `dhiti-studio`, deploy `6b39044d0fc6801bd378d551`, READY 14:06 UTC, `index.html` of the package `0fc28eb0bfdc`, 2 redirect and 3 header rules, no functions, team sign-in still needed for every deploy. The 52 website addresses, and the write counters of every database table, were the same before and after; no workflow started. Undo: Netlify, Deploys, `6b38f7f65223d0555e9915c9`, "Publish deploy" |
 | January goal | `settings.data.search_goal` (month, impressions, clicks; the values stay in the database). Only this key was added. Undo: `update settings set data = data - 'search_goal' where id = 1;` |
 
 ## The order: dashboard first, database later
@@ -21,7 +22,8 @@ a real backup exists.
 | --- | --- | --- | --- |
 | 1 to 3 | **Done:** the dashboard, from the narrow branch `studio-v8-dashboard` | – | See above |
 | 4 | **Done, by the owner, 2 Jan 2027:** the main screens were opened on the real address, signed in, nothing saved. Channel posts are off, as meant | 3 | – |
-| 4b | **Next, needs a yes:** the second small dashboard update, branch `studio-v8-dashboard-2` (13 files, only `marketing/dashboard`; at `562eb22`; what is in it: `FEATURE-LEDGER-V8.md`). Checked: 57 unit tests, 31 browser steps, 12 steps on the exact package against a copy of today's database state, one independent review (its three findings are fixed and rechecked). Move `main` to it, then upload the release folder (below) | 4 | Netlify, Deploys, `6b38f7f65223d0555e9915c9`, "Publish deploy" |
+| 4b | **Done, 2 Jan 2027:** the second small dashboard update, from branch `studio-v8-dashboard-2` (in the table above) | 4 | See above |
+| 4c | **Next, by the owner:** look at it signed in, nothing to save: Content shows "Went live …, updated …", Calendar shows "1 went live, 2 updated", Reports shows "How the work went" | 4b | – |
 | 5 | Backup of the database, by the owner, one command that also proves it (below) | – | – |
 | 6 | Database: `v8_0_channels_growth_followups.sql`, in one transaction (below) | 4, 5 | `supabase/tests/soft-off.sql` (deletes nothing), or the full rollback |
 | 7 | Merge `studio-v8` into `main` (database file and engine; the website does not change), then engine function 2.12.0 and the dashboard from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
