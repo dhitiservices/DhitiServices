@@ -533,11 +533,12 @@ function IssuesSection({ check, run, issues, backend, reload }) {
 
   const tabLabel = ISSUE_TABS.find((t) => t.value === tab)?.label;
   const phone = useIsMobile();
-  const newer = changedAfter(ARTICLES, run?.started_at).length;
+  const seen = newestOf(rows, "last_seen"); // the check that found them, which need not be the newest run
+  const newer = changedAfter(ARTICLES, seen).length;
   return (
     <section className={SECTION} data-testid="website-issues" aria-labelledby="iss-h">
       <SectionHead id="iss-h" title="Issues the checks found" />
-      {tab === "open" && rows.length > 0 && newer > 0 && <p className="-mt-2 mb-4 text-footnote text-ink-mute" data-testid="issues-older">From the check {onDay(run.started_at)}. {plural(newer, "post")} went live or changed after it, so something here may already be fixed. The next check will tell.</p>}
+      {tab === "open" && rows.length > 0 && newer > 0 && <p className="-mt-2 mb-4 text-footnote text-ink-mute" data-testid="issues-older">Last seen {onDay(seen)}. {plural(newer, "post")} went live or changed on a later day, so something here may already be fixed. The next check will tell.</p>}
       <div className={cx("edge-fade no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0", phone ? "mb-3" : "mb-5")}>
         <Segmented
           value={tab}

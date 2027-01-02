@@ -2,7 +2,7 @@
 // website issues and enquiries. Rules: search numbers (Google Search Console) and visit numbers (GA4) are never mixed;
 // a missing day is missing, not zero; every figure carries its source and dates; thresholds are our own working rules
 // and are shown as such.
-import { addDays, formatDate, dateOnly } from "./format.js";
+import { addDays, formatDate, dateOnly, todayIST } from "./format.js";
 import { checkWords } from "./site.js";
 
 export const pathOfUrl = (u) => { const s = String(u || "").replace(/^https?:\/\/[^/]+/, "").replace(/index\.html$/, "").split(/[?#]/)[0]; return !s ? "/" : s.startsWith("/") && !s.endsWith("/") && !/\.[a-z0-9]+$/i.test(s) ? `${s}/` : s; }; // GA4 reports /blog/x and /blog/x/index.html, Search Console /blog/x/: one page
@@ -130,7 +130,7 @@ export function articleMetrics(rows, slug) {
 }
 
 /** How old the evidence from the website files is: they are read when Studio is built. */
-const filesAs = (at) => (at ? `as of ${shortDay(String(at).slice(0, 10))}` : "at the last Studio build");
+const filesAs = (at) => (at ? `as of ${shortDay(todayIST(new Date(at)))}` : "at the last Studio build");
 
 /** Our working thresholds. Shown in the app under "How these are chosen". */
 export const RULES = { lowCtrImpressions: 100, lowCtr: 0.01, lowCtrPosition: 15, nearFrom: 8, nearTo: 20, nearImpressions: 50, noActionSessions: 20 };
