@@ -95,6 +95,9 @@ const HELP = `Dhiti marketing engine
             most --max a run; other posts past the ~6-month refresh are listed apart. The re-check is saved for
             Review with save-blog --refresh <slug> --reason regulation --recheck <recheck.json>: a changed rule is
             an update (old text, new text, official link); no change is a check-only update (only last_checked)
+  pack check --file <pack.json>   check a channel pack (LinkedIn, Groundwork, carousel, Instagram) against its live article
+  pack save --file <pack.json>    the same checks, then save each channel for the owner's own yes (needs the v8_0 migration)
+  reconcile   approved posts against the website files: which are stale, already live or past their date (read only)
   publish [--dry-list] [--summary <file>]   publish approved blogs that are due (or have a publish_now job); a post that
             breaks a hard rule is STOPPED (not published, left approved, listed first in --summary and the run); needs a
             publisher token, REPO_ROOT on main and pushing on (GIT_PUSH not 0)
@@ -2698,6 +2701,36 @@ export function publishedPatch(item, pub, now = new Date()) {
   return patch;
 }
 
+/** Channel packs (pack.js): `pack check|save --file pack.json`. Nothing is posted. */
+async function cmdPack({ pos, opts }) {
+  const what = pos[0];
+  if (!['check', 'save'].includes(what)) throw new UsageError('use: pack check --file <pack.json> or pack save --file <pack.json>');
+  const { checkPack, packLink } = await import('./pack.js');
+  let pack;
+  try { pack = JSON.parse(await readTextArg(need(opts, 'file', 'pack.json'), 'pack')); } catch (e) { if (e instanceof UsageError) throw e; throw new UsageError(`the pack is not valid JSON: ${e.message}`); }
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(pack.slug || '')) throw new UsageError('the pack has no valid slug');
+  const article = await readTextArg(path.join(config.repoRoot, 'content', 'blog', `${pack.slug}.md`), 'article');
+  const r = checkPack(pack, article);
+  const out = { ...r, links: Object.fromEntries(r.channels.map((c) => [c, packLink(c, pack.slug)])) };
+  if (!r.ok) return { exitCode: 1, result: out };
+  if (what === 'check') return out;
+  ensureAuth();
+  return { ...out, saved: await store.saveChannelPack({ slug: pack.slug, source_sha256: pack.source_sha256, channels: pack.channels }) };
+}
+
+/** Read only: what would happen to each approved post if publishing were switched on now. */
+async function cmdReconcile() {
+  ensureAuth();
+  const { reconcile } = await import('./pack.js');
+  const list = await store.listItems({ status: 'approved', type: 'blog' }, { limit: 200 });
+  const full = [];
+  for (const i of list) full.push(await store.getItem(i.id));
+  const { readFileSync, existsSync } = await import('node:fs');
+  const live = (slug) => { const f = path.join(config.repoRoot, 'content', 'blog', `${slug}.md`); return existsSync(f) ? readFileSync(f) : null; };
+  const posts = reconcile(full, live);
+  return { ok: true, read_only: true, safe_to_restart: posts.every((p) => ['ready', 'later'].includes(p.state)), posts };
+}
+
 async function cmdPublish({ opts }) {
   ensureAuth();
   const now = Date.now();
@@ -3024,6 +3057,8 @@ const COMMANDS = {
   topic: cmdTopic,
   job: cmdJob,
   item: cmdItem,
+  pack: cmdPack,
+  reconcile: cmdReconcile,
   publish: cmdPublish,
   'index-published': cmdIndexPublished,
 };

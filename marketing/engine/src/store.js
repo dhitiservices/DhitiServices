@@ -242,7 +242,7 @@ async function withRetry(label, fn, { retries = 4, baseMs = 800, maxMs = 15_000,
 const IDEMPOTENT = new Set([
   'get_settings', 'context', 'get_brief', 'get_topic', 'list_topics', 'get_item', 'list_items', 'list_assets',
   'sign_upload', 'sign_download', 'update_topic', 'update_item', 'finish_run', 'finish_job', 'delete_assets', 'delete_files', 'list_jobs',
-  'list_runs', 'get_social_post', 'list_social_posts', 'update_social_post',
+  'save_channel_pack', 'list_runs', 'get_social_post', 'list_social_posts', 'update_social_post',
   // v5: the sweep is idempotent by contract; reads; conditional / keyed writes
   'storage_sweep', 'storage_usage', 'list_history', 'list_lessons', 'list_proposals', 'list_blog_metrics', 'update_lesson', 'mark_proposal_applied', 'upsert_scorecard',
   'search_metrics',
@@ -1762,6 +1762,8 @@ export function insertJob(kind, payload = {}, requestedBy = 'engine') {
 // ---- runs (read-only) ----
 
 /** Runs by id/status/kind (sessions). Throws EngineError 400 'unknown action' on an older engine API. */
+/** v8: one row per channel (RPC channel_pack_save behind the engine function); saving the same pack again changes nothing. */
+export const saveChannelPack = (pack) => engineCall('save_channel_pack', pack);
 export const listRuns = ({ ids, status, kind, limit } = {}) => engineCall('list_runs', { ...(ids ? { ids } : {}), ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(limit ? { limit } : {}) });
 
 // ---- social posts (LINKEDIN.md 2.5) ----

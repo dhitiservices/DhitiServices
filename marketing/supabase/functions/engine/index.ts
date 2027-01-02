@@ -1453,6 +1453,17 @@ const actions: Record<string, Handler> = {
   },
 
   // ---- LinkedIn posts (LINKEDIN.md 2.5): sessions draft them, only the owner approves ----
+  /** v8 (needs v8_0_channels_growth_followups.sql): the channels made from one live article, each waiting for its own yes. */
+  async save_channel_pack(p, caller) {
+    if (caller.kind !== "session") throw new ApiError(403, "only session tokens may call save_channel_pack");
+    const slug = String(p.slug ?? ""), sha = String(p.source_sha256 ?? "");
+    const channels = obj(p.channels, "channels");
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 100) throw bad("save_channel_pack: bad slug");
+    if (!/^[0-9a-f]{64}$/.test(sha)) throw bad("save_channel_pack: source_sha256 is required");
+    for (const k of Object.keys(channels)) if (!["linkedin", "newsletter", "carousel", "instagram"].includes(k)) throw bad(`save_channel_pack: unknown channel ${k}`);
+    return run("save_channel_pack", db().rpc("channel_pack_save", { p_slug: slug, p_source_sha: sha, p_posts: channels }));
+  },
+
   async insert_social_post(p, caller) {
     if (caller.kind !== "session") throw new ApiError(403, "only session tokens may call insert_social_post");
     const row = pick(p, SOCIAL_INSERT_FIELDS, "insert_social_post");
