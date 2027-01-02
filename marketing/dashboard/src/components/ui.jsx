@@ -165,7 +165,7 @@ export function Skeleton({ className, style }) {
 /* ---------------------------------------------------------------- Empty state (3.10) */
 /**
  * A soft cream "token" with the glyph in deep red (the one red detail on an empty screen), a title and plain
- * words. `shapes` (optional) adds two still orbs behind the token, for full-page empty and done states only.
+ * words.
  */
 /** The 3.10 token: a 72 px hero-cream squircle with a 28 px glyph. tone "tint" (default: the empty screen's one red
  * detail) or "ink" where the screen allows no red (the Library drop zone at rest). */
@@ -177,7 +177,7 @@ export function Token({ icon: Icon, tone = "tint", className }) {
   );
 }
 
-export function EmptyState({ icon: Icon, title, children, action, className, shapes }) {
+export function EmptyState({ icon: Icon, title, children, action, className }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -187,12 +187,6 @@ export function EmptyState({ icon: Icon, title, children, action, className, sha
     >
       {Icon && (
         <div className="relative mb-5">
-          {shapes && (
-            <span className="pointer-events-none absolute inset-0" aria-hidden>
-              <span className="orb -left-14 -top-6 h-16 w-16" style={{ "--orb": "#E4E4E7" }} />
-              <span className="orb -right-12 top-8 h-10 w-10" style={{ "--orb": "#D4D4D8" }} />
-            </span>
-          )}
           <Token icon={Icon} />
         </div>
       )}

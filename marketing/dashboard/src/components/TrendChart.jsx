@@ -13,7 +13,7 @@ const PAD = { t: 8, b: 8 };
  * maximum. With `max` (scores out of 100) and no `min`, the bottom is the lowest value rounded down to 10, so a small
  * change still shows; both ends are labelled. compact: a shorter plot for a row of three.
  */
-export function TrendChart({ title, points, fmt = (v) => String(v), min, max, empty, testid, footnote, compact }) {
+export function TrendChart({ title, points, fmt = (v) => String(v), min, max, empty, testid, footnote, compact, bare }) {
   const H = compact ? 64 : 112;
   const id = useId();
   const box = useRef(null);
@@ -83,7 +83,7 @@ export function TrendChart({ title, points, fmt = (v) => String(v), min, max, em
 
   const hp = hover != null ? points[hover] : null;
   return (
-    <figure className="card flex min-w-0 flex-col p-4 lg:p-5" data-testid={testid} aria-labelledby={`${id}-t`}>
+    <figure className={cx("flex min-w-0 flex-col", !bare && "card p-4 lg:p-5")} data-testid={testid} aria-labelledby={`${id}-t`}>
       {/* compact (a row of four on desktop, two on a phone): the latest value goes under the title, so a long title
           never pushes it onto a second line in one card and not the next. */}
       <figcaption className={cx("flex gap-x-3", compact ? "flex-col gap-y-0.5" : "items-baseline justify-between")}>

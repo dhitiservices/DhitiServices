@@ -15,6 +15,8 @@ export const UTM_CHANNELS = Object.freeze({
   blog: Object.freeze({ source: 'blog', medium: 'cta' }),
   pdf: Object.freeze({ source: 'blog', medium: 'pdf' }),
   linkedin: Object.freeze({ source: 'linkedin', medium: 'social' }),
+  newsletter: Object.freeze({ source: 'groundwork', medium: 'newsletter' }),
+  instagram: Object.freeze({ source: 'instagram', medium: 'social' }),
   youtube: Object.freeze({ source: 'youtube', medium: 'video' }),
 });
 export const UTM_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

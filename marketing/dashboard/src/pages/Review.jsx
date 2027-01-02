@@ -15,7 +15,6 @@ import { defaultBlogSlot } from "../lib/slots.js";
 import { softSpring } from "../lib/motion.js";
 import { Button, IconButton, Segmented, StatusChip, Skeleton, EmptyState, Kbd, Chip, cx } from "../components/ui.jsx";
 import { AgentAvatar } from "../components/Agent.jsx";
-import { AmbientShapes } from "../components/Ambient.jsx";
 import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { Menu } from "../components/Menu.jsx";
 import { Confirm } from "../components/Sheet.jsx";
@@ -454,12 +453,11 @@ function DoneScreen({ nextLive, onOther }) {
   const counted = needs.rows.filter((r) => r.count);
   const next = counted[0] || null;
   const left = needs.total;
-  // DESIGN-V7 6.4: a calm cream card over two still orbs, a check that scales in once, the title in Fraunces. No red
+  // DESIGN-V7 6.4: a calm card, a check that scales in once. No red
   // here (8.1: "Review done" is the shell only), so the way on is a quiet secondary button.
   return (
     <div className="relative flex min-h-full w-full items-center justify-center overflow-hidden px-4 py-12 lg:px-8" data-testid="done-screen" data-left={left}>
       {/* Orbs on desktop only: in the phone list they would be cut by the column edges. */}
-      <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden><AmbientShapes variant="still" /></div>
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}

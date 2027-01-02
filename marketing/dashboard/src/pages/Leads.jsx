@@ -13,7 +13,9 @@ import {
   CalendarCheck, ChevronRight, ThumbsUp, ThumbsDown, RotateCcw, AlertTriangle, MessageSquarePlus, Building2, ShieldCheck,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
-import { navigate } from "../lib/router.jsx";
+import { navigate, useLocation } from "../lib/router.jsx";
+import { useStudio } from "../lib/studio.js";
+import { FollowUpCard, FollowUps } from "../components/FollowUps.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
@@ -220,6 +222,8 @@ function LeadList({ leads, idx }) {
 
   const tab = STATUS_TABS.find((t) => t.value === f.tab) || STATUS_TABS[0];
   const phone = useIsMobile();
+  const studio = useStudio();
+  const { search } = useLocation();
   return (
     <div className="page" data-testid="leads-page">
       <div>
@@ -229,6 +233,7 @@ function LeadList({ leads, idx }) {
           actions={<Button variant="secondary" icon={Download} onClick={exportCsv} disabled={loading || !rows.length} data-testid="leads-export">Export CSV</Button>}
         />
 
+        <FollowUps s={studio} focus={search.get("view") === "followups"} />
         <WeeklyStrip data={leads.data} loading={loading} />
 
         <div className={cx("edge-fade no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0", phone ? "mb-3" : "mb-5")}>
@@ -487,6 +492,7 @@ function activityWords(a) {
     };
   }
   if (a.action === "note") return { icon: MessageSquarePlus, tile: "yellow", title: `Note from ${a.actor === "sales" ? "Sales" : "you"}`, sub: a.reason };
+  if (a.action === "followup") return { icon: Check, tile: "blue", title: "Next step set", sub: a.reason };
   if (a.action === "loaded") return { icon: Building2, tile: "purple", title: "Found by Studio", sub: "Added to the list as New." };
   if (a.action === "contact_deleted") return { icon: Trash2, tile: "gray", title: "A contact was deleted", sub: a.reason === "subject_request" ? "They asked us to delete it." : "Deleted on your request." };
   return { icon: Check, tile: "gray", title: a.action, sub: a.reason };
@@ -598,6 +604,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       </header>
 
       <div className="mb-8 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:pt-1">
+      <FollowUpCard companyId={c.id} onSaved={loadActivity} />
       {/* Next step: only the moves the database allows from here. */}
       <section className="card p-4 lg:p-5" data-testid="lead-actions" aria-labelledby="lead-next-h">
         <h2 id="lead-next-h" className="text-headline font-semibold text-ink">{c.status === "handed_to_sales" ? "What did Sales say?" : "Next step"}</h2>

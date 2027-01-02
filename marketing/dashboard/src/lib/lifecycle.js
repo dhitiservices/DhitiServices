@@ -93,12 +93,14 @@ export function buildPieces({ items = [], topics = [], articles = [], improve = 
   return out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
 
+/** The topic shown for a piece: the editorial map first, then its own category, in sentence case so both lists match. */
+export const topicOf = (p) => { const t = p.article?.map?.topic || p.category || ""; return t ? t[0].toUpperCase() + t.slice(1) : ""; };
 const norm = (s) => String(s || "").toLowerCase();
 export function filterPieces(pieces, { stage = "all", q = "", topic = "all" } = {}) {
   const words = norm(q).split(/\s+/).filter(Boolean);
   return pieces.filter((p) => {
     if (stage === "improve" ? !p.improve : stage !== "all" && p.stage !== stage) return false;
-    if (topic !== "all" && (p.article?.map?.topic || p.category) !== topic) return false;
+    if (topic !== "all" && topicOf(p) !== topic) return false;
     if (!words.length) return true;
     const hay = norm([p.title, p.category, p.slug, p.article?.map?.keyword, p.topic?.primary_keyword, p.article?.map?.topic].join(" "));
     return words.every((w) => hay.includes(w));
@@ -138,7 +140,12 @@ export function stepsOf(piece, { topic, metrics, packs = [] } = {}) {
   const posted = packs.filter((p) => p.status === "posted").length;
   add("measure", "Measured", metrics?.page || metrics?.landing ? "done" : live ? "unknown" : "todo", metrics?.page ? `${metrics.page.impressions} impressions, ${metrics.page.clicks} clicks in the 7 days to ${day(metrics.page.day)}` : live ? "No search data for this post yet" : posted ? "" : "After it is live");
   add("improve", "Improve", piece.improve ? "now" : live ? "done" : "todo", piece.improve?.words || (live ? "Nothing flagged" : "After it is measured"));
-  if (!live) { const k = s.findIndex((x) => x.state !== "done"); if (k >= 0) s[k].state = "now"; }
+  if (!live) {
+    // A gap before a finished step means "not recorded", not "still to do"; the step after the last finished one is now.
+    const last = s.reduce((n, x, k) => (x.state === "done" ? k : n), -1);
+    s.forEach((x, k) => { if (k < last && x.state !== "done") x.state = "unknown"; });
+    if (s[last + 1]) s[last + 1].state = "now";
+  }
   return s;
 }
 
@@ -209,7 +216,7 @@ export function topActions({ needs, overdue = [], leads = null, tests = [], heal
   if (due) out.push({ key: "followups", tone: "warn", title: `${n(due, "lead follow-up is", "lead follow-ups are")} late`, why: "A next step was promised and its date has passed.", cta: "Open", to: "/leads?view=followups" });
   const stale = health.filter((h) => h.state === "stale");
   if (stale.length) out.push({ key: "stale", tone: "warn", title: stale.length === 1 ? `${stale[0].label} has stopped` : `${stale.length} automatic jobs have stopped`, why: `${stale.map((h) => h.label).join(", ")}: no new run, so the numbers below are old. Restarting needs your OK.`, cta: "See status", to: "/settings#runs" });
-  if (leads?.new) out.push({ key: "leads", title: `Review ${n(leads.new, "new company", "new companies")}`, why: leads.top ? `None reached Sales yet. Start with the best fit, score ${leads.top.score} of 100.` : "None reached Sales yet.", cta: "Start", to: leads.top ? `/leads/${leads.top.id}` : "/leads" });
+  if (leads?.new) out.push({ key: "leads", title: `Review ${n(leads.new, "new company", "new companies")}`, why: leads.top ? `Sales sees a company only after your yes. Start with the best fit, score ${leads.top.score} of 100.` : "Sales sees a company only after your yes.", cta: "Start", to: leads.top ? `/leads/${leads.top.id}` : "/leads" });
   if (tests[0]) out.push({ key: "growth", title: tests[0].title, why: tests[0].evidence, cta: "See why", to: "/growth" });
   return out.slice(0, 3);
 }

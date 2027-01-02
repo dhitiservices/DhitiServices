@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Inbox, CalendarDays, Telescope, Send, Globe2, FolderOpen, Settings2, Search, MoreHorizontal,
-  Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge, Radar, Newspaper,
+  Sun, Moon, Monitor, LogOut, Lightbulb, UsersRound, Bot, Gauge, Radar, Newspaper, FileText, TrendingUp, ChevronRight,
 } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { useData } from "../lib/store.jsx";
@@ -11,34 +11,27 @@ import { cx, Kbd, Avatar, Logo, Segmented, CountBadge } from "./ui.jsx";
 import { Sheet } from "./Sheet.jsx";
 import { List, ListRow } from "./List.jsx";
 import { Glide } from "./Glide.jsx";
-import { PresenceStack } from "./Agent.jsx";
 
-// UI-SPEC E.0 + V6.4: four groups, like the sections of iOS Settings. Group 0 holds the places that can need the owner
-// (the phone tab bar is group 0 plus More). Badges: Review = needs-you pieces (red); Guides & lessons and To post are
-// neutral counts. `tile` is the coloured icon square (components/List.jsx TILE). Leads: UI-SPEC "V6.8 Leads page".
+// Studio v8: seven places for the daily work, in the order the work happens. Everything else is still there, one tap
+// away in "More tools" (nothing was deleted); `also` keeps the right item lit on the screens it now leads to.
 export const NAV = [
-  { to: "/", label: "Today", icon: Sun, group: 0, tile: "orange" },
-  // v6.6: every AI helper in one place (UI-SPEC "V6.6 AI Team"). In the sidebar right after Today; on a phone in More.
-  { to: "/team", label: "AI Team", icon: Bot, group: 0, tile: "red" },
-  { to: "/review", label: "Review", icon: Inbox, group: 0, badge: "reviewCount", urgent: true, tile: "blue" },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays, group: 0, tile: "pink" },
-  { to: "/lessons", label: "Guides & lessons", short: "Guides", icon: Lightbulb, group: 0, badge: "guidesCount", tile: "yellow" },
-  { to: "/ready", label: "To post", icon: Send, group: 1, badge: "readyCount", tile: "teal" },
-  { to: "/published", label: "Live", icon: Globe2, group: 1, tile: "green" },
-  { to: "/leads", label: "Leads", icon: UsersRound, group: 2, tile: "purple" },
-  { to: "/research", label: "Research", icon: Telescope, group: 2, tile: "indigo" },
-  // v6.5: the weekly website report and the issues the daily check found (UI-SPEC "V6.5 Website page").
-  { to: "/website", label: "Website", icon: Gauge, group: 2, tile: "green" },
-  // v6.10 / v6.11: Scout's market brief, opportunities and competitors; Strategist's weekly digest and monthly report
-  // (UI-SPEC "V6.10 Market page", "V6.11 Reports page").
-  { to: "/market", label: "Market", icon: Radar, group: 2, tile: "teal" },
-  { to: "/reports", label: "Reports", icon: Newspaper, group: 2, tile: "yellow" },
-  { to: "/library", label: "Library", icon: FolderOpen, group: 3, tile: "blue" },
-  { to: "/settings", label: "Settings", icon: Settings2, group: 3, tile: "gray" },
+  { to: "/", label: "Today", icon: Sun, group: 0 },
+  { to: "/review", label: "Review", icon: Inbox, group: 0, badge: "reviewCount", urgent: true },
+  { to: "/content", label: "Content", icon: FileText, group: 0 },
+  { to: "/calendar", label: "Calendar", icon: CalendarDays, group: 0 },
+  { to: "/growth", label: "Growth", icon: TrendingUp, group: 0 },
+  { to: "/leads", label: "Leads", icon: UsersRound, group: 0 },
+  { to: "/settings", label: "Settings", icon: Settings2, group: 0 },
+  { to: "/website", label: "Website checks", icon: Gauge, group: 1 },
+  { to: "/reports", label: "Reports", icon: Newspaper, group: 1 },
+  { to: "/lessons", label: "Guides & lessons", icon: Lightbulb, group: 1, badge: "guidesCount" },
+  { to: "/research", label: "Research", icon: Telescope, group: 1 },
+  { to: "/market", label: "Market", icon: Radar, group: 1 },
+  { to: "/team", label: "Automations", icon: Bot, group: 1 },
+  { to: "/library", label: "Library", icon: FolderOpen, group: 1 },
+  { to: "/published", label: "Live files", icon: Globe2, group: 1 },
+  { to: "/ready", label: "To post", icon: Send, group: 1, badge: "readyCount" },
 ];
-const GROUPS = [0, 1, 2, 3];
-/** v7: the four groups are labelled (visual only in the sidebar; list headers in the More sheet). */
-const GROUP_LABEL = ["Daily", "Publishing", "Insights", "Workspace"];
 
 export const isActive = (to, pathname) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
 
@@ -104,13 +97,6 @@ export function OfflineBanner() {
   );
 }
 
-/** Which helper a Studio run belongs to (shared data only: the AI Team load stays lazy, UI-SPEC V6.6). */
-const RUN_HELPER = { weekly: "blog-writer", jobs: "blog-writer", manual: "blog-writer", publish: "publisher" };
-function useWorkingNow() {
-  const { runs = [] } = useData();
-  return new Set(runs.filter((r) => r.status === "running").map((r) => RUN_HELPER[r.kind] || r.kind)).size;
-}
-
 /* ------------------------------------------------------------------ sidebar (desktop, DESIGN-V7 4.1) */
 // Translucent over the static ambient layer (no blur needed: nothing scrolls under it). Labelled groups, quiet line
 // icons, and a white raised pill that glides to the active item: ink, not red.
@@ -119,7 +105,26 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
   const data = useData();
   const [theme, setTheme] = useTheme();
   const ready = data.status === "ready";
-  const working = useWorkingNow();
+  const inTools = NAV.some((n) => n.group === 1 && isActive(n.to, pathname));
+  const [tools, setToolsState] = useState(() => { try { return localStorage.getItem("dhiti.tools") === "1"; } catch { return false; } });
+  const open = tools || inTools;
+  const setTools = (v) => { setToolsState(v); try { localStorage.setItem("dhiti.tools", v ? "1" : "0"); } catch { /* private mode */ } };
+  const waiting = ready ? NAV.filter((n) => n.group === 1 && n.badge).reduce((t, n) => t + (data[n.badge] || 0), 0) : 0;
+  const row = (n) => {
+    const active = isActive(n.to, pathname);
+    const count = ready && n.badge ? data[n.badge] : 0;
+    return (
+      <Link key={n.to} to={n.to} aria-current={active ? "page" : undefined}
+        className={cx("group relative flex h-9 items-center gap-2.5 rounded-control px-2.5 text-callout transition-colors duration-quick", active ? "font-semibold text-ink" : "font-medium text-ink-soft hover:text-ink")}>
+        {active
+          ? <Glide id="nav-active" className="absolute inset-0 rounded-control bg-surface shadow-sm dark:bg-surface-raised dark:shadow-card" />
+          : <span className="absolute inset-0 rounded-control transition-colors duration-quick group-hover:bg-fill" />}
+        <n.icon className={cx("relative h-[18px] w-[18px] shrink-0", active ? "text-ink" : "text-ink-mute")} strokeWidth={1.75} aria-hidden />
+        <span className="relative flex-1 truncate">{n.label}</span>
+        {count > 0 && <CountBadge count={count} urgent={n.urgent} className="relative" label={`${count} waiting`} />}
+      </Link>
+    );
+  };
   // A short window can still scroll the nav: keep the current page's row in view (critique v7 #1).
   const navRef = useRef(null);
   useEffect(() => { navRef.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" }); }, [pathname]);
@@ -143,39 +148,15 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
       </div>
 
       <nav ref={navRef} className="nav-fade mt-1 min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Studio" data-glide>
-        {GROUPS.map((g) => (
-          <div key={g}>
-            <div className="mb-1 mt-3 px-2.5 text-caption font-semibold text-ink-mute" aria-hidden>{GROUP_LABEL[g]}</div>
-            {NAV.filter((n) => n.group === g).map((n) => {
-              const active = isActive(n.to, pathname);
-              const count = ready && n.badge ? data[n.badge] : 0;
-              const team = n.to === "/team";
-              return (
-                <Link
-                  key={n.to}
-                  to={n.to}
-                  aria-current={active ? "page" : undefined}
-                  data-testid={team ? "sidebar-team" : undefined}
-                  title={team ? (working ? `${working} ${working === 1 ? "helper" : "helpers"} working now` : "See what each helper did") : undefined}
-                  className={cx(
-                    "group relative flex h-8 items-center gap-2.5 rounded-control px-2.5 text-callout transition-colors duration-quick",
-                    active ? "font-semibold text-ink" : "font-medium text-ink-soft hover:text-ink",
-                  )}
-                >
-                  {active
-                    ? <Glide id="nav-active" className="absolute inset-0 rounded-control bg-surface shadow-sm dark:bg-surface-raised dark:shadow-card" />
-                    : <span className="absolute inset-0 rounded-control transition-colors duration-quick group-hover:bg-fill" />}
-                  <n.icon className={cx("relative h-[18px] w-[18px] shrink-0", active ? "text-ink" : "text-ink-mute")} strokeWidth={1.75} aria-hidden />
-                  <span className="relative flex-1 truncate">{n.label}</span>
-                  {count > 0 && <CountBadge count={count} urgent={n.urgent} className="relative" label={`${count} waiting`} />}
-                  {/* v7: the helpers' presence sits in the AI Team row itself (no separate card: the nav never scrolls
-                      at 1280x800). Visual only; the title and the More sheet say who is working in words. */}
-                  {team && <PresenceStack max={3} size={18} className="relative" ring="rgb(var(--surface))" />}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+        <div className="mt-3 space-y-0.5">{NAV.filter((n) => n.group === 0).map(row)}</div>
+        <div className="mt-5">
+          <button type="button" onClick={() => setTools(!open)} aria-expanded={open} className="flex h-8 w-full items-center gap-1.5 rounded-control px-2.5 text-footnote font-semibold text-ink-mute transition-colors hover:text-ink" data-testid="nav-more">
+            <ChevronRight className={cx("h-3.5 w-3.5 transition-transform duration-quick", open && "rotate-90")} aria-hidden />
+            <span className="flex-1 text-left">More tools</span>
+            {!open && waiting > 0 && <CountBadge count={waiting} label={`${waiting} waiting`} />}
+          </button>
+          {open && <div className="mt-0.5 space-y-0.5">{NAV.filter((n) => n.group === 1).map(row)}</div>}
+        </div>
       </nav>
 
       <div className="hairline-t space-y-2.5 px-4 py-3">
@@ -199,7 +180,7 @@ export function Sidebar({ onSearch, onSignOut, demo }) {
 }
 
 /* ------------------------------------------------------------------ top bar and tab bar (DESIGN-V7 4.2, 4.3) */
-const TABS = ["/", "/review", "/calendar", "/lessons"];
+const TABS = ["/", "/review", "/content", "/growth"];
 
 /*
  * Phone Today (DESIGN-V7 4.2): no empty bar at the top. The search button sits at the end of the date eyebrow row
@@ -317,9 +298,8 @@ export function TabBar({ onSignOut, demo }) {
   const ready = data.status === "ready";
   const tabs = NAV.filter((n) => TABS.includes(n.to));
   const inMore = !tabs.some((t) => isActive(t.to, pathname));
-  const waiting = ready ? data.readyCount : 0;
   const rest = NAV.filter((n) => !TABS.includes(n.to));
-  const working = useWorkingNow();
+  const waiting = ready ? rest.reduce((t, n) => t + (n.badge ? data[n.badge] || 0 : 0), 0) : 0;
   // The phone Review / Live viewer (/review/:id, /published/:id) covers the bar completely: drop its blur there so the
   // viewer's own toolbar stays one of at most 2 blur layers on a phone screen (8). Same look, no backdrop-filter.
   const covered = /^\/(review|published)\/[^/]+/.test(pathname);
@@ -335,28 +315,14 @@ export function TabBar({ onSignOut, demo }) {
           const count = ready && t.badge ? data[t.badge] : 0;
           return <Item key={t.to} to={t.to} icon={t.icon} label={t.short || t.label} active={isActive(t.to, pathname)} count={count} urgent={t.urgent} badgeLabel={count ? `, ${count} waiting` : null} />;
         })}
-        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={waiting} badgeLabel={waiting ? `, To post: ${waiting} waiting` : null} />
+        <Item icon={MoreHorizontal} label="More" active={inMore} onClick={() => setMore(true)} count={waiting} badgeLabel={waiting ? `, ${waiting} waiting` : null} />
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} side="bottom" title="More" grouped>
-        {/* Group 0 holds the tabs; what is left of it (AI Team) is the first group here. */}
-        {GROUPS.filter((g) => rest.some((n) => n.group === g)).map((g) => (
-          <List key={g} header={GROUP_LABEL[g]} className="!mb-6">
+        {[0, 1].map((g) => (
+          <List key={g} header={g ? "More tools" : undefined} className="!mb-6">
             {rest.filter((n) => n.group === g).map((n) => {
               const count = ready && n.badge ? data[n.badge] : 0;
-              const team = n.to === "/team";
-              return (
-                <ListRow
-                  key={n.to}
-                  icon={team ? undefined : n.icon}
-                  leading={team ? <span className="flex h-8 items-center"><PresenceStack max={3} ring="rgb(var(--surface-3))" /></span> : undefined}
-                  tile={n.tile}
-                  title={n.label}
-                  subtitle={team && working ? `${working} ${working === 1 ? "helper" : "helpers"} working now` : undefined}
-                  detail={count > 0 ? `${count} waiting` : null}
-                  onClick={() => { setMore(false); navigate(n.to); }}
-                  aria-current={isActive(n.to, pathname) ? "page" : undefined}
-                />
-              );
+              return <ListRow key={n.to} icon={n.icon} title={n.label} detail={count > 0 ? `${count} waiting` : null} onClick={() => { setMore(false); navigate(n.to); }} aria-current={isActive(n.to, pathname) ? "page" : undefined} />;
             })}
           </List>
         ))}
@@ -371,7 +337,7 @@ export function TabBar({ onSignOut, demo }) {
 
 /* ------------------------------------------------------------------ page header (DESIGN-V7 4.4) */
 /**
- * The page's one Fraunces moment: a large serif title (34 phone / 44 desktop) that scrolls away under the TopBar,
+ * The page's large title (34 phone / 44 desktop) that scrolls away under the TopBar,
  * which then shows the same title small. eyebrow: only when it carries information (a date, a module, a range).
  * hero (optional): a hero or glass card rendered under the header. size="detail": the 34 px title on every width
  * (detail and reading pages, section 10).

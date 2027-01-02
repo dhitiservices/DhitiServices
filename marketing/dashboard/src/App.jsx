@@ -40,6 +40,8 @@ const Leads = retryable(() => import("./pages/Leads.jsx"));
 const Website = retryable(() => import("./pages/Website.jsx"));
 const Team = retryable(() => import("./pages/Team.jsx"));
 const Market = retryable(() => import("./pages/Market.jsx"));
+const Content = retryable(() => import("./pages/Content.jsx"));
+const Growth = retryable(() => import("./pages/Growth.jsx"));
 const Reports = retryable(() => import("./pages/Reports.jsx"));
 if (typeof window !== "undefined") reloadOnStaleChunks();
 
@@ -208,6 +210,9 @@ const ROUTES = [
   { path: "/review", el: () => <Review /> },
   { path: "/review/:id", el: (p) => <Review id={p.id} /> },
   { path: "/calendar", el: () => <Calendar /> },
+  { path: "/content", el: () => <Content /> },
+  { path: "/content/:id", el: (p) => <Content id={p.id} /> },
+  { path: "/growth", el: () => <Growth /> },
   { path: "/research", el: () => <Research /> },
   { path: "/research/:id", el: (p) => <Research id={p.id} /> },
   { path: "/ready", el: () => <Ready /> },

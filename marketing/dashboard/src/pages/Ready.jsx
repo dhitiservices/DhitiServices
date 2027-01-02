@@ -63,7 +63,7 @@ export default function Ready() {
         <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">{[0, 1].map((i) => <Skeleton key={i} className="h-[520px] rounded-card" />)}</div>
       ) : !byHand.length ? (
         // The common case now (DESIGN-V7 6.5): the empty-state token with the Send glyph, two still orbs behind it.
-        <EmptyState icon={Send} title="Nothing to post by hand" shapes className="py-16 lg:py-24">
+        <EmptyState icon={Send} title="Nothing to post by hand" className="py-16 lg:py-24">
           Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <> <span data-testid="ready-paused">{pausedText(d.paused)}</span></>}
         </EmptyState>
       ) : (

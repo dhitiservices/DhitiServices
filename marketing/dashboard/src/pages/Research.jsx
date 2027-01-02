@@ -14,7 +14,7 @@ import { formatDate, dateOnly, relative, hostOf, weekRange } from "../lib/format
 import { list, listItem } from "../lib/motion.js";
 import { safeHref } from "../lib/safe.js";
 
-/* Research (DESIGN-V7 6.9): a reading page in the 680 px measure. The brief title is the page's Fraunces moment, the
+/* Research (DESIGN-V7 6.9): a reading page in the 680 px measure. The brief title leads, the
    summary sits in the one cream hero with its counts settling in, and everything below is calm lists a reader can
    scan: planned blogs with date tiles, trends, buyer problems, ideas, competitors and numbered sources. */
 

@@ -3,6 +3,7 @@
 // a missing day is missing, not zero; every figure carries its source and dates; thresholds are our own working rules
 // and are shown as such.
 import { addDays, formatDate, dateOnly } from "./format.js";
+import { checkWords } from "./site.js";
 
 export const pathOfUrl = (u) => { const s = String(u || "").replace(/^https?:\/\/[^/]+/, "").replace(/index\.html$/, "").split(/[?#]/)[0]; return s || "/"; };
 const isNum = (v) => v != null && Number.isFinite(Number(v));
@@ -27,7 +28,9 @@ export function weekPair(rows, source, metric, end) {
 export function change(p) {
   if (p.value == null || p.prev == null) return { pct: null, words: "No earlier week to compare" };
   if (p.days < 7 || p.prevDays < 7) return { pct: null, words: `Not a full week of data (${p.days} of 7 days)` };
-  if (p.prev === 0) return { pct: null, words: p.value ? "Up from 0" : "Still 0" };
+  if (p.words) return { pct: null, words: p.words };
+  // On a small base a percentage shouts about nothing ("+200%" for 1 to 3), so the plain number is shown.
+  if (p.prev < 20) return { pct: null, words: p.value === p.prev ? "Same as the week before" : `${Math.round(p.prev)} the week before` };
   const pct = Math.round(((p.value - p.prev) / p.prev) * 100);
   return { pct, words: pct === 0 ? "Same as the week before" : `${pct > 0 ? "+" : ""}${pct}% on the week before (${Math.round(p.prev).toLocaleString("en-IN")})` };
 }
@@ -38,6 +41,7 @@ export function headline(rows) {
   const imps = weekPair(rows, "gsc", "impressions", clicks.end);
   const ratio = (a, b) => (a == null || !b ? null : a / b);
   const ctr = { ...clicks, value: ratio(clicks.value, imps.value), prev: ratio(clicks.prev, imps.prev) };
+  if (ctr.prev != null) ctr.words = `${(ctr.prev * 100).toFixed(1)}% the week before`;
   const sessions = weekPair(rows, "ga4", "sessions");
   const engaged = weekPair(rows, "ga4", "engaged_sessions", sessions.end);
   const keyEvents = weekPair(rows, "ga4", "key_events", sessions.end);
@@ -130,7 +134,7 @@ export function opportunities({ rows = [], articles = [], issues = [] }) {
   }
   const idx = indexing(rows);
   const notIn = [...idx.byPath].filter(([, v]) => v === 0).map(([k]) => k);
-  if (notIn.length) out.push({ key: "index", kind: "index", score: 85, impact: "High", title: `Ask Google to index ${notIn.length} ${notIn.length === 1 ? "page" : "pages"}`, evidence: `${notIn.slice(0, 3).map(title).join(", ")}${notIn.length > 3 ? ` and ${notIn.length - 3} more` : ""} ${notIn.length === 1 ? "was" : "were"} not in Google at the last check.`, source: "Google URL Inspection", when: shortDay(idx.day), action: "Use Request indexing in Search Console. Google offers no way to automate this.", owner: "You", check: "URL Inspection says “URL is on Google”", measure: "Indexed pages at the next check", list: notIn });
+  if (notIn.length) out.push({ key: "index", kind: "index", score: 85, impact: "High", title: `Ask Google to index ${notIn.length} ${notIn.length === 1 ? "page" : "pages"}`, evidence: `${notIn.slice(0, 3).map((p) => `“${title(p)}”`).join(", ")}${notIn.length > 3 ? ` and ${notIn.length - 3} more` : ""} ${notIn.length === 1 ? "was" : "were"} not in Google at the last check.`, source: "Google URL Inspection", when: shortDay(idx.day), action: "Use Request indexing in Search Console. Google offers no way to automate this.", owner: "You", check: "URL Inspection says “URL is on Google”", measure: "Indexed pages at the next check", list: notIn });
   const land = landings(rows);
   for (const l of land.rows) {
     if ((l.sessions || 0) >= RULES.noActionSessions && !(l.key_events > 0) && l.key !== "/careers/") {
@@ -143,7 +147,7 @@ export function opportunities({ rows = [], articles = [], issues = [] }) {
   if (orphans.length) out.push({ key: "orphans", kind: "links", score: 48 + orphans.length, impact: "Medium", title: `Link to ${orphans.length} ${orphans.length === 1 ? "post" : "posts"} no other post mentions`, evidence: `${orphans.slice(0, 2).map((a) => `“${a.title}”`).join(" and ")}${orphans.length > 2 ? ` and ${orphans.length - 2} more` : ""} can only be reached from the blog list.`, source: "Website files", when: "At the last Studio build", action: "Add one natural link from a related post to each.", owner: "Studio drafts, you approve", check: "Link check in the site build", measure: "Impressions of these posts after three weeks", list: orphans.map((a) => `/blog/${a.slug}/`) });
   for (const i of issues) {
     if (!["open", "fix_requested"].includes(i.status) || i.severity === "low") continue;
-    out.push({ key: `issue:${i.id}`, kind: "issue", score: SEV[i.severity] || 20, impact: i.severity === "high" ? "High" : "Medium", title: i.title || i.detail || i.check_key.replace(/_/g, " "), evidence: pathOfUrl(i.url), source: "Website check", when: shortDay(String(i.last_seen).slice(0, 10)), action: i.recommendation || "See the Website page for the fix.", owner: i.status === "fix_requested" ? "Studio, asked" : "You decide", check: "The next website check", measure: "The issue closes by itself", to: "/website" });
+    out.push({ key: `issue:${i.id}`, kind: "issue", score: SEV[i.severity] || 20, impact: i.severity === "high" ? "High" : "Medium", title: checkWords(i.check_key).title, evidence: [pathOfUrl(i.url), i.detail].filter(Boolean).join(": "), source: "Website check", when: shortDay(String(i.last_seen).slice(0, 10)), action: checkWords(i.check_key).todo || "See Website checks for the fix.", owner: i.status === "fix_requested" ? "Studio, asked" : "You decide", check: "The next website check", measure: "The issue closes by itself", to: "/website" });
   }
   return out.sort((a, b) => b.score - a.score);
 }
