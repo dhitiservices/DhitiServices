@@ -28,7 +28,7 @@ if (missing.length) stop(`these live articles are not in the build: ${missing.jo
 // A real key has characters after the prefix; the Supabase library itself holds the bare prefix. A JWT says its role inside.
 const roles = [...js.matchAll(/eyJ[\w-]{10,}\.(eyJ[\w-]{10,})\.[\w-]{10,}/g)].map((m) => Buffer.from(m[1], "base64url").toString());
 if (/sb_secret_[\w-]{8,}/.test(js) || roles.some((r) => r.includes("service_role"))) stop("a secret key is in the build.");
-if (js.includes("Sample data. Nothing here is real")) stop("the demo is in the build.");
+if (["item-late-new", "demo-media"].some((m) => js.includes(m))) stop("the demo is in the build.");
 
 const toml = readFileSync(join(here, "netlify.toml"), "utf8");
 const out = toml.replace(/command = "npm run build"\s*\n\s*publish = "dist"/, 'command = ""\n  publish = "."');
