@@ -61,6 +61,8 @@ alone. No new claims, no new numbers, no second research round.
 | `carousel` | `text`, `slides`, and `assets`: what each picture shows and where we get it |
 | `instagram` | `caption` and `reel`: hook, shots with seconds, what to show, what to say, and what is needed |
 
+0. Start with `node src/cli.js pack list`: posts the owner sent back, each with the note. Rewrite only those channels,
+   following the note, and save them the same way. They return to "Ready for you".
 1. Write `pack.json`, then `node src/cli.js pack check --file pack.json`. It refuses a number the article does not have,
    banned words, unknown picture sources and bad lengths.
 2. `node src/cli.js pack save --file pack.json` puts it in Studio as "Ready for you". Saving the same pack again changes

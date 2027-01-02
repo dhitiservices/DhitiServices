@@ -84,9 +84,15 @@ function ListView({ s }) {
   );
 }
 
+/** The one chip of a piece. A date only counts as "Scheduled" when nothing would stop it on that day. */
+function chipOf(p) {
+  if (p.item?.status === "approved" && (p.item.error || ["stale", "exists"].includes(publishCheck(p.item, ARTICLES, ARTICLES_AT).state))) return ["Can't go live", "warn"];
+  return p.overdue ? ["Past its date", "warn"] : p.undated ? ["No date", "warn"] : p.failed ? ["Failed", "danger"] : p.stalled ? ["Not finished", "warn"] : STAGE_CHIP[p.stage];
+}
+
 function Row({ p, m, packs, improve }) {
-  const [label, tone] = p.overdue ? ["Past its date", "warn"] : p.failed ? ["Failed", "danger"] : STAGE_CHIP[p.stage];
-  const sub = improve && p.improve ? p.improve.words : [p.update && "Update", topicOf(p), p.stage === "live" ? day(p.date) : p.date ? `Planned ${day(p.date, { day: "numeric", month: "short" })}` : null].filter(Boolean).join(" · ");
+  const [label, tone] = chipOf(p);
+  const sub = improve && p.improve ? p.improve.words : [p.update && "Update", topicOf(p), p.stage === "live" ? day(p.date) : p.planned ? `Planned ${day(p.planned, { day: "numeric", month: "short" })}` : "No date yet"].filter(Boolean).join(" · ");
   return (
     <li>
       <Link to={`/content/${p.id || p.slug}`} className="flex min-h-[64px] items-center gap-4 px-4 py-3 transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:px-5" data-testid="content-row" data-stage={p.stage}>
@@ -115,7 +121,7 @@ function Detail({ id, s }) {
   const packs = s.packs.rows.filter((p) => p.slug === piece.slug && p.status !== "cancelled");
   const m = piece.stage === "live" ? articleMetrics(s.metrics, piece.slug) : null;
   const a = piece.article;
-  const [label, tone] = piece.overdue ? ["Past its date", "warn"] : STAGE_CHIP[piece.stage];
+  const [label, tone] = chipOf(piece);
   const steps = stepsOf(piece, { topic, metrics: m, packs });
   return (
     <div className="page" data-testid="content-detail" data-stage={piece.stage}>
@@ -145,22 +151,29 @@ function NextStep({ piece, s }) {
   const { item } = piece;
   const [when, setWhen] = useState(null);
   const [busy, setBusy] = useState(false);
-  const check = item?.status === "approved" ? publishCheck(item, ARTICLES) : null;
-  const blocked = check && check.state !== "clear";
+  const check = item?.status === "approved" ? publishCheck(item, ARTICLES, ARTICLES_AT) : null;
+  const blocked = check && ["stale", "exists"].includes(check.state);
+  const held = item?.status === "approved" ? item.error : null; // the publisher stopped it and said why
   const settings = s.d.settings;
   const openPicker = () => setWhen(toISTInput(defaultBlogSlot(item, s.d.topicById?.get(item.topic_id), { items: s.d.items, settings })));
   const save = async () => { setBusy(true); try { await s.d.actions.reschedule(item, fromISTInput(when)); setWhen(null); } finally { setBusy(false); } };
   let title; let words; let buttons;
-  if (piece.overdue) {
+  if (held || (blocked && !piece.overdue)) {
+    title = held ? "Approved, but the publisher stopped it" : "Approved, but it can't go live"; words = held ? `${held.replace(/[.\s]*$/, "")}. It stops again each time until this is fixed, so a new date does not help. Take it back and ask for the fix.` : `${check.words} Take it back. Studio can write it again from today's version.`;
+    buttons = <><Button variant="primary" icon={Undo2} onClick={() => s.d.actions.unapprove(item)} data-testid="take-back">Take it back to Review</Button><Button variant="plain" onClick={() => navigate(`/review/${item.id}?filter=all`)}>Read it</Button></>;
+  } else if (piece.undated) {
+    title = "Approved, but it has no date"; words = "Without a date it goes live the first time publishing runs. Give it a day, or take it back.";
+    buttons = <><Button variant="primary" icon={CalendarClock} onClick={openPicker} data-testid="give-date">Give it a date</Button><Button icon={Undo2} onClick={() => s.d.actions.unapprove(item)}>Take it back to Review</Button></>;
+  } else if (piece.overdue) {
     title = `Approved, but ${plural(daysSince(item.scheduled_for), "day")} past its date`;
     words = `${check.words} ${check.state === "clear" ? "Give it a new date, or take it back if you changed your mind." : "Take it back. Studio can write it again from today's version."}`;
     buttons = <>{!blocked && <Button variant="primary" icon={CalendarClock} onClick={openPicker} data-testid="give-date">Give it a new date</Button>}<Button variant={blocked ? "primary" : "secondary"} icon={Undo2} onClick={() => s.d.actions.unapprove(item)} data-testid="take-back">Take it back to Review</Button><Button variant="plain" onClick={() => navigate(`/review/${item.id}?filter=all`)}>Read it</Button></>;
   } else if (piece.stage === "review") {
     title = "Waits for your yes or no"; words = "Read it once in full. Sources and the quality score are next to the text."; buttons = <Button variant="primary" onClick={() => navigate(`/review/${item.id}`)}>Read and decide</Button>;
   } else if (piece.stage === "scheduled") {
-    title = `Goes live ${formatDateTime(item.scheduled_for)}`; words = check.words; buttons = <><Button icon={CalendarClock} onClick={openPicker}>Change the date</Button><Button variant="plain" onClick={() => navigate(`/review/${item.id}?filter=all`)}>Read it</Button></>;
+    title = `Goes live ${formatDateTime(item.scheduled_for)}`; words = `${check.words}${["ok", "idle"].includes(s.health.find((h) => h.key === "publish")?.state) ? "" : " Publishing is not running now, so it waits until you restart it."}`; buttons = <><Button icon={CalendarClock} onClick={openPicker}>Change the date</Button><Button variant="plain" onClick={() => navigate(`/review/${item.id}?filter=all`)}>Read it</Button></>;
   } else if (piece.stage === "making") {
-    title = piece.failed ? "It couldn't be made" : item?.status === "changes_requested" ? "Sent back with your note" : "Being written"; words = piece.failed ? item?.error || "The run stopped. Open it to try again." : item?.feedback || "It comes to Review when it is ready."; buttons = item && <Button onClick={() => navigate(`/review/${item.id}?filter=all`)}>Open</Button>;
+    title = piece.failed ? "It couldn't be made" : item?.status === "changes_requested" ? "Sent back with your note" : piece.stalled ? "Started, but not finished" : "Being written"; words = piece.stalled ? "The run that was writing it ended before it was done. The next writing run can pick it up again." : piece.failed ? item?.error || "The run stopped. Open it to try again." : item?.feedback || "It comes to Review when it is ready."; buttons = item && <Button onClick={() => navigate(`/review/${item.id}?filter=all`)}>Open</Button>;
   } else if (piece.stage === "idea") {
     title = "An idea, not written yet"; words = piece.topic?.rationale || "It is written in the weekly run."; buttons = <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
   } else {

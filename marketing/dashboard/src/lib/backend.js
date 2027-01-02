@@ -255,7 +255,8 @@ export function createSupabaseBackend() {
           return error ? { rows: [], off: OFF.has(error.code), failed: !OFF.has(error.code) } : { rows: data || [], off: false, failed: false };
         } catch { return { rows: [], off: false, failed: true }; }
       };
-      const [m, siteRuns, issues, leads, packs, packEvents, tests, followups] = await Promise.all([
+      const newestRun = (kinds) => extra(sb.from("runs").select(RUN_COLS).in("kind", kinds).order("started_at", { ascending: false }).limit(1)); // the shared list holds 40 runs; a busy publisher can push the writing run out of it
+      const [m, siteRuns, issues, leads, packs, packEvents, tests, followups, wrote, published] = await Promise.all([
         metrics(),
         extra(sb.from("site_runs").select("id,started_at,finished_at,ok,pages_checked").order("started_at", { ascending: false }).limit(5)),
         extra(sb.from("site_issues").select("id,check_key,url,severity,detail,status,last_seen").in("status", ["open", "fix_requested"]).order("last_seen", { ascending: false }).limit(300)),
@@ -264,8 +265,9 @@ export function createSupabaseBackend() {
         extra(sb.from("channel_post_events").select("id,post_id,action,from_status,to_status,note,created_at").order("created_at", { ascending: false }).limit(400)),
         extra(sb.from("growth_tests").select("*").order("updated_at", { ascending: false }).limit(100)),
         extra(sb.from("lead_followups").select("*").limit(1000)),
+        newestRun(["weekly", "manual"]), newestRun(["publish"]),
       ]);
-      return { metrics: m.rows, metricsFailed: m.failed, siteRuns, issues, leads, packs, packEvents, tests, followups };
+      return { metrics: m.rows, metricsFailed: m.failed, siteRuns, issues, leads, packs, packEvents, tests, followups, lastRuns: { rows: [...wrote.rows, ...published.rows], failed: wrote.failed || published.failed } };
     },
     /** The owner's buttons on one channel post. `sha` is the text on screen: the database refuses a yes for another text. */
     async channelPostAct(id, action, { sha = null, value = null } = {}) {

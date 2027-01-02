@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildPieces, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
-import { RULES, change, headline, opportunities, topTests, weekPair } from "../src/lib/growth.js";
-import { CHANNELS, channelLink, channelText } from "../src/lib/channels.js";
+import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
+import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
 import { buildArticles } from "../scripts/articles.mjs";
 import * as engineUtm from "../../engine/src/utm.js";
 
@@ -82,4 +82,61 @@ test("every live article has an editorial map row, and the map has no row withou
   const live = buildArticles(root).articles.map((a) => a.slug).sort();
   const map = Object.keys(JSON.parse(readFileSync(`${root}marketing/content-map.json`, "utf8")).articles).sort();
   assert.deepEqual(map, live);
+});
+
+const pack = (o = {}) => ({ id: "p1", slug: "one", channel: "linkedin", status: "approved", scheduled_for: null, updated_at: "2026-12-30T00:00:00Z", ...o });
+test("no date, a stopped post and a stale update are never shown as on their way", () => {
+  const at = (items, articles = []) => overdueDecisions({ items, articles, now: NOW });
+  assert.equal(at([blog("x", { scheduled_for: null })])[0].undated, true, "the publisher reads no date as due now");
+  const stopped = at([blog("x", { error: "a number has no source" })])[0];
+  assert.equal(stopped.check, "stopped"); assert.match(stopped.why, /no source/);
+  assert.match(topActions({ overdue: [stopped], needs: null })[0].why, /stopped by the publisher/);
+});
+test("an update newer than the article index is 'can't compare', not stale", () => {
+  const up = blog("u", { created_at: "2027-01-02T05:00:00Z", body: { slug: "one", refresh: { slug: "one", live: { sha256: "b".repeat(64) } } } });
+  assert.equal(publishCheck(up, [article("one")], "2027-01-01T00:00:00Z").state, "unknown");
+  assert.equal(publishCheck(up, [article("one")], "2027-01-02T05:30:00Z").state, "stale");
+});
+test("a rejected post does not come back as an idea, and dates are India dates", () => {
+  const topics = [{ id: "t", title: "T", status: "producing", created_at: "2026-12-07T00:00:00Z" }];
+  assert.equal(buildPieces({ items: [blog("r", { status: "rejected", topic_id: "t" })], topics, now: NOW }).length, 0);
+  assert.equal(buildPieces({ topics, now: NOW })[0].stalled, true, "a draft started four weeks ago is not 'being written'");
+  const [p] = buildPieces({ items: [blog("x", { approved_at: "2027-01-01T20:00:00Z" })], now: NOW });
+  assert.match(stepsOf(p).find((x) => x.key === "approve").note, /2 Jan 2027/);
+});
+test("channel posts come back on their day, when late and when they failed", () => {
+  const at = (p) => overdueDecisions({ packs: [pack(p)], articles: [article("one")], now: NOW });
+  assert.equal(at({ scheduled_for: "2027-01-02" })[0].today, true);
+  assert.equal(at({ scheduled_for: "2026-12-28" })[0].days, 5);
+  assert.equal(at({ status: "failed" })[0].failed, true);
+  assert.equal(at({ scheduled_for: "2027-01-05" }).length, 0);
+  assert.equal(linkProblem("linkedin", "https://www.linkedin.com/feed/update/1"), null);
+  for (const bad of ["https://www.google.com/", "https://linkedin.com.example.com/", "http://linkedin.com/x", "x"]) assert.ok(linkProblem("linkedin", bad), bad);
+});
+test("job status: a failed run is failed, a quiet publisher is late only when something was due", () => {
+  const runs = [{ kind: "weekly", status: "failed", started_at: "2027-01-01T03:00:00Z" }, { kind: "publish", status: "succeeded", started_at: "2026-12-11T03:00:00Z" }];
+  const by = (o) => Object.fromEntries(runHealth({ runs, siteRuns: [{ started_at: "2027-01-01T03:00:00Z", ok: false }], metrics: [], ...o }, NOW).map((h) => [h.key, h.state]));
+  assert.deepEqual(by({}), { writing: "failed", publish: "idle", site: "failed", search: "never", visits: "never" });
+  assert.equal(by({ due: true }).publish, "stale");
+  assert.equal(by({ runs: null }).writing, "unknown");
+});
+test("GA4 pages match ours however GA4 spells them, and '(not set)' is not a page", () => {
+  const land = (dimension, value) => ({ source: "ga4", metric: "landing_sessions_7d", day: "2026-12-30", dimension, value });
+  const rows = [land("/blog/one", 20), land("/blog/one/index.html", 5), land("(not set)", 90), land("/contact", 50)];
+  assert.equal(articleMetrics(rows, "one").landing.sessions, 25);
+  assert.deepEqual(opportunities({ rows, articles: [article("one")] }).filter((o) => o.kind === "conversion").map((o) => o.key), ["cta:/blog/one/"]);
+});
+test("a finished test comes back after four weeks if the problem is still there", () => {
+  assert.equal(testHides({ status: "worked", updated_at: "2026-12-20T00:00:00Z" }, NOW), true);
+  assert.equal(testHides({ status: "worked", updated_at: "2026-11-20T00:00:00Z" }, NOW), false);
+  assert.equal(testHides({ status: "running", updated_at: "2026-11-20T00:00:00Z" }, NOW), true);
+});
+test("the monthly goal adds up measured days only and says when there are none", () => {
+  const goal = { month: "2027-01", impressions: 1000, clicks: 100 };
+  const old = [...daily("gsc", "impressions", "2026-12-07", 7, 30), ...daily("gsc", "clicks", "2026-12-07", 7, 3)];
+  const a = goalProgress(old, goal);
+  assert.equal(a.items[0].now.days, 0); assert.equal(a.prevDays, 7); assert.equal(a.prevLength, 31); assert.equal(a.lastDay, "2026-12-07"); assert.equal(a.goalCtr, 0.1); assert.equal(a.ctr, 0.1);
+  const b = goalProgress([...daily("gsc", "impressions", "2027-01-10", 10, 30), ...daily("gsc", "clicks", "2027-01-10", 10, 3)], goal);
+  assert.deepEqual([b.items[0].now.total, b.items[0].gap, b.items[0].need, b.items[0].pace], [300, 700, 34, 30]);
+  assert.equal(goalProgress([], goal).lastDay, null); assert.equal(goalProgress([], null), null);
 });

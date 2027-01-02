@@ -5,6 +5,7 @@ import { uuid, weekStartIST, todayIST } from "../lib/format.js";
 import { freshSignIn } from "../lib/session.js";
 import { canMove, NEEDS_REASON, SALES_FEEDBACK, REASON_MAX, NOTE_MAX } from "../lib/leads.js";
 import { ISSUE_NOTE_MAX } from "../lib/site.js";
+import { linkProblem } from "../lib/channels.js";
 import { COMPETITOR_MAX, NOTE_MAX as MARKET_NOTE_MAX } from "../lib/market.js";
 
 /** Demo sign-in: any address gets a "code"; the code is always 123456. Addresses starting "outsider" are not on
@@ -609,11 +610,14 @@ export function createDemoBackend() {
       const v = String(value || "").trim();
       const from = p.status;
       const need = (ok, msg) => { if (!ok) throw new Error(msg); };
+      if (p.claim_key) need(["posted", "not_posted"].includes(action), "the last posting try gave no answer. Look at the channel first, then say if it went out");
       if (action === "approve") { need(["pending_review", "changes_requested"].includes(from), `cannot approve a post that is ${from}`); need(sha === p.content_sha256, "the text changed since you opened it, read it again"); Object.assign(p, { status: "approved", approved_sha256: p.content_sha256, approved_at: new Date().toISOString(), note: null }); }
       else if (action === "undo") { need(["approved", "failed"].includes(from), "nothing to undo"); Object.assign(p, { status: "pending_review", approved_sha256: null, approved_at: null, scheduled_for: null }); }
       else if (action === "changes") { need(["pending_review", "changes_requested"].includes(from), "undo the approval first"); need(v, "say what to change"); Object.assign(p, { status: "changes_requested", note: v }); }
-      else if (action === "schedule") { need(from === "approved", "approve it first"); p.scheduled_for = v || null; }
-      else if (action === "posted") { if (from === "posted" && p.posted_url === v) return clone(p); need(["approved", "failed"].includes(from), "approve it first"); need(/^https:\/\//.test(v), "paste the full https link"); Object.assign(p, { status: "posted", posted_url: v, posted_at: new Date().toISOString() }); }
+      else if (action === "schedule") { need(from === "approved", "approve it first"); need(v >= todayIST(), "pick today or a later day"); p.scheduled_for = v; }
+      else if (action === "posted") { if (from === "posted" && p.posted_url === v) return clone(p); need(["approved", "failed"].includes(from), "approve it first"); need(!linkProblem(p.channel, v), linkProblem(p.channel, v)); Object.assign(p, { status: "posted", posted_url: v, posted_at: new Date().toISOString(), claim_key: null }); }
+      else if (action === "fix_link") { need(from === "posted", "it is not posted yet"); need(!linkProblem(p.channel, v), linkProblem(p.channel, v)); p.posted_url = v; }
+      else if (action === "not_posted") { need(p.claim_key, "there is no open posting try"); Object.assign(p, { status: "failed", claim_key: null, last_error: "A person looked: it did not go out" }); }
       else if (action === "cancel") { need(from !== "posted", "it is already posted"); p.status = "cancelled"; }
       else throw new Error("unknown action");
       p.updated_at = new Date().toISOString();
@@ -624,6 +628,7 @@ export function createDemoBackend() {
       await wait(220);
       if (["worked", "no_change"].includes(t.status) && !String(t.result || "").trim()) throw new Error("write what the numbers showed");
       let row = studio.tests.find((x) => x.key === t.key);
+      if (row && t.status === "running") Object.assign(row, { title: t.title, evidence: t.evidence || "", measure: t.measure || "", result: null });
       if (!row) { row = { key: t.key, title: t.title, evidence: t.evidence || "", measure: t.measure || "", result: null, review_on: null, created_at: new Date().toISOString() }; studio.tests.unshift(row); }
       Object.assign(row, { status: t.status, result: t.result || row.result, review_on: t.review_on || row.review_on, updated_at: new Date().toISOString() });
       return clone(row);

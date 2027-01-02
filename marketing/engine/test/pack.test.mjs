@@ -21,6 +21,7 @@ test('numbers must be in the article in the same form', () => {
   assert.deepEqual(unbackedNumbers('£1,860 and 70%', ARTICLE), ['70%']);
   const p = good(); p.channels.carousel.slides[0].text = 'Saves 40% of time.'; assert.match(checkPack(p, ARTICLE).errors.join(), /40% is not in the article/);
 });
+test('an empty channel is refused here, not by the database', () => { const p = good(); p.channels.linkedin = null; assert.match(checkPack(p, ARTICLE).errors.join(), /linkedin: is empty/); });
 test('client results, hype, links and generated pictures are refused', () => {
   const p = good(); p.channels.instagram.caption = 'We helped our client. Guaranteed! https://x.y'; p.channels.carousel.assets[0].source = 'AI image';
   const e = checkPack(p, ARTICLE).errors.join(' | ');
@@ -37,7 +38,8 @@ test('reconcile: stale update, live slug, past date, future date', () => {
     { id: 2, scheduled_for: '2027-01-05T05:30:00Z', body: { slug: 'a', refresh: { slug: 'a', live: { sha256: sha256(ARTICLE) } } } },
     { id: 3, scheduled_for: '2026-12-16T05:30:00Z', body: { slug: 'c' } },
     { id: 4, scheduled_for: '2026-12-14T05:30:00Z', body: { slug: 'new' } },
+    { id: 5, scheduled_for: null, body: { slug: 'new2' } },
   ], (s) => live[s] || null, now);
-  assert.deepEqual(r.map((x) => x.state), ['stale', 'later', 'exists', 'past']);
+  assert.deepEqual(r.map((x) => x.state), ['stale', 'later', 'exists', 'past', 'undated'], 'a post with no date is due now for the publisher, so it is never called safe');
   assert.equal(r[3].days_late, 18);
 });

@@ -233,7 +233,7 @@ export function Segmented({ value, onChange, options, className, size = "md", la
             type="button"
             role="radio"
             aria-checked={active}
-            aria-label={o.label ? undefined : o.ariaLabel || o.title || String(o.value)}
+            aria-label={o.ariaLabel || (o.label ? undefined : o.title || String(o.value))}
             title={o.label ? undefined : o.ariaLabel || o.title}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}

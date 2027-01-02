@@ -4,9 +4,9 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useData } from "./store.jsx";
 import { useNeeds } from "./needs.js";
-import { ARTICLES } from "./articles.js";
+import { ARTICLES, ARTICLES_AT } from "./articles.js";
 import { buildPieces, overdueDecisions, runHealth, topActions } from "./lifecycle.js";
-import { improveMap, opportunities, topTests } from "./growth.js";
+import { improveMap, opportunities, testHides, topTests } from "./growth.js";
 
 const FRESH_MS = 60_000;
 const store = { backend: null, status: "idle", data: null, error: null, at: 0, subs: new Set(), busy: null };
@@ -16,7 +16,8 @@ const subscribe = (f) => { store.subs.add(f); return () => store.subs.delete(f);
 
 export function loadStudio(backend, { force } = {}) {
   if (store.backend !== backend) Object.assign(store, { backend, status: "idle", data: null, error: null, at: 0, busy: null });
-  if (store.busy) return store.busy;
+  // A load that was already on its way may have read the old state, so a forced load waits for it and then reads again.
+  if (store.busy) return force ? store.busy.then(() => loadStudio(backend, { force })) : store.busy;
   if (!force && store.data && Date.now() - store.at < FRESH_MS) return Promise.resolve(store.data);
   if (!store.data) publish({ status: "loading" });
   store.busy = backend.fetchStudio()
@@ -39,11 +40,12 @@ export function useStudio() {
     const pieces = buildPieces({ items: d.items, topics: d.topics, articles: ARTICLES, improve: improveMap(opps, ARTICLES) });
     const names = new Map((x?.leads.rows || []).map((l) => [l.id, l]));
     const followups = (x?.followups.rows || []).filter((f) => f.next_step).map((f) => ({ ...f, name: names.get(f.company_id)?.name || "A lead", status: names.get(f.company_id)?.status }));
-    const open = opps.filter((o) => !(x?.tests.rows || []).some((t) => t.key === o.key && t.status !== "planned"));
+    const open = opps.filter((o) => !(x?.tests.rows || []).some((t) => t.key === o.key && testHides(t)));
     return { metrics, opps, tests: topTests(open), pieces, followups };
   }, [x, d.items, d.topics]);
-  const health = useMemo(() => runHealth({ runs: d.runs, siteRuns: x && !x.siteRuns.failed ? x.siteRuns.rows : null, metrics: x && !x.metricsFailed ? x.metrics : null }), [x, d.runs]);
-  const overdue = useMemo(() => overdueDecisions({ items: d.items, articles: ARTICLES, followups: derived.followups }), [d.items, derived.followups]);
+  const overdue = useMemo(() => overdueDecisions({ items: d.items, articles: ARTICLES, followups: derived.followups, packs: x?.packs.rows, builtAt: ARTICLES_AT }), [d.items, derived.followups, x]);
+  const due = overdue.some((o) => o.kind === "approved");
+  const health = useMemo(() => runHealth({ runs: x?.lastRuns?.failed ? null : [...(d.runs || []), ...(x?.lastRuns?.rows || [])], due, siteRuns: x && !x.siteRuns.failed ? x.siteRuns.rows : null, metrics: x && !x.metricsFailed ? x.metrics : null }), [x, d.runs, due]);
   const leads = useMemo(() => {
     if (!x || x.leads.failed) return null;
     const by = (st) => x.leads.rows.filter((l) => st.includes(l.status));
@@ -53,6 +55,7 @@ export function useStudio() {
   const actions = useMemo(() => (d.status === "ready" ? topActions({ needs, overdue, leads, tests: derived.tests, health, packs: packs.rows }) : []), [d.status, needs, overdue, leads, derived.tests, health, packs]);
   return {
     d, needs, ...derived, health, overdue, leads, packs, packEvents: x?.packEvents || EMPTY, growthTests: x?.tests || EMPTY, followupsPart: x?.followups || EMPTY, issues: x?.issues || EMPTY,
-    actions, loading: d.status === "loading" || (!x && (!mine || s.status !== "error")), error: mine && !x ? s.error : null, metricsFailed: !!x?.metricsFailed, reload: () => loadStudio(d.backend, { force: true }),
+    actions, loading: d.status === "loading" || (!x && (!mine || s.status !== "error")), error: mine && !x ? s.error : null, metricsFailed: !!x?.metricsFailed,
+    partial: !x || [x.packs, x.leads, x.followups, x.siteRuns, x.lastRuns].some((p) => p?.failed), reload: () => loadStudio(d.backend, { force: true }),
   };
 }

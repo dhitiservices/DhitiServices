@@ -9,11 +9,11 @@ import { Button, Card, EmptyState, IconButton, SectionTitle, Segmented, Skeleton
 import { Sheet } from "../components/Sheet.jsx";
 import { DateTile } from "../components/ItemBits.jsx";
 import { useStudio } from "../lib/studio.js";
+import { istDay, isUpdate, slugOf } from "../lib/lifecycle.js";
 import { CHANNELS, CHANNEL_STATUS } from "../lib/channels.js";
 import { addDays, dateOnly, formatDate, plural, todayIST, weekStartIST } from "../lib/format.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const istDay = (v) => (String(v).length === 10 ? v : new Date(Date.parse(v) + 330 * 60000).toISOString().slice(0, 10));
 const shift = (m, n) => { const [y, mo] = m.split("-").map(Number); const t = new Date(Date.UTC(y, mo - 1 + n, 1)); return t.toISOString().slice(0, 7); };
 const KIND = { live: ["Live", "bg-info"], scheduled: ["Approved", "bg-ok"], review: ["Waits for your yes", "bg-brand"], making: ["Being written", "bg-ink-mute"], idea: ["Idea", "bg-fill-strong"], late: ["Past its date", "bg-warn"], channel: ["Channel post", "bg-ink"] };
 const MAX = 3;
@@ -32,9 +32,14 @@ export default function Calendar() {
     const m = new Map(); const rest = [];
     const add = (day, e) => m.set(day, [...(m.get(day) || []), e]);
     if (show !== "channels") {
+      // One live post is one piece, but its history can hold several go-lives: the first one and each update.
+      const first = new Map(s.pieces.filter((p) => p.stage === "live" && p.article).map((p) => [p.slug, p.article.date]));
+      const shown = new Set(s.pieces.map((p) => p.item?.id));
+      for (const i of s.d.items) if (i.type === "blog" && i.status === "published" && i.published_at && isUpdate(i) && !shown.has(i.id)) add(istDay(i.published_at), { key: `past:${i.id}`, title: i.body?.frontmatter?.title || i.title, kind: "live", to: `/content/${slugOf(i) || ""}`, note: "Update" });
+      for (const p of s.pieces) if (p.stage === "live" && p.update && first.get(p.slug) && first.get(p.slug) !== istDay(p.item.published_at || first.get(p.slug))) add(first.get(p.slug), { key: `first:${p.key}`, title: p.title, kind: "live", to: `/content/${p.slug}`, note: null });
       for (const p of s.pieces) {
         // "When it went live" is the first publication; an update is its own item and has its own date.
-        const at = p.stage === "live" ? (p.update ? p.item?.published_at : p.article?.date || p.date) : p.item ? p.item.scheduled_for || s.d.topicById?.get(p.item.topic_id)?.planned_publish_date : p.topic?.planned_publish_date;
+        const at = p.stage === "live" ? (p.update ? p.item?.published_at : p.article?.date || p.date) : p.planned;
         const e = { key: p.key, title: p.title, kind: p.overdue ? "late" : p.stage, to: p.stage === "review" ? `/review/${p.id}` : `/content/${p.id || p.slug}`, note: p.update ? "Update" : null };
         if (at) add(istDay(at), e); else if (["review", "scheduled", "idea"].includes(p.stage)) rest.push(e);
       }
@@ -48,7 +53,7 @@ export default function Calendar() {
       }
     }
     return { byDay: m, undated: rest };
-  }, [s.pieces, s.packs, s.d.topicById, show]);
+  }, [s.pieces, s.packs, s.d.items, show]);
 
   const first = `${month}-01`;
   const last = addDays(`${shift(month, 1)}-01`, -1);

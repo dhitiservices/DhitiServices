@@ -1461,7 +1461,17 @@ const actions: Record<string, Handler> = {
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 100) throw bad("save_channel_pack: bad slug");
     if (!/^[0-9a-f]{64}$/.test(sha)) throw bad("save_channel_pack: source_sha256 is required");
     for (const k of Object.keys(channels)) if (!["linkedin", "newsletter", "carousel", "instagram"].includes(k)) throw bad(`save_channel_pack: unknown channel ${k}`);
+    for (const [k, v] of Object.entries(channels)) if (!v || typeof v !== "object" || Array.isArray(v)) throw bad(`save_channel_pack: ${k} is empty`);
     return run("save_channel_pack", db().rpc("channel_pack_save", { p_slug: slug, p_source_sha: sha, p_posts: channels }));
+  },
+
+  /** v8: what the owner sent back (with the note), or any other status. Read only. */
+  list_channel_posts(p, caller) {
+    if (caller.kind !== "session") throw new ApiError(403, "only session tokens may call list_channel_posts");
+    let q = db().from("channel_posts").select("id, slug, channel, status, note, body, source_sha256, scheduled_for, posted_url, last_error, version, updated_at");
+    const status = inList(p.status, ["pending_review", "changes_requested", "approved", "posted", "failed", "cancelled"] as const, "status");
+    if (status) q = q.in("status", status);
+    return run("list_channel_posts", q.order("updated_at", { ascending: false }).limit(int(p.limit, "limit", { min: 1, max: 200, dflt: 50 })));
   },
 
   async insert_social_post(p, caller) {

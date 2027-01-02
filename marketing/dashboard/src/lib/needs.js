@@ -46,7 +46,13 @@ export function useNeeds(d) {
         ? plural(k, "thing went wrong", "things went wrong")
         : item ? `The ${TYPE_META[item.type]?.label.toLowerCase() || "piece"} couldn't be made`
           : post.status === "failed" ? "The LinkedIn post didn't go out" : "The LinkedIn comment didn't go out";
+      // Say only what this failure really holds up.
+      const why = k > 1 ? "Each one shows what happened and how to try again."
+        : item ? "It can't be reviewed until it is made again."
+          : post.status === "failed" ? "The blog is live. Only its LinkedIn post is missing."
+            : "The LinkedIn post is out. Only the first comment with the link is missing.";
       failed = {
+        why,
         count: k,
         label: what,
         action: k > 1 ? "Look" : "Try again",

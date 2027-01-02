@@ -11,7 +11,7 @@ import { TrendChart } from "../components/TrendChart.jsx";
 import { useDigestNumbers } from "../components/Numbers.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { useStudio } from "../lib/studio.js";
-import { RULES, change, headline, indexing, landings, rangeWords, snapshot } from "../lib/growth.js";
+import { RULES, change, goalProgress, headline, indexing, landings, rangeWords, snapshot } from "../lib/growth.js";
 import { ARTICLES, ARTICLES_AT, articleBySlug } from "../lib/articles.js";
 import { lastWeekStart } from "../lib/market.js";
 import { addDays, dateOnly, formatDate, plural, todayIST, weekRange } from "../lib/format.js";
@@ -37,11 +37,13 @@ export default function Growth() {
         : s.error || s.metricsFailed ? <Card><EmptyState icon={TrendingUp} title="Couldn't load the numbers" action={<Button icon={RotateCcw} onClick={s.reload}>Try again</Button>}>Nothing is shown in their place.</EmptyState></Card>
           : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <Group title="Google Search" source="Search Console" items={h.search} late={6} rows={s.metrics} chart={["gsc", "impressions", "Impressions a day"]} />
-              <Group title="Visits" source="Google Analytics" items={h.visits} late={3} rows={s.metrics} chart={["ga4", "sessions", "Sessions a day"]} />
+              <Group title="Google Search" source="Search Console" items={h.search} late={11} rows={s.metrics} chart={["gsc", "impressions", "Impressions a day"]} />
+              <Group title="Visits" source="Google Analytics" items={h.visits} late={9} rows={s.metrics} chart={["ga4", "sessions", "Sessions a day"]} />
               <Enquiries s={s} />
             </div>
           )}
+
+      {!s.loading && !s.error && !s.metricsFailed && s.d.settings?.search_goal && <Goal rows={s.metrics} goal={s.d.settings.search_goal} />}
 
       <section className="mt-12" data-testid="tests">
         <SectionTitle>Next three to try</SectionTitle>
@@ -102,6 +104,41 @@ function Group({ title, source, items, late, rows, chart }) {
     </Card>
   );
 }
+
+const monthName = (m, o = { month: "long", year: "numeric" }) => formatDate(dateOnly(`${m}-01`), o);
+/** The owner's monthly search goal beside what Google measured. A target, never a forecast. */
+function Goal({ rows, goal }) {
+  const g = useMemo(() => goalProgress(rows, goal), [rows, goal]);
+  if (!g) return null;
+  const short = monthName(g.month, { month: "long" }); const before = monthName(g.prevMonth, { month: "long" });
+  return (
+    <section className="mt-12" data-testid="goal">
+      <SectionTitle>{short} search goal</SectionTitle>
+      <Card className="p-5 lg:p-6">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10">
+          {g.items.map((x) => (
+            <div key={x.key} className="min-w-0">
+              <div className="flex items-baseline justify-between gap-3"><h3 className="text-headline font-semibold text-ink">{x.label}</h3><span className="tnum text-footnote text-ink-mute">Goal {num(x.goal)}</span></div>
+              <div className="mt-1 flex items-baseline gap-2"><span className="num text-num-l text-ink">{x.now.days ? num(x.now.total) : "No data"}</span>{x.now.days > 0 && <span className="text-footnote text-ink-mute">so far in {short}</span>}</div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-fill-strong" role="img" aria-label={x.now.days ? `${Math.round((x.now.total / x.goal) * 100)}% of the goal` : `No ${short} data yet`}><div className="h-full rounded-full bg-ink" style={{ width: `${Math.min(100, (x.now.total / x.goal) * 100)}%` }} /></div>
+              <dl className="mt-4 space-y-1.5 text-callout">
+                <Line k="Still to go" v={num(x.gap)} />
+                {x.need != null && <Line k="Needed each day from here" v={num(x.need)} />}
+                <Line k="Last 7 days with data, a day" v={x.pace == null ? "No full week" : num(x.pace)} />
+                <Line k={`${before}, ${g.prevDays === g.prevLength ? "full month" : `${g.prevDays} of ${g.prevLength} days measured`}`} v={x.before.days ? num(x.before.total) : "No data"} />
+              </dl>
+            </div>))}
+        </div>
+        <p className="mt-5 border-t border-[var(--hairline)] pt-4 text-footnote text-ink-mute">
+          {g.lastDay ? (g.items[0].now.days ? `Measured to ${day(g.lastDay)}.` : `No ${short} data yet: the last measured day is ${day(g.lastDay)}. That is missing, not zero.`) : "No search data yet."}
+          {g.prevDays > 0 && g.prevDays < g.prevLength && ` ${before} was only partly measured, so its total is not a full month.`}
+          {g.goalCtr != null && ` Both goals together mean a click rate of ${pct(g.goalCtr)}${g.ctr != null ? `; the last full week was ${pct(g.ctr)}` : ""}.`} Search Console, all searches including the brand name. A goal, not a forecast.
+        </p>
+      </Card>
+    </section>
+  );
+}
+const Line = ({ k, v }) => <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-mute">{k}</dt><dd className="tnum shrink-0 font-medium text-ink">{v}</dd></div>;
 
 function Enquiries({ s }) {
   const start = useMemo(() => lastWeekStart(), []);
@@ -203,7 +240,7 @@ function TrackSheet({ track, onClose, s }) {
   const closing = ["worked", "no_change", "dropped"].includes(status);
   const save = async () => {
     setBusy(true);
-    try { await s.d.backend.growthTestSet({ key: track.o.key, title: track.o.title, evidence: track.o.evidence, measure: track.o.measure, status, result: closing ? result.trim() : null, review_on: closing ? null : on }); await s.reload(); toast({ tone: "ok", title: closing ? "Result saved" : "Test started", description: closing ? undefined : `Look at the numbers again on ${day(on)}.` }); onClose(); }
+    try { await s.d.backend.growthTestSet({ key: track.o.key, title: track.o.title.slice(0, 300), evidence: track.o.evidence.slice(0, 600), measure: track.o.measure.slice(0, 300), status, result: closing ? result.trim() : null, review_on: closing ? null : on }); await s.reload(); toast({ tone: "ok", title: closing ? "Result saved" : "Test started", description: closing ? undefined : `Look at the numbers again on ${day(on)}.` }); onClose(); }
     catch (e) { toast({ tone: "danger", title: "Couldn't save that", description: e.message }); } finally { setBusy(false); }
   };
   return (

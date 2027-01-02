@@ -60,6 +60,7 @@ export function checkPack(pack, article) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(pack?.slug || '')) errors.push('slug is missing');
   if (!names.length) errors.push('the pack has no channels');
   for (const n of names) if (!PACK_CHANNELS.includes(n)) errors.push(`unknown channel "${n}"`);
+    else if (!c[n] || typeof c[n] !== 'object' || Array.isArray(c[n])) errors.push(`${n}: is empty; leave the channel out instead`);
   if (pack?.source_sha256 !== sha256(article)) errors.push('the article changed after this pack was written (source_sha256); read it again and update the pack');
 
   if (c.linkedin) {
@@ -125,6 +126,7 @@ export const packLink = (channel, slug) => withUtm(`https://www.dhitiservices.co
  * Approved posts against the website files, before anyone restarts publishing. Read only. state:
  *   stale   an update written from an older version of the live post (the publisher refuses it)
  *   exists  a new post whose slug is already live          past    its date passed: it would go out on the next run
+ *   undated approved with no date: the publisher reads that as due now
  *   ready   nothing in the way                             later   its date has not come
  */
 export function reconcile(items, liveFile, now = Date.now()) {
@@ -139,6 +141,7 @@ export function reconcile(items, liveFile, now = Date.now()) {
       if (!live) return { ...base, state: 'stale', advice: 'The live post was not found. Do not publish; write the update again.' };
       if (sha256(live) !== from) return { ...base, state: 'stale', advice: 'The live post changed since. Do not publish; take it back and write the update from the live text.' };
     } else if (live) return { ...base, state: 'exists', advice: 'This address is already live. Do not publish; compare the two and take this one back.' };
+    if (!i.scheduled_for) return { ...base, state: 'undated', advice: 'It has no date, so it would go out on the first run. Give it a date or take it back.' };
     if (!due) return { ...base, state: 'later', advice: 'Goes out on its date when publishing runs.' };
     return { ...base, state: days >= 1 ? 'past' : 'ready', advice: days >= 1 ? 'Would go out on the first run. Read it again, then give it a new date or take it back.' : 'Goes out on the next run.' };
   });

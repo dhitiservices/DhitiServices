@@ -10,6 +10,14 @@ export const CHANNEL_STATUS = {
   pending_review: { label: "Ready for you", tone: "brand" }, changes_requested: { label: "Sent back", tone: "warn" }, approved: { label: "Approved", tone: "ok" },
   posted: { label: "Posted", tone: "info" }, failed: { label: "Did not go out", tone: "danger" }, cancelled: { label: "Dropped", tone: "neutral" },
 };
+const HOSTS = { linkedin: ["linkedin.com", "lnkd.in"], carousel: ["linkedin.com", "lnkd.in"], instagram: ["instagram.com"] };
+/** Why a pasted link can't be this channel's post, or null. The database checks the same (channel_link_check). */
+export function linkProblem(channel, link) {
+  let u; try { u = new URL(String(link).trim()); } catch { return "Paste the full link, starting with https://"; }
+  if (u.protocol !== "https:") return "Paste the full link, starting with https://";
+  const hosts = HOSTS[channel];
+  return !hosts || hosts.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`)) ? null : `This should be a link on ${hosts[0]}.`;
+}
 export function channelLink(channel, slug) {
   const c = CHANNELS.find((x) => x.key === channel);
   return `https://www.dhitiservices.com/blog/${slug}/?utm_source=${c.source}&utm_medium=${c.medium}&utm_campaign=${slug}`;

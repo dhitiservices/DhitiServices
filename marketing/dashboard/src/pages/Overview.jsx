@@ -9,7 +9,8 @@ import { DateTile } from "../components/ItemBits.jsx";
 import { TodaySearch } from "../components/Shell.jsx";
 import { useStudio } from "../lib/studio.js";
 import { change, headline, rangeWords } from "../lib/growth.js";
-import { formatDate, formatLongDay, dateOnly, greeting, formatTime, plural, todayIST } from "../lib/format.js";
+import { istDay } from "../lib/lifecycle.js";
+import { formatLongDay, dateOnly, greeting, formatTime, plural, todayIST } from "../lib/format.js";
 
 const num = (v) => (v == null ? "–" : Number(v).toLocaleString("en-IN"));
 
@@ -19,12 +20,13 @@ export default function Overview() {
   const ready = s.d.status === "ready" && !s.loading;
   const next = useMemo(() => {
     const today = todayIST();
-    const posts = s.pieces.filter((p) => !p.overdue && p.stage !== "live" && p.date && String(p.item?.scheduled_for ? new Date(new Date(p.item.scheduled_for).getTime() + 330 * 60000).toISOString() : p.date).slice(0, 10) >= today)
-      .map((p) => ({ key: p.key, at: p.item?.scheduled_for || p.date, title: p.title, sub: p.stage === "scheduled" ? `Approved, goes live ${formatTime(p.item.scheduled_for)}` : p.stage === "review" ? "Needs your yes first" : p.stage === "making" ? "Being written" : "Idea, not written yet", to: `/content/${p.id}` }));
+    const posts = s.pieces.filter((p) => !p.overdue && !p.stalled && p.stage !== "live" && p.planned && istDay(p.planned) >= today)
+      .map((p) => ({ key: p.key, at: p.planned, title: p.title, sub: p.stage === "scheduled" ? `Approved, goes live ${formatTime(p.item.scheduled_for)}` : p.stage === "review" ? "Needs your yes first" : p.stage === "making" ? "Being written" : "Idea, not written yet", to: `/content/${p.id}` }));
     const channels = s.packs.rows.filter((p) => p.status === "approved" && p.scheduled_for && p.scheduled_for >= today)
       .map((p) => ({ key: p.id, at: p.scheduled_for, title: s.pieces.find((x) => x.slug === p.slug)?.title || p.slug, sub: `${{ linkedin: "LinkedIn post", newsletter: "Groundwork issue", carousel: "Carousel", instagram: "Instagram post" }[p.channel]}, you post it`, to: `/content/${p.slug}` }));
     return [...posts, ...channels].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(0, 5);
   }, [s.pieces, s.packs]);
+
 
   return (
     <div className="page -mt-11 lg:mt-0" data-testid="today-page">
@@ -40,7 +42,7 @@ export default function Overview() {
             <ol className="divide-y divide-[var(--hairline)]">{s.actions.map((a, i) => <Action key={a.key} a={a} n={i + 1} primary={i === 0} />)}</ol>
           </Card>
         ) : (
-          <Card className="flex items-center gap-4 p-5" data-testid="all-clear"><CheckCircle2 className="h-6 w-6 shrink-0 text-ok" strokeWidth={1.75} aria-hidden /><div><p className="text-headline font-semibold text-ink">Nothing needs you right now</p><p className="text-callout text-ink-mute">No late decisions, no failed step, and every job ran on time.</p></div></Card>
+          <Card className="flex items-center gap-4 p-5" data-testid="all-clear"><CheckCircle2 className="h-6 w-6 shrink-0 text-ok" strokeWidth={1.75} aria-hidden /><div><p className="text-headline font-semibold text-ink">Nothing needs you right now</p><p className="text-callout text-ink-mute">{s.partial ? "Nothing in the parts that loaded. Some parts did not load, so look again in a minute." : s.health.every((h) => ["ok", "idle"].includes(h.state)) ? "No late decisions, no failed step, and every job ran on time." : "No late decisions and no failed step."}</p></div></Card>
         )}
       </section>
 
@@ -86,7 +88,7 @@ const SHOW = 4;
 function Inbox({ s, ready }) {
   const [all, setAll] = useState(false);
   const rows = useMemo(() => {
-    const late = s.overdue.map((o) => ({ key: `late:${o.key}`, to: o.to, title: o.title, sub: o.kind === "approved" ? { stale: "Written from an older version, can't go out", exists: "Already live at this address" }[o.check] || "Approved, but it did not go out" : o.why, chip: [`${plural(o.days, "day")} late`, "warn"] }));
+    const late = s.overdue.map((o) => ({ key: `late:${o.key}`, to: o.to, title: o.title, sub: o.kind === "approved" ? { stale: "Written from an older version, can't go out", exists: "Already live at this address", stopped: "The publisher stopped it" }[o.check] || (o.undated ? "Approved, but it has no date" : "Approved, but it did not go out") : o.why, chip: o.failed ? ["Did not go out", "danger"] : o.today ? ["Today", "brand"] : o.undated ? ["No date", "warn"] : o.waiting ? [`Waiting ${plural(o.days, "day")}`, "neutral"] : [`${plural(o.days, "day")} late`, "warn"] }));
     const lateIds = new Set(s.overdue.map((o) => o.key));
     const review = s.pieces.filter((p) => p.stage === "review" && !lateIds.has(p.id)).map((p) => ({ key: p.key, to: `/review/${p.id}`, title: p.title, sub: p.update ? "Update of a live post" : "New post", chip: ["Ready for you", "brand"] }));
     const packs = s.packs.rows.filter((p) => p.status === "pending_review").map((p) => ({ key: p.id, to: `/content/${p.slug}`, title: s.pieces.find((x) => x.slug === p.slug)?.title || p.slug, sub: { linkedin: "LinkedIn post", newsletter: "Groundwork issue", carousel: "Carousel", instagram: "Instagram post and reel" }[p.channel], chip: ["Ready for you", "brand"] }));
@@ -101,7 +103,8 @@ function Inbox({ s, ready }) {
             <span className="min-w-0 flex-1"><span className="line-clamp-2 text-headline font-medium text-ink">{r.title}</span><span className="block text-footnote text-ink-mute">{r.sub}</span></span>
             <Chip tone={r.chip[1]} dot size="sm">{r.chip[0]}</Chip></Link></li>))}</ul>
           {rows.length > SHOW && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="min-h-[44px] w-full border-t border-[var(--hairline)] px-4 text-left text-callout font-semibold text-ink-soft transition-colors hover:bg-[var(--hover)] hover:text-ink lg:px-5">{all ? "Show fewer" : `Show all ${rows.length}`}</button>}</Card>
-      ) : <Card className="p-5 text-callout text-ink-mute">Nothing waits for your yes or no.</Card>}
+      ) : <Card className="p-5 text-callout text-ink-mute">{s.packs.failed ? "No blog waits for you." : "Nothing waits for your yes or no."}</Card>}
+      {ready && s.packs.failed && <p className="mt-2 flex items-center justify-between gap-3 text-footnote text-ink-mute">Couldn't load the channel posts, so they are missing here.<Button size="sm" icon={RotateCcw} onClick={s.reload}>Try again</Button></p>}
     </section>
   );
 }
@@ -132,7 +135,7 @@ function Signals({ s, ready }) {
   );
 }
 
-const RUN = { ok: [Check, "text-ok"], stale: [AlertCircle, "text-warn"], never: [CircleDashed, "text-ink-mute"], unknown: [CircleDashed, "text-ink-mute"] };
+const RUN = { ok: [Check, "text-ok"], stale: [AlertCircle, "text-warn"], never: [CircleDashed, "text-ink-mute"], unknown: [CircleDashed, "text-ink-mute"], idle: [Check, "text-ink-mute"], failed: [AlertCircle, "text-danger"] };
 function RunStatus({ s, ready }) {
   const late = s.health.filter((h) => h.state === "stale").length;
   return (
@@ -141,8 +144,8 @@ function RunStatus({ s, ready }) {
       {!ready ? <Skeleton className="h-52" /> : (
         <Card className="overflow-hidden">
           <ul className="divide-y divide-[var(--hairline)]">{s.health.map((h) => { const [Icon, tone] = RUN[h.state]; return (
-            <li key={h.key} className="flex min-h-[48px] items-center gap-3 px-4 py-2.5 lg:px-5" data-state={h.state}><Icon className={cx("h-4 w-4 shrink-0", tone)} strokeWidth={2.2} aria-hidden /><span className="min-w-0 flex-1"><span className="block text-callout font-medium text-ink">{h.label}</span><span className="block text-caption text-ink-mute">{h.every}</span></span><span className={cx("shrink-0 text-right text-footnote", h.state === "stale" ? "font-medium text-warn" : "text-ink-mute")}>{h.words}</span></li>); })}</ul>
-          {late > 0 && <p className="border-t border-[var(--hairline)] bg-fill px-4 py-3 text-footnote text-ink-soft lg:px-5">{late === 1 ? "One job has" : `${late} jobs have`} not run on schedule. If you paused them, nothing is wrong. They restart only with your OK.</p>}
+            <li key={h.key} className="flex min-h-[48px] items-center gap-3 px-4 py-2.5 lg:px-5" data-state={h.state}><Icon className={cx("h-4 w-4 shrink-0", tone)} strokeWidth={2.2} aria-hidden /><span className="min-w-0 flex-1"><span className="block text-callout font-medium text-ink">{h.label}</span><span className="block text-caption text-ink-mute">{h.every}</span></span><span className={cx("shrink-0 text-right text-footnote", h.state === "failed" ? "font-medium text-danger" : h.state === "stale" ? "font-medium text-warn" : "text-ink-mute")}>{h.words}</span></li>); })}</ul>
+          {late > 0 && <p className="border-t border-[var(--hairline)] bg-fill px-4 py-3 text-footnote text-ink-soft lg:px-5">{late === 1 ? "One job is" : `${late} jobs are`} not running. If you paused them, nothing is wrong. They restart only with your OK.</p>}
         </Card>
       )}
     </section>

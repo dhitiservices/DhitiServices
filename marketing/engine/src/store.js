@@ -1764,6 +1764,8 @@ export function insertJob(kind, payload = {}, requestedBy = 'engine') {
 /** Runs by id/status/kind (sessions). Throws EngineError 400 'unknown action' on an older engine API. */
 /** v8: one row per channel (RPC channel_pack_save behind the engine function); saving the same pack again changes nothing. */
 export const saveChannelPack = (pack) => engineCall('save_channel_pack', pack);
+/** v8: channel posts as the owner left them, with the note on the ones sent back. */
+export const listChannelPosts = (q = {}) => engineCall('list_channel_posts', q);
 export const listRuns = ({ ids, status, kind, limit } = {}) => engineCall('list_runs', { ...(ids ? { ids } : {}), ...(status ? { status } : {}), ...(kind ? { kind } : {}), ...(limit ? { limit } : {}) });
 
 // ---- social posts (LINKEDIN.md 2.5) ----

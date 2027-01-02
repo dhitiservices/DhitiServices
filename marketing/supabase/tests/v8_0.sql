@@ -49,14 +49,21 @@ select t((select status || version from channel_posts where channel='newsletter'
 -- simulated posting: due date, one claim, lost answer, bounded tries, no double post
 select t((select channel_post_claim(id, content_sha256) ->> 'reason' from channel_posts where channel = 'linkedin') = 'not_due', 'no date, no posting');
 select set_config('test.jwt', '{"team":"yes"}', false);
-select t(act('linkedin','schedule', (current_date - 1)::text) ->> 'status' = 'approved', 'give it a date');
+select refuses($$select act('linkedin','schedule','2020-01-01')$$, 'today or a later day', 'a past day is refused');
+select t(act('linkedin','schedule', ((now() at time zone 'Asia/Kolkata')::date)::text) ->> 'status' = 'approved', 'give it a date');
 select set_config('test.jwt', '{"role":"service_role"}', false);
 create temp table c1 as select channel_post_claim(id, content_sha256) r from channel_posts where channel='linkedin';
 select t((select (r ->> 'ok')::boolean from c1), 'first claim');
 select t((select channel_post_claim(id, content_sha256) ->> 'reason' from channel_posts where channel='linkedin') = 'claimed', 'a second run cannot claim it');
+select t((select r ->> 'previous_outcome' from c1) = 'none', 'nothing came before the first claim');
 update channel_posts set claimed_at = now() - interval '20 minutes' where channel='linkedin';
+select set_config('test.jwt', '{"team":"yes"}', false);
+select refuses($$select act('linkedin','undo')$$, 'gave no answer', 'a lost answer cannot be undone away');
+select refuses($$select act('linkedin','cancel')$$, 'gave no answer', 'nor dropped');
+select set_config('test.jwt', '{"role":"service_role"}', false);
 create temp table c2 as select channel_post_claim(id, content_sha256) r from channel_posts where channel='linkedin';
 select t((select r ->> 'claim_key' from c1) = (select r ->> 'claim_key' from c2), 'after a lost answer the same key comes back, so the post can be looked up');
+select t((select r ->> 'previous_outcome' from c2) = 'unknown', 'and the publisher is told the first try has no known result');
 select t((select channel_post_result(id, claim_key, null, 'simulated: rate limit') ->> 'status' from channel_posts where channel='linkedin') = 'failed', 'a known failure is recorded');
 create temp table c3 as select channel_post_claim(id, content_sha256) r from channel_posts where channel='linkedin';
 select t((select (r ->> 'attempt')::int from c3) = 3, 'third try');
@@ -67,12 +74,32 @@ select t((select channel_pack_save('made-up-post', repeat('a',64), '{"linkedin":
 select set_config('test.jwt', '{"team":"yes"}', false);
 select refuses($$select act('linkedin','cancel')$$, 'already posted', 'cannot cancel what is out');
 select refuses($$select act('linkedin','posted','https://example.com/other')$$, 'another link', 'a second link is refused');
+select t(act('linkedin','fix_link','https://www.linkedin.com/feed/update/made-up') ->> 'posted_url' like '%linkedin.com%', 'a wrong link can be corrected');
+select refuses($$select act('linkedin','fix_link','https://www.linkedin.com.example.com/x')$$, 'linkedin.com link', 'but only to the right site');
+select t((select note from channel_post_events where action = 'fix_link') = 'was https://example.com/posts/1', 'the old link stays in the history');
+-- a person settles a lost answer
+select act('carousel','approve'); select act('carousel','schedule', ((now() at time zone 'Asia/Kolkata')::date)::text);
+select set_config('test.jwt', '{"role":"service_role"}', false);
+select channel_post_claim(id, content_sha256) from channel_posts where channel='carousel';
+update channel_posts set claimed_at = now() - interval '20 minutes' where channel='carousel';
+select set_config('test.jwt', '{"team":"yes"}', false);
+select t(act('carousel','not_posted') ->> 'status' = 'failed', 'a person says it did not go out');
+select t(act('carousel','cancel') ->> 'status' = 'cancelled', 'then it can be dropped');
+-- new words start clean; the same words follow a newer article
+update channel_posts set attempts = 3, status = 'failed', last_error = 'x' where channel='newsletter';
+select set_config('test.jwt', '{"role":"service_role"}', false);
+select t(channel_pack_save('made-up-post', repeat('c',64), '{"newsletter":{"text":"shorter"}}') #>> '{posts,0,result}' = 'unchanged', 'same words, newer article');
+select t((select source_sha256 from channel_posts where channel='newsletter') = repeat('c',64), 'the article version follows');
+select channel_pack_save('made-up-post', repeat('c',64), '{"newsletter":{"text":"new words"}}');
+select t((select attempts = 0 and scheduled_for is null and status = 'pending_review' from channel_posts where channel='newsletter'), 'new words get new tries');
+select set_config('test.jwt', '{"team":"yes"}', false);
 -- manual path and no tries left
-select act('instagram','approve'); select act('instagram','schedule', (current_date - 1)::text);
+select act('instagram','approve'); select act('instagram','schedule', ((now() at time zone 'Asia/Kolkata')::date)::text);
 update channel_posts set attempts = 3, status = 'failed', last_error = 'x' where channel='instagram';
 select set_config('test.jwt', '{"role":"service_role"}', false);
 select t((select channel_post_claim(id, content_sha256) ->> 'reason' from channel_posts where channel='instagram') = 'no_tries_left', 'three tries at most');
 select set_config('test.jwt', '{"team":"yes"}', false);
+select refuses($$select act('instagram','posted','https://www.google.com/')$$, 'instagram.com link', 'a link to another site is refused');
 select t(act('instagram','posted','https://www.instagram.com/p/made-up/') ->> 'status' = 'posted', 'a person can post it by hand and paste the link');
 select t((select count(*) from channel_post_events) >= 12, 'every step is in the history');
 

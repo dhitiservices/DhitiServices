@@ -2701,10 +2701,15 @@ export function publishedPatch(item, pub, now = new Date()) {
   return patch;
 }
 
-/** Channel packs (pack.js): `pack check|save --file pack.json`. Nothing is posted. */
+/** Channel packs (pack.js): `pack list` shows what the owner sent back, `pack check|save --file pack.json`. Nothing is posted. */
 async function cmdPack({ pos, opts }) {
   const what = pos[0];
-  if (!['check', 'save'].includes(what)) throw new UsageError('use: pack check --file <pack.json> or pack save --file <pack.json>');
+  if (what === 'list') {
+    ensureAuth();
+    const posts = await store.listChannelPosts({ status: optStr(opts, 'status') || 'changes_requested' });
+    return { ok: true, count: posts.length, posts };
+  }
+  if (!['check', 'save'].includes(what)) throw new UsageError('use: pack check|save --file <pack.json>, or pack list [--status changes_requested]');
   const { checkPack, packLink } = await import('./pack.js');
   let pack;
   try { pack = JSON.parse(await readTextArg(need(opts, 'file', 'pack.json'), 'pack')); } catch (e) { if (e instanceof UsageError) throw e; throw new UsageError(`the pack is not valid JSON: ${e.message}`); }

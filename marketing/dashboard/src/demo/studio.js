@@ -54,5 +54,6 @@ export function buildStudio(db) {
     late("item-late-new", "Sample: a handover that survives the night shift", 6, { slug: "sample-shift-handover" });
     late("item-late-update", S.title, 4, { slug: S.slug, refresh: { slug: S.slug, live: { sha256: "0".repeat(64) }, reason: "Sample update" } });
   }
+  db.settings.search_goal = { month: today.slice(0, 7), impressions: 15000, clicks: 600 }; // a made-up goal, like every number here
   return { metrics, packs, events, tests, followups };
 }

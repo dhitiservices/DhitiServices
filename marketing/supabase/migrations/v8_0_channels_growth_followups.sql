@@ -112,11 +112,14 @@ begin
       insert into public.channel_posts (slug, channel, body, source_sha256) values (p_slug, r.key, r.value, p_source_sha) returning id into v_id;
       v_what := 'saved';
     elsif cur.content_sha256 = v_sha then
+      -- Same words, checked again against a newer article: remember which version they now match.
+      if cur.source_sha256 <> p_source_sha then update public.channel_posts set source_sha256 = p_source_sha where id = cur.id; end if;
       v_id := cur.id; v_what := 'unchanged';
     elsif cur.status in ('approved', 'posted') or cur.claim_key is not null then
       v_id := cur.id; v_what := 'kept_' || cur.status;
     else
-      update public.channel_posts set body = r.value, source_sha256 = p_source_sha, status = 'pending_review', note = null, last_error = null, version = version + 1 where id = cur.id;
+      update public.channel_posts set body = r.value, source_sha256 = p_source_sha, status = 'pending_review', note = null, last_error = null, version = version + 1,
+        attempts = 0, scheduled_for = null, approved_sha256 = null, approved_at = null where id = cur.id; -- new words start clean
       v_id := cur.id; v_what := 'updated';
     end if;
     if v_what in ('saved', 'updated') then
@@ -125,6 +128,14 @@ begin
     v_out := v_out || jsonb_build_object('channel', r.key, 'id', v_id, 'result', v_what);
   end loop;
   return jsonb_build_object('ok', true, 'posts', v_out);
+end $$;
+
+-- The link a person pastes must be on the channel's own site, so a wrong tab can't be saved as the post.
+create or replace function public.channel_link_check(p_channel text, p_url text) returns void language plpgsql immutable set search_path = public as $$
+begin
+  if p_url is null or p_url !~ '^https://[^/?#@[:space:]]+' then raise exception 'paste the full https link'; end if;
+  if p_channel in ('linkedin', 'carousel') and p_url !~* '^https://([a-z0-9-]+\.)*(linkedin\.com|lnkd\.in)(/|$)' then raise exception 'this should be a linkedin.com link'; end if;
+  if p_channel = 'instagram' and p_url !~* '^https://([a-z0-9-]+\.)*instagram\.com(/|$)' then raise exception 'this should be an instagram.com link'; end if;
 end $$;
 
 -- The owner's buttons. p_sha is the fingerprint of the text on screen: a yes for an older text is refused.
@@ -141,6 +152,9 @@ begin
     raise exception 'this is already posted at another link';
   end if;
   if cur.claim_key is not null and cur.claimed_at > now() - interval '15 minutes' then raise exception 'this is being posted now, try again in a few minutes'; end if;
+  -- A posting try whose answer was lost may have gone out. Until a person has looked at the channel, nothing may clear
+  -- its key: that would let the same post go out twice.
+  if cur.claim_key is not null and p_action not in ('posted', 'not_posted') then raise exception 'the last posting try gave no answer. Look at the channel first, then say if it went out'; end if;
   if p_action = 'approve' then
     if cur.status not in ('pending_review', 'changes_requested') then raise exception 'cannot approve a post that is %', cur.status; end if;
     if p_sha is distinct from cur.content_sha256 then raise exception 'the text changed since you opened it, read it again'; end if;
@@ -157,21 +171,31 @@ begin
     update public.channel_posts set status = v_to, note = v_val where id = p_id;
   elsif p_action = 'schedule' then
     if cur.status <> 'approved' then raise exception 'approve it first'; end if;
+    if v_val::date < (now() at time zone 'Asia/Kolkata')::date then raise exception 'pick today or a later day'; end if;
     v_to := 'approved';
     update public.channel_posts set scheduled_for = v_val::date where id = p_id;
   elsif p_action = 'posted' then
     if cur.status not in ('approved', 'failed') then raise exception 'approve it first'; end if;
     if cur.approved_sha256 is distinct from cur.content_sha256 then raise exception 'approve it again, the text changed'; end if;
-    if v_val is null or v_val !~ '^https://' then raise exception 'paste the full https link'; end if;
+    perform public.channel_link_check(cur.channel, v_val);
     v_to := 'posted';
     update public.channel_posts set status = v_to, posted_url = v_val, posted_at = now(), last_error = null, claim_key = null, claimed_at = null where id = p_id;
+  elsif p_action = 'not_posted' then
+    if cur.claim_key is null then raise exception 'there is no open posting try'; end if;
+    v_to := 'failed';
+    update public.channel_posts set status = v_to, last_error = 'A person looked: it did not go out', claim_key = null, claimed_at = null where id = p_id;
+  elsif p_action = 'fix_link' then
+    if cur.status <> 'posted' then raise exception 'it is not posted yet'; end if;
+    perform public.channel_link_check(cur.channel, v_val);
+    v_to := 'posted';
+    update public.channel_posts set posted_url = v_val where id = p_id;
   elsif p_action = 'cancel' then
     if cur.status = 'posted' then raise exception 'it is already posted'; end if;
     v_to := 'cancelled';
     update public.channel_posts set status = v_to, claim_key = null, claimed_at = null where id = p_id;
   else raise exception 'unknown action'; end if;
   insert into public.channel_post_events (post_id, action, from_status, to_status, content_sha256, note, user_id)
-  values (p_id, p_action, cur.status, v_to, cur.content_sha256, case when p_action in ('changes', 'schedule', 'posted') then v_val end, auth.uid());
+  values (p_id, p_action, cur.status, v_to, cur.content_sha256, case when p_action in ('changes', 'schedule', 'posted') then v_val when p_action = 'fix_link' then left('was ' || cur.posted_url, 1000) end, auth.uid());
   select * into cur from public.channel_posts where id = p_id;
   return to_jsonb(cur);
 end $$;
@@ -181,11 +205,12 @@ end $$;
 -- answer was lost keeps its claim_key, so the publisher can look the post up by that key instead of posting again.
 create or replace function public.channel_post_claim(p_id uuid, p_sha text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare cur public.channel_posts;
+declare cur public.channel_posts; v_open boolean;
 begin
   if coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then raise exception 'not allowed' using errcode = '42501'; end if;
   select * into cur from public.channel_posts where id = p_id for update;
   if cur.id is null then raise exception 'post not found'; end if;
+  v_open := cur.claim_key is not null; -- an earlier try never reported back: the publisher must look it up before posting
   if cur.status = 'posted' then return jsonb_build_object('ok', false, 'reason', 'already_posted', 'url', cur.posted_url); end if;
   if cur.status not in ('approved', 'failed') or cur.approved_sha256 is distinct from cur.content_sha256 or p_sha is distinct from cur.approved_sha256 then
     return jsonb_build_object('ok', false, 'reason', 'not_approved');
@@ -195,7 +220,7 @@ begin
   if cur.attempts >= 3 then return jsonb_build_object('ok', false, 'reason', 'no_tries_left'); end if;
   update public.channel_posts set attempts = attempts + 1, claimed_at = now(), claim_key = coalesce(claim_key, gen_random_uuid()) where id = p_id returning * into cur;
   insert into public.channel_post_events (post_id, action, from_status, to_status, content_sha256, note) values (p_id, 'claimed', cur.status, cur.status, cur.content_sha256, 'try ' || cur.attempts);
-  return jsonb_build_object('ok', true, 'claim_key', cur.claim_key, 'attempt', cur.attempts, 'body', cur.body);
+  return jsonb_build_object('ok', true, 'claim_key', cur.claim_key, 'attempt', cur.attempts, 'previous_outcome', case when v_open then 'unknown' else 'none' end, 'body', cur.body);
 end $$;
 create or replace function public.channel_post_result(p_id uuid, p_claim uuid, p_url text default null, p_error text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -224,7 +249,11 @@ begin
   if p_status in ('worked', 'no_change') and nullif(btrim(coalesce(p_result, '')), '') is null then raise exception 'write what the numbers showed'; end if;
   insert into public.growth_tests as g (key, title, status, evidence, measure, result, review_on, updated_by)
   values (p_key, p_title, p_status, coalesce(p_evidence, ''), coalesce(p_measure, ''), p_result, p_review_on, auth.uid())
-  on conflict (key) do update set status = excluded.status, result = coalesce(excluded.result, g.result), review_on = coalesce(excluded.review_on, g.review_on), updated_by = excluded.updated_by, updated_at = now()
+  on conflict (key) do update set status = excluded.status, 
+    title = case when excluded.status in ('planned', 'running') then excluded.title else g.title end, -- closing keeps what it was started on
+    evidence = case when excluded.status in ('planned', 'running') then excluded.evidence else g.evidence end,
+    measure = case when excluded.status in ('planned', 'running') then excluded.measure else g.measure end,
+    result = case when excluded.status in ('planned', 'running') then null else coalesce(excluded.result, g.result) end, review_on = coalesce(excluded.review_on, g.review_on), updated_by = excluded.updated_by, updated_at = now()
   returning * into cur;
   return to_jsonb(cur);
 end $$;
@@ -244,12 +273,12 @@ begin
   return to_jsonb(cur);
 end $$;
 
-revoke all on function public.channel_posts_stamp(), public.channel_pack_save(text, text, jsonb), public.channel_post_act(uuid, text, text, text), public.channel_post_claim(uuid, text),
+revoke all on function public.channel_posts_stamp(), public.channel_link_check(text, text), public.channel_pack_save(text, text, jsonb), public.channel_post_act(uuid, text, text, text), public.channel_post_claim(uuid, text),
   public.channel_post_result(uuid, uuid, text, text), public.growth_test_set(text, text, text, text, text, text, date), public.lead_followup_set(uuid, text, text, date) from public, anon, authenticated;
 grant execute on function public.channel_post_act(uuid, text, text, text), public.growth_test_set(text, text, text, text, text, text, date), public.lead_followup_set(uuid, text, text, date) to authenticated, service_role;
 grant execute on function public.channel_pack_save(text, text, jsonb), public.channel_post_claim(uuid, text), public.channel_post_result(uuid, uuid, text, text) to service_role;
 
 -- Rollback, if the owner wants these parts gone again (this also deletes what was saved in them):
---   drop function if exists public.channel_pack_save, public.channel_post_act, public.channel_post_claim, public.channel_post_result, public.growth_test_set, public.lead_followup_set;
+--   drop function if exists public.channel_pack_save, public.channel_post_act, public.channel_post_claim, public.channel_post_result, public.channel_link_check, public.growth_test_set, public.lead_followup_set;
 --   drop table if exists public.channel_post_events, public.channel_posts, public.growth_tests, public.lead_followups;
 --   drop function if exists public.channel_posts_stamp;

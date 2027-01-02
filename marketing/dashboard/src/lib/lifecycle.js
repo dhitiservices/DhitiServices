@@ -3,12 +3,17 @@
 // Pure functions over what is already loaded plus the build-time article index, so Today, Content and Calendar always
 // agree. A step without evidence says so; nothing is assumed done.
 import { todayIST, formatDate, dateOnly } from "./format.js";
+import { CHANNELS } from "./channels.js";
 
 const DAY = 86400000;
 /** The publisher runs once on a go-live day. A post a full day past its time was not picked up. */
 export const OVERDUE_MS = DAY;
+/** Approved with no date: the publisher reads that as "due now" (engine isDue), so it must never look safe. */
+export const isUndated = (item) => item?.status === "approved" && !item.scheduled_for;
 /** Something ready to read that has waited this long is an overdue decision. */
 export const WAITING_MS = 3 * DAY;
+/** A draft takes a run, not a week. Older than this it was started and never finished. */
+const STALLED_DAYS = 3;
 
 export const STAGES = [
   { value: "all", label: "All" },
@@ -34,14 +39,17 @@ export const daysSince = (t, now = Date.now()) => Math.max(0, Math.floor((now - 
  *   stale   an update written from an older version of the live post: the publisher refuses it
  *   exists  a new post whose address is already live
  *   clear   nothing in the way    unknown   the index does not hold enough to say
+ * `builtAt` is when the article index was made. An update written after that may rest on a newer live post than the
+ * index knows, so a different fingerprint proves nothing and the answer is unknown, not stale.
  */
-export function publishCheck(item, articles) {
+export function publishCheck(item, articles, builtAt = null) {
   const slug = slugOf(item);
   if (!slug) return { state: "unknown", words: "Studio can't tell which page this belongs to." };
   const live = articles.find((a) => a.slug === slug);
   const from = item.body?.refresh?.live?.sha256;
   if (isUpdate(item)) {
     if (!live || !from) return { state: "unknown", words: "Studio can't compare this update with the live post." };
+    if (live.sha256 !== from && builtAt && item.created_at && Date.parse(item.created_at) > Date.parse(builtAt)) return { state: "unknown", words: "This update is newer than Studio's copy of the website, so Studio can't compare them. The publisher checks the live post again before it goes out." };
     return live.sha256 === from
       ? { state: "clear", words: "The live post has not changed since this update was written." }
       : { state: "stale", words: "The live post changed after this update was written, so publishing it would undo newer work. The publisher refuses it." };
@@ -65,9 +73,10 @@ export function buildPieces({ items = [], topics = [], articles = [], improve = 
   const bySlug = new Map(articles.map((a) => [a.slug, a]));
   const claimed = new Set();
   const topicsWithBlog = new Set();
+  const topicDate = new Map(topics.map((t) => [t.id, t.planned_publish_date]));
   for (const i of items) {
     if (i.type !== "blog") continue;
-    if (i.status !== "rejected" && i.topic_id) topicsWithBlog.add(i.topic_id);
+    if (i.topic_id) topicsWithBlog.add(i.topic_id); // also when it was turned down: a "no" must not come back as an idea
     const stage = stageOfItem(i);
     if (!stage) continue;
     const slug = slugOf(i);
@@ -79,7 +88,8 @@ export function buildPieces({ items = [], topics = [], articles = [], improve = 
       key: `item:${i.id}`, id: i.id, slug, stage, update: isUpdate(i), item: i, article: article || null,
       title: i.body?.frontmatter?.title || i.title || article?.title || "Untitled", category: i.body?.frontmatter?.category || article?.category || "",
       date: stage === "live" ? article?.updated || article?.date || i.published_at : i.scheduled_for || i.updated_at || i.created_at,
-      overdue: isOverdue(i, now), failed: i.status === "failed", improve: stage === "live" ? improve.get(slug) || null : null,
+      planned: stage === "live" ? null : i.scheduled_for || topicDate.get(i.topic_id) || null, undated: isUndated(i),
+      stalled: i.status === "generating" && daysSince(i.updated_at || i.created_at, now) >= STALLED_DAYS, overdue: isOverdue(i, now), failed: i.status === "failed", improve: stage === "live" ? improve.get(slug) || null : null,
     });
   }
   for (const a of articles) {
@@ -87,8 +97,8 @@ export function buildPieces({ items = [], topics = [], articles = [], improve = 
     out.push({ key: `live:${a.slug}`, id: null, slug: a.slug, stage: "live", update: false, item: null, article: a, title: a.title, category: a.category, date: a.updated || a.date, overdue: false, failed: false, improve: improve.get(a.slug) || null });
   }
   for (const t of topics) {
-    if (t.status === "skipped" || topicsWithBlog.has(t.id)) continue;
-    out.push({ key: `topic:${t.id}`, id: t.id, slug: null, stage: t.status === "producing" ? "making" : "idea", update: false, item: null, article: null, topic: t, title: t.title, category: t.category || "", date: t.planned_publish_date || t.created_at, overdue: false, failed: t.status === "failed", improve: null });
+    if (!["planned", "producing", "failed"].includes(t.status) || topicsWithBlog.has(t.id)) continue;
+    out.push({ key: `topic:${t.id}`, id: t.id, slug: null, stage: t.status === "producing" ? "making" : "idea", update: false, item: null, article: null, topic: t, title: t.title, category: t.category || "", date: t.planned_publish_date || t.created_at, planned: t.planned_publish_date || null, stalled: t.status === "producing" && daysSince(t.created_at, now) >= STALLED_DAYS, overdue: false, failed: t.status === "failed", improve: null });
   }
   return out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
@@ -108,7 +118,9 @@ export function filterPieces(pieces, { stage = "all", q = "", topic = "all" } = 
 }
 export const stageCounts = (pieces) => Object.fromEntries(STAGES.map((s) => [s.value, filterPieces(pieces, { stage: s.value }).length]));
 
-const day = (v) => (v ? formatDate(dateOnly(String(v).slice(0, 10)), { day: "numeric", month: "short", year: "numeric" }) : null);
+/** The day in India: a timestamp is moved to India time first, so 01:30 on 2 January never reads as 1 January. */
+export const istDay = (v) => (String(v).length === 10 ? String(v) : new Date(Date.parse(v) + 330 * 60000).toISOString().slice(0, 10));
+const day = (v) => (v ? formatDate(dateOnly(istDay(v)), { day: "numeric", month: "short", year: "numeric" }) : null);
 
 /**
  * The eleven steps of one piece with the evidence for each: state is done | now | todo | unknown. `unknown` is for a
@@ -134,7 +146,7 @@ export function stepsOf(piece, { topic, metrics, packs = [] } = {}) {
   add("preview", "Preview", past(!!i && !["generating", "failed"].includes(i.status)), i ? "Open it in Review to read the full preview" : rec || "After the draft");
   add("approve", "Your approval", past(!!i?.approved_at), i?.approved_at ? `Approved ${day(i.approved_at)}` : rec || "Waits for you");
   add("schedule", "Scheduled", past(!!i?.scheduled_for && !!i?.approved_at), i?.scheduled_for && i?.approved_at ? `For ${day(i.scheduled_for)}` : rec || "After approval");
-  add("publish", "Published", live ? "done" : "todo", live ? `Live since ${day(a?.date || i?.published_at)}` : piece.overdue ? "Its date passed and it did not go out" : "Not yet");
+  add("publish", "Published", live ? "done" : "todo", live ? `Live since ${day(a?.date || i?.published_at)}` : i?.error && i.status === "approved" ? `Stopped: ${i.error}` : piece.overdue ? "Its date passed and it did not go out" : "Not yet");
   const seen = metrics?.indexed;
   add("verify", "Verified", live ? (a ? "done" : "unknown") : "todo", live ? (a ? `In the website files${seen === 1 ? ", and Google has indexed it" : seen === 0 ? ", but Google had not indexed it at the last check" : ""}` : "Not found in the website files") : "After it is live");
   const posted = packs.filter((p) => p.status === "posted").length;
@@ -150,46 +162,67 @@ export function stepsOf(piece, { topic, metrics, packs = [] } = {}) {
 }
 
 /* ------------------------------------------------------------------ run health */
+// The rhythm in .github/workflows and the writing schedule. Search and visit numbers arrive with the Monday website check.
 const HEALTH = [
   { key: "writing", label: "Blog writing", every: "Mondays and Thursdays", max: 5 },
-  { key: "publish", label: "Publishing", every: "Mon, Wed and Fri", max: 4 },
-  { key: "site", label: "Website check", every: "daily", max: 2 },
-  { key: "search", label: "Google Search data", every: "daily, about 3 days late", max: 6 },
-  { key: "visits", label: "Visitor data", every: "daily, one day late", max: 3 },
+  { key: "publish", label: "Publishing", every: "On publish days", max: 4 },
+  { key: "site", label: "Website check", every: "Every Monday", max: 8 },
+  { key: "search", label: "Google Search data", every: "With the website check, about 3 days late", max: 11 },
+  { key: "visits", label: "Visitor data", every: "With the website check, one day late", max: 9 },
 ];
-/** When each automatic job last left a trace, and whether that is older than its rhythm. Says "no run", never "broken":
- *  the dashboard cannot see whether a schedule was paused on purpose. */
-export function runHealth({ runs = [], siteRuns = null, metrics = null }, now = Date.now()) {
-  const last = (rows, f) => rows.filter((r) => f.includes(r.kind)).map((r) => r.started_at).sort().pop() || null;
-  const lastDay = (source, metric) => (metrics || []).filter((m) => m.source === source && m.metric === metric && !m.dimension && m.value != null).map((m) => m.day).sort().pop() || null;
-  const at = {
-    writing: last(runs, ["weekly", "manual"]), publish: last(runs, ["publish"]), site: siteRuns ? siteRuns.map((r) => r.started_at).sort().pop() || null : undefined,
+/**
+ * When each automatic job last left a trace, and what that means:
+ *   ok      ran on time             failed  the newest run ended in an error
+ *   stale   older than its rhythm   idle    the publisher had nothing due, so silence is normal
+ *   never   no run on record        unknown not loaded, so nothing is claimed
+ * The dashboard cannot see whether a schedule was paused on purpose, so it never says who stopped it.
+ * `due`: an approved post has passed its date; only then is a quiet publisher late.
+ */
+export function runHealth({ runs = null, siteRuns = null, metrics = null, due = false }, now = Date.now()) {
+  const newest = (rows) => [...rows].sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))).pop() || null;
+  const run = (kinds) => (runs ? newest(runs.filter((r) => kinds.includes(r.kind))) : undefined);
+  const lastDay = (source, metric) => { const d = (metrics || []).filter((m) => m.source === source && m.metric === metric && !m.dimension && m.value != null).map((m) => m.day).sort().pop(); return d ? { started_at: d } : null; };
+  const last = {
+    writing: run(["weekly", "manual"]), publish: run(["publish"]), site: siteRuns ? newest(siteRuns) : undefined,
     search: metrics ? lastDay("gsc", "clicks") : undefined, visits: metrics ? lastDay("ga4", "sessions") : undefined,
   };
   return HEALTH.map((h) => {
-    const t = at[h.key];
-    if (t === undefined) return { ...h, at: null, state: "unknown", words: "Not loaded" };
-    if (!t) return { ...h, at: null, state: "never", words: "No run yet" };
+    const r = last[h.key];
+    if (r === undefined) return { ...h, at: null, state: "unknown", words: "Not loaded" };
+    if (!r) return { ...h, at: null, state: "never", words: "No run on record" };
+    const t = r.started_at;
     const age = daysSince(String(t).length === 10 ? `${t}T12:00:00+05:30` : t, now);
-    return { ...h, at: t, age, state: age > h.max ? "stale" : "ok", words: age > h.max ? `Nothing since ${day(new Date(new Date(t).getTime() + 330 * 60000).toISOString())}` : age === 0 ? "Today" : age === 1 ? "Yesterday" : `${age} days ago` };
+    const out = { ...h, at: t, age };
+    if (r.status === "failed" || r.ok === false) return { ...out, state: "failed", words: `Failed ${day(t)}` };
+    if (age <= h.max) return { ...out, state: "ok", words: age === 0 ? "Today" : age === 1 ? "Yesterday" : `${age} days ago` };
+    if (h.key === "publish" && !due) return { ...out, state: "idle", words: `Nothing due since ${day(t)}` };
+    return { ...out, state: "stale", words: `Nothing since ${day(t)}` };
   });
 }
 
 /* ------------------------------------------------------------------ Today: overdue decisions and the top three */
-export function overdueDecisions({ items = [], articles = [], followups = [], now = Date.now() }) {
+const channelName = (k) => CHANNELS.find((c) => c.key === k)?.label || k;
+export function overdueDecisions({ items = [], articles = [], followups = [], packs = [], builtAt = null, now = Date.now() }) {
   const out = [];
+  const today = todayIST(new Date(now));
+  const since = (ymd) => Math.max(0, Math.round((Date.parse(today) - Date.parse(ymd)) / DAY)); // calendar days
   for (const i of items) {
     if (i.type !== "blog") continue;
     const title = i.body?.frontmatter?.title || i.title;
-    if (isOverdue(i, now)) {
-      const c = publishCheck(i, articles);
-      out.push({ key: i.id, kind: "approved", item: i, title, days: daysSince(i.scheduled_for, now), check: c.state, why: c.words, to: `/content/${i.id}`, update: isUpdate(i) });
+    if (isOverdue(i, now) || isUndated(i)) {
+      const c = publishCheck(i, articles, builtAt);
+      out.push({ key: i.id, kind: "approved", item: i, title, days: daysSince(i.scheduled_for || i.approved_at || i.updated_at, now), undated: isUndated(i), check: i.error ? "stopped" : c.state, why: i.error || c.words, to: `/content/${i.id}`, update: isUpdate(i) });
     } else if (i.status === "pending_review" && new Date(i.updated_at || i.created_at).getTime() < now - WAITING_MS) {
-      out.push({ key: i.id, kind: "review", item: i, title, days: daysSince(i.updated_at || i.created_at, now), why: "Ready to read, waiting for your yes or no.", to: `/review/${i.id}`, update: isUpdate(i) });
+      out.push({ key: i.id, kind: "review", waiting: true, item: i, title, days: daysSince(i.updated_at || i.created_at, now), why: "Ready to read, waiting for your yes or no.", to: `/review/${i.id}`, update: isUpdate(i) });
     }
   }
-  const today = todayIST(new Date(now));
-  for (const f of followups) if (f.due_on && f.due_on < today) out.push({ key: `lead:${f.company_id}`, kind: "lead", title: f.name, days: daysSince(`${f.due_on}T12:00:00+05:30`, now), why: f.next_step || "Follow-up date passed.", to: `/leads/${f.company_id}` });
+  for (const p of packs) {
+    const title = articles.find((a) => a.slug === p.slug)?.title || p.slug;
+    const row = { key: p.id, kind: "channel", title, to: `/content/${p.slug}?channel=${p.channel}` };
+    if (p.status === "failed") out.push({ ...row, failed: true, days: daysSince(p.updated_at, now), why: `${channelName(p.channel)}: did not go out` });
+    else if (p.status === "approved" && p.scheduled_for && p.scheduled_for <= today) out.push({ ...row, today: p.scheduled_for === today, days: since(p.scheduled_for), why: `${channelName(p.channel)}: ${p.scheduled_for === today ? "post it today" : "its day passed, not marked as posted"}` });
+  }
+  for (const f of followups) if (f.due_on && f.due_on < today) out.push({ key: `lead:${f.company_id}`, kind: "lead", title: f.name, days: since(f.due_on), why: f.next_step || "Follow-up date passed.", to: `/leads/${f.company_id}` });
   return out.sort((a, b) => b.days - a.days);
 }
 
@@ -197,25 +230,29 @@ const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 /** The three things worth doing first, each with its reason. Order: what is broken, what is late, what earns most. */
 export function topActions({ needs, overdue = [], leads = null, tests = [], health = [], packs = [] }) {
   const out = [];
-  if (needs?.failed) out.push({ key: "failed", tone: "danger", title: needs.failed.label, why: "Nothing after this step can go out until it is fixed.", cta: needs.failed.action, to: needs.failed.to });
+  if (needs?.failed) out.push({ key: "failed", tone: "danger", title: needs.failed.label, why: needs.failed.why || "Open it to see what happened and try again.", cta: needs.failed.action, to: needs.failed.to });
   const late = overdue.filter((o) => o.kind === "approved");
   if (late.length) {
-    const stale = late.filter((o) => o.check === "stale").length;
-    const rest = late.length - stale;
-    const why = [stale ? `${n(stale, "was", "were")} written from an older version of a live post and can't be used as is` : "", rest ? `${n(rest, "would go", "would go")} live as soon as publishing restarts` : ""].filter(Boolean).join("; ");
-    out.push({ key: "overdue", tone: "warn", title: `Decide on ${n(late.length, "approved post", "approved posts")} past ${late.length === 1 ? "its date" : "their dates"}`, why: `${why[0].toUpperCase()}${why.slice(1)}.`, cta: "Decide", to: late.length === 1 ? late[0].to : "/content?stage=scheduled" });
+    const by = (k) => late.filter((o) => k.includes(o.check)).length;
+    const stale = by(["stale"]); const exists = by(["exists"]); const stopped = by(["stopped"]); const rest = late.length - stale - exists - stopped;
+    const why = [stale ? `${n(stale, "was", "were")} written from an older version of a live post and can't be used as is` : "", exists ? `${n(exists, "is", "are")} already live at that address` : "", stopped ? `${n(stopped, "was", "were")} stopped by the publisher's checks` : "", rest ? `${rest} would go live as soon as publishing runs` : ""].filter(Boolean).join("; ");
+    out.push({ key: "overdue", tone: "warn", title: `Decide on ${n(late.length, "approved post", "approved posts")} ${late.every((o) => o.undated) ? "with no date" : `past ${late.length === 1 ? "its date" : "their dates"}`}`, why: `${why[0].toUpperCase()}${why.slice(1)}.`, cta: "Decide", to: late.length === 1 ? late[0].to : "/content?stage=scheduled" });
   }
   for (const r of needs?.rows || []) {
     if (r.key === "storage") continue;
     const why = { blogs: "It can only be scheduled after you say yes.", pics: "They go out with the blog.", voice: "The reel waits for your recording.", posts: "It goes out once the blog is live.", guides: "Your answer changes how the next posts are written." }[r.key];
     out.push({ key: r.key, title: r.label[0].toUpperCase() + r.label.slice(1), why, cta: "Open", to: r.to, mins: r.mins });
   }
+  const post = overdue.filter((o) => o.kind === "channel");
+  if (post.length) out.push({ key: "channels", tone: post.some((o) => o.failed) ? "danger" : "warn", title: post.length === 1 ? `Post it or move it: ${post[0].title}` : `${post.length} channel posts to post or move`, why: post.length === 1 ? `${post[0].why}.` : "Their day has come. Studio does not post them by itself.", cta: "Open", to: post[0].to });
   const waitingPacks = packs.filter((p) => p.status === "pending_review").length;
   if (waitingPacks) out.push({ key: "packs", title: `${n(waitingPacks, "channel post", "channel posts")} to approve`, why: "Each channel has its own preview and its own yes.", cta: "Open", to: "/content?stage=live&pack=review" });
   const due = overdue.filter((o) => o.kind === "lead").length;
   if (due) out.push({ key: "followups", tone: "warn", title: `${n(due, "lead follow-up is", "lead follow-ups are")} late`, why: "A next step was promised and its date has passed.", cta: "Open", to: "/leads?view=followups" });
+  const broke = health.filter((h) => h.state === "failed");
+  if (broke.length) out.push({ key: "jobs", tone: "danger", title: `${broke[0].label} ended in an error`, why: `${broke[0].words}. The last good result is still in use.`, cta: "See what happened", to: broke[0].key === "site" ? "/website" : "/settings#runs" });
   const stale = health.filter((h) => h.state === "stale");
-  if (stale.length) out.push({ key: "stale", tone: "warn", title: stale.length === 1 ? `${stale[0].label} has stopped` : `${stale.length} automatic jobs have stopped`, why: `${stale.map((h) => h.label).join(", ")}: no new run, so the numbers below are old. Restarting needs your OK.`, cta: "See status", to: "/settings#runs" });
+  if (stale.length) out.push({ key: "stale", tone: "warn", title: stale.length === 1 ? `${stale[0].label} is not running` : `${stale.length} automatic jobs are not running`, why: `${stale.map((h) => h.label).join(", ")}: no new run since ${day(stale.map((h) => h.at).sort().pop())}, so anything from them is old. Restarting needs your OK.`, cta: "See status", to: "/settings#runs" });
   if (leads?.new) out.push({ key: "leads", title: `Review ${n(leads.new, "new company", "new companies")}`, why: leads.top ? `Sales sees a company only after your yes. Start with the best fit, score ${leads.top.score} of 100.` : "Sales sees a company only after your yes.", cta: "Start", to: leads.top ? `/leads/${leads.top.id}` : "/leads" });
   if (tests[0]) out.push({ key: "growth", title: tests[0].title, why: tests[0].evidence, cta: "See why", to: "/growth" });
   return out.slice(0, 3);
