@@ -8,7 +8,7 @@ email, and no step changes, moves or withdraws an old post.
 | What | Evidence |
 | --- | --- |
 | Website article fixes, 2 Jan 2027 | `main` moved from `27d5250` to `fc40fc9`, one commit, 35 article files. All 50 pages of the sitemap, `sitemap.xml` and `robots.txt` were byte for byte the reviewed build. Undo: `git revert fc40fc9` |
-| Cost article, example sums | Ready on `website-fix-cost-example`, not live. It goes to `main` before step 3; then merge `main` into `studio-v8` |
+| Cost article, example sums, 2 Jan 2027 | `main` at `c03777b`, one file. Live page shows $1,200, $6,225 and $2,325; all 50 pages, sitemap and robots are the reviewed build. Undo: `git revert c03777b` |
 | January goal | `settings.data.search_goal` (month, impressions, clicks; the values stay in the database). Only this key was added. Undo: `update settings set data = data - 'search_goal' where id = 1;` |
 
 ## The order
