@@ -253,7 +253,7 @@ test('search_metrics: empty before the site report, then the newest day of the 8
 
 test('the engine function (v2.11.0, not deployed) has search_metrics with the same metric list, sessions only', async () => {
   const fn = await fs.readFile(path.join(here, '../../supabase/functions/engine/index.ts'), 'utf8');
-  assert.match(fn, /const VERSION = "2\.11\.0"/);
+  assert.match(fn, /const VERSION = "2\.12\.0"/);
   const list = /const GSC_INSIGHT_METRICS = \[([\s\S]*?)\];/.exec(fn)?.[1];
   assert.ok(list, 'GSC_INSIGHT_METRICS in index.ts');
   assert.deepEqual([...list.matchAll(/"([a-z_0-9]+)"/g)].map((m) => m[1]), [...si.GSC_INSIGHT_METRICS]);

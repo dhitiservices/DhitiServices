@@ -79,24 +79,24 @@ first, so `next-job` passes over it. Graphics, carousels and videos are marked p
 - [x] Second check of the old screens: 12 findings fixed; no button promises a time any more, and Today, Settings, Review and Content read one publisher rule
 - [x] January goal, editorial plan, coverage, next-job check, measured usage
 - [x] One small real run: next-job and reconcile on live data (read only), one channel pack written and checked, usage measured. Nothing saved or posted
+- [x] Website fixes live and checked; January goal set; independent release check, its findings fixed; release command, before/after database check and smoke test
 - [ ] Owner decisions in section 5
 
 ## 5. Switch-on order (each step needs the owner's yes)
 
+`RELEASE-V8.md` has the exact steps, the database change, the undo and the signed-in smoke test.
+
 | # | Step | How | Undo |
 | --- | --- | --- | --- |
-| 1 | Website content | Merge `website-fixes-jan` into `main` (Render deploys) | Revert the merge commit |
-| 2 | Studio code | Merge `studio-v8` into `main` | Revert the merge commit |
-| 3 | Database part | Apply `supabase/migrations/v8_0_channels_growth_followups.sql` | Rollback lines at the end of that file |
-| 4 | Engine | Deploy the `engine` function (adds `save_channel_pack`, `list_channel_posts`) | Deploy the previous version |
-| 5 | Dashboard | Build from `main`, so the article list matches the live site, then upload to Netlify | Netlify: publish the previous deploy |
-| 6 | January goal | `settings.search_goal`: month, impressions, clicks | Remove the setting |
-| 7 | Late approved posts | Decide each one in Studio before step 9 | They stay as they are until then |
-| 8 | Site report | GitHub, Actions, "Site report": enable, run once by hand | Disable it |
-| 9 | Publisher | Enable "Marketing publish" only after step 7 | Disable it |
-| 10 | Weekly writing run | Turn on the Monday and Thursday scheduled task | Turn it off |
+| 1 | Website content | **Live since 2 Jan 2027** (`fc40fc9`) | `git revert fc40fc9` |
+| 2 | January goal | **Set 2 Jan 2027** | Remove `search_goal` from settings |
+| 3 | Studio V8: preview, code, database, engine, dashboard | `RELEASE-V8.md`, steps 1 to 7 | There, step by step |
+| 4 | Late approved posts | Decide each one in Studio before step 6 | They stay as they are until then |
+| 5 | Site report | GitHub, Actions, "Site report": enable, then run once by hand with `days` = 45, so December and January have no gap | Disable it |
+| 6 | Publisher | Enable "Marketing publish" only after step 4 | Disable it |
+| 7 | Weekly writing run | Turn on the Monday and Thursday scheduled task | Turn it off |
 
-The dashboard works before steps 3 and 4: those parts say "not switched on yet".
+The dashboard works before the database and engine steps: those parts say "not switched on yet".
 
 ## 6. Checks
 
@@ -122,7 +122,7 @@ npm run build:preview && npm run test:blog
 
 ## 7. Known gaps
 
-- Search and visit data stops in early December, because the site report is paused. Growth says how old it is.
+- Search and visit data stops in early December, because the site report is paused. Growth says how old it is. The report normally looks back 16 days; `days` (up to 90) fills the gap once.
 - The DGCA refund article cites press reports of the February 2026 rules, with names and dates. The rule text itself was not found online to cite directly.
 - 28 of 38 articles have no downloadable checklist; 4 PDFs are served in the plain design.
 - `corporate-hotel-rate-loading` and `hotel-rate-audit-price-assurance` are close in topic. Keep their search phrases apart.

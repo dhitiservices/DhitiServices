@@ -34,7 +34,8 @@ export function FollowUpCard({ companyId, onSaved }) {
   const cur = s.followups.find((f) => f.company_id === companyId);
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
-  if (s.followupsPart.off || s.followupsPart.failed || s.loading) return null;
+  if (s.loading) return null;
+  if (s.followupsPart.off || s.followupsPart.failed) return <p className="px-1 text-footnote text-ink-mute" data-testid="followup-off">{s.followupsPart.failed ? "Couldn't load the follow-up for this lead." : "Follow-ups are not switched on yet."}</p>;
   const save = async (v) => {
     setBusy(true);
     try { await s.d.backend.leadFollowupSet(companyId, v); await Promise.all([s.reload(), onSaved?.()]); setEdit(null); toast({ tone: "ok", title: v.next_step ? "Next step saved" : "Marked as done" }); }

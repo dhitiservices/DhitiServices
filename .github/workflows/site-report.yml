@@ -23,6 +23,10 @@ on:
         description: 'Also build the weekly report now (normally only on Mondays, IST)'
         type: boolean
         default: false
+      days:
+        description: 'Days of daily search and visit totals to fetch (16 to 90; use more once after a pause, to fill the gap)'
+        type: string
+        default: '16'
 
 permissions:
   contents: read
@@ -85,10 +89,11 @@ jobs:
           PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
           GA4_PROPERTY_ID: ${{ vars.GA4_PROPERTY_ID }}
           GSC_PROPERTY: ${{ vars.GSC_PROPERTY }}
+          DAYS: ${{ github.event_name == 'workflow_dispatch' && inputs.days || '16' }}
           REPORT: ${{ github.event_name == 'workflow_dispatch' && inputs.report && '1' || '0' }}
         run: |
           set -o pipefail
-          args=(--state "$GITHUB_WORKSPACE/site-state.json")
+          args=(--state "$GITHUB_WORKSPACE/site-state.json" --days "$DAYS")
           if [ "$REPORT" = "1" ]; then args+=(--report); fi
           # stdout is one JSON summary (sources, counts, report summary); it never contains a secret.
           node marketing/engine/src/site/collect.js "${args[@]}" | tee site-result.json

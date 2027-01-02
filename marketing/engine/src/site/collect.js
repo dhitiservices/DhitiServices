@@ -4,6 +4,7 @@
 //
 //   node src/site/collect.js [--dry-run] [--report] [--base https://www.dhitiservices.com] [--out body.json]
 //                            [--state state.json] [--trigger schedule|manual] [--max-pages 300] [--canonical <origin>]
+//                            [--days 16]   (16 to 90: also fetch older daily totals, to fill a gap after a pause)
 //
 // Collectors: crawl checks + uptime (crawl.js), PageSpeed Insights (psi.js), Search Console + GA4 (google.js).
 // Each runs isolated: one failing is recorded as that source's error and never stops the others. On Mondays (IST)
@@ -19,7 +20,7 @@ import fs from 'node:fs';
 import { CANONICAL_ORIGIN, istDate, isMondayIST, source, scrub, registerSecret } from './common.js';
 import { crawl, uptime } from './crawl.js';
 import { psi, DEFAULT_PSI_PATHS } from './psi.js';
-import { collectGoogle, collectIndexingWithEnv } from './google.js';
+import { collectGoogle, collectIndexingWithEnv, DAILY_DAYS, MAX_DAYS } from './google.js';
 import { buildReport, lastWeekStart } from './report.js';
 
 export const SITE_FUNCTION_URL = 'https://yexxrcgxhwsopssfyylo.supabase.co/functions/v1/site';
@@ -27,7 +28,7 @@ export const SITE_FUNCTION_URL = 'https://yexxrcgxhwsopssfyylo.supabase.co/funct
 export const PUBLISHABLE_KEY = 'sb_publishable_eggopcLFltAS1Q3nTmGecQ_dUMTCIhR';
 
 export function parseArgs(argv) {
-  const o = { dryRun: false, report: false, base: CANONICAL_ORIGIN, canonical: CANONICAL_ORIGIN, out: null, state: null, trigger: null, maxPages: 300, today: null };
+  const o = { dryRun: false, report: false, base: CANONICAL_ORIGIN, canonical: CANONICAL_ORIGIN, out: null, state: null, trigger: null, maxPages: 300, today: null, days: DAILY_DAYS };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = () => { const v = argv[++i]; if (v == null || v.startsWith('--')) throw new Error(`${a} needs a value`); return v; };
@@ -39,6 +40,7 @@ export function parseArgs(argv) {
     else if (a === '--state') o.state = val();
     else if (a === '--trigger') o.trigger = val();
     else if (a === '--max-pages') o.maxPages = Number(val());
+    else if (a === '--days') o.days = Number(val());
     else if (a === '--today') o.today = val(); // tests only
     else throw new Error(`unknown option ${a}`);
   }
@@ -46,6 +48,7 @@ export function parseArgs(argv) {
   try { o.canonical = new URL(o.canonical).origin; } catch { throw new Error(`--canonical must be a URL, got ${o.canonical}`); }
   if (o.trigger && !['schedule', 'manual'].includes(o.trigger)) throw new Error('--trigger must be schedule or manual');
   if (!(o.maxPages > 0)) throw new Error('--max-pages must be a positive number');
+  if (!Number.isInteger(o.days) || o.days < DAILY_DAYS || o.days > MAX_DAYS) throw new Error(`--days must be a whole number from ${DAILY_DAYS} to ${MAX_DAYS}`);
   return o;
 }
 
@@ -86,7 +89,7 @@ export async function collect(opts, { env = process.env, fetchImpl = globalThis.
   const [crawlRes, uptimeRes, googleRes] = await Promise.all([
     isolated('crawl', () => crawl({ base: opts.base, canonicalOrigin: opts.canonical, fetchImpl, maxPages: opts.maxPages, day }), { issues: [], checked: { check_keys: [], urls: [] }, metrics: [], pages_checked: 0 }),
     isolated('uptime', () => uptime({ base: opts.base, fetchImpl, day }), { metrics: [], results: [] }),
-    isolated('google', () => collectGoogle({ env, today: day, fetchImpl, weekStart }), {}),
+    isolated('google', () => collectGoogle({ env, today: day, fetchImpl, weekStart, days: opts.days }), {}),
   ]);
   const gsc = googleRes.gsc || { source: googleRes.source || source('error', 'Google collector failed'), metrics: [], topPages: [] };
   const ga4 = googleRes.ga4 || { source: googleRes.source || source('error', 'Google collector failed'), metrics: [] };

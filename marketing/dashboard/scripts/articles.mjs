@@ -78,9 +78,15 @@ export function buildPlan(repo = REPO) {
 const ID = "virtual:articles";
 /** Vite: `import index from "virtual:articles"`. */
 export function articlesPlugin() {
+  const all = () => {
+    const index = buildArticles(); const plan = buildPlan();
+    // Without these, Studio would call live posts "not on the website yet". So an upload of this folder alone must fail.
+    if (!index.articles.length || !plan.articles.length) throw new Error("No articles or editorial plan found. Build Studio inside a full checkout of the repository, not from this folder alone.");
+    return { ...index, plan };
+  };
   return {
     name: "dhiti-articles",
     resolveId: (id) => (id === ID ? `\0${ID}` : null),
-    load(id) { return id === `\0${ID}` ? `export default ${JSON.stringify({ ...buildArticles(), plan: buildPlan() })};` : null; },
+    load(id) { return id === `\0${ID}` ? `export default ${JSON.stringify(all())};` : null; },
   };
 }

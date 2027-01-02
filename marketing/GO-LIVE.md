@@ -43,24 +43,19 @@ runs the new code. Five small owner steps are left (section "Owner steps").
 | Say yes or no to removing the old token | Tell the lead "revoke the old github publish token". It runs: `update public.engine_tokens set revoked = true where label = 'github publish';` (exact label, so `github publish v2` is not touched) | A spare key that can publish should not stay active. The Action uses the v2 token. |
 | Confirm the 28 Nov 16:27 command-line sign-in | Nothing to click if it was the setup test. If not: Studio → Settings → Password → Change password | Makes sure only you know the password. |
 | Review content and record the reel voice | Studio (`https://dhiti-studio.netlify.app`) → Home | 4 blogs, 1 carousel and 2 graphics are ready; 1 reel needs your voice. Nothing posts without your Approve. |
-| Deploy the dashboard when the lead says the new version is ready | Your laptop (steps below) | Only your laptop has the licensed fonts. |
+| Deploy the dashboard when the lead says the new version is ready | See "How to deploy the dashboard" below | The old reason (licensed fonts) is gone since v8. |
 
-## How to deploy the dashboard (owner's laptop only)
+## How to deploy the dashboard
 
-The dashboard must be deployed from the owner's laptop. The SF Pro Display fonts are licensed, so they are kept out
-of the repo (gitignored, never committed). The last deploy (28 Nov) was made from a cloud session that still had the
-font files. A cloud session or Git build made later will not have them, so it would ship a build with no fonts.
+Since v8 no licensed fonts are used (Apple devices show their own system font, others get Inter), so any fresh checkout
+of `main` can make the release:
 
-1. Copy `SF-Pro-Display-Regular.otf`, `SF-Pro-Display-Medium.otf` and `SF-Pro-Display-Bold.otf` into
-   `marketing/dashboard/public/fonts/` (in an up-to-date copy of the repo, on the branch the lead names).
-2. Run:
-   ```bash
-   cd marketing/dashboard && npm ci && npm run build && npx netlify deploy --prod --dir dist
-   ```
-   Before the last command, `ls dist/fonts` must list the 3 `.otf` files. Run it from `marketing/dashboard` so
-   `netlify.toml` (CSP, HSTS, noindex) is used. Do not set `VITE_DEMO`.
-3. Check: open the site, DevTools → Network: the 3 font files load with 200; no CSP errors in the console.
-4. Keep the Netlify site unlinked from Git and keep visitor access on team SSO.
+```bash
+cd marketing/dashboard && npm ci && npm run release
+```
+
+Upload the `release/` folder, never the source folder. `RELEASE-V8.md` has the checks and the undo. Do not set `VITE_DEMO`.
+Keep the Netlify site unlinked from Git and keep visitor access on team SSO.
 
 ## Notes for the lead
 

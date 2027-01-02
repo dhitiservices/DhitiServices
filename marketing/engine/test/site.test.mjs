@@ -839,3 +839,20 @@ test('indexing: a quota answer stops further requests and keeps what was measure
   assert.equal(withKey.source.status, 'ok', withKey.source.detail);
   assert.equal(withKey.metrics.find((m) => m.metric === 'url_indexed').dimension, 'https://www.example.test/a/'); // other host: full address kept
 });
+
+test('--days fetches older daily totals once, within 16 to 90, and changes nothing else', async () => {
+  const { parseArgs } = await import('../src/site/collect.js');
+  assert.equal(parseArgs([]).days, 16);
+  assert.equal(parseArgs(['--days', '40']).days, 40);
+  for (const bad of ['5', '91', 'x', '20.5']) assert.throws(() => parseArgs(['--days', bad]), /--days must be/);
+  const asked = [];
+  const fetchImpl = async (url, init) => {
+    const u = String(url);
+    if (u.includes('/token')) return new Response(JSON.stringify({ access_token: 'made-up-token-for-tests' }), { status: 200 });
+    asked.push([u.includes('searchAnalytics') ? 'gsc' : 'ga4', JSON.parse(init.body)]);
+    return new Response(JSON.stringify(u.includes('searchAnalytics') ? { rows: [] } : { rows: [], metricHeaders: [] }), { status: 200 });
+  };
+  await collectGoogle({ env: { GOOGLE_SA_JSON: JSON.stringify(SA), GA4_PROPERTY_ID: '4242424' }, today: '2027-01-10', fetchImpl, days: 40 });
+  assert.equal(asked.find(([a]) => a === 'gsc')[1].startDate, '2026-12-01');
+  assert.equal(asked.find(([a]) => a === 'ga4')[1].dateRanges[0].startDate, '2026-12-01');
+});

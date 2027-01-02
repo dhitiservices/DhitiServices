@@ -5,3 +5,4 @@ dist-demo/
 .env.local
 public/fonts/
 .local-fonts/
+release/

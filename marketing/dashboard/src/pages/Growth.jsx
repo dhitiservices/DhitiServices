@@ -47,8 +47,9 @@ export default function Growth() {
 
       <section className="mt-12" data-testid="tests">
         <SectionTitle>Next three to try</SectionTitle>
+        {!s.loading && (s.growthTests.failed || s.growthTests.off) && <p className="-mt-2 mb-4 text-footnote text-ink-mute" data-testid="tests-note">{s.growthTests.failed ? "Couldn't load the tests you started, so none can be started now." : "Saving a test is not switched on yet."}</p>}
         {s.loading ? <Skeleton className="h-40" /> : !s.tests.length ? <Card className="p-5 text-callout text-ink-mute">Nothing stands out in the data we have.</Card> : (
-          <ol className="grid grid-cols-1 gap-4 lg:grid-cols-3">{s.tests.map((o, i) => <TestCard key={o.key} o={o} n={i + 1} t={tracked.get(o.key)} off={s.growthTests.off} onTrack={() => setTrack({ o, t: tracked.get(o.key) })} />)}</ol>
+          <ol className="grid grid-cols-1 gap-4 lg:grid-cols-3">{s.tests.map((o, i) => <TestCard key={o.key} o={o} n={i + 1} t={tracked.get(o.key)} off={s.growthTests.off || s.growthTests.failed} onTrack={() => setTrack({ o, t: tracked.get(o.key) })} />)}</ol>
         )}
         {rest.length > 0 && (
           <div className="mt-4">
@@ -130,7 +131,7 @@ function Goal({ rows, goal }) {
             </div>))}
         </div>
         <p className="mt-5 border-t border-[var(--hairline)] pt-4 text-footnote text-ink-mute">
-          {g.lastDay ? (g.items[0].now.days ? `Measured to ${day(g.lastDay)}.` : `No ${short} data yet: the last measured day is ${day(g.lastDay)}. That is missing, not zero.`) : "No search data yet."}
+          {g.lastDay ? (g.items[0].now.days ? `Measured to ${day(g.lastDay)}.${g.items[0].now.days < g.elapsed ? ` ${g.elapsed - g.items[0].now.days} of the ${g.elapsed} days so far are missing, so the real total is higher.` : ""}` : `No ${short} data yet: the last measured day is ${day(g.lastDay)}. That is missing, not zero.`) : "No search data yet."}
           {g.prevDays > 0 && g.prevDays < g.prevLength && ` ${before} was only partly measured, so its total is not a full month.`}
           {g.goalCtr != null && ` Both goals together mean a click rate of ${pct(g.goalCtr)}${g.ctr != null ? `; the last full week was ${pct(g.ctr)}` : ""}.`} Search Console, all searches including the brand name. A goal, not a forecast.
         </p>

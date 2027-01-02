@@ -125,7 +125,7 @@ function Detail({ id, s }) {
   const m = piece.stage === "live" ? articleMetrics(s.metrics, piece.slug) : null;
   const a = piece.article;
   const [label, tone] = chipOf(piece);
-  const steps = stepsOf(piece, { topic, metrics: m, packs });
+  const steps = stepsOf(piece, { topic, metrics: m, packs, metricsFailed: s.metricsFailed });
   return (
     <div className="page" data-testid="content-detail" data-stage={piece.stage}>
       {back}
@@ -183,7 +183,7 @@ function NextStep({ piece, s }) {
   } else if (piece.stage === "idea") {
     title = piece.plan ? "In the plan, not written yet" : "An idea, not written yet"; words = piece.plan ? piece.plan.problem : piece.topic?.rationale || "It is written in the weekly run."; buttons = piece.topic && <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
   } else {
-    title = piece.improve ? piece.improve.words.replace(` of “${piece.title}”`, "").replace(`“${piece.title}”`, "this post") : "Live, nothing flagged"; words = piece.improve ? "Studio drafts the change on a branch. You approve it before it goes live." : "Studio checks it again with every new batch of numbers."; 
+    title = piece.improve ? piece.improve.words.replace(` of “${piece.title}”`, "").replace(`“${piece.title}”`, "this post") : s.metricsFailed ? "Live" : "Live, nothing flagged"; words = !piece.improve && s.metricsFailed ? "Couldn't load the numbers, so nothing was checked." : piece.improve ? "Studio drafts the change on a branch. You approve it before it goes live." : "Studio checks it again with every new batch of numbers."; 
     buttons = <><a href={liveUrl(piece.slug)} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex h-11 items-center gap-2 rounded-control px-4 text-callout font-semibold lg:h-10">Open the live page <ArrowUpRight className="h-4 w-4" aria-hidden /></a>{piece.improve && piece.improve.key !== "editorial" && <Button variant="plain" onClick={() => navigate("/growth")}>See the evidence</Button>}</>;
   }
   return (

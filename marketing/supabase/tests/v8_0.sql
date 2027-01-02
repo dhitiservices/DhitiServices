@@ -8,8 +8,20 @@ create function public.is_team() returns boolean language sql stable as $$ selec
 grant usage on schema auth, public to anon, authenticated, service_role;
 create table public.companies (id uuid primary key, name text);
 create table public.lead_activity (id uuid primary key default gen_random_uuid(), company_id uuid references public.companies(id) on delete cascade, actor text, action text, from_status text, to_status text, reason text, user_id uuid, created_at timestamptz default now());
+insert into public.companies values ('00000000-0000-0000-0000-000000000009', 'Already here');
+-- fingerprint.sql before, after one run, after two: nothing that existed may change
+\o :outdir/before.txt
+\ir fingerprint.sql
+\o
 \i :migration
+\o :outdir/after1.txt
+\ir fingerprint.sql
+\o
 \i :migration
+\o :outdir/after2.txt
+\ir fingerprint.sql
+\o
+delete from public.companies;
 create function t(ok boolean, what text) returns void language plpgsql as $$ begin if ok is not true then raise exception 'FAILED: %', what; end if; raise notice 'ok: %', what; end $$;
 create function refuses(q text, needle text, what text) returns void language plpgsql as $$
 begin
@@ -119,3 +131,13 @@ select t((select count(*) from channel_posts) = 4, 'the team reads');
 select set_config('test.jwt', '{}', false); select t((select count(*) from channel_posts) = 0, 'others read nothing');
 set role anon;
 select refuses($$select count(*) from channel_posts$$, 'permission denied', 'visitors have no access');
+
+-- the rollback lines of the migration file itself put the database back
+reset role;
+insert into public.companies values ('00000000-0000-0000-0000-000000000009', 'Already here'); truncate public.lead_activity;
+\i :outdir/rollback.sql
+select t(to_regclass('public.channel_posts') is null and to_regclass('public.lead_followups') is null and not exists (select 1 from pg_proc where proname in ('channel_post_act', 'channel_posts_stamp', 'lead_followup_set')), 'the rollback removes every v8 part');
+drop function act(text, text, text), refuses(text, text, text), t(boolean, text); -- this test's own helpers
+\o :outdir/after3.txt
+\ir fingerprint.sql
+\o

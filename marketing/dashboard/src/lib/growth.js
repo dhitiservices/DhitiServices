@@ -78,7 +78,7 @@ export function goalProgress(rows, goal) {
   });
   if (!items.length) return null;
   const c = weekPair(rows, "gsc", "clicks", lastDay); const i = weekPair(rows, "gsc", "impressions", lastDay);
-  return { month, prevMonth, prevLength: length(prevMonth), prevDays: items[0].before.days, lastDay, items,
+  return { month, prevMonth, prevLength: length(prevMonth), prevDays: items[0].before.days, lastDay, elapsed: lastDay?.startsWith(month) ? Number(lastDay.slice(8)) : lastDay > `${month}-31` ? length(month) : 0, items,
     goalCtr: Number(goal.impressions) > 0 && Number(goal.clicks) > 0 ? goal.clicks / goal.impressions : null, ctr: c.days === 7 && i.days === 7 && i.value ? c.value / i.value : null };
 }
 

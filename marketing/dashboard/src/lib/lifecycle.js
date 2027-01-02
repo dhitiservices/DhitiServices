@@ -149,7 +149,7 @@ const day = (v) => (v ? formatDate(dateOnly(istDay(v)), { day: "numeric", month:
  * The eleven steps of one piece with the evidence for each: state is done | now | todo | unknown. `unknown` is for a
  * live post Studio did not make itself: it went live another way, so its early steps were never recorded here.
  */
-export function stepsOf(piece, { topic, metrics, packs = [] } = {}) {
+export function stepsOf(piece, { topic, metrics, packs = [], metricsFailed = false } = {}) {
   const i = piece.item;
   const a = piece.article;
   const b = i?.body || {};
@@ -174,7 +174,7 @@ export function stepsOf(piece, { topic, metrics, packs = [] } = {}) {
   add("verify", "Verified", live ? (a ? "done" : "unknown") : "todo", live ? (a ? `In the website files${seen === 1 ? ", and Google has indexed it" : seen === 0 ? ", but Google had not indexed it at the last check" : ""}` : "Not found in the website files") : "After it is live");
   const posted = packs.filter((p) => p.status === "posted").length;
   add("measure", "Measured", metrics?.page || metrics?.landing ? "done" : live ? "unknown" : "todo", metrics?.page ? `${metrics.page.impressions} impressions, ${metrics.page.clicks} clicks in the 7 days to ${day(metrics.page.day)}` : live ? "No search data for this post yet" : posted ? "" : "After it is live");
-  add("improve", "Improve", piece.improve ? "now" : live ? "done" : "todo", piece.improve?.words || (live ? "Nothing flagged" : "After it is measured"));
+  add("improve", "Improve", piece.improve ? "now" : live ? (metricsFailed ? "unknown" : "done") : "todo", piece.improve?.words || (live ? (metricsFailed ? "Couldn't load the numbers" : "Nothing flagged") : "After it is measured"));
   if (!live) {
     // A gap before a finished step means "not recorded", not "still to do"; the step after the last finished one is now.
     const last = s.reduce((n, x, k) => (x.state === "done" ? k : n), -1);

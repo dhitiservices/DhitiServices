@@ -11,6 +11,7 @@ const TOKEN_URI = 'https://oauth2.googleapis.com/token';
 const GSC_API = 'https://searchconsole.googleapis.com/webmasters/v3/sites';
 const GA4_API = 'https://analyticsdata.googleapis.com/v1beta/properties';
 export const DAILY_DAYS = 16; // two full weeks plus slack, so the weekly report can compare week on week
+export const MAX_DAYS = 90; // --days: fill a gap after the report was paused. Saving again overwrites the same day, so it is safe to repeat.
 export const TOP_N = 250;
 
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -150,11 +151,11 @@ function sumByDimension(rows) {
  * Search Console: daily totals for the last DAILY_DAYS days, then the top pages and queries for the latest 7 days
  * that have data (GSC lags about 2 to 3 days). Returns {source, metrics, topPages, window}.
  */
-export async function collectGsc({ token, property = DEFAULT_GSC_PROPERTY, today, fetchImpl = globalThis.fetch, siteHost = 'www.dhitiservices.com', weekly = false }) {
+export async function collectGsc({ token, property = DEFAULT_GSC_PROPERTY, today, fetchImpl = globalThis.fetch, siteHost = 'www.dhitiservices.com', weekly = false, days: back = DAILY_DAYS }) {
   const url = `${GSC_API}/${encodeURIComponent(property)}/searchAnalytics/query`;
   const metrics = [];
   try {
-    const daily = await postJson(url, token, { startDate: addDays(today, -DAILY_DAYS), endDate: addDays(today, -1), dimensions: ['date'], rowLimit: 1000 }, fetchImpl);
+    const daily = await postJson(url, token, { startDate: addDays(today, -back), endDate: addDays(today, -1), dimensions: ['date'], rowLimit: 1000 }, fetchImpl);
     const rows = (daily.rows || []).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.keys?.[0]));
     for (const r of rows) {
       const day = r.keys[0];
@@ -163,7 +164,7 @@ export async function collectGsc({ token, property = DEFAULT_GSC_PROPERTY, today
       metrics.push({ day, source: 'gsc', metric: 'ctr', dimension: '', value: round(r.ctr, 4) });
       metrics.push({ day, source: 'gsc', metric: 'position', dimension: '', value: round(r.position, 2) });
     }
-    if (!rows.length) return { source: source('ok', `Search Console returned no rows for the last ${DAILY_DAYS} days (no search data yet)`), metrics, topPages: [], window: null, weeks: null };
+    if (!rows.length) return { source: source('ok', `Search Console returned no rows for the last ${back} days (no search data yet)`), metrics, topPages: [], window: null, weeks: null };
     const end = rows.map((r) => r.keys[0]).sort().at(-1);
     const window = { start: addDays(end, -6), end };
     const top = async (dim) => (await postJson(url, token, { startDate: window.start, endDate: window.end, dimensions: [dim], rowLimit: TOP_N }, fetchImpl)).rows || [];
@@ -210,14 +211,14 @@ const snake = { sessions: 'sessions', totalUsers: 'total_users', engagedSessions
  * GA4 renamed "conversions" to "keyEvents" in 2024; keyEvents is tried first, then conversions. Both are stored as
  * key_events.
  */
-export async function collectGa4({ token, propertyId, today, fetchImpl = globalThis.fetch, weekStart = null }) {
+export async function collectGa4({ token, propertyId, today, fetchImpl = globalThis.fetch, weekStart = null, days: back = DAILY_DAYS }) {
   const url = `${GA4_API}/${propertyId}:runReport`;
   const metrics = [];
   const end = addDays(today, -1);
   try {
     let eventMetric = 'keyEvents';
     const run = (body) => postJson(url, token, body, fetchImpl);
-    const dailyBody = (em) => ({ dateRanges: [{ startDate: addDays(today, -DAILY_DAYS), endDate: end }], dimensions: [{ name: 'date' }],
+    const dailyBody = (em) => ({ dateRanges: [{ startDate: addDays(today, -back), endDate: end }], dimensions: [{ name: 'date' }],
       metrics: [...GA4_DAILY, em].map((name) => ({ name })), limit: 100, keepEmptyRows: false });
     let daily;
     try {
@@ -436,7 +437,7 @@ export async function collectIndexingWithEnv({ env = process.env, urls = [], tod
 }
 
 /** Both Google sources. Missing configuration -> not_connected with a plain reason; nothing else is attempted. */
-export async function collectGoogle({ env = process.env, today, fetchImpl = globalThis.fetch, weekStart = null } = {}) {
+export async function collectGoogle({ env = process.env, today, fetchImpl = globalThis.fetch, weekStart = null, days = DAILY_DAYS } = {}) {
   const raw = (env.GOOGLE_SA_JSON || '').trim();
   const property = (env.GSC_PROPERTY || '').trim() || DEFAULT_GSC_PROPERTY;
   const ga4Id = String(env.GA4_PROPERTY_ID || '').trim().replace(/^properties\//, '');
@@ -453,10 +454,10 @@ export async function collectGoogle({ env = process.env, today, fetchImpl = glob
     const err = { source: source('error', scrub(e?.message || e)), metrics: [], weeks: null };
     return { gsc: { ...err, topPages: [], window: null }, ga4: err };
   }
-  const gsc = await collectGsc({ token, property, today, fetchImpl, weekly: !!weekStart });
+  const gsc = await collectGsc({ token, property, today, fetchImpl, weekly: !!weekStart, days });
   let ga4;
   if (!ga4Id) ga4 = nc('GA4_PROPERTY_ID repository variable is not set (see marketing/GOOGLE-ACCESS.md)');
   else if (!/^\d{4,20}$/.test(ga4Id)) ga4 = { source: source('error', 'GA4_PROPERTY_ID must be the numeric property ID (Admin > Property details)'), metrics: [], weeks: null };
-  else ga4 = await collectGa4({ token, propertyId: ga4Id, today, fetchImpl, weekStart });
+  else ga4 = await collectGa4({ token, propertyId: ga4Id, today, fetchImpl, weekStart, days });
   return { gsc, ga4 };
 }

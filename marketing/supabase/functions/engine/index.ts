@@ -71,12 +71,14 @@
 //     labelled by the first sentence of its paragraph, which starts with "For example", "For instance", "Say",
 //     "Suppose" or "Imagine" or speaks to the reader as their own scenario ("your"); "illustrative", "illustration"
 //     and "hypothetical" are no longer labels. Only CORE_SHA256 changes here (deploy, then install-core).
+//   - v2.12.0 (Studio v8): save_channel_pack and list_channel_posts, session only, for the channels made from one live
+//     article (needs v8_0_channels_growth_followups.sql). Nothing else changes; claims-core is unchanged.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.49.4";
 import { marked } from "npm:marked@15.0.12";
 import { getDocumentProxy } from "npm:unpdf@1.9.1";
 
-const VERSION = "2.11.0";
+const VERSION = "2.12.0";
 /**
  * The claims rules (marketing/engine/src/claims-core.js; supabase/functions/engine/claims-core.js is the same file).
  * The function runs exactly this version: it loads the module from storage (code/, which only this function
