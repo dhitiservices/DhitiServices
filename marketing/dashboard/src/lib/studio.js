@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useData } from "./store.jsx";
 import { useNeeds } from "./needs.js";
-import { ARTICLES, ARTICLES_AT } from "./articles.js";
+import { ARTICLES, ARTICLES_AT, PLAN } from "./articles.js";
 import { buildPieces, overdueDecisions, runHealth, topActions } from "./lifecycle.js";
 import { improveMap, opportunities, testHides, topTests } from "./growth.js";
 
@@ -37,7 +37,7 @@ export function useStudio() {
   const derived = useMemo(() => {
     const metrics = x?.metrics || [];
     const opps = x && !x.metricsFailed ? opportunities({ rows: metrics, articles: ARTICLES, issues: x.issues.rows }) : opportunities({ articles: ARTICLES });
-    const pieces = buildPieces({ items: d.items, topics: d.topics, articles: ARTICLES, improve: improveMap(opps, ARTICLES) });
+    const pieces = buildPieces({ items: d.items, topics: d.topics, articles: ARTICLES, plan: PLAN.articles, improve: improveMap(opps, ARTICLES) });
     const names = new Map((x?.leads.rows || []).map((l) => [l.id, l]));
     const followups = (x?.followups.rows || []).filter((f) => f.next_step).map((f) => ({ ...f, name: names.get(f.company_id)?.name || "A lead", status: names.get(f.company_id)?.status }));
     const open = opps.filter((o) => !(x?.tests.rows || []).some((t) => t.key === o.key && testHides(t)));

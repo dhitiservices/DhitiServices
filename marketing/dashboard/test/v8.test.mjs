@@ -3,10 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildPieces, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
+import { buildPieces, coverage, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
 import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
-import { buildArticles } from "../scripts/articles.mjs";
+import { buildArticles, buildPlan } from "../scripts/articles.mjs";
 import * as engineUtm from "../../engine/src/utm.js";
 
 const NOW = Date.parse("2027-01-02T06:00:00Z");
@@ -139,4 +139,33 @@ test("the monthly goal adds up measured days only and says when there are none",
   const b = goalProgress([...daily("gsc", "impressions", "2027-01-10", 10, 30), ...daily("gsc", "clicks", "2027-01-10", 10, 3)], goal);
   assert.deepEqual([b.items[0].now.total, b.items[0].gap, b.items[0].need, b.items[0].pace], [300, 700, 34, 30]);
   assert.equal(goalProgress([], goal).lastDay, null); assert.equal(goalProgress([], null), null);
+});
+
+const plan = buildPlan(); const live = buildArticles().articles;
+test("the editorial plan covers every kind of work, in turn, and competes with nothing that is live", () => {
+  const caps = plan.capabilities.map((c) => c.key); const list = plan.articles;
+  assert.equal(caps.length, 8); for (const a of live) assert.ok(caps.includes(a.map?.capability), `${a.slug} has no kind of work in content-map.json`);
+  for (const c of caps) assert.ok(list.some((a) => a.capability === c), `${c} is not planned`);
+  list.forEach((a, i) => { if (i) { assert.ok(a.date > list[i - 1].date, a.slug); assert.notEqual(a.capability, list[i - 1].capability, `${a.slug}: same kind of work twice in a row`); } });
+  assert.ok(list.filter((a) => a.hotel_specific).length <= list.length / 3);
+  const used = new Set(live.map((a) => a.map.keyword.toLowerCase()));
+  for (const a of list) {
+    assert.ok(!used.has(a.keyword.toLowerCase()), `${a.slug}: phrase already used`); used.add(a.keyword.toLowerCase());
+    assert.ok(a.sources.length >= 2 && a.sources.every((u) => u.startsWith("https://")), a.slug); assert.ok(a.check_first && a.new_here && live.some((x) => x.slug === a.nearest.slug), a.slug);
+    assert.ok([1, 3, 5].includes(new Date(`${a.date}T00:00:00Z`).getUTCDay()), `${a.slug}: not a publish day`);
+  }
+  const weeks = new Map(); for (const a of list) { const w = Math.floor((Date.parse(a.date) / 86400000 + 3) / 7); weeks.set(w, (weeks.get(w) || 0) + 1); }
+  assert.ok([...weeks.values()].every((n) => n <= 2), "two new posts a week at most");
+});
+test("a channel idea never runs before its article, and a person's story needs consent first", () => {
+  const date = new Map([...plan.articles.map((a) => [a.slug, a.date])]);
+  for (const c of plan.campaigns) { if (date.has(c.after)) assert.ok(c.date > date.get(c.after), c.title); if (c.channel === "people") assert.match(c.consent, /^written consent first/); }
+});
+test("a planned post is an idea until Studio holds it, and the coverage counts add up", () => {
+  const [a] = plan.articles;
+  const p = buildPieces({ articles: live, plan: plan.articles, now: NOW });
+  assert.equal(p.find((x) => x.slug === a.slug).stage, "idea");
+  assert.ok(!buildPieces({ items: [blog("n", { status: "rejected", body: { slug: a.slug } })], articles: live, plan: plan.articles, now: NOW }).some((x) => x.plan?.slug === a.slug));
+  const c = coverage({ capabilities: plan.capabilities, articles: live, pieces: p });
+  assert.equal(c.reduce((n, x) => n + x.live, 0), live.length); assert.equal(c.reduce((n, x) => n + x.ahead, 0), plan.articles.length);
 });

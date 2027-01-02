@@ -10,9 +10,9 @@ import { Sheet } from "../components/Sheet.jsx";
 import { PublishTimePicker } from "../components/PublishTimePicker.jsx";
 import { Channels, ChannelDots } from "../components/Channels.jsx";
 import { useStudio } from "../lib/studio.js";
-import { STAGES, daysSince, filterPieces, publishCheck, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
+import { coverage, STAGES, daysSince, filterPieces, publishCheck, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
 import { articleMetrics } from "../lib/growth.js";
-import { ARTICLES, ARTICLES_AT, SERVICE_NAMES, articleBySlug, liveUrl } from "../lib/articles.js";
+import { ARTICLES, ARTICLES_AT, PLAN, SERVICE_NAMES, articleBySlug, liveUrl } from "../lib/articles.js";
 import { defaultBlogSlot } from "../lib/slots.js";
 import { formatDate, dateOnly, formatDateTime, fromISTInput, plural, toISTInput } from "../lib/format.js";
 
@@ -45,6 +45,7 @@ function ListView({ s }) {
   const packsOf = useMemo(() => { const m = new Map(); for (const p of s.packs.rows) if (p.status !== "cancelled") m.set(p.slug, [...(m.get(p.slug) || []), p]); return m; }, [s.packs]);
   const base = useMemo(() => s.pieces.filter((p) => !packs || (packsOf.get(p.slug) || []).some((x) => x.status === "pending_review")), [s.pieces, packs, packsOf]);
   const rows = useMemo(() => filterPieces(base, { stage, q, topic }), [base, stage, q, topic]);
+  const ordered = stage === "idea" ? [...rows].sort((a, b) => String(a.planned || "9").localeCompare(String(b.planned || "9"))) : rows; // ideas: the next one first
   const counts = useMemo(() => stageCounts(filterPieces(base, { q, topic })), [base, q, topic]);
   const numbers = useMemo(() => new Map(s.pieces.filter((p) => p.stage === "live").map((p) => [p.slug, articleMetrics(s.metrics, p.slug)])), [s.pieces, s.metrics]);
   const filtered = q || topic !== "all" || packs;
@@ -67,6 +68,7 @@ function ListView({ s }) {
           </select>
         </label>
       </div>
+      {stage === "idea" && !filtered && PLAN.capabilities.length > 0 && <Coverage pieces={s.pieces} />}
       {packs && <button type="button" onClick={() => set({ pack: null })} className="mb-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-fill pl-3.5 pr-2.5 text-footnote font-semibold text-ink">Channel posts to approve <X className="h-3.5 w-3.5" aria-label="Remove filter" /></button>}
       {s.d.status === "loading" ? <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[68px]" />)}</div>
         : !rows.length ? (
@@ -74,7 +76,7 @@ function ListView({ s }) {
         ) : (
           <Card className="overflow-hidden" data-testid="content-list">
             <ul className="divide-y divide-[var(--hairline)]">
-              {rows.slice(0, shown).map((p) => <Row key={p.key} p={p} m={numbers.get(p.slug)} packs={packsOf.get(p.slug) || []} improve={stage === "improve"} />)}
+              {ordered.slice(0, shown).map((p) => <Row key={p.key} p={p} m={numbers.get(p.slug)} packs={packsOf.get(p.slug) || []} improve={stage === "improve"} />)}
             </ul>
           </Card>
         )}
@@ -136,11 +138,13 @@ function Detail({ id, s }) {
           {(piece.stage === "live" || packs.length > 0) && (
             <section id="channels"><SectionTitle>Channels</SectionTitle><Channels slug={piece.slug} sourceSha={a?.sha256} packs={s.packs} events={s.packEvents} reload={s.reload} /></section>
           )}
+          {piece.plan && <PlanBrief x={piece.plan} />}
           {m && <Numbers m={m} failed={s.metricsFailed} />}
         </div>
         <aside className="min-w-0 space-y-10">
           <section><SectionTitle>Path</SectionTitle><Steps steps={steps} /></section>
           {a && <Facts a={a} />}
+          {piece.plan && <PlanFacts x={piece.plan} />}
         </aside>
       </div>
     </div>
@@ -175,7 +179,7 @@ function NextStep({ piece, s }) {
   } else if (piece.stage === "making") {
     title = piece.failed ? "It couldn't be made" : item?.status === "changes_requested" ? "Sent back with your note" : piece.stalled ? "Started, but not finished" : "Being written"; words = piece.stalled ? "The run that was writing it ended before it was done. The next writing run can pick it up again." : piece.failed ? item?.error || "The run stopped. Open it to try again." : item?.feedback || "It comes to Review when it is ready."; buttons = item && <Button onClick={() => navigate(`/review/${item.id}?filter=all`)}>Open</Button>;
   } else if (piece.stage === "idea") {
-    title = "An idea, not written yet"; words = piece.topic?.rationale || "It is written in the weekly run."; buttons = <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
+    title = piece.plan ? "In the plan, not written yet" : "An idea, not written yet"; words = piece.plan ? piece.plan.problem : piece.topic?.rationale || "It is written in the weekly run."; buttons = piece.topic && <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
   } else {
     title = piece.improve ? piece.improve.words.replace(` of “${piece.title}”`, "").replace(`“${piece.title}”`, "this post") : "Live, nothing flagged"; words = piece.improve ? "Studio drafts the change on a branch. You approve it before it goes live." : "Studio checks it again with every new batch of numbers."; 
     buttons = <><a href={liveUrl(piece.slug)} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex h-11 items-center gap-2 rounded-control px-4 text-callout font-semibold lg:h-10">Open the live page <ArrowUpRight className="h-4 w-4" aria-hidden /></a>{piece.improve && piece.improve.key !== "editorial" && <Button variant="plain" onClick={() => navigate("/growth")}>See the evidence</Button>}</>;
@@ -226,6 +230,32 @@ function Numbers({ m, failed }) {
           {l ? <><dl className="grid grid-cols-3">{cell("Sessions", num(l.sessions), "all sources")}{cell("Engaged", num(l.engaged), "stayed or acted")}{cell("Key events", num(l.key_events), "marked in GA4")}</dl><p className="px-4 pb-4 text-footnote text-ink-mute">7 days to {day(l.day)}, Google Analytics</p></>
             : <p className="p-4 text-callout text-ink-mute">{failed ? "Couldn't load visit numbers." : "Not among the top landing pages in the last data we have."}</p>}</Card>
       </div>
+    </section>
+  );
+}
+
+const CHANNEL_NAMES = { linkedin: "LinkedIn", newsletter: "Groundwork", carousel: "Carousel", instagram: "Instagram", video: "Video" };
+const capName = (key) => PLAN.capabilities.find((c) => c.key === key)?.name || key;
+/** What the writer starts from. Sources are candidates until someone has opened them. */
+function PlanBrief({ x }) {
+  return (
+    <section data-testid="plan-brief"><SectionTitle>Brief</SectionTitle>
+      <Card className="divide-y divide-[var(--hairline)]">{[["For", x.buyer], ["What is new in it", x.new_here], ["Closest live post", `${articleBySlug.get(x.nearest.slug)?.title || x.nearest.slug}. ${x.nearest.why}`], ["Check before writing", x.check_first]].map(([k, v]) => <div key={k} className="px-5 py-3.5"><h3 className="text-footnote font-semibold text-ink-mute">{k}</h3><p className="mt-0.5 max-w-[68ch] text-callout text-ink first-letter:uppercase">{v}</p></div>)}
+        <div className="px-5 py-3.5"><h3 className="text-footnote font-semibold text-ink-mute">Sources to open and check</h3><ul className="mt-1 space-y-1">{x.sources.map((u) => <li key={u}><a href={u} target="_blank" rel="noopener noreferrer" className="break-all text-callout text-ink underline underline-offset-2">{u.replace(/^https?:\/\/(www\.)?/, "")}</a></li>)}</ul></div></Card>
+    </section>
+  );
+}
+function PlanFacts({ x }) {
+  const rows = [["Kind of work", capName(x.capability)], ["Search phrase", x.keyword], ["Search volume", "Not known"], ["Reader wants", x.intent], ["Supports", SERVICE_NAMES[x.service_link.split("/")[2]]], ["Then goes to", x.channels.map((c) => CHANNEL_NAMES[c] || c).join(", ")]];
+  return <section><SectionTitle>About this post</SectionTitle><dl className="card divide-y divide-[var(--hairline)]">{rows.map(([k, v]) => <div key={k} className="flex items-baseline justify-between gap-4 px-4 py-2.5"><dt className="shrink-0 text-footnote text-ink-mute">{k}</dt><dd className="text-right text-callout text-ink first-letter:uppercase">{v}</dd></div>)}</dl></section>;
+}
+/** Posts per kind of work, so the plan fills the gaps and not the favourites. */
+function Coverage({ pieces }) {
+  const rows = coverage({ capabilities: PLAN.capabilities, articles: ARTICLES, pieces });
+  return (
+    <section className="mb-6" data-testid="coverage"><SectionTitle>What we write about</SectionTitle>
+      <Card className="overflow-x-auto"><table className="w-full text-left text-callout"><thead><tr className="text-footnote text-ink-mute"><th className="px-4 py-2.5 font-medium lg:px-5">Kind of work</th><th className="px-3 py-2.5 text-right font-medium">Live</th><th className="px-3 py-2.5 text-right font-medium">Planned</th><th className="px-4 py-2.5 font-medium max-md:hidden lg:px-5">Next</th></tr></thead>
+        <tbody>{rows.map((c) => <tr key={c.key} className="border-t border-[var(--hairline)]"><td className="px-4 py-2.5 font-medium text-ink lg:px-5">{c.name}</td><td className="tnum px-3 py-2.5 text-right text-ink">{c.live}</td><td className="tnum px-3 py-2.5 text-right text-ink">{c.ahead}</td><td className="px-4 py-2.5 text-ink-mute max-md:hidden lg:px-5">{c.next ? <Link to={`/content/${c.next.slug}`} className="hover:text-ink">{day(c.next.planned, { day: "numeric", month: "short" })}, {c.next.title}</Link> : "–"}</td></tr>)}</tbody></table></Card>
     </section>
   );
 }

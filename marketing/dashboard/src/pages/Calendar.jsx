@@ -11,11 +11,15 @@ import { DateTile } from "../components/ItemBits.jsx";
 import { useStudio } from "../lib/studio.js";
 import { istDay, isUpdate, slugOf } from "../lib/lifecycle.js";
 import { CHANNELS, CHANNEL_STATUS } from "../lib/channels.js";
+import { PLAN, articleBySlug } from "../lib/articles.js";
 import { addDays, dateOnly, formatDate, plural, todayIST, weekStartIST } from "../lib/format.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const shift = (m, n) => { const [y, mo] = m.split("-").map(Number); const t = new Date(Date.UTC(y, mo - 1 + n, 1)); return t.toISOString().slice(0, 7); };
-const KIND = { live: ["Live", "bg-info"], scheduled: ["Approved", "bg-ok"], review: ["Waits for your yes", "bg-brand"], making: ["Being written", "bg-ink-mute"], idea: ["Idea", "bg-fill-strong"], late: ["Past its date", "bg-warn"], channel: ["Channel post", "bg-ink"] };
+const HOLLOW = "shadow-[inset_0_0_0_1.5px_rgb(var(--ink-mute))]"; // planned only: nothing exists yet
+const KIND = { live: ["Live", "bg-info"], scheduled: ["Approved", "bg-ok"], review: ["Waits for your yes", "bg-brand"], making: ["Being written", "bg-ink-mute"], idea: ["Idea", HOLLOW], late: ["Past its date", "bg-warn"], channel: ["Channel post", "bg-ink"], campaign: ["Channel idea", HOLLOW] };
+const CAMPAIGN = { linkedin: "LinkedIn", newsletter: "Groundwork", instagram: "Instagram", video: "Video", people: "Team story" };
+const ideaKey = (c) => `${c.date}-${c.channel}`;
 const MAX = 3;
 
 export default function Calendar() {
@@ -52,9 +56,12 @@ export default function Calendar() {
         add(istDay(at), { key: p.id, title, kind: "channel", to: `/content/${p.slug}`, note: `${CHANNELS.find((c) => c.key === p.channel)?.short}, ${CHANNEL_STATUS[p.status].label.toLowerCase()}` });
       }
     }
+    if (show !== "posts") for (const c of PLAN.campaigns) if (c.status === "planned") add(c.date, { key: `plan:${c.date}:${c.title}`, title: c.title, kind: "campaign", to: `/calendar?month=${c.date.slice(0, 7)}${show === "all" ? "" : `&show=${show}`}&idea=${ideaKey(c)}`, note: CAMPAIGN[c.channel] });
     return { byDay: m, undated: rest };
   }, [s.pieces, s.packs, s.d.items, show]);
 
+  const idea = PLAN.campaigns.find((c) => ideaKey(c) === search.get("idea")) || null;
+  const after = idea?.after ? s.pieces.find((p) => p.slug === idea.after) : null;
   const first = `${month}-01`;
   const last = addDays(`${shift(month, 1)}-01`, -1);
   const start = weekStartIST(dateOnly(first));
@@ -62,7 +69,7 @@ export default function Calendar() {
   const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i));
   const inMonth = [...byDay.keys()].filter((d) => d.startsWith(month)).sort();
   const count = (k) => inMonth.reduce((t, d) => t + byDay.get(d).filter((e) => k.includes(e.kind)).length, 0);
-  const live = count(["live"]); const ahead = count(["scheduled", "review", "making", "idea"]); const late = count(["late"]);
+  const live = count(["live"]); const ahead = count(["scheduled", "review", "making", "idea", "campaign"]); const late = count(["late"]);
   const words = [live && `${live} went live`, ahead && `${ahead} planned`, late && `${late} past their date`].filter(Boolean).join(", ") || "Nothing dated in this month";
   const loading = s.d.status === "loading";
 
@@ -81,7 +88,7 @@ export default function Calendar() {
         } />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <Segmented value={show} onChange={(v) => set({ show: v })} label="Show" layoutId="cal-show" options={[{ value: "all", label: "All" }, { value: "posts", label: "Blog posts" }, { value: "channels", label: "Channels" }]} />
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-mute max-lg:hidden">{Object.entries(KIND).map(([k, [l, c]]) => <li key={k} className="flex items-center gap-1.5"><span className={cx("h-2 w-2 rounded-full", c)} aria-hidden />{l}</li>)}</ul>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-mute max-lg:hidden">{Object.entries(KIND).filter(([k]) => k !== "campaign").map(([k, [l, c]]) => <li key={k} className="flex items-center gap-1.5"><span className={cx("h-2 w-2 rounded-full", c)} aria-hidden />{l}</li>)}</ul>
       </div>
 
       {loading ? <Skeleton className="h-[560px] rounded-card" /> : (
@@ -122,6 +129,10 @@ export default function Calendar() {
           {undated.length > 0 && <section className="mt-10"><SectionTitle>No date yet</SectionTitle><Card className="divide-y divide-[var(--hairline)] overflow-hidden">{undated.map((e) => <AgendaRow key={e.key} e={e} />)}</Card></section>}
         </>
       )}
+      <Sheet open={!!idea} onClose={() => set({ idea: null })} title={idea?.title || ""} description={idea ? `${idea.series === CAMPAIGN[idea.channel] ? idea.series : `${CAMPAIGN[idea.channel]}, ${idea.series}`}. Planned for ${formatDate(dateOnly(idea.date), { day: "numeric", month: "long" })}.` : undefined} width={480}>
+        {idea && <dl className="space-y-4" data-testid="idea">{[["What it is", idea.brief], ["Before it can be made", idea.needs], ["Consent", idea.consent]].map(([k, v]) => <div key={k}><dt className="text-footnote font-semibold text-ink-mute">{k}</dt><dd className="mt-0.5 text-body text-ink first-letter:uppercase">{v}</dd></div>)}
+          {idea.after && <div><dt className="text-footnote font-semibold text-ink-mute">Goes out after this article is live</dt><dd className="mt-0.5 text-body text-ink">{after ? <Link to={`/content/${after.id || after.slug}`} className="font-medium underline underline-offset-2">{after.title}</Link> : "Not in Studio yet"}</dd></div>}</dl>}
+      </Sheet>
       <Sheet open={!!open} onClose={() => setOpen(null)} title={open ? formatDate(dateOnly(open), { weekday: "long", day: "numeric", month: "long" }) : ""} width={480}>
         <div className="-mx-4 divide-y divide-[var(--hairline)]">{(byDay.get(open) || []).map((e) => <AgendaRow key={e.key} e={e} />)}</div>
       </Sheet>

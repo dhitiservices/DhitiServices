@@ -1,0 +1,511 @@
+{
+ "month": "2027-01",
+ "about": "The editorial plan from 6 January to 12 February 2027: two new posts a week, every capability in turn. A plan, not a promise: each post still needs its sources opened, its review passed and the owner's yes. No search volumes are known, so none are given.",
+ "capabilities": [
+  {
+   "key": "data-back-office",
+   "name": "Data and back office operations",
+   "subtopic": false,
+   "service": "data-back-office",
+   "proof": "service page"
+  },
+  {
+   "key": "customer-support",
+   "name": "Customer and process support",
+   "subtopic": false,
+   "service": "customer-support",
+   "proof": "service page"
+  },
+  {
+   "key": "quality-audit",
+   "name": "Quality and audit",
+   "subtopic": false,
+   "service": "quality-audit",
+   "proof": "service page"
+  },
+  {
+   "key": "group-internal-operations",
+   "name": "Group and internal operations",
+   "subtopic": false,
+   "service": "dedicated-operations",
+   "proof": "service page"
+  },
+  {
+   "key": "sales-support",
+   "name": "Sales support",
+   "subtopic": true,
+   "service": "data-back-office",
+   "proof": "owner decision"
+  },
+  {
+   "key": "marketing-operations",
+   "name": "Marketing operations",
+   "subtopic": true,
+   "service": "data-back-office",
+   "proof": "owner decision"
+  },
+  {
+   "key": "finance-support",
+   "name": "Finance support",
+   "subtopic": true,
+   "service": "data-back-office",
+   "proof": "service page"
+  },
+  {
+   "key": "data-management",
+   "name": "Data management",
+   "subtopic": true,
+   "service": "data-back-office",
+   "proof": "service page"
+  }
+ ],
+ "articles": [
+  {
+   "slug": "special-assistance-requests",
+   "title": "Special assistance requests: a booking desk checklist that reaches the airline",
+   "date": "2027-01-08",
+   "status": "planned",
+   "capability": "customer-support",
+   "keyword": "special assistance request process",
+   "intent": "informational",
+   "format": "howto",
+   "hotel_specific": false,
+   "buyer": "Support and operations heads at agencies, tour operators and OTAs in the UK and Europe",
+   "problem": "A traveller tells the desk they need a wheelchair. It stays in a free-text note, the airline or airport never gets it, and the trip fails on the day.",
+   "new_here": "the request followed from the seller to the airline, with proof at each step.",
+   "nearest": {
+    "slug": "customer-escalation-matrix",
+    "why": "That sorts problems by severity after they happen. This is about taking and passing on one kind of request before travel."
+   },
+   "service_link": "/services/customer-support/",
+   "channels": [
+    "linkedin",
+    "carousel",
+    "instagram"
+   ],
+   "sources": [
+    "https://www.caa.co.uk/CAP3264",
+    "https://www.legislation.gov.uk/eur/2006/1107/article/7",
+    "https://legislation.gov.uk/eur/2006/1107/article/6/data.pdf",
+    "https://eur-lex.europa.eu/eli/C/2024/5992/oj/eng"
+   ],
+   "check_first": "Open the CAA report and the law text. UK and EU rules differ: say which applies."
+  },
+  {
+   "slug": "travel-email-campaign-checklist",
+   "title": "Email campaign checklist for travel companies: what to check before you press send",
+   "date": "2027-01-11",
+   "status": "planned",
+   "capability": "marketing-operations",
+   "keyword": "email campaign checklist for travel companies",
+   "intent": "template",
+   "format": "template",
+   "hotel_specific": false,
+   "buyer": "Marketing and sales heads at tour operators, agencies and DMCs with a small team",
+   "problem": "Offers go out with an old price, a dead link or people who already opted out. The same busy person writes, checks and sends.",
+   "new_here": "travel offer checks (price basis, travel dates, sold-out dates) added to the sender rules.",
+   "nearest": {
+    "slug": "travel-crm-data-cleanup",
+    "why": "That fixes customer records and consent fields for the long term. This checks one campaign on the day it goes out."
+   },
+   "service_link": "/services/data-back-office/",
+   "channels": [
+    "linkedin",
+    "newsletter",
+    "carousel"
+   ],
+   "sources": [
+    "https://support.google.com/a/answer/14229414",
+    "https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-direct-marketing-using-electronic-mail/",
+    "https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2026/01/fines-of-225-000-for-nuisance-marketing-messages",
+    "https://customer.io/learn/message-composing/campaign-qa-checklist"
+   ],
+   "check_first": "Open the Google and ICO pages. Quote only the official page."
+  },
+  {
+   "slug": "hotel-mandatory-fee-audit",
+   "title": "Is your hotel's full price shown everywhere? A mandatory fee audit",
+   "date": "2027-01-15",
+   "status": "planned",
+   "capability": "quality-audit",
+   "keyword": "hotel mandatory fee audit",
+   "intent": "informational",
+   "format": "explainer",
+   "hotel_specific": true,
+   "buyer": "Revenue, distribution and e-commerce heads at hotel groups (hotel-specific)",
+   "problem": "The resort fee is right on the hotel's own site, missing on one channel and shown late on another. Nobody checks all of them on a fixed day.",
+   "new_here": "the US and UK rules side by side, turned into one channel audit. Operational check, not legal advice.",
+   "nearest": {
+    "slug": "hotel-rate-parity",
+    "why": "That asks if the room price is the same on each site. This asks if compulsory fees are inside the price shown. A hotel can pass one and fail the other."
+   },
+   "service_link": "/services/quality-audit/",
+   "channels": [
+    "linkedin",
+    "carousel"
+   ],
+   "sources": [
+    "https://www.ftc.gov/business-guidance/resources/rule-unfair-or-deceptive-fees-frequently-asked-questions",
+    "https://www.federalregister.gov/documents/2025/01/10/2024-30293/trade-regulation-rule-on-unfair-or-deceptive-fees",
+    "https://www.gov.uk/government/publications/price-transparency-cma209",
+    "https://assets.publishing.service.gov.uk/media/691b10065a253e2c40d705d9/Price_transparency_-_CMA209_.pdf"
+   ],
+   "check_first": "US and UK rules side by side, each from the official page, with a last checked date. An operational check, not legal advice."
+  },
+  {
+   "slug": "tmc-rfp-response-checklist",
+   "title": "How a TMC can answer a travel RFP without starting from zero",
+   "date": "2027-01-18",
+   "status": "planned",
+   "capability": "sales-support",
+   "keyword": "TMC RFP response checklist",
+   "intent": "informational",
+   "format": "howto",
+   "hotel_specific": false,
+   "buyer": "Sales and account heads at small and mid-sized TMCs",
+   "problem": "Every bid restarts the hunt for the same answers, and old figures slip in. Senior sellers spend the week copying text, not shaping the offer.",
+   "new_here": "buyer-side RFP questions turned into a seller's answer library.",
+   "nearest": {
+    "slug": "travel-sales-support",
+    "why": "That argues for moving admin off sellers in general. This covers one task, the RFP answer, from arrival to sending."
+   },
+   "service_link": "/services/data-back-office/",
+   "channels": [
+    "linkedin",
+    "carousel"
+   ],
+   "sources": [
+    "https://www.businesstravelnews.com/State-of-the-Industry/2025/Part-5-Travel-Management-Company-Relationships-and-Revolution",
+    "https://www.bcdtravel.com/wp-content/uploads/BCD-report_Travel-buyer-insights_Sourcing.pdf",
+    "https://us.travelctm.com/wp-content/uploads/2025/12/CTM-Travel-RFP-Toolkit-2025-NA.pdf",
+    "https://www.businesstravelnewseurope.com/The-Travel-Tech-Report/Shifting-technological-grounds-in-TMC-sourcing"
+   ],
+   "check_first": "Open the Business Travel News page before using its figure."
+  },
+  {
+   "slug": "etias-travel-agencies",
+   "title": "ETIAS for travel agencies: what to do now, and what to leave until it opens",
+   "date": "2027-01-22",
+   "status": "planned",
+   "capability": "data-back-office",
+   "keyword": "ETIAS for travel agents",
+   "intent": "informational",
+   "format": "decision",
+   "hotel_specific": false,
+   "buyer": "Operations heads at agencies, TMCs and tour operators sending UK, US, Australian and Gulf travellers to Europe",
+   "problem": "Clients ask if the agency will apply for them. Desks are not sure what to say, what to charge for, or what signed form they need.",
+   "new_here": "a now, launch and later list for the agency desk.",
+   "nearest": {
+    "slug": "corporate-client-onboarding",
+    "why": "That collects traveller data for a new account. This is one travel permission, who may apply for it and when to check it."
+   },
+   "service_link": "/services/data-back-office/",
+   "channels": [
+    "linkedin",
+    "newsletter",
+    "instagram"
+   ],
+   "sources": [
+    "https://travel-europe.europa.eu/etias/applying-behalf-others_bg",
+    "https://travel-europe.europa.eu/etias-new-eu-travel-authorisation-0/faqs-etias_en",
+    "https://travel-europe.europa.eu/how-can-somebody-else-apply-etias-your-behalf-2024-10-15_ga",
+    "https://www.gov.pl/web/egypt/introduction-of-etias-in-2027-upcoming-changes-to-travel-requirements-for-the-schengen-area-and-cyprus"
+   ],
+   "check_first": "The start date has moved before. Read the official EU page on the day of writing and again on the day of publishing."
+  },
+  {
+   "slug": "supplier-bank-details-change",
+   "title": "A supplier changed its bank details. Six checks before you pay",
+   "date": "2027-01-25",
+   "status": "planned",
+   "capability": "finance-support",
+   "keyword": "supplier bank details change procedure",
+   "intent": "informational",
+   "format": "howto",
+   "hotel_specific": false,
+   "buyer": "Finance and operations heads at tour operators, DMCs and agencies paying many hotels and ground suppliers",
+   "problem": "An email says a hotel has a new account. A deposit is due today, so someone updates the record and pays.",
+   "new_here": "what to do when a travel deposit deadline is pushing you. The client's own team approves every change and payment.",
+   "nearest": {
+    "slug": "reconciliation-exception-management",
+    "why": "That sorts records that do not match after the event. This stops a wrong payment before it leaves."
+   },
+   "service_link": "/services/data-back-office/",
+   "channels": [
+    "linkedin",
+    "carousel",
+    "video"
+   ],
+   "sources": [
+    "https://www.nationalcrimeagency.gov.uk/news/nca-and-natwest-launch-campaign-to-protect-against-invoice-fraud-in-business",
+    "https://ncsc.gov.ie/pdfs/NCSC_BEC_Guidance.pdf",
+    "https://www.icaew.com/insights/viewpoints-on-the-news/2026/feb-2026/how-to-identify-and-deal-with-fake-invoices",
+    "https://bankingjournal.aba.com/2026/04/fbi-cybercrime-losses-increased-26-in-2025/"
+   ],
+   "check_first": "The reader's own team approves every change and payment. Say so."
+  },
+  {
+   "slug": "hotel-mapping-errors",
+   "title": "Same hotel, listed twice: how to decide a hotel mapping match",
+   "date": "2027-01-29",
+   "status": "planned",
+   "capability": "data-management",
+   "keyword": "hotel mapping errors",
+   "intent": "informational",
+   "format": "decision",
+   "hotel_specific": true,
+   "buyer": "Product and content operations heads at OTAs, bed banks and travel technology companies",
+   "problem": "One hotel shows twice, or two hotels become one. Guests compare the wrong prices or book the wrong place.",
+   "new_here": "a decision table for the doubtful cases software leaves behind. Do not name any company whose logo is on our site.",
+   "nearest": {
+    "slug": "travel-crm-data-cleanup",
+    "why": "That merges duplicate people and companies. This matches property records from many suppliers, with different fields and different risks."
+   },
+   "service_link": "/services/data-back-office/",
+   "channels": [
+    "linkedin",
+    "carousel"
+   ],
+   "sources": [
+    "https://support.google.com/hotelprices/answer/6329692",
+    "https://developers.google.com/actions-center/verticals/lodging/actions-center/inventory/poi-entity-matching",
+    "https://developers.expediagroup.com/rapid/setup/optimization-tips",
+    "https://developers.expediagroup.com/rapid/lodging/content"
+   ],
+   "check_first": "Name no company whose logo is on our site."
+  },
+  {
+   "slug": "package-travel-complaints-tracker",
+   "title": "Package holiday complaints: build the 7-day and 60-day tracker before the law asks",
+   "date": "2027-02-01",
+   "status": "planned",
+   "capability": "customer-support",
+   "keyword": "package travel complaint handling",
+   "intent": "informational",
+   "format": "explainer",
+   "hotel_specific": false,
+   "buyer": "Customer service heads at tour operators selling packages in the EU",
+   "problem": "Complaints arrive by email, phone, seller and social media. Nobody can say which are acknowledged and which are late.",
+   "new_here": "the new clocks turned into tracker columns, with a plain line on what is not binding yet.",
+   "nearest": {
+    "slug": "customer-escalation-matrix",
+    "why": "That ranks live trip problems by impact. This tracks written complaints after travel against a clock."
+   },
+   "service_link": "/services/customer-support/",
+   "channels": [
+    "linkedin",
+    "newsletter"
+   ],
+   "sources": [
+    "https://eur-lex.europa.eu/eli/dir/2026/1024/oj",
+    "https://transition-pathways.europa.eu/tourism/legislation/revised-package-travel-directive-now-force",
+    "https://commission.europa.eu/news-and-media/news/package-travel-stronger-rights-travellers-and-simpler-rules-travel-industry-2026-05-28_en",
+    "https://www.hfw.com/?p=90684"
+   ],
+   "check_first": "In force, but not binding on operators yet: say so plainly. Confirm the 7 and 60 days in the official text, not a law firm page."
+  },
+  {
+   "slug": "quality-check-sample-size",
+   "title": "How many bookings should you check? A simple sample size table",
+   "date": "2027-02-05",
+   "status": "planned",
+   "capability": "quality-audit",
+   "keyword": "quality check sample size",
+   "intent": "tool",
+   "format": "template",
+   "hotel_specific": false,
+   "buyer": "Operations and quality heads at TMCs, OTAs and shared service teams",
+   "problem": "The team checks 5% because it always has. Nobody can say what that misses, or what number of errors should stop the batch.",
+   "new_here": "our own table, worked out with a stated formula, showing the chance of missing a problem. Do not copy ISO tables.",
+   "nearest": {
+    "slug": "data-entry-quality-checks",
+    "why": "That says what to check at entry. This says how many to check and when to stop a batch. Operations-metrics-that-matter covers reporting, not sample size."
+   },
+   "service_link": "/services/quality-audit/",
+   "channels": [
+    "linkedin",
+    "newsletter",
+    "carousel"
+   ],
+   "sources": [
+    "https://itl.nist.gov/div898/handbook/pmc/section2/pmc2.htm",
+    "https://www.itl.nist.gov/div898/handbook/pmc/section2/pmc22.htm",
+    "https://itl.nist.gov/div898/handbook/pmc/section2/pmc231.htm",
+    "https://webstore.ansi.org/preview-pages/ISO/preview_ISO+2859-1-2026.pdf"
+   ],
+   "check_first": "Work out our own table from a stated formula and have a second person check it. Do not copy ISO tables."
+  },
+  {
+   "slug": "ndc-order-servicing",
+   "title": "NDC bookings after the sale: who changes, refunds and watches them?",
+   "date": "2027-02-08",
+   "status": "planned",
+   "capability": "data-back-office",
+   "keyword": "NDC order servicing for travel agencies",
+   "intent": "informational",
+   "format": "howto",
+   "hotel_specific": false,
+   "buyer": "Operations heads at agencies and TMCs selling both GDS and NDC fares",
+   "problem": "An agent treats an NDC order like a normal ticket. The change must go another way, and schedule notices may not reach the usual queue.",
+   "new_here": "a blank capability sheet the desk can fill in. Ticketing and refunds stay with the client's authorised staff.",
+   "nearest": {
+    "slug": "airline-schedule-change-process",
+    "why": "That runs the daily queue for normal tickets. This asks who can act on an order, by booking source, for changes, refunds and voids too."
+   },
+   "service_link": "/services/data-back-office/",
+   "channels": [
+    "linkedin",
+    "carousel"
+   ],
+   "sources": [
+    "https://support.travelport.com/webhelp/smartpointcloud/Content/SPC/NDCFAQs-Service.htm",
+    "https://developer.travelport.com/docs/flights/guides/exchange-refund-and-void-guide",
+    "https://www.iata.org/contentassets/6de4dce5f38b45ce82b0db42acd23d1c/ndc-infocus-servicing.pdf",
+    "https://www.iata.org/globalassets/iata/programs/airline-retailing-section/iata-readiness-and-roadmap-to-100-offers-orders-2026.pdf"
+   ],
+   "check_first": "The IATA paper is from 2019: background only. Ticketing and refunds stay with the client's authorised staff."
+  },
+  {
+   "slug": "shared-inbox-rules-travel-teams",
+   "title": "Read is not handled: shared inbox rules for busy travel teams",
+   "date": "2027-02-12",
+   "status": "planned",
+   "capability": "group-internal-operations",
+   "keyword": "shared inbox management for travel teams",
+   "intent": "informational",
+   "format": "opinion",
+   "hotel_specific": false,
+   "buyer": "Operations heads at DMCs, tour operators and hotel reservation teams",
+   "problem": "Two people answer the same supplier, and nobody answers the group that arrives tomorrow. Everyone thought someone else had it.",
+   "new_here": "a clear position, rank by travel date and not by arrival time, with the best case against it.",
+   "nearest": {
+    "slug": "customer-support-playbook",
+    "why": "That covers what to say to customers. This covers who owns each message and what goes first, including supplier and internal mail."
+   },
+   "service_link": "/services/dedicated-operations/",
+   "channels": [
+    "linkedin",
+    "newsletter",
+    "instagram"
+   ],
+   "sources": [
+    "https://support.google.com/a/answer/167430",
+    "https://support.google.com/groups/answer/2467048",
+    "https://learn.microsoft.com/en-us/microsoft-365/admin/email/about-shared-mailboxes"
+   ],
+   "check_first": "Link each tool claim to its help page."
+  }
+ ],
+ "campaigns": [
+  {
+   "date": "2027-01-12",
+   "channel": "linkedin",
+   "series": "LinkedIn company post",
+   "title": "The request that stayed in the notes field",
+   "brief": "Three places a special assistance request gets lost, and the check that catches each. The guide is in the first comment.",
+   "after": "special-assistance-requests",
+   "needs": "The CAA figure read on its own page.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-01-13",
+   "channel": "newsletter",
+   "series": "Groundwork",
+   "title": "The five minutes that protect the next shift",
+   "brief": "One routine from the handover article: what the next shift must know, and one thing to try this week.",
+   "after": "customer-support-shift-handover",
+   "needs": "Your decision on the approved handover post, then the article live.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-01-14",
+   "channel": "instagram",
+   "series": "One small check",
+   "title": "Part 1: special assistance requests",
+   "brief": "One card set, one check. Few words, large type, real objects.",
+   "after": "special-assistance-requests",
+   "needs": "Licensed photos or our own design.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-01-20",
+   "channel": "linkedin",
+   "series": "LinkedIn company post",
+   "title": "Your RFP answers need an owner and a date",
+   "brief": "A carousel: the answer library, one field on each slide.",
+   "after": "tmc-rfp-response-checklist",
+   "needs": "Carousel design. Carousels are paused now, so this one waits for your OK.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-01-21",
+   "channel": "instagram",
+   "series": "One small check",
+   "title": "Part 2: the shift handover",
+   "brief": "One card set, one check.",
+   "after": "customer-support-shift-handover",
+   "needs": "The handover article live.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-01-27",
+   "channel": "newsletter",
+   "series": "Groundwork",
+   "title": "ETIAS: what to do now, and what to leave",
+   "brief": "The now, launch and later list from the article, in the words of a booking desk.",
+   "after": "etias-travel-agencies",
+   "needs": "The official EU page read again on the day.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-01-28",
+   "channel": "video",
+   "series": "Before you act",
+   "title": "Before you pay: the bank details email",
+   "brief": "About 30 seconds. An email arrives, a deposit is due, stop, call the number on file. Captions on screen, no figures.",
+   "after": "supplier-bank-details-change",
+   "needs": "Your voice and licensed footage. Videos are paused now, so this one waits for your OK.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-02-03",
+   "channel": "people",
+   "series": "People of Dhiti",
+   "title": "How I learned to check work properly",
+   "brief": "One real person, in their own words. Questions: what did you get wrong first, who helped, what do you check twice now? Nothing is written before they have spoken.",
+   "after": "",
+   "needs": "A willing person, their own words and a real photo. They read the final version.",
+   "consent": "written consent first: name, photo, words and channels, with the date and the right to withdraw",
+   "status": "planned"
+  },
+  {
+   "date": "2027-02-04",
+   "channel": "linkedin",
+   "series": "LinkedIn company post",
+   "title": "Match, no match, or ask",
+   "brief": "The hotel mapping decision table as one graphic, with one doubtful case as an example.",
+   "after": "hotel-mapping-errors",
+   "needs": "A graphic made from the article's own table.",
+   "consent": "not needed",
+   "status": "planned"
+  },
+  {
+   "date": "2027-02-10",
+   "channel": "newsletter",
+   "series": "Groundwork",
+   "title": "How many is enough? Checking work without checking everything",
+   "brief": "The sample size table in words a manager can use the same day.",
+   "after": "quality-check-sample-size",
+   "needs": "The table checked by a second person.",
+   "consent": "not needed",
+   "status": "planned"
+  }
+ ]
+}

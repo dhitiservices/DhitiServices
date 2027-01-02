@@ -21,7 +21,7 @@ export default function Overview() {
   const next = useMemo(() => {
     const today = todayIST();
     const posts = s.pieces.filter((p) => !p.overdue && !p.stalled && p.stage !== "live" && p.planned && istDay(p.planned) >= today)
-      .map((p) => ({ key: p.key, at: p.planned, title: p.title, sub: p.stage === "scheduled" ? `Approved, goes live ${formatTime(p.item.scheduled_for)}` : p.stage === "review" ? "Needs your yes first" : p.stage === "making" ? "Being written" : "Idea, not written yet", to: `/content/${p.id}` }));
+      .map((p) => ({ key: p.key, at: p.planned, title: p.title, sub: p.stage === "scheduled" ? `Approved, goes live ${formatTime(p.item.scheduled_for)}` : p.stage === "review" ? "Needs your yes first" : p.stage === "making" ? "Being written" : "In the plan, not written yet", to: `/content/${p.id || p.slug}` }));
     const channels = s.packs.rows.filter((p) => p.status === "approved" && p.scheduled_for && p.scheduled_for >= today)
       .map((p) => ({ key: p.id, at: p.scheduled_for, title: s.pieces.find((x) => x.slug === p.slug)?.title || p.slug, sub: `${{ linkedin: "LinkedIn post", newsletter: "Groundwork issue", carousel: "Carousel", instagram: "Instagram post" }[p.channel]}, you post it`, to: `/content/${p.slug}` }));
     return [...posts, ...channels].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(0, 5);

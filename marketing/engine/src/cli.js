@@ -97,6 +97,9 @@ const HELP = `Dhiti marketing engine
             an update (old text, new text, official link); no change is a check-only update (only last_checked)
   pack check --file <pack.json>   check a channel pack (LinkedIn, Groundwork, carousel, Instagram) against its live article
   pack save --file <pack.json>    the same checks, then save each channel for the owner's own yes (needs the v8_0 migration)
+  next-job    is a writing session needed, and for what one job? Plain rules, no model (run this first; stop on skip)
+  session-usage [--since <ISO time>] [--transcript <file>]   what this Claude session really used, for run finish --usage
+  pack list [--status changes_requested]   channel posts the owner sent back, with the note
   reconcile   approved posts against the website files: which are stale, already live or past their date (read only)
   publish [--dry-list] [--summary <file>]   publish approved blogs that are due (or have a publish_now job); a post that
             breaks a hard rule is STOPPED (not published, left approved, listed first in --summary and the run); needs a
@@ -2736,6 +2739,29 @@ async function cmdReconcile() {
   return { ok: true, read_only: true, safe_to_restart: posts.every((p) => ['ready', 'later'].includes(p.state)), posts };
 }
 
+/** Is a session needed, and for which one job? Read only, no model call. */
+async function cmdNextJob() {
+  ensureAuth();
+  const { nextJob } = await import('./nextjob.js');
+  const { readFileSync, readdirSync, existsSync } = await import('node:fs');
+  const dir = path.join(config.repoRoot, 'marketing', 'editorial');
+  const plans = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8'))) : [];
+  const items = await store.listItems({ type: 'blog' }, { limit: 400 });
+  // Channel posts need the v8_0 migration and engine 2.12. Before that the step is simply left out.
+  const posts = await store.listChannelPosts({ limit: 200 }).catch((e) => { log.warn(`channel posts are left out: ${e.message}`); return null; });
+  const liveSlugs = readdirSync(path.join(config.repoRoot, 'content', 'blog')).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3));
+  return { ok: true, ...nextJob({ items, liveSlugs, plan: { articles: plans.flatMap((p) => p.articles) }, sentBack: (posts || []).filter((p) => p.status === 'changes_requested'), packSlugs: posts && posts.map((p) => p.slug) }) };
+}
+
+/** Numbers only, from the transcript Claude Code keeps on this machine. Nothing is sent anywhere. */
+async function cmdSessionUsage({ opts }) {
+  const { newestTranscript, sessionUsage } = await import('./nextjob.js');
+  const os = await import('node:os');
+  const file = optStr(opts, 'transcript') || newestTranscript(os.homedir());
+  if (!file) return { measured: false, why: 'no Claude Code transcript on this machine' };
+  return sessionUsage(file, optStr(opts, 'since'));
+}
+
 async function cmdPublish({ opts }) {
   ensureAuth();
   const now = Date.now();
@@ -3064,6 +3090,8 @@ const COMMANDS = {
   item: cmdItem,
   pack: cmdPack,
   reconcile: cmdReconcile,
+  'next-job': cmdNextJob,
+  'session-usage': cmdSessionUsage,
   publish: cmdPublish,
   'index-published': cmdIndexPublished,
 };

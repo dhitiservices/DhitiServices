@@ -67,12 +67,20 @@ export function buildArticles(repo = REPO) {
   return { built_at: new Date().toISOString(), commit, articles: list };
 }
 
+/** The editorial plans (marketing/editorial/YYYY-MM.json), one list. The engine reads the same files (next-job). */
+export function buildPlan(repo = REPO) {
+  const dir = join(repo, "marketing/editorial");
+  const files = (existsSync(dir) ? readdirSync(dir) : []).filter((f) => /^\d{4}-\d{2}\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")));
+  const capabilities = files.at(-1)?.capabilities || [];
+  return { capabilities, articles: files.flatMap((f) => f.articles).map((a) => ({ ...a, capability_name: capabilities.find((c) => c.key === a.capability)?.name || a.capability })), campaigns: files.flatMap((f) => f.campaigns) };
+}
+
 const ID = "virtual:articles";
 /** Vite: `import index from "virtual:articles"`. */
 export function articlesPlugin() {
   return {
     name: "dhiti-articles",
     resolveId: (id) => (id === ID ? `\0${ID}` : null),
-    load(id) { return id === `\0${ID}` ? `export default ${JSON.stringify(buildArticles())};` : null; },
+    load(id) { return id === `\0${ID}` ? `export default ${JSON.stringify({ ...buildArticles(), plan: buildPlan() })};` : null; },
   };
 }

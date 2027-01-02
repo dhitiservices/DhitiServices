@@ -68,7 +68,7 @@ function stageOfItem(i) {
 }
 
 /** All pieces, newest activity first. `improve` is a flag on live pieces as well as a filter. */
-export function buildPieces({ items = [], topics = [], articles = [], improve = new Map(), now = Date.now() }) {
+export function buildPieces({ items = [], topics = [], articles = [], plan = [], improve = new Map(), now = Date.now() }) {
   const out = [];
   const bySlug = new Map(articles.map((a) => [a.slug, a]));
   const claimed = new Set();
@@ -100,7 +100,22 @@ export function buildPieces({ items = [], topics = [], articles = [], improve = 
     if (!["planned", "producing", "failed"].includes(t.status) || topicsWithBlog.has(t.id)) continue;
     out.push({ key: `topic:${t.id}`, id: t.id, slug: null, stage: t.status === "producing" ? "making" : "idea", update: false, item: null, article: null, topic: t, title: t.title, category: t.category || "", date: t.planned_publish_date || t.created_at, planned: t.planned_publish_date || null, stalled: t.status === "producing" && daysSince(t.created_at, now) >= STALLED_DAYS, overdue: false, failed: t.status === "failed", improve: null });
   }
+  // The editorial plan: an idea until Studio holds a topic or a post for it, whatever became of that post.
+  const known = new Set([...articles.map((a) => a.slug), ...items.filter((i) => i.type === "blog").map(slugOf)]);
+  const words = new Set(topics.map((t) => norm(t.primary_keyword)).filter(Boolean));
+  for (const a of plan) {
+    if (a.status !== "planned" || known.has(a.slug) || words.has(norm(a.keyword))) continue;
+    out.push({ key: `plan:${a.slug}`, id: null, slug: a.slug, stage: "idea", update: false, item: null, article: null, plan: a, title: a.title, category: a.capability_name || "", date: a.date, planned: a.date, overdue: false, failed: false, improve: null });
+  }
   return out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+}
+
+/** Each kind of work: posts live, posts on the way, and the day of the next one. Shows where the site says too little. */
+export function coverage({ capabilities = [], articles = [], pieces = [] }) {
+  return capabilities.map((c) => {
+    const ahead = pieces.filter((p) => p.stage !== "live" && p.plan?.capability === c.key).sort((a, b) => a.planned.localeCompare(b.planned));
+    return { ...c, live: articles.filter((a) => a.map?.capability === c.key).length, ahead: ahead.length, next: ahead[0] || null };
+  });
 }
 
 /** The topic shown for a piece: the editorial map first, then its own category, in sentence case so both lists match. */
@@ -112,7 +127,7 @@ export function filterPieces(pieces, { stage = "all", q = "", topic = "all" } = 
     if (stage === "improve" ? !p.improve : stage !== "all" && p.stage !== stage) return false;
     if (topic !== "all" && topicOf(p) !== topic) return false;
     if (!words.length) return true;
-    const hay = norm([p.title, p.category, p.slug, p.article?.map?.keyword, p.topic?.primary_keyword, p.article?.map?.topic].join(" "));
+    const hay = norm([p.title, p.category, p.slug, p.article?.map?.keyword, p.topic?.primary_keyword, p.plan?.keyword, p.article?.map?.topic].join(" "));
     return words.every((w) => hay.includes(w));
   });
 }
@@ -139,8 +154,8 @@ export function stepsOf(piece, { topic, metrics, packs = [] } = {}) {
   const add = (key, label, state, note) => s.push({ key, label, state, note });
   const past = (done) => (done ? "done" : outside ? "unknown" : "todo");
   const rec = outside ? "Published outside Studio, not recorded here" : null;
-  add("idea", "Idea", past(!!(i || piece.topic)), topic?.rationale || piece.topic?.rationale || rec || "Planned");
-  add("research", "Research", past(!!(claims || topic?.brief_id || piece.topic?.brief_id)), claims ? `${claims} checked ${claims === 1 ? "fact" : "facts"} with sources` : a ? `${a.sources} outside ${a.sources === 1 ? "source" : "sources"} linked` : rec || "From the weekly research");
+  add("idea", "Idea", past(!!(i || piece.topic || piece.plan)), topic?.rationale || piece.topic?.rationale || (piece.plan ? "In the editorial plan" : rec || "Planned"));
+  add("research", "Research", past(!!(claims || topic?.brief_id || piece.topic?.brief_id)), claims ? `${claims} checked ${claims === 1 ? "fact" : "facts"} with sources` : a ? `${a.sources} outside ${a.sources === 1 ? "source" : "sources"} linked` : piece.plan ? `${n(piece.plan.sources.length, "source", "sources")} found, still to be opened and checked` : rec || "From the weekly research");
   add("draft", "Draft with sources", past(!!i && i.status !== "generating"), i ? `Version ${i.version || 1}` : a ? `${a.words.toLocaleString("en-IN")} words` : "Not written yet");
   add("quality", "Quality review", past(avg != null), avg != null ? `Average ${avg} of 10${round ? `, round ${round}` : ""}` : rec || "No score recorded");
   add("preview", "Preview", past(!!i && !["generating", "failed"].includes(i.status)), i ? "Open it in Review to read the full preview" : rec || "After the draft");

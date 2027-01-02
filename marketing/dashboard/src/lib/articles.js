@@ -3,6 +3,8 @@
 import index from "virtual:articles";
 
 export const ARTICLES = index.articles;
+/** What is planned next: posts and channel campaigns, and the kinds of work we write about. */
+export const PLAN = index.plan;
 export const ARTICLES_AT = index.built_at;
 export const articleBySlug = new Map(ARTICLES.map((a) => [a.slug, a]));
 export const SITE = "https://www.dhitiservices.com";
