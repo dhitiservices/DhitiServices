@@ -5,6 +5,7 @@ import {
   RotateCcw, Sparkles, Link2, Pause, Unplug, Rocket, Undo2, FileText, Mic,
 } from "lucide-react";
 import { useData } from "../../lib/store.jsx";
+import { linkedInState } from "../../lib/truth.js";
 import { navigate } from "../../lib/router.jsx";
 import { safeHref } from "../../lib/safe.js";
 import { relative } from "../../lib/format.js";
@@ -239,6 +240,9 @@ function Card({ post, blog }) {
   const status = waiting
     ? { label: "Waiting for the carousel", tone: "neutral", text: "You said yes when you approved the blog. When you approve the carousel, this post is approved too." }
     : socialStatus(post, blog);
+  // An approved post says so when LinkedIn posting is off, paused or not running (lib/truth.js).
+  const li = post.status === "approved" ? linkedInState(d) : null;
+  if (li && !["ok", "idle"].includes(li.state)) Object.assign(status, { tone: "warn", text: li.words });
   const link = commentLink(blog);
   const orgName = conn?.org_name || "Dhiti Services";
   const blogApproved = ["approved", "published"].includes(blog.status);
@@ -417,7 +421,7 @@ function Card({ post, blog }) {
         open={confirm === "cancel"}
         onClose={() => setConfirm(null)}
         title="Don't post this on LinkedIn?"
-        description="The blog still goes live as planned. This LinkedIn post is dropped and can't be brought back here."
+        description="The blog itself does not change. This LinkedIn post is dropped and can't be brought back here."
         confirmLabel="Don't post"
         onConfirm={() => { writeSocialDraft(post, null); return d.actions.cancelSocial(post).catch(() => {}); }}
       />

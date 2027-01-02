@@ -1,7 +1,9 @@
 node_modules/
 dist/
 dist-demo/
+dist-review/
 .env
 .env.local
 public/fonts/
 .local-fonts/
+release/

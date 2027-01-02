@@ -8,6 +8,8 @@ import { useData } from "../lib/store.jsx";
 import { TYPE_META, ITEM_STATUS, itemTitle, pieceTitle } from "../lib/model.js";
 import { softSpring, dur, easeDecel, easeAccel } from "../lib/motion.js";
 import { cx, Kbd } from "./ui.jsx";
+import { ARTICLES } from "../lib/articles.js";
+import { Globe2 } from "lucide-react";
 import { AgentAvatar } from "./Agent.jsx";
 import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 
@@ -56,7 +58,7 @@ export function CommandPalette({ open, onClose }) {
     const out = [];
     const pages = NAV.map((n) => ({ id: `nav:${n.to}`, group: "Go to", label: n.label, icon: n.icon, run: () => navigate(n.to), s: score(n.label, q) }));
     const acts = [
-      { id: "act:run", group: "Actions", label: "Make this week's blogs now", icon: Play, agent: "blog-writer", run: () => data.actions.runWeekly(), s: score("make this week blogs now run weekly", q) },
+      { id: "act:run", group: "Actions", label: "Ask for this week's blogs", icon: Play, agent: "blog-writer", run: () => data.actions.runWeekly(), s: score("make this week blogs now run weekly", q) },
       { id: "act:light", group: "Actions", label: "Use the light look", icon: Sun, run: () => setTheme("light"), s: score("light theme appearance", q) },
       { id: "act:dark", group: "Actions", label: "Use the dark look", icon: Moon, run: () => setTheme("dark"), s: score("dark theme appearance", q) },
     ];
@@ -77,6 +79,8 @@ export function CommandPalette({ open, onClose }) {
           s: q ? score(`${label} ${blogName} ${i.type} ${topic?.title || ""} ${status}`, q) : 0,
         };
       });
+    const made = new Set(data.items.filter((i) => i.type === "blog" && i.status !== "rejected").map((i) => i.body?.slug).filter(Boolean));
+    if (q) items.push(...ARTICLES.filter((a) => !made.has(a.slug)).map((a) => ({ id: `live:${a.slug}`, group: "Blogs and posts", label: a.title, icon: Globe2, sub: "Blog · Live", run: () => navigate(`/content/${a.slug}`), s: score(`${a.title} ${a.map?.keyword || ""} ${a.category}`, q) })));
     for (const r of [...pages, ...acts]) if (r.s) out.push(r);
     out.push(...items.filter((r) => r.s).sort((a, b) => b.s - a.s).slice(0, 8));
     return out;

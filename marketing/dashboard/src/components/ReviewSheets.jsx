@@ -8,6 +8,7 @@ import { claimSummary } from "../lib/claims.js";
 import { MOD } from "../lib/hotkeys.js";
 import { toISTInput, fromISTInput, formatDateTime } from "../lib/format.js";
 import { useData } from "../lib/store.jsx";
+import { afterDue, afterSentBack, notRunning, publishState } from "../lib/truth.js";
 import { defaultBlogSlot, slotClash } from "../lib/slots.js";
 import { PublishTimePicker } from "./PublishTimePicker.jsx";
 
@@ -22,7 +23,9 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
   const [showPages, setShowPages] = useState(false);
   // Reset only when the sheet opens or moves to another item. Polls, focus refetches and realtime events create a
   // new `item` object every few seconds; resetting on those would silently undo the time the owner picked.
-  const { settings, socialByBlog, items, linkedin } = useData();
+  const d = useData();
+  const { settings, socialByBlog, items, linkedin } = d;
+  const pub = publishState(d);
   const latest = useRef({ item, topic, items, settings });
   latest.current = { item, topic, items, settings };
   useEffect(() => {
@@ -92,7 +95,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
           autoFocus
         />
         <div className={cx("mt-4 rounded-card px-4 py-3 text-callout", past ? "bg-warn-tint text-warn" : "bg-surface-sunken text-ink-soft")} data-testid="approve-summary">
-          {iso ? (past ? "That time has passed, so it goes live in about 30 minutes." : <>Goes live <span className="font-semibold text-ink">{formatDateTime(iso)}</span> (India time).</>) : "Pick a day and time."}
+          {iso ? (past ? afterDue(d) : <>Planned for <span className="font-semibold text-ink">{formatDateTime(iso)}</span> (India time).{notRunning(pub) ? ` ${pub.words}` : ""}</>) : "Pick a day and time."}
         </div>
         {clash && !past && (
           <div className="mt-2 rounded-xl bg-warn-tint px-4 py-3 text-callout text-warn" data-testid="approve-clash">{clash} Pick another day, or approve anyway.</div>
@@ -154,6 +157,7 @@ export function ApproveSheet({ open, onClose, item, topic, onApprove }) {
 const SUGGESTIONS = ["Shorter", "Simpler words", "Different photo"];
 
 export function ChangesSheet({ open, onClose, item, onSubmit, initialText }) {
+  const data = useData();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   // Same rule as ApproveSheet: a refetch must never wipe feedback that is being typed. `initialText` fills the box
@@ -172,7 +176,7 @@ export function ChangesSheet({ open, onClose, item, onSubmit, initialText }) {
       open={open}
       onClose={onClose}
       title="What should change?"
-      description="Studio fixes it and sends it back by tomorrow."
+      description={afterSentBack(data)}
       width={540}
       footer={
         <>

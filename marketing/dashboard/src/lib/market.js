@@ -8,8 +8,9 @@
 //     reopen only from queued or dismissed; used is final (set by Studio when it used the idea).
 //   digest_numbers(p_start, p_end): {period, measured{..counts}, search_clicks, website_sessions, estimates, rules}.
 // The demo backend (src/demo/backend.js) enforces the same rules. Nothing here is estimated or guessed.
-import { addDays, weekStartIST, weekRange, formatDate, dateOnly, hostOf, todayIST } from "./format.js";
+import { addDays, weekStartIST, weekRange, formatDate, dateOnly, hostOf } from "./format.js";
 import { safeHref } from "./safe.js";
+import { zeroReason } from "./truth.js";
 
 export const COMPETITOR_MAX = 8;
 export const NOTE_MAX = 500;
@@ -26,8 +27,8 @@ export const itemKind = (k) => ITEM_KIND[k] || { label: k ? String(k).replace(/_
 
 /* ------------------------------------------------------------------ opportunities */
 export const OPP_KIND = {
-  blog_topic: { label: "Blog topic", tone: "info", use: "Use as blog topic", done: { title: "Queued as a blog topic", description: "It goes into next week's blog plan." } },
-  lead_search: { label: "Lead search", tone: "warn", use: "Use for lead search", done: { title: "Queued for a lead search", description: "The lead researcher picks it up in its next batch." } },
+  blog_topic: { label: "Blog topic", tone: "info", use: "Use as blog topic", done: { title: "Queued as a blog topic", description: "Blog writing picks it up the next time it plans blogs." } },
+  lead_search: { label: "Lead search", tone: "warn", use: "Use for lead search", done: { title: "Queued for a lead search", description: "The lead researcher picks it up when it makes a new batch." } },
 };
 export const oppKind = (k) => OPP_KIND[k] || { label: "Idea", tone: "neutral", use: "Use it", done: { title: "Queued", description: "" } };
 
@@ -78,7 +79,6 @@ export function thisWeek(now = new Date()) {
   return { start, end: addDays(start, 6) };
 }
 export const lastWeekStart = (now = new Date()) => addDays(weekStartIST(now), -7);
-export const isMondayIST = (now = new Date()) => weekStartIST(now) === todayIST(now);
 export const briefWeekLabel = (ws) => (ws ? weekRange(String(ws).slice(0, 10)) : "");
 export const monthLabel = (m) => (m ? formatDate(dateOnly(String(m).slice(0, 10)), { month: "long", year: "numeric" }) : "");
 export const dayLabel = (d) => (d ? formatDate(dateOnly(String(d).slice(0, 10)), { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -148,7 +148,7 @@ export const NUMBER_GROUPS = [
     ["site_issues_open_high", "Open high website issues", { now: true }],
     ["site_issues_open", "Open website issues", { now: true }],
     ["site_issues_fixed", "Website issues fixed"],
-    ["site_checks", "Daily website checks"],
+    ["site_checks", "Website checks"],
   ] },
   { key: "market", label: "Market", rows: [
     ["market_items", "Market brief items"],
@@ -185,7 +185,8 @@ function labelled(x) {
 
 /**
  * Turns digest numbers (digest_numbers() output, stored in digests.numbers) into rows for the table.
- * Returns { period, groups: [{key, label, rows: [{key, label, value, unit, kind, now}]}], extra: [{key,label,kind,value,reason}],
+ * A zero whose source was not recording is unavailable, with the reason (lib/truth.js).
+ * Returns { period, groups: [{key, label, rows: [{key, label, value, unit, kind, now, reason}]}], extra: [{key,label,kind,value,reason}],
  *           estimates: [{key, label, value, basis}], rules: [] }.
  */
 export function readNumbers(numbers) {
@@ -195,7 +196,7 @@ export function readNumbers(numbers) {
   const groups = NUMBER_GROUPS.map((g) => ({
     key: g.key,
     label: g.label,
-    rows: g.rows.filter(([k]) => k in m).map(([k, label, o]) => { seen.add(k); return { key: k, label, value: num(m[k]), unit: o?.unit || "count", now: !!o?.now, kind: num(m[k]) == null ? "unavailable" : "measured" }; }),
+    rows: g.rows.filter(([k]) => k in m).map(([k, label, o]) => { seen.add(k); const reason = zeroReason(k, m); return { key: k, label, value: num(m[k]), unit: o?.unit || "count", now: !!o?.now, kind: num(m[k]) == null || reason ? "unavailable" : "measured", reason }; }),
   })).filter((g) => g.rows.length);
   const other = Object.keys(m).filter((k) => !seen.has(k)).map((k) => ({ key: k, label: keyWords(k), value: num(m[k]), unit: "count", now: false, kind: num(m[k]) == null ? "unavailable" : "measured" }));
   if (other.length) groups.push({ key: "other", label: "Other", rows: other });

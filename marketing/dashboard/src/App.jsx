@@ -40,6 +40,8 @@ const Leads = retryable(() => import("./pages/Leads.jsx"));
 const Website = retryable(() => import("./pages/Website.jsx"));
 const Team = retryable(() => import("./pages/Team.jsx"));
 const Market = retryable(() => import("./pages/Market.jsx"));
+const Content = retryable(() => import("./pages/Content.jsx"));
+const Growth = retryable(() => import("./pages/Growth.jsx"));
 const Reports = retryable(() => import("./pages/Reports.jsx"));
 if (typeof window !== "undefined") reloadOnStaleChunks();
 
@@ -73,11 +75,10 @@ export default function App() {
   );
 }
 
-/** Waits (max 300 ms) for the preloaded faces; the metric fallbacks keep a later swap almost still (DESIGN-V7 5.2). */
+/** Waits (max 300 ms) for Inter where the system face is not SF Pro; on Apple devices it resolves at once. */
 function fontsReady(timeout = 300) {
-  if (!document.fonts?.load) return Promise.resolve();
-  const faces = ['400 15px "Plus Jakarta Sans Variable"', '600 15px "Plus Jakarta Sans Variable"', '500 34px "Fraunces Display"', '500 72px "Space Grotesk Variable"'];
-  const load = Promise.all(faces.map((f) => document.fonts.load(f))).catch(() => {});
+  if (!document.fonts?.load || /Mac|iPhone|iPad/.test(navigator.platform || "")) return Promise.resolve();
+  const load = Promise.all(['400 15px "Inter Variable"', '600 15px "Inter Variable"'].map((f) => document.fonts.load(f))).catch(() => {});
   return Promise.race([load, new Promise((r) => setTimeout(r, timeout))]);
 }
 
@@ -209,6 +210,9 @@ const ROUTES = [
   { path: "/review", el: () => <Review /> },
   { path: "/review/:id", el: (p) => <Review id={p.id} /> },
   { path: "/calendar", el: () => <Calendar /> },
+  { path: "/content", el: () => <Content /> },
+  { path: "/content/:id", el: (p) => <Content id={p.id} /> },
+  { path: "/growth", el: () => <Growth /> },
   { path: "/research", el: () => <Research /> },
   { path: "/research/:id", el: (p) => <Research id={p.id} /> },
   { path: "/ready", el: () => <Ready /> },

@@ -61,14 +61,7 @@ export function createSupabaseBackend() {
 
   // LinkedIn tables (migration linkedin_core) may not exist yet: their reads fall back quietly, so the rest of the
   // studio keeps working while LinkedIn is dormant.
-  const optional = async (q, fallback) => {
-    try {
-      const { data, error } = await q;
-      return error ? fallback : data ?? fallback;
-    } catch { return fallback; }
-  };
-
-  // Like `optional`, but says whether it failed (the storage meter must say "couldn't check", never show 0).
+  // A read that may fail without stopping the page; it says whether it failed (the storage meter must say "couldn't check", never show 0).
   const attempt = async (q) => {
     try {
       const { data, error } = await q;
@@ -151,8 +144,8 @@ export function createSupabaseBackend() {
     /** Everything the app shows. `withAssets: false` skips the asset rows (polls while realtime keeps them fresh). */
     async fetchAll({ withAssets = true } = {}) {
       const extra = Promise.all([
-        optional(sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(200), []),
-        optional(sb.from("linkedin_connection").select("*").eq("id", 1).maybeSingle(), null),
+        attempt(sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(200)),
+        attempt(sb.from("linkedin_connection").select("*").eq("id", 1).maybeSingle()),
         // v5 learning loop and storage (team read only). A failure here never blocks the rest of the studio.
         attempt(sb.from("lessons").select("*").order("confidence", { ascending: false }).order("updated_at", { ascending: false }).limit(200)),
         attempt(sb.from("playbook_proposals").select("*").order("created_at", { ascending: false }).limit(100)),
@@ -169,9 +162,13 @@ export function createSupabaseBackend() {
         sb.from("jobs").select("*").order("created_at", { ascending: false }).limit(60).then(must),
         sb.from("library_assets").select("*").order("created_at", { ascending: false }).limit(400).then(must),
       ]);
-      const [socialPosts, linkedin, lessons, proposals, scorecards, storage] = await extra;
+      const [social, li, lessons, proposals, scorecards, storage] = await extra;
+      // A busy publisher can fill all 40 rows. Then ask for the newest run of the kinds it pushed out.
+      const gone = runs.length < 40 ? [] : [["weekly", "manual"], ["jobs"], ["publish"]].filter((k) => !runs.some((r) => k.includes(r.kind)));
+      const lastRuns = (await Promise.all(gone.map((k) => sb.from("runs").select(RUN_COLS).in("kind", k).order("started_at", { ascending: false }).limit(1).then(must)))).flat();
       return {
-        settings: settings?.data ?? {}, settingsUpdatedAt: settings?.updated_at ?? null, runs, briefs, topics, items, assets, jobs, library, socialPosts, linkedin,
+        settings: settings?.data ?? {}, settingsUpdatedAt: settings?.updated_at ?? null, runs, lastRuns, briefs, topics, items, assets, jobs, library,
+        socialPosts: social.failed ? null : social.data || [], linkedin: li.data, linkedinFailed: li.failed || social.failed,
         lessons: lessons.data, proposals: proposals.data, scorecards: scorecards.data,
         storage: storage.data, storageFailed: storage.failed, learningFailed: lessons.failed || proposals.failed || scorecards.failed,
       };
@@ -216,6 +213,68 @@ export function createSupabaseBackend() {
     /** Deletes a whole company (contacts, evidence and history cascade) or, with contactId, one contact. */
     async leadDelete(companyId, contactId = null, reason = "owner_request") {
       return must(await sb.rpc("lead_delete", { p_company: companyId, p_contact: contactId || null, p_reason: reason }));
+    },
+
+    /* ---- Studio v8: what Today, Content, Growth and Calendar need beyond fetchAll. Each part can fail on its own
+       (`failed`), and the three tables of v8_0_channels_growth_followups.sql say `off` until the owner applies it. ---- */
+    async fetchStudio() {
+      const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+      const COLS = "day,source,metric,dimension,value";
+      const paged = async (make, max = 6) => {
+        const out = [];
+        for (let i = 0; i < max; i++) {
+          const rows = must(await make().range(i * 1000, i * 1000 + 999)) || [];
+          out.push(...rows);
+          if (rows.length < 1000) break;
+        }
+        return out;
+      };
+      const table = () => sb.from("metrics_daily").select(COLS).in("source", ["gsc", "ga4"]);
+      // Breakdowns are read from their own newest day back, so data that stopped weeks ago still shows, with its date.
+      const newest = async (source, metric) => must(await sb.from("metrics_daily").select("day").eq("source", source).eq("metric", metric).neq("dimension", "").order("day", { ascending: false }).limit(1))?.[0]?.day || null;
+      const back = (ymd, n) => new Date(Date.parse(ymd) - n * 86400000).toISOString().slice(0, 10);
+      const metrics = async () => {
+        try {
+          const [gscDay, gaDay, idxDay] = await Promise.all([newest("gsc", "page_impressions_7d"), newest("ga4", "landing_sessions_7d"), newest("gsc", "url_indexed")]);
+          const parts = await Promise.all([
+            paged(() => table().eq("dimension", "").in("metric", ["clicks", "impressions", "position", "sessions", "engaged_sessions", "key_events"]).gte("day", day(120)).order("day", { ascending: false }).order("metric")),
+            gscDay ? paged(() => table().neq("dimension", "").like("metric", "%_7d").eq("source", "gsc").gte("day", back(gscDay, 8)).order("day", { ascending: false }).order("metric").order("dimension")) : [],
+            gaDay ? paged(() => table().neq("dimension", "").like("metric", "landing_%").eq("day", gaDay).order("metric").order("dimension")) : [],
+            idxDay ? paged(() => table().eq("metric", "url_indexed").eq("day", idxDay).order("dimension")) : [],
+          ]);
+          return { rows: parts.flat(), failed: false };
+        } catch { return { rows: [], failed: true }; }
+      };
+      const OFF = new Set(["PGRST205", "PGRST202", "42P01"]); // the table is not there yet
+      const extra = async (q) => {
+        try {
+          const { data, error } = await q;
+          return error ? { rows: [], off: OFF.has(error.code), failed: !OFF.has(error.code) } : { rows: data || [], off: false, failed: false };
+        } catch { return { rows: [], off: false, failed: true }; }
+      };
+      const newestRun = (kinds) => extra(sb.from("runs").select(RUN_COLS).in("kind", kinds).order("started_at", { ascending: false }).limit(1)); // the shared list holds 40 runs; a busy publisher can push the writing run out of it
+      const [m, siteRuns, issues, leads, packs, packEvents, tests, followups, wrote, published] = await Promise.all([
+        metrics(),
+        extra(sb.from("site_runs").select("id,started_at,finished_at,ok,pages_checked").order("started_at", { ascending: false }).limit(5)),
+        extra(sb.from("site_issues").select("id,check_key,url,severity,detail,status,last_seen").in("status", ["open", "fix_requested"]).order("last_seen", { ascending: false }).limit(300)),
+        extra(sb.from("companies").select("id,name,status,score,created_at,updated_at").order("score", { ascending: false }).limit(1000)),
+        extra(sb.from("channel_posts").select("*").order("updated_at", { ascending: false }).limit(400)),
+        extra(sb.from("channel_post_events").select("id,post_id,action,from_status,to_status,note,created_at").order("created_at", { ascending: false }).limit(400)),
+        extra(sb.from("growth_tests").select("*").order("updated_at", { ascending: false }).limit(100)),
+        extra(sb.from("lead_followups").select("*").limit(1000)),
+        newestRun(["weekly", "manual"]), newestRun(["publish"]),
+      ]);
+      return { metrics: m.rows, metricsFailed: m.failed, siteRuns, issues, leads, packs, packEvents, tests, followups, lastRuns: { rows: [...wrote.rows, ...published.rows], failed: wrote.failed || published.failed } };
+    },
+    /** The owner's buttons on one channel post. `sha` is the text on screen: the database refuses a yes for another text. */
+    async channelPostAct(id, action, { sha = null, value = null } = {}) {
+      return must(await sb.rpc("channel_post_act", { p_id: id, p_action: action, p_sha: sha, p_value: value }));
+    },
+    async growthTestSet(t) {
+      return must(await sb.rpc("growth_test_set", { p_key: t.key, p_title: t.title, p_status: t.status, p_evidence: t.evidence || "", p_measure: t.measure || "", p_result: t.result || null, p_review_on: t.review_on || null }));
+    },
+    async leadFollowupSet(companyId, { owner = "", next_step = "", due_on = null }) {
+      return must(await sb.rpc("lead_followup_set", { p_company: companyId, p_owner: owner, p_next_step: next_step, p_due: due_on || null }));
     },
 
     /* ---- Website (v6.2 Module 2, Website & SEO weekly report). Team read through RLS (site_runs, metrics_daily,

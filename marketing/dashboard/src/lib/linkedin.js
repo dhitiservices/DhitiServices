@@ -125,8 +125,8 @@ export function socialStatus(post, blog) {
     case "pending_review": if (post.needs_voiceover) return { label: "Record your voice first", tone: "warn", text: "This post uses the reel, and the reel has no voice yet." };
       return { label: "Needs your OK", tone: "brand", text: blog && ["approved", "published"].includes(blog.status) ? "Check the post, then approve it." : "Check the post. You approve it together with the blog." };
     case "approved": return live
-      ? { label: "Posting soon", tone: "active", pulse: true, text: "The blog is live, so this goes out in the next few minutes." }
-      : { label: "Will post after the blog is live", tone: "ok", text: "It goes out on LinkedIn a few minutes after the blog is live." };
+      ? { label: "Waiting to post", tone: "neutral", text: "The blog is live. This waits for LinkedIn posting to run." }
+      : { label: "Set for after the blog is live", tone: "ok", text: "It is set to go out on LinkedIn after the blog is live." };
     case "publishing": return { label: "Posting now", tone: "active", pulse: true, text: "Sending it to LinkedIn." };
     case "published":
       if (post.comment_status === "failed") return { label: "Posted, comment failed", tone: "warn", text: "The post is live, but the comment with the link did not go out." };
@@ -257,11 +257,11 @@ export function pagesWords(list) {
 export function autoPostWords(post) {
   switch (post?.status) {
     case "draft":
-    case "pending_review": return "Posts on LinkedIn by itself once you approve the blog's LinkedIn post";
-    case "approved": return "Posts on LinkedIn by itself after the blog is live";
+    case "pending_review": return "Set to post on LinkedIn once you approve the blog's LinkedIn post";
+    case "approved": return "Set to post on LinkedIn after the blog is live";
     case "publishing": return "Posting on LinkedIn now";
     case "published": return "Posted on LinkedIn by itself";
     case "failed": return "The LinkedIn post didn't go out. Open the blog to try again";
-    default: return "Posts on LinkedIn by itself";
+    default: return "Set to post on LinkedIn";
   }
 }

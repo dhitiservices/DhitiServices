@@ -144,7 +144,7 @@ export function LiveCard({ backend, onHelp }) {
         <div className="p-4 sm:p-6 lg:p-8">
           <div className="flex min-h-[32px] items-center gap-2.5">
             <StatusDot status={live.stale ? "paused" : "live"} size={10} />
-            <h2 id="live-h" className="text-headline font-semibold text-ink">Live now</h2>
+            <h2 id="live-h" className="text-headline font-semibold text-ink">{live.stale ? "Last live numbers" : "Live now"}</h2>
             <span className="min-w-0 flex-1" />
             <span className={cx("tnum min-w-0 truncate text-footnote", live.stale ? "text-warn" : "text-ink-mute")} data-testid="live-updated">{updated}</span>
             <IconButton icon={RefreshCw} label="Refresh the live numbers" size="sm" className={cx("hit -mr-1.5", live.busy && "[&>svg]:animate-spin")} onClick={live.load} disabled={live.busy} data-testid="live-refresh" />
@@ -156,7 +156,7 @@ export function LiveCard({ backend, onHelp }) {
               <AnimatedNumber value={rt.active} className="num shrink-0 text-num-hero text-ink" />
               <p className="max-w-[16rem] text-callout text-ink-soft lg:mt-3 lg:text-body">
                 <span className="sr-only">{int(rt.active)} </span>
-                {rt.active === 1 ? "person" : "people"} on the site in the last 30 minutes
+                {rt.active === 1 ? "person" : "people"} on the site in {live.stale ? "the 30 minutes before that" : "the last 30 minutes"}
               </p>
             </div>
             <MinuteBars minutes={rt.minutes} />
@@ -182,7 +182,7 @@ export function LiveCard({ backend, onHelp }) {
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
         <KindChip kind="measured" />
         <p className="text-footnote text-ink-mute" data-testid="live-footnote">
-          {data.detail ? `${data.detail.replace(/\.$/, "")}. ` : ""}It refreshes every minute while this page is open.
+          {data.detail ? `${data.detail.replace(/\.$/, "")}. ` : ""}{live.stale ? "The last refresh didn't work, so these numbers are not live." : "It asks Google Analytics again every minute while this page is open."}
         </p>
       </div>
 
@@ -208,7 +208,7 @@ function Compact({ status, icon, tile, title, text, action, children }) {
       {children && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-4">
           <KindChip kind="measured" />
-          <p className="text-footnote text-ink-mute">Today so far is from Google Analytics. It refreshes every minute while this page is open.</p>
+          <p className="text-footnote text-ink-mute">Today so far is from Google Analytics. Studio asks again every minute while this page is open.</p>
         </div>
       )}
     </section>

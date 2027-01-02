@@ -4,33 +4,33 @@
 @tailwind utilities;
 
 @layer base {
-  /* v7 tokens (DESIGN-V7.md 2.1 to 2.10). Warm neutrals carry the UI; Dhiti red is the accent. Every text pair was
+  /* v8 tokens (STUDIO-V8.md): white, black and Dhiti red #EE0800; neutral greys, no warm tints, no gradients. Every text pair was
      computed (scratchpad cr*.js); ink-mute is the lowest text colour. Channels are "r g b" for Tailwind's alpha. */
   :root {
     --brand: 238 8 0;          /* #EE0800 logo, needs-you dot, red full stop */
-    --brand-tint: 255 241 239; /* blush #FFF1EF */
+    --brand-tint: 255 241 240; /* blush #FFF1EF */
     --badge: 217 7 0;          /* #D90700 needs-you count, white 5.28:1 */
     --danger: 194 6 0;         /* #C20600 text, 5.75:1 on blush */
     --danger-fill: 194 6 0;    /* final delete button only, white 6.33:1 */
-    --danger-tint: 255 241 239;
+    --danger-tint: 255 241 240;
     --accent: 200 13 7;        /* #C80D07 the website's button red; buttons use the primary gradient */
     --on-accent: 255 255 255;
     --tint: 194 6 0;           /* red text, rare */
     --focus: 238 8 0;
 
-    --ink: 21 22 26;           /* #15161A 16.4:1 */
-    --ink-soft: 58 61 69;      /* #3A3D45 */
-    --ink-mute: 97 101 111;    /* #61656F 5.28:1 on canvas, 4.8 on sunken */
-    --ink-faint: 97 101 111;   /* v6 pages still use ink-faint as text: kept text-safe (= ink-mute) until part 2 moves icon uses to ink-icon */
-    --ink-icon: 138 142 152;   /* #8A8E98 icons and chevrons only, never text */
+    --ink: 17 17 19;           /* neutral */
+    --ink-soft: 58 58 63;      /* neutral */
+    --ink-mute: 98 98 105;    /* neutral */
+    --ink-faint: 98 98 105;   /* v6 pages still use ink-faint as text: kept text-safe (= ink-mute) until part 2 moves icon uses to ink-icon */
+    --ink-icon: 138 138 145;   /* neutral */
 
-    --canvas: 247 243 239;     /* #F7F3EF */
+    --canvas: 247 247 248;     /* neutral */
     --surface: 255 255 255;
     --surface-raised: 255 255 255;
-    --surface-sunken: 239 232 225; /* #EFE8E1 */
+    --surface-sunken: 238 238 240; /* neutral */
     --surface-3: 255 255 255;
     --sidebar: 255 255 255;    /* used at .55, no blur: only the static ambient layer sits behind it */
-    --shadow: 40 24 20;        /* warm, never grey */
+    --shadow: 0 0 0;        /* warm, never grey */
     --switch-on: 36 138 61;    /* #248A3D 4.40:1 on white */
 
     --ok: 11 122 75;           --ok-tint: 233 245 238;
@@ -38,46 +38,46 @@
     --info: 31 95 209;         --info-tint: 234 240 252;
     /* Chart palette (2.3, validated). chart-1 is a warm slate (one-series charts are ink, red is the single highlight);
        the v6 series-1..3 are now chart-1..3. */
-    --chart-1: 82 86 99;    --chart-2: 217 105 11;  --chart-3: 15 154 133;  --chart-4: 123 91 214;  --chart-5: 166 124 0;
+    --chart-1: 82 86 96;    --chart-2: 217 105 11;  --chart-3: 15 154 133;  --chart-4: 123 91 214;  --chart-5: 166 124 0;
     --chart-highlight: 238 8 0;
-    --chart-grid: rgb(21 22 26 / 0.07);
+    --chart-grid: rgb(17 17 19 / 0.07);
 
-    --glass: 251 248 245;      /* bar material */
+    --glass: 250 250 251;      /* bar material */
     --glass-alpha: 0.78;
     --glass-card: rgb(255 255 255 / 0.72);
     --glass-blur-bg: rgb(255 255 255 / 0.62);
     --glass-edge: rgb(255 255 255 / 0.7);
     --glass-highlight: rgb(255 255 255 / 0.8);
-    --hairline: rgb(21 22 26 / 0.08);
-    --hairline-strong: rgb(21 22 26 / 0.14);
-    --separator: rgb(21 22 26 / 0.14);
-    --input-border: rgb(21 22 26 / 0.48);
-    --input-border-hover: rgb(21 22 26 / 0.62);
-    --input-ring: rgb(21 22 26 / 0.08);
-    --input-focus: rgb(21 22 26 / 0.62);
-    --fill: rgb(21 22 26 / 0.05);
-    --fill-strong: rgb(21 22 26 / 0.09);
-    --hover: rgb(21 22 26 / 0.03);
+    --hairline: rgb(17 17 19 / 0.08);
+    --hairline-strong: rgb(17 17 19 / 0.14);
+    --separator: rgb(17 17 19 / 0.14);
+    --input-border: rgb(17 17 19 / 0.48);
+    --input-border-hover: rgb(17 17 19 / 0.62);
+    --input-ring: rgb(17 17 19 / 0.08);
+    --input-focus: rgb(17 17 19 / 0.62);
+    --fill: rgb(17 17 19 / 0.05);
+    --fill-strong: rgb(17 17 19 / 0.09);
+    --hover: rgb(17 17 19 / 0.03);
     --seg-thumb: 255 255 255;
     --hair-w: 1px;
 
-    --shadow-xs: 0 1px 2px rgb(40 24 20 / 0.06);
-    --shadow-sm: 0 1px 2px rgb(40 24 20 / 0.06), 0 2px 6px -2px rgb(40 24 20 / 0.08);
-    --shadow-md: 0 1px 2px rgb(40 24 20 / 0.05), 0 4px 12px -4px rgb(40 24 20 / 0.10), 0 12px 32px -12px rgb(40 24 20 / 0.14);
-    --shadow-lg: 0 2px 4px rgb(40 24 20 / 0.04), 0 12px 24px -8px rgb(40 24 20 / 0.14), 0 32px 64px -24px rgb(40 24 20 / 0.22);
-    --shadow-xl: 0 0 0 1px rgb(21 22 26 / 0.06), 0 24px 80px -16px rgb(40 24 20 / 0.32);
-    --glow-red: 0 6px 16px -8px rgb(238 8 0 / 0.28);
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.06);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 6px -2px rgb(0 0 0 / 0.08);
+    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px -8px rgb(0 0 0 / 0.12);
+    --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.04), 0 12px 24px -8px rgb(0 0 0 / 0.14), 0 32px 64px -24px rgb(0 0 0 / 0.22);
+    --shadow-xl: 0 0 0 1px rgb(17 17 19 / 0.06), 0 24px 80px -16px rgb(0 0 0 / 0.32);
+    --glow-red: 0 0 0 0 transparent;
     --card-shadow: 0 0 0 var(--hair-w) var(--hairline), var(--shadow-xs);
-    --seg-thumb-shadow: 0 1px 2px rgb(40 24 20 / 0.08), 0 2px 6px -2px rgb(40 24 20 / 0.12), 0 0 0 0.5px rgb(21 22 26 / 0.06);
-    --scrim: rgb(21 22 26 / 0.40);
-    --toast-bg: 21 22 26;
-    --toast-ink: 246 241 236;
+    --seg-thumb-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 2px 6px -2px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(17 17 19 / 0.06);
+    --scrim: rgb(17 17 19 / 0.40);
+    --toast-bg: 17 17 19;
+    --toast-ink: 247 247 248;
 
-    --primary-top: #D3120B;
-    --primary-bottom: #C20600;
-    --primary-hover: #B00B06;
+    --primary-top: #EE0800;
+    --primary-bottom: #EE0800;
+    --primary-hover: #D60700;
     --primary-press: #9A0500;
-    --ring-on-red: #15161A;
+    --ring-on-red: #111113;
 
     --ease-standard: cubic-bezier(.2, 0, 0, 1);
     --ease-decel: cubic-bezier(.05, .7, .1, 1);
@@ -92,48 +92,48 @@
     --num-hero: 48px;
     color-scheme: light;
   }
-  @media (min-width: 1024px) { :root { --body-size: 15px; --body-line: 23px; --num-hero: 72px; } }
+  @media (min-width: 1024px) { :root { --body-size: 15px; --body-line: 23px; --num-hero: 56px; } }
   @media (min-resolution: 2dppx) { :root { --hair-w: 0.5px; } }
 
-  /* Dark is designed, not inverted: deep warm charcoal, elevation by lightness, an ember glow instead of red. */
+  /* Dark: neutral near-black, elevation by lightness. */
   :root[data-theme="dark"] {
     --brand: 255 51 34;
-    --brand-tint: 42 23 21;
+    --brand-tint: 44 20 18;
     --badge: 211 20 12;        /* #D3140C white 5.42:1 */
     --danger: 255 106 92;      /* #FF6A5C 6.06:1 */
     --danger-fill: 194 26 16;
-    --danger-tint: 42 23 21;   /* #2A1715 */
+    --danger-tint: 44 20 18;   
     --accent: 211 20 12;
     --on-accent: 255 255 255;
     --tint: 255 106 92;
     --focus: 255 106 92;
 
-    --ink: 246 241 236;        /* #F6F1EC */
-    --ink-soft: 213 206 200;
-    --ink-mute: 163 154 148;   /* #A39A94 */
-    --ink-faint: 163 154 148;
-    --ink-icon: 117 108 103;   /* #756C67 icons only */
+    --ink: 245 245 247;        /* #F5F5F7 */
+    --ink-soft: 208 208 213;
+    --ink-mute: 158 158 166;   
+    --ink-faint: 158 158 166;
+    --ink-icon: 112 112 120;   
 
-    --canvas: 19 16 18;        /* #131012 */
-    --surface: 31 26 26;       /* #1F1A1A */
-    --surface-raised: 42 35 34;/* #2A2322 */
-    --surface-sunken: 14 12 13;
-    --surface-3: 50 42 41;
-    --sidebar: 31 26 26;
+    --canvas: 12 12 13;        
+    --surface: 24 24 26;       
+    --surface-raised: 34 34 37;
+    --surface-sunken: 7 7 8;
+    --surface-3: 42 42 46;
+    --sidebar: 24 24 26;
     --shadow: 0 0 0;
     --switch-on: 48 209 88;
 
     --ok: 61 214 140;          --ok-tint: 18 41 29;
     --warn: 255 181 71;        --warn-tint: 51 37 15;
     --info: 122 174 255;       --info-tint: 20 34 61;
-    --chart-1: 176 168 162; --chart-2: 224 112 28;  --chart-3: 16 160 136;  --chart-4: 142 114 230;  --chart-5: 196 148 8;
+    --chart-1: 168 168 176; --chart-2: 224 112 28;  --chart-3: 16 160 136;  --chart-4: 142 114 230;  --chart-5: 196 148 8;
     --chart-highlight: 255 51 34;
     --chart-grid: rgb(255 255 255 / 0.07);
 
-    --glass: 19 16 18;
+    --glass: 12 12 13;
     --glass-alpha: 0.72;
-    --glass-card: rgb(42 35 34 / 0.72);
-    --glass-blur-bg: rgb(42 35 34 / 0.58);
+    --glass-card: rgb(34 34 37 / 0.72);
+    --glass-blur-bg: rgb(34 34 37 / 0.58);
     --glass-edge: rgb(255 255 255 / 0.10);
     --glass-highlight: rgb(255 255 255 / 0.08);
     --hairline: rgb(255 255 255 / 0.10);
@@ -146,25 +146,25 @@
     --fill: rgb(255 255 255 / 0.06);
     --fill-strong: rgb(255 255 255 / 0.11);
     --hover: rgb(255 255 255 / 0.035);
-    --seg-thumb: 62 54 55;     /* #3E3637; ink-soft count on it 7.4:1 */
+    --seg-thumb: 58 58 63;     
 
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.04);
     --shadow-md: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 32px -12px rgb(0 0 0 / 0.6);
     --shadow-lg: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 24px 56px -16px rgb(0 0 0 / 0.7);
     --shadow-xl: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 80px -16px rgb(0 0 0 / 0.8);
-    --glow-red: 0 6px 18px -8px rgb(255 51 34 / 0.32);
+    --glow-red: 0 0 0 0 transparent;
     --card-shadow: 0 0 0 var(--hair-w) var(--hairline), inset 0 1px 0 rgb(255 255 255 / 0.05);
     --seg-thumb-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.10), 0 1px 2px rgb(0 0 0 / 0.4);
     --scrim: rgb(0 0 0 / 0.60);
-    --toast-bg: 246 241 236;
-    --toast-ink: 21 22 26;
+    --toast-bg: 245 245 247;
+    --toast-ink: 17 17 19;
 
-    --primary-top: #E0140A;
-    --primary-bottom: #C9120B;
-    --primary-hover: #B5100A;
+    --primary-top: #EE0800;
+    --primary-bottom: #EE0800;
+    --primary-hover: #D60700;
     --primary-press: #9A0500;
-    --ring-on-red: #F6F1EC;
+    --ring-on-red: #F5F5F7;
     color-scheme: dark;
   }
 
@@ -220,19 +220,7 @@
   .active-fill:active { background-color: var(--fill-strong); }
 
   /* ---------- Ambient backdrop (2.7): one fixed, static layer behind the whole app, composited once. */
-  .ambient {
-    position: fixed; inset: 0; z-index: -1; pointer-events: none; contain: strict; transform: translateZ(0);
-    background-color: rgb(var(--canvas));
-    background-image:
-      radial-gradient(1100px 620px at 88% -12%, rgb(255 138 124 / 0.20), transparent 62%),
-      radial-gradient(900px 560px at -8% 8%, rgb(245 234 226 / 0.95), transparent 60%),
-      radial-gradient(800px 500px at 50% 115%, rgb(255 241 239 / 0.7), transparent 60%);
-  }
-  :root[data-theme="dark"] .ambient {
-    background-image:
-      radial-gradient(1000px 600px at 90% -15%, rgb(92 10 6 / 0.35), rgb(92 10 6 / 0.08) 50%, transparent 75%),
-      radial-gradient(800px 520px at -10% 110%, rgb(255 138 124 / 0.06), transparent 70%);
-  }
+  .ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; background-color: rgb(var(--canvas)); }
 
   /* ---------- Materials (2.6). Bar glass: real blur, only on bars over scrolling content, solid fallback. */
   .glass {
@@ -277,38 +265,10 @@
   .card-lift { box-shadow: 0 0 0 var(--hair-w) var(--separator), var(--shadow-md); }
   /* Heroes: one per page (3.2). */
   /* .mesh-ink is the v6 name for the Today needs-you card: now the warm ink hero with the ember glow. */
-  .hero-ink, .mesh-ink {
-    color: #F6F1EC;
-    background-color: #15161A;
-    background-image:
-      radial-gradient(560px 340px at 100% 0%, rgb(92 10 6 / 0.85), transparent 64%),
-      radial-gradient(420px 300px at 8% 120%, rgb(255 138 124 / 0.16), transparent 60%),
-      linear-gradient(180deg, #1C1D22, #121317);
-    box-shadow: var(--shadow-lg);
-    isolation: isolate;
-  }
-  /* Dark: the hero is raised above the cards (lighter warm charcoal, a brighter glass edge), so it never merges with
-     the page (critique v7 #27). */
-  :root[data-theme="dark"] :is(.hero-ink, .mesh-ink) {
-    background-image:
-      radial-gradient(560px 340px at 100% 0%, rgb(92 10 6 / 0.9), rgb(92 10 6 / 0.26) 45%, transparent 75%),
-      radial-gradient(420px 300px at 8% 120%, rgb(255 138 124 / 0.12), transparent 60%),
-      linear-gradient(180deg, #2E2625, #221C1B);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.12), var(--shadow-lg);
-  }
-  .hero-cream {
-    background-image:
-      radial-gradient(360px 220px at 100% 0%, rgb(255 138 124 / 0.14), transparent 60%),
-      linear-gradient(160deg, #FFF8F3 0%, #F5EAE2 100%);
-    box-shadow: 0 0 0 var(--hair-w) var(--hairline), inset 0 1px 0 rgb(255 255 255 / 0.8), var(--shadow-lg);
-    isolation: isolate;
-  }
-  :root[data-theme="dark"] .hero-cream {
-    background-image:
-      radial-gradient(360px 220px at 100% 0%, rgb(92 10 6 / 0.35), rgb(92 10 6 / 0.08) 50%, transparent 75%),
-      linear-gradient(160deg, #221B1A, #1A1516);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.06), var(--shadow-lg);
-  }
+  .hero-ink, .mesh-ink { color: #F5F5F7; background-color: #111113; box-shadow: var(--shadow-sm); isolation: isolate; }
+  :root[data-theme="dark"] :is(.hero-ink, .mesh-ink) { background-color: #222225; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12); }
+  /* The quiet panel (was a cream gradient): a plain surface with the card edge. */
+  .hero-cream { background: rgb(var(--surface)); box-shadow: var(--card-shadow); isolation: isolate; }
 
   /* Level 3 (sheets, dialogs, palette) */
   .popover {
@@ -327,18 +287,18 @@
   .eyebrow { @apply text-footnote font-semibold text-ink-mute; }
   /* The tracked uppercase eyebrow (2.8): only for strings no innerText test reads (6.17). */
   .eyebrow-caps { @apply text-eyebrow font-semibold uppercase text-ink-mute; }
-  /* Numbers: Space Grotesk for standalone figures 22 px and up; Jakarta tnum everywhere else. Proportional, not tabular:
+  /* Numbers: the same face as the text, for standalone figures 22 px and up; Jakarta tnum everywhere else. Proportional, not tabular:
      Space Grotesk's tabular one has a slab foot and flag (a lone "1" or "11" read like a typewriter), and a standalone
      figure never sits in a column. .num-tab keeps column widths where they matter (the sign-in code boxes, timers). */
-  .num { font-family: theme("fontFamily.num"); font-weight: 500; font-variant-numeric: proportional-nums; }
+  .num { font-family: theme("fontFamily.num"); font-weight: 600; font-variant-numeric: proportional-nums; }
   .num-tab { font-variant-numeric: tabular-nums; }
-  .font-display { font-synthesis: none; font-weight: 500; }
+  .font-display { font-synthesis: none; font-weight: 700; }
 
   /* ---------- Buttons (3.1). Fills that change on hover are layers whose opacity changes. */
   .btn-primary {
     color: #fff;
     background-image: linear-gradient(180deg, var(--primary-top), var(--primary-bottom));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(194 6 0 / 0.25);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
     isolation: isolate;
   }
   .btn-primary::before, .btn-primary::after {
@@ -405,10 +365,6 @@
   @keyframes liveping { 0% { transform: scale(1); opacity: 0.55; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
   .live-bar { transition: transform 0.48s var(--ease-spring), opacity 0.3s; }
 
-  /* ---------- Floating shapes (2.7): CSS-only orbs and one glass squircle, no images, no filter. */
-  .orb { position: absolute; border-radius: 9999px; pointer-events: none; opacity: 0.7; background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.9) 0, var(--orb) 44%, rgb(255 255 255 / 0) 72%); }
-  /* Dark: embers, not grey balls. A coral core cooling to the deep brand red, no white highlight. */
-  :root[data-theme="dark"] .orb { opacity: 0.55; background: radial-gradient(circle at 36% 30%, rgb(255 138 124 / 0.45) 0, rgb(92 10 6 / 0.55) 46%, rgb(92 10 6 / 0) 72%); }
   /* Cursor-led light (usePointerLight): a soft 480 px highlight that follows the pointer, opacity only when lit. */
   .pointer-light {
     position: absolute; left: 0; top: 0; width: 480px; height: 480px; margin: -240px 0 0 -240px; border-radius: 9999px;
@@ -418,13 +374,6 @@
   }
   .lit .pointer-light { opacity: 0.10; }
   :root[data-theme="dark"] .lit .pointer-light { opacity: 0.06; }
-  .drift-a { animation: drift-a 18s ease-in-out infinite alternate; }
-  .drift-b { animation: drift-b 22s ease-in-out infinite alternate; }
-  .drift-c { animation: drift-c 26s ease-in-out infinite alternate; }
-  @keyframes drift-a { to { transform: translate3d(-22px, 18px, 0); } }
-  @keyframes drift-b { to { transform: translate3d(18px, -24px, 0); } }
-  @keyframes drift-c { to { transform: translate3d(-16px, -20px, 0) rotate(6deg); } }
-  .shapes-paused .drift-a, .shapes-paused .drift-b, .shapes-paused .drift-c { animation-play-state: paused; }
 
   /* AnimatedNumber (3.11): characters rise in once; changed digits roll (the old digit is ::before, never text). */
   /* inline-block, not inline-flex: flex items are blockified, so innerText would read "1\n1" for 11 (3.11). overflow:
@@ -460,9 +409,9 @@
   /* Toast (3.8): inverted card. Inside it the tone and mute colours of the other theme apply, so they read on it. */
   .toast-invert {
     background: rgb(var(--toast-bg)); color: rgb(var(--toast-ink));
-    --ok: 61 214 140; --warn: 255 181 71; --danger: 255 106 92; --info: 122 174 255; --ink-mute: 176 168 162; --ink: 246 241 236;
+    --ok: 61 214 140; --warn: 255 181 71; --danger: 255 106 92; --info: 122 174 255; --ink-mute: 170 170 178; --ink: 245 245 247;
   }
-  :root[data-theme="dark"] .toast-invert { --ok: 11 122 75; --warn: 138 83 0; --danger: 194 6 0; --info: 31 95 209; --ink-mute: 91 95 105; --ink: 21 22 26; }
+  :root[data-theme="dark"] .toast-invert { --ok: 11 122 75; --warn: 138 83 0; --danger: 194 6 0; --info: 31 95 209; --ink-mute: 91 91 98; --ink: 17 17 19; }
   /* Toasts sit above the floating tab bar, or above the viewer's action bar (it sets --toast-bottom). */
   .toast-stack { bottom: var(--toast-bottom, calc(var(--tabbar-space) + 8px)); }
   @media (min-width: 1024px) { .toast-stack { bottom: 24px; } }

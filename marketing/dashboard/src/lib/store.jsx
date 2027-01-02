@@ -4,6 +4,7 @@ import { useToast } from "../components/Toast.jsx";
 import { formatDateTime } from "./format.js";
 import { setDownloadErrorHandler } from "./media.js";
 import { TYPE_META, JOB_KIND, voiceoverState } from "./model.js";
+import { afterDate, afterDue, afterLive, afterSentBack, afterVoice, afterWriting } from "./truth.js";
 import { friendlyError, FORMAT_LABEL, formatOptions, autoPostOf, otherPostOf } from "./linkedin.js";
 import { mb } from "./learning.js";
 import { factsClear } from "./claims.js";
@@ -99,7 +100,7 @@ export function DataProvider({ backend, user, children }) {
         // A failed optional read keeps what was already on screen (it is stale, not gone).
         const keep = (k) => (fresh[k] == null ? prev[k] : fresh[k]);
         return {
-          ...fresh, assets: fresh.assets ?? prev.assets, items, socialPosts: fresh.socialPosts ?? [], linkedin: fresh.linkedin ?? null,
+          ...fresh, assets: fresh.assets ?? prev.assets, items, socialPosts: keep("socialPosts") ?? [], linkedin: fresh.linkedinFailed ? prev.linkedin : fresh.linkedin ?? null,
           lessons: keep("lessons"), proposals: keep("proposals"), scorecards: keep("scorecards"), storage: keep("storage"),
         };
       });
@@ -208,6 +209,9 @@ export function DataProvider({ backend, user, children }) {
   /** Optimistic social_posts update (RLS + the guard trigger); reverts and explains on failure. */
   const socialRef = useRef([]);
   socialRef.current = data.socialPosts;
+  // What the messages after a button may say about the jobs (lib/truth.js): always the newest rows.
+  const factsRef = useRef(null);
+  factsRef.current = { ...data, status };
   const writeSocial = useCallback(async (post, patch, { errorTitle = "Couldn't save the LinkedIn post", quiet } = {}) => {
     const setLocal = (p) => setData((d) => ({ ...d, socialPosts: d.socialPosts.map((r) => (r.id === post.id ? { ...r, ...p } : r)) }));
     const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, post[k] ?? null]));
@@ -292,14 +296,14 @@ export function DataProvider({ backend, user, children }) {
       const posts = new Map();
       for (const p of socialRef.current) if (p.status !== "cancelled" && !posts.has(p.blog_item_id)) posts.set(p.blog_item_id, p);
       const auto = item.type !== "blog" && autoPostOf(item, posts, itemsRef.list || []);
-      const where = (n) => (intentPost ? "The LinkedIn post is approved too." : auto ? "LinkedIn posts it by itself." : `Find ${n === 1 ? "it" : "them"} in To\u00a0post.`);
+      const where = (n) => (intentPost ? "The LinkedIn post is approved too." : auto ? afterLive(factsRef.current) : `Find ${n === 1 ? "it" : "them"} in To\u00a0post.`);
       return undoable(item, patch, {
         tone: "ok",
         title: `${label} approved`,
         // Two approvals of the same kind in a row merge into one toast with one Undo (critique 1 #10).
         ...(item.type !== "blog" ? { group: `approved-${item.type}`, groupTitle: (n) => `${n} ${plural} approved`, groupDescription: (n) => where(n) } : {}),
         description: item.type === "blog"
-          ? `${when ? `Goes live ${formatDateTime(when)}` : "Goes live at the next slot"}.${social?.post ? " Then it posts on LinkedIn." : socialLater?.post ? " The LinkedIn post waits until you approve the carousel." : ""}`
+          ? `${when && new Date(when) > new Date() ? afterDate(factsRef.current, formatDateTime(when)) : afterDue(factsRef.current)}${social?.post ? ` ${afterLive(factsRef.current)}` : socialLater?.post ? " The LinkedIn post waits until you approve the carousel." : ""}`
           : where(1),
       }, { after, onUndo });
     },
@@ -345,7 +349,7 @@ export function DataProvider({ backend, user, children }) {
       await mutateItem(item, { status: "changes_requested", feedback: text });
       try {
         await insertJob("regenerate", { content_item_id: item.id, feedback: text });
-        toast({ tone: "neutral", title: "Sent back", description: "The fix comes back by tomorrow." });
+        toast({ tone: "neutral", title: "Sent back", description: afterSentBack(factsRef.current) });
       } catch (e) {
         toast({ tone: "danger", title: "Your note is saved, but the fix didn't start", description: e.message });
       }
@@ -362,7 +366,7 @@ export function DataProvider({ backend, user, children }) {
       }
       try {
         await insertJob("publish_now", { content_item_id: item.id });
-        toast({ tone: "ok", title: "Going live soon", description: "It goes live on the website within about 30 minutes." });
+        toast({ tone: "ok", title: "Waiting for the publisher", description: afterDue(factsRef.current) });
       } catch (e) {
         toast({ tone: "danger", title: "Couldn't put it live", description: e.message });
       }
@@ -380,7 +384,7 @@ export function DataProvider({ backend, user, children }) {
     async cancelSocial(post) {
       await writeSocial(post, { status: "cancelled" });
       setIntent(post.id, null);
-      toast({ tone: "neutral", title: "Won't post on LinkedIn", description: "The blog still goes live as planned.", duration: 2800 });
+      toast({ tone: "neutral", title: "Won't post on LinkedIn", description: "The blog itself does not change.", duration: 2800 });
     },
     async retrySocial(post) {
       await writeSocial(post, { status: "approved" });
@@ -451,7 +455,7 @@ export function DataProvider({ backend, user, children }) {
 
     async reschedule(item, scheduledFor) {
       await mutateItem(item, { scheduled_for: scheduledFor });
-      toast({ tone: "ok", title: "New time saved", description: `Goes live ${formatDateTime(scheduledFor)}`, duration: 3000 });
+      toast({ tone: "ok", title: "New time saved", description: afterDate(factsRef.current, formatDateTime(scheduledFor)), duration: 3000 });
     },
 
     markPosted(item, url) {
@@ -492,7 +496,7 @@ export function DataProvider({ backend, user, children }) {
     async runWeekly() {
       try {
         await insertJob("run_weekly", { source: "dashboard" });
-        toast({ tone: "ok", title: "Making this week's blogs", description: "New blogs show up here as they're ready, in a few hours." });
+        toast({ tone: "ok", title: "Asked for new blogs", description: afterWriting(factsRef.current) });
       } catch (e) {
         toast({ tone: "danger", title: "Couldn't start", description: e.message });
       }
@@ -566,7 +570,7 @@ export function DataProvider({ backend, user, children }) {
       if (busy) throw new Error("Your voice is already being added to this reel.");
       if (item.status !== "awaiting_voiceover") throw new Error("This reel doesn't need your voice any more.");
       const job = await insertJob("render_video", { content_item_id: item.id, library_asset_id: libraryRow.id });
-      toast({ tone: "ok", title: "Voice added", description: "The reel comes back for your OK by tomorrow." });
+      toast({ tone: "ok", title: "Voice added", description: afterVoice(factsRef.current) });
       return job;
     },
 
@@ -668,7 +672,7 @@ export function DataProvider({ backend, user, children }) {
       }
       applyLessons(lessonStatus);
       const row = await write();
-      toast({ tone: "ok", title: "Change approved", description: "Studio adds it to the guide on Monday, with the new blogs." });
+      toast({ tone: "ok", title: "Change approved", description: "It is added to the guide at the next writing run." });
       return row;
     },
 

@@ -1,22 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
-
-// v7 (DESIGN-V7 5.2): preload the three latin font files (Jakarta, Space Grotesk, Fraunces Display) so the first
-// screen paints in the right faces. Build only; the hashed names come from the bundle. latin-ext is never preloaded.
-function preloadFonts() {
-  const want = /^(plus-jakarta-sans-latin-wght-normal|space-grotesk-latin-wght-normal|fraunces-display-latin)-.+\.woff2$/;
-  return {
-    name: "dhiti-preload-fonts",
-    apply: "build",
-    transformIndexHtml: {
-      order: "post",
-      handler(html, ctx) {
-        const files = Object.keys(ctx.bundle || {}).filter((f) => want.test(f.split("/").pop()));
-        return files.map((f) => ({ tag: "link", attrs: { rel: "preload", as: "font", type: "font/woff2", href: `/${f}`, crossorigin: "" }, injectTo: "head" }));
-      },
-    },
-  };
-}
+import { articlesPlugin } from "./scripts/articles.mjs";
 
 // The Supabase backend is a dynamic import (App.jsx makeBackend), so the demo never loads it. A normal build adds
 // <link rel=modulepreload> for that chunk and the chunks it imports, so it downloads alongside index as before.
@@ -44,7 +28,7 @@ export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const demo = command === "serve" || env.VITE_DEMO === "1" || process.env.VITE_DEMO === "1";
   return {
-    plugins: [react(), preloadFonts(), preloadBackend(demo)],
+    plugins: [react(), articlesPlugin(), preloadBackend(demo)],
     define: { __DEMO__: JSON.stringify(demo) },
     build: {
       target: "es2020",

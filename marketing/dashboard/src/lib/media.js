@@ -95,7 +95,8 @@ export function useSignedUrl(path) {
     attempts.current.n += 1;
     invalidateSignedUrl(path);
     signedUrl(path)
-      .then((url) => setState((s) => (s.path === path ? { path, url, error: null } : s)))
+      // The same address again means it won't load: say so, instead of a grey box that waits for ever.
+      .then((url) => setState((s) => (s.path !== path ? s : url === s.url ? { path, url: null, error: new Error("This photo did not load") } : { path, url, error: null })))
       .catch((error) => setState((s) => (s.path === path ? { path, url: null, error } : s)));
     return true;
   }, [path]);

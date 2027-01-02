@@ -2,7 +2,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, m as motion, useAnimationControls } from "framer-motion";
 import { ArrowLeft, Info, RotateCw, Lock, Eye, EyeOff } from "lucide-react";
 import { AppMark, Button, Spinner, cx } from "../components/ui.jsx";
-import { AmbientShapes } from "../components/Ambient.jsx";
 import { usePointerLight } from "../lib/pointer.js";
 import { DEMO_AVAILABLE } from "../lib/config.js";
 import { ease } from "../lib/motion.js";
@@ -215,7 +214,6 @@ export function Login({ backend, notice, verifying, onDemo, onLeaveDemo }) {
   // behind one card (real glass on desktop, solid on phones), the website's red eyebrow and red full stop.
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
-      <AmbientShapes variant="auth" />
       <main className="relative flex flex-1 flex-col items-center px-4 pb-8 pt-[calc(40px+env(safe-area-inset-top))] lg:justify-center lg:py-12">
         <div
           ref={card}

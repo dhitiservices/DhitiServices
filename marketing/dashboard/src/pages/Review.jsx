@@ -10,12 +10,14 @@ import { navigate, useLocation } from "../lib/router.jsx";
 import { useHotkeys } from "../lib/hotkeys.js";
 import { TYPE_META, ITEM_STATUS, byType, itemTitle, blogUrl, pieceTitle, searchConsoleUrl } from "../lib/model.js";
 import { useNeeds } from "../lib/needs.js";
+import { fixesState, linkedInState, notRunning, publishState, writingState } from "../lib/truth.js";
 import { formatDate, formatTime, dateOnly } from "../lib/format.js";
+import { publishBlock } from "../lib/lifecycle.js";
+import { ARTICLES, ARTICLES_AT } from "../lib/articles.js";
 import { defaultBlogSlot } from "../lib/slots.js";
 import { softSpring } from "../lib/motion.js";
 import { Button, IconButton, Segmented, StatusChip, Skeleton, EmptyState, Kbd, Chip, cx } from "../components/ui.jsx";
 import { AgentAvatar } from "../components/Agent.jsx";
-import { AmbientShapes } from "../components/Ambient.jsx";
 import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { Menu } from "../components/Menu.jsx";
 import { Confirm } from "../components/Sheet.jsx";
@@ -46,7 +48,7 @@ const rendering = (i, jobs) => i.status === "awaiting_voiceover" && voiceoverSta
 const live = (i, paused) => !paused?.has(i.type);
 const FILTERS = {
   review: { label: "For you", test: (i, jobs, paused) => live(i, paused) && (i.status === "pending_review" || (i.status === "awaiting_voiceover" && !rendering(i, jobs))) },
-  changes: { label: "In progress", sub: "Studio is working on these.", test: (i, jobs, paused) => live(i, paused) && (i.status === "changes_requested" || i.status === "generating" || i.status === "failed" || rendering(i, jobs)) },
+  changes: { label: "In progress", sub: "Sent back, being made, or something went wrong.", test: (i, jobs, paused) => live(i, paused) && (i.status === "changes_requested" || i.status === "generating" || i.status === "failed" || rendering(i, jobs)) },
   done: { label: "Done", test: (i) => i.status === "approved" || i.status === "published" },
   all: { label: "All", test: (i) => i.status !== "rejected" },
 };
@@ -192,6 +194,8 @@ export default function Review({ id, live: liveMode = false }) {
 
   const toast = useToast();
   const why = (item, verb) => {
+    const stop = blockOf(item);
+    if (verb === "approve" && stop) return toast({ tone: "neutral", title: stop.short, description: stop.words, duration: 5000 });
     const checks = item.type === "blog" && item.status === "pending_review" ? blogVerdict(item.body || {}) : null;
     if (verb === "approve" && checks && !checks.passed) return toast({ tone: "neutral", title: "Fix the website check first", description: checks.messages[0], duration: 3200 });
     return toast({ tone: "neutral", title: `Can't ${verb} this ${TYPE_META[item.type]?.label.toLowerCase() || "one"}`, description: `It is ${ITEM_STATUS[item.status]?.label?.toLowerCase() || item.status}.`, duration: 2200 });
@@ -212,6 +216,7 @@ export default function Review({ id, live: liveMode = false }) {
     approveInstead: (item = sel) => {
       if (!item || item.status !== "changes_requested") return;
       if (d.paused?.has(item.type)) return pausedNote(item);
+      if (blockOf(item)) return why(item, "approve");
       if (item.type === "blog") return setApproveOpen(true);
       setInsteadOpen(true);
     },
@@ -295,7 +300,10 @@ export default function Review({ id, live: liveMode = false }) {
     .filter((i) => i.type === "blog" && i.status === "approved" && i.scheduled_for && new Date(i.scheduled_for) > new Date())
     .sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0] || null, [d.items]);
   const doneScreen = <DoneScreen nextLive={nextLive} onOther={() => { setDone(false); setFilter("all"); }} />;
-  const filterSub = FILTERS[filter].sub;
+  // What the records say about the jobs behind this screen (lib/truth.js): never a promise of the next run.
+  const pub = publishState(d);
+  const fixing = fixesState(d);
+  const filterSub = FILTERS[filter].sub && !loading ? `${FILTERS[filter].sub}${notRunning(fixing) ? ` The writing run fixes them. ${fixing.words}` : ""}` : null;
 
   const queue = (
     <div className="flex h-full flex-col">
@@ -433,8 +441,8 @@ export default function Review({ id, live: liveMode = false }) {
             onClose={() => setPublishOpen(false)}
             title="Put this blog live now?"
             description={sel.status === "approved"
-              ? "This puts it on dhitiservices.com within about 30 minutes."
-              : `This approves it and puts it on dhitiservices.com within about 30 minutes. ${claimSummary(sel.body)?.facts ? `All ${claimSummary(sel.body).facts} facts have a quote from the source.` : ""}`.trim()}
+              ? `The publisher puts it on dhitiservices.com the next time it runs. ${pub.words}`
+              : `This approves it. The publisher puts it on dhitiservices.com the next time it runs. ${pub.words} ${claimSummary(sel.body)?.facts ? `All ${claimSummary(sel.body).facts} facts have a quote from the source.` : ""}`.trim()}
             confirmLabel="Put it live"
             onConfirm={() => d.actions.publishNow(sel)}
           />
@@ -445,7 +453,7 @@ export default function Review({ id, live: liveMode = false }) {
 }
 
 /**
- * E.4.7: the queue emptied. No confetti. "All done for today" only when nothing at all needs the owner (the same
+ * E.4.7: the queue emptied. No confetti. "Nothing left to review" only when nothing at all needs the owner (the same
  * count as Today); otherwise it says how many things still wait and names the next one (critique 2 #1).
  */
 function DoneScreen({ nextLive, onOther }) {
@@ -454,12 +462,13 @@ function DoneScreen({ nextLive, onOther }) {
   const counted = needs.rows.filter((r) => r.count);
   const next = counted[0] || null;
   const left = needs.total;
-  // DESIGN-V7 6.4: a calm cream card over two still orbs, a check that scales in once, the title in Fraunces. No red
+  const writing = writingState(d);
+  const pub = publishState(d);
+  // DESIGN-V7 6.4: a calm card, a check that scales in once. No red
   // here (8.1: "Review done" is the shell only), so the way on is a quiet secondary button.
   return (
     <div className="relative flex min-h-full w-full items-center justify-center overflow-hidden px-4 py-12 lg:px-8" data-testid="done-screen" data-left={left}>
       {/* Orbs on desktop only: in the phone list they would be cut by the column edges. */}
-      <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden><AmbientShapes variant="still" /></div>
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -485,9 +494,11 @@ function DoneScreen({ nextLive, onOther }) {
           </>
         ) : (
           <>
-            <h2 className="mt-6 text-balance font-display text-display-s text-ink">All done for today</h2>
+            <h2 className="mt-6 text-balance font-display text-display-s text-ink">Nothing left to review</h2>
             <p className="mx-auto mt-2 max-w-[34ch] text-pretty text-body text-ink-soft">
-              {nextLive ? `Next: ${formatDate(nextLive.scheduled_for, { weekday: "long" })}'s blog goes live at ${formatTime(nextLive.scheduled_for)}.` : "New blogs arrive on Monday morning."}
+              {nextLive
+                ? `The next blog is planned for ${formatDate(nextLive.scheduled_for, { weekday: "long", day: "numeric", month: "long" })}, ${formatTime(nextLive.scheduled_for)}.${notRunning(pub) ? ` Publishing: ${pub.words}` : ""}`
+                : `Blog writing: ${notRunning(writing) ? "" : `${writing.rule} `}${writing.words}`}
             </p>
             <div className="mt-8 flex w-full flex-col gap-2">
               <Button variant="secondary" size="lg" onClick={() => navigate("/")}>Back to Today</Button>
@@ -502,9 +513,10 @@ function DoneScreen({ nextLive, onOther }) {
 
 // A sent-back item is being fixed: it is approved only on purpose, from More ("Approve this version instead"). A blog
 // that fails a website check can't go live, so Approve waits until it is fixed (the reason shows at the top).
-const canApprove = (i) => i.status === "pending_review" && (i.type !== "blog" || blogVerdict(i.body || {}).passed);
+const blockOf = (i) => publishBlock(i, ARTICLES, ARTICLES_AT);
+const canApprove = (i) => i.status === "pending_review" && !blockOf(i) && (i.type !== "blog" || blogVerdict(i.body || {}).passed);
 /** Put live now: an approved blog, or a blog waiting for review whose facts all have a quote (never a sent-back one). */
-const canPublishNow = (i) => i?.type === "blog" && (i.status === "approved" || (i.status === "pending_review" && factsClear(i.body)));
+const canPublishNow = (i) => i?.type === "blog" && !blockOf(i) && (i.status === "approved" || (i.status === "pending_review" && factsClear(i.body)));
 
 const canChange = (i) => ["pending_review", "awaiting_voiceover", "changes_requested", "failed", "approved"].includes(i.status);
 
@@ -624,14 +636,15 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
   const wide = useIsDesktop("(min-width: 1600px)"); // Details as a right column; below that a slide-in panel
   const swipe = useSwipe(onStep);
   const live = ["approved", "published"].includes(item.status);
+  const makingStopped = notRunning(fixesState(d));
 
   let stage, meta;
   if (item.status === "generating") {
     stage = (
       <div className="mx-auto flex max-w-[560px] flex-col items-center pt-10 text-center" data-testid="making">
-        <AgentAvatar agent={AGENT_BY_KEY[item.type === "blog" ? "blog-writer" : "media-maker"]} size={64} status="working" ring="rgb(var(--canvas))" />
-        <div className="mt-5 text-title-2 font-semibold text-ink">Making it now</div>
-        <p className="mt-2 text-body text-ink-mute">It shows up here as soon as it's ready.</p>
+        <AgentAvatar agent={AGENT_BY_KEY[item.type === "blog" ? "blog-writer" : "media-maker"]} size={64} status={makingStopped ? "stopped" : "working"} ring="rgb(var(--canvas))" />
+        <div className="mt-5 text-title-2 font-semibold text-ink">{makingStopped ? "Not finished" : "Being made"}</div>
+        <p className="mt-2 text-body text-ink-mute">{makingStopped ? `The writing run makes it. ${fixesState(d).words}` : "It shows up here when it's ready."}</p>
         <Skeleton className={cx("mt-8 w-2/3 rounded-card", item.type === "blog" ? "aspect-[16/9]" : "aspect-[4/5]")} />
       </div>
     );
@@ -688,11 +701,13 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
     setTimeout(() => document.getElementById("goes-live")?.scrollIntoView({ block: "center", behavior: "smooth" }), desktop && !wide ? 320 : 0);
   };
 
+  const fixes = fixesState(d);
   const banner = item.status === "changes_requested" && item.feedback ? (
     <div id="my-note" className="mx-auto mb-6 flex max-w-[680px] scroll-mt-6 gap-3 rounded-card bg-warn-tint p-4">
       <MessageSquareWarning className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="min-w-0 flex-1">
-        <div className="text-callout font-semibold text-ink">Sent back. Studio is fixing it.</div>
+        <div className="text-callout font-semibold text-ink">Sent back. Waiting for the fix.</div>
+        {notRunning(fixes) && <p className="text-callout text-ink-soft" data-testid="fix-state">The writing run makes the fix. {fixes.words}</p>}
         <p className="mt-0.5 whitespace-pre-wrap text-callout text-ink-soft">{item.feedback}</p>
       </div>
     </div>
@@ -824,12 +839,12 @@ function Viewer({ item, topic, desktop, index, total, onStep, onBack, live: live
   );
 }
 
-/** "Goes live Mon 7 Dec, 10:00 am" (one line). */
-const goesLive = (iso) => `Goes live ${formatDate(iso, { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}, ${formatTime(iso)}`;
+/** "Planned for Mon 7 Dec, 10:00 am" (one line): the plan, not a promise. A date that passed says so. */
+const planned = (iso) => `${new Date(iso) < new Date() ? "Was planned" : "Planned"} for ${formatDate(iso, { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}, ${formatTime(iso)}`;
 
 /**
  * UI-SPEC E.4 action table. Phone: a grid [secondary 1fr] [primary 1.4fr] [More 50], labels of at most two words, and
- * an optional one-line state chip above it ("Goes live Mon 7 Dec, 10:00 am"). Desktop: Ask for changes (R), More, then
+ * an optional one-line state chip above it ("Planned for Mon 7 Dec, 10:00 am"). Desktop: Ask for changes (R), More, then
  * the primary (A) on the far right.
  */
 function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChangeTime, liProblem, compact }) {
@@ -839,6 +854,8 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   const size = compact ? "lg" : "md";
   // A creative that LinkedIn posts by itself: no manual posting, so it can never go out twice.
   const auto = autoPostOf(item, d.socialByBlog, d.items);
+  // A promise to post by itself is shown only while the records back it.
+  const liOff = auto && !["publishing", "published", "failed"].includes(auto.status) && ["off", "paused", "stale"].includes(linkedInState(d).state);
   const autoLocked = auto && ["approved", "publishing", "published"].includes(auto.status);
   const blog = item.parent_id ? d.itemById.get(item.parent_id) : null;
   const paused = !!d.paused?.has(item.type);
@@ -849,6 +866,7 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   const { video } = item.type === "video" ? videoAssets(d.assets, item) : {};
   const checks = item.type === "blog" && s === "pending_review" ? blogVerdict(item.body || {}) : null;
   const checksBad = !!checks && !checks.passed;
+  const stop = blockOf(item); // an old update, or a post that is already live
   // Red flags (a regulation, a money amount, a claim about Dhiti): their count sits next to Approve; never a block.
   const flags = checks && !checksBad ? beforeApprove(item.body).red.length : 0;
   const copyLink = url && { label: "Copy link", icon: Link2, onClick: async () => { if (await copyText(url)) toast({ tone: "ok", title: "Link copied", duration: 2000 }); } };
@@ -857,14 +875,14 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   const more = [
     item.type === "blog" && reviewing(item) && { label: "Edit text", icon: Pencil, onClick: () => setEditing(true), kbd: compact ? undefined : "E" },
     s === "changes_requested" && item.feedback && { label: "Show my note", icon: MessageSquareWarning, onClick: () => document.getElementById("my-note")?.scrollIntoView({ block: "start" }) },
-    // Sent back: Studio is fixing it, so the bar has no main button; using this version after all is in More.
+    // Sent back: it waits for the fix, so the bar has no main button; using this version after all is in More.
     s === "changes_requested" && !paused && { label: "Cancel my change request", icon: Undo2, onClick: () => act.approveInstead(item) },
     canPublishNow(item) && !checksBad && { label: "Put it live now", icon: Rocket, onClick: onPublish },
     item.type === "video" && video && !item.media_removed_at && { label: s === "awaiting_voiceover" ? "Download silent preview" : "Download", icon: Download, onClick: () => downloadPath(video.storage_path, downloadName(item.body?.slug || "reel", video, "reel")) },
     voBusy && { label: "Replace the recording", icon: Mic, onClick: () => requestVoiceoverUpload() },
     item.type !== "blog" && s === "approved" && !auto && { label: "I posted it", icon: Send, onClick: onPosted },
     auto && blog && !compact && { label: "Open the blog", icon: FileText, onClick: () => navigate(`/review/${blog.id}?filter=all`) },
-    s === "approved" && item.type === "blog" && !compact && { label: "Change time", icon: CalendarClock, onClick: onChangeTime },
+    s === "approved" && item.type === "blog" && !compact && !stop && { label: "Change time", icon: CalendarClock, onClick: onChangeTime },
     ((s === "approved" && !autoLocked) || (s === "rejected" && !paused)) && { label: s === "approved" ? "Undo approval" : "Bring it back", icon: RotateCcw, onClick: () => d.actions.unapprove(item) },
     canRemoveMedia(item, d.socialPosts) && { label: "Save a copy and delete files", icon: Trash2, onClick: onMedia },
     s === "published" && url && liProblem && { label: "See it live", icon: ExternalLink, onClick: () => openSafe(url) },
@@ -891,13 +909,14 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
   } else if (s === "pending_review") {
     secondary = changes;
     primary = (
-      <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad} aria-describedby={checksBad || flags ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>
+      <Button size={size} variant="primary" icon={Check} onClick={() => act.approve(item)} disabled={checksBad || !!stop} aria-describedby={stop || checksBad || flags ? `why-${item.id}` : undefined} kbd={compact ? null : "A"} title={checksBad ? "Fix the website check first" : item.type === "blog" ? "A: pick the time · Shift+A: approve for the planned day" : "A"} data-testid="approve-action">Approve</Button>
     );
-    if (checksBad) state = <span id={`why-${item.id}`} className="text-footnote font-medium text-warn" data-testid="approve-why">Fix the {checks.messages.length === 1 ? "thing" : `${checks.messages.length} things`} at the top first</span>;
+    if (stop) state = <span id={`why-${item.id}`} title={stop.words} className="text-footnote font-medium text-warn" data-testid="approve-why">{stop.short}</span>;
+    else if (checksBad) state = <span id={`why-${item.id}`} className="text-footnote font-medium text-warn" data-testid="approve-why">Fix the {checks.messages.length === 1 ? "thing" : `${checks.messages.length} things`} at the top first</span>;
     else if (flags) state = <span id={`why-${item.id}`} className="text-footnote font-semibold text-danger" data-testid="approve-flags">{flags} red {flags === 1 ? "flag" : "flags"} to read</span>;
   } else if (s === "changes_requested") {
-    // The banner above already says "Sent back. Studio is fixing it."; the bar only says there is nothing to do.
-    state = <span className="text-footnote font-medium text-ink-mute" data-testid="sent-back-state">Nothing to do until the fix is back</span>;
+    // The banner above already says "Sent back. Waiting for the fix."; the bar only says there is nothing to do.
+    state = <span className="text-footnote font-medium text-ink-mute" data-testid="sent-back-state">Waiting for the fix</span>;
   } else if (s === "awaiting_voiceover") {
     secondary = changes;
     // One primary: "Add voice" picks the file, then "Send voice" uploads it (critique 1 #1).
@@ -912,10 +931,11 @@ function ActionBar({ item, act, onPublish, onPosted, onMedia, setEditing, onChan
     );
   } else if (s === "approved" && item.type === "blog") {
     secondary = changes;
-    state = <Chip tone="ok" data-testid="goes-live-state">{item.scheduled_for ? goesLive(item.scheduled_for) : "Goes live at the next slot"}</Chip>;
-    if (compact) primary = <Button size={size} variant="secondary" icon={CalendarClock} onClick={onChangeTime} data-testid="change-time">Change time</Button>;
+    state = <Chip title={stop?.words} tone={stop || !item.scheduled_for || new Date(item.scheduled_for) < new Date() || notRunning(publishState(d)) ? "warn" : "ok"} data-testid="goes-live-state">{stop ? `Can't go live: ${stop.short.replace(/^./, (c) => c.toLowerCase())}` : item.scheduled_for ? planned(item.scheduled_for) : "Approved, no date"}</Chip>;
+    if (stop) primary = <Button size={size} variant="secondary" icon={RotateCcw} onClick={() => d.actions.unapprove(item)}>Take it back</Button>;
+    else if (compact) primary = <Button size={size} variant="secondary" icon={CalendarClock} onClick={onChangeTime} data-testid="change-time">Change time</Button>;
   } else if (s === "approved" && auto) {
-    state = <Chip tone="ok" data-testid="auto-post-state"><Linkedin className="h-3.5 w-3.5" aria-hidden />{autoPostWords(auto)}</Chip>;
+    state = <Chip tone={liOff ? "warn" : "ok"} data-testid="auto-post-state"><Linkedin className="h-3.5 w-3.5" aria-hidden />{liOff ? "LinkedIn is not posting by itself now" : autoPostWords(auto)}</Chip>;
     if (compact && blog) primary = <Button size={size} variant="secondary" icon={FileText} onClick={() => navigate(`/review/${blog.id}?filter=all`)}>Open the blog</Button>;
   } else if (s === "approved") {
     primary = <Button size={size} variant="primary" icon={Send} onClick={onPosted}>I posted it</Button>;

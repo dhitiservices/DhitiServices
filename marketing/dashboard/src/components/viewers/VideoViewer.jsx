@@ -63,7 +63,7 @@ export function VideoStage({ item }) {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="vo-aurora absolute inset-0 flex flex-col items-center justify-center rounded-card text-center text-white">
             <Bars className="h-10" />
             <div className="mt-4 text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
-            <div className="mt-1 px-8 text-footnote text-white/80">{vo.job.status === "running" ? "Timing each scene to your voice" : "Studio adds it by tomorrow"}</div>
+            <div className="mt-1 px-8 text-footnote text-white/80">{vo.job.status === "running" ? "Timing each scene to your voice" : "It is added at the next writing run"}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -236,7 +236,7 @@ function VoiceoverStudio({ item, vo }) {
               <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-ink-mute pulse-dot" aria-hidden />
               <div className="min-w-0 flex-1">
                 <div className="text-headline font-semibold">{vo.job.status === "running" ? "Adding your voice" : "Your voice is next"}</div>
-                <p className="mt-0.5 text-callout text-ink-mute">Studio adds your voice by tomorrow, then the reel comes back here for your OK.</p>
+                <p className="mt-0.5 text-callout text-ink-mute">Your voice is added at the next writing run, then the reel comes back here for your OK.</p>
               </div>
             </motion.div>
           ) : file ? (

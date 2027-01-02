@@ -13,7 +13,9 @@ import {
   CalendarCheck, ChevronRight, ThumbsUp, ThumbsDown, RotateCcw, AlertTriangle, MessageSquarePlus, Building2, ShieldCheck,
 } from "lucide-react";
 import { useData } from "../lib/store.jsx";
-import { navigate } from "../lib/router.jsx";
+import { navigate, useLocation } from "../lib/router.jsx";
+import { useStudio } from "../lib/studio.js";
+import { FollowUpCard, FollowUps } from "../components/FollowUps.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { List, ListRow } from "../components/List.jsx";
@@ -23,6 +25,7 @@ import { useIsMobile } from "../components/Sheet.jsx";
 import { AnimatedNumber } from "../components/Figures.jsx";
 import { useSeen } from "../components/BarList.jsx";
 import { relative, weekStartIST, plural } from "../lib/format.js";
+import { quietLeads } from "../lib/truth.js";
 import { safeHref } from "../lib/safe.js";
 import {
   LEAD_STATUS, STATUS_TABS, FLOW_STEPS, SCORE_PARTS, SORTS, SERVICES, AUDIENCES, CONFIDENCE, NEEDS_REASON, REASON_MAX, NOTE_MAX,
@@ -220,6 +223,8 @@ function LeadList({ leads, idx }) {
 
   const tab = STATUS_TABS.find((t) => t.value === f.tab) || STATUS_TABS[0];
   const phone = useIsMobile();
+  const studio = useStudio();
+  const { search } = useLocation();
   return (
     <div className="page" data-testid="leads-page">
       <div>
@@ -229,6 +234,7 @@ function LeadList({ leads, idx }) {
           actions={<Button variant="secondary" icon={Download} onClick={exportCsv} disabled={loading || !rows.length} data-testid="leads-export">Export CSV</Button>}
         />
 
+        <FollowUps s={studio} focus={search.get("view") === "followups"} />
         <WeeklyStrip data={leads.data} loading={loading} />
 
         <div className={cx("edge-fade no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0", phone ? "mb-3" : "mb-5")}>
@@ -355,11 +361,21 @@ function WeeklyStrip({ data, loading }) {
   const n = (k) => Number(row?.[k] || 0);
   const top = Math.max(1, n("generated"));
   const [ref, seen] = useSeen();
+  // A week without any activity is one sentence with the last active week, not seven zeros.
+  const quiet = blank ? null : quietLeads(data?.weekly, week);
+  if (quiet) {
+    return (
+      <section className="mb-8 lg:mb-10" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
+        <h2 id="leads-weekly-h" className="mb-3 text-title-2 font-semibold text-ink lg:mb-4">This week</h2>
+        <p className="card p-4 text-callout text-ink-soft lg:p-5" data-testid="leads-quiet">{quiet}</p>
+      </section>
+    );
+  }
   return (
     <section className="mb-8 lg:mb-10" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
       <div className="mb-3 flex items-center gap-2.5 lg:mb-4">
         <h2 id="leads-weekly-h" className="text-title-2 font-semibold text-ink">This week</h2>
-        <KindChip kind={failed ? "unavailable" : "measured"} />
+        {!loading && <KindChip kind={failed ? "unavailable" : "measured"} />}
       </div>
       <div ref={ref} className="card overflow-hidden">
         <ol className="grid grid-cols-4">
@@ -383,7 +399,7 @@ function WeeklyStrip({ data, loading }) {
         </ul>
       </div>
       <p className="mt-2 px-4 text-footnote text-ink-mute">
-        {failed ? "Couldn't load this week's counts. The list below is still up to date." : "Counted from the lead history since Monday. Leads are not sales: no money is shown here."}
+        {failed ? "Couldn't load this week's counts. The list below loaded on its own." : "Counted from the lead history since Monday. Leads are not sales: no money is shown here."}
       </p>
     </section>
   );
@@ -487,6 +503,7 @@ function activityWords(a) {
     };
   }
   if (a.action === "note") return { icon: MessageSquarePlus, tile: "yellow", title: `Note from ${a.actor === "sales" ? "Sales" : "you"}`, sub: a.reason };
+  if (a.action === "followup") return { icon: Check, tile: "blue", title: "Next step set", sub: a.reason };
   if (a.action === "loaded") return { icon: Building2, tile: "purple", title: "Found by Studio", sub: "Added to the list as New." };
   if (a.action === "contact_deleted") return { icon: Trash2, tile: "gray", title: "A contact was deleted", sub: a.reason === "subject_request" ? "They asked us to delete it." : "Deleted on your request." };
   return { icon: Check, tile: "gray", title: a.action, sub: a.reason };
@@ -598,6 +615,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       </header>
 
       <div className="mb-8 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mb-0 lg:pt-1">
+      <FollowUpCard companyId={c.id} onSaved={loadActivity} />
       {/* Next step: only the moves the database allows from here. */}
       <section className="card p-4 lg:p-5" data-testid="lead-actions" aria-labelledby="lead-next-h">
         <h2 id="lead-next-h" className="text-headline font-semibold text-ink">{c.status === "handed_to_sales" ? "What did Sales say?" : "Next step"}</h2>
@@ -813,7 +831,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       <LeadHead>Delete on request</LeadHead>
       <List footer="For a data-protection request, or if you don't want this company kept. Deleting can't be undone.">
         <ListRow icon={Trash2} tile="gray" title="Delete this company and its data" onClick={() => setDel({ kind: "company" })} testid="lead-delete-company" chevron={false} />
-        <ListRow icon={ShieldCheck} tile="gray" title="Kept for 12 months" subtitle={`Then deleted by itself, unless a meeting is booked. Until ${leadDate(c.retain_until)}.`} />
+        <ListRow icon={ShieldCheck} tile="gray" title="Kept for 12 months" subtitle={`After that it is meant to be deleted, unless a meeting is booked. Until ${leadDate(c.retain_until)}.`} />
       </List>
       </div>
       </div>
@@ -995,7 +1013,7 @@ function DeleteSheet({ target, company, onClose, onConfirm }) {
       icon={Trash2}
       title={contact ? `Delete ${contact.name}?` : `Delete ${company?.name}?`}
       description={contact
-        ? "This person's name, job title and source are deleted for good. The company stays."
+        ? "This person's name, job title and source are deleted for good. The company stays. If you typed the name in a note or a follow-up, it stays there: delete the company to remove everything."
         : "The company, its contacts, facts and history are deleted for good. Only a note that a deletion happened is kept."}
       width={480}
       footer={

@@ -13,8 +13,9 @@ import { TOPIC_STATUS, ITEM_STATUS } from "../lib/model.js";
 import { formatDate, dateOnly, relative, hostOf, weekRange } from "../lib/format.js";
 import { list, listItem } from "../lib/motion.js";
 import { safeHref } from "../lib/safe.js";
+import { notRunning, weekAge, writingState } from "../lib/truth.js";
 
-/* Research (DESIGN-V7 6.9): a reading page in the 680 px measure. The brief title is the page's Fraunces moment, the
+/* Research (DESIGN-V7 6.9): a reading page in the 680 px measure. The brief title leads, the
    summary sits in the one cream hero with its counts settling in, and everything below is calm lists a reader can
    scan: planned blogs with date tiles, trends, buyer problems, ideas, competitors and numbered sources. */
 
@@ -74,6 +75,7 @@ export default function Research({ id }) {
   useEffect(() => { if (!id && brief && d.status === "ready") navigate(`/research/${brief.id}`, { replace: true }); }, [id, brief, d.status]);
   const topics = useMemo(() => d.topics.filter((t) => t.brief_id === brief?.id), [d.topics, brief]);
   const writer = AGENT_BY_KEY["blog-writer"];
+  const writing = writingState(d);
 
   if (loading) {
     return (
@@ -91,12 +93,13 @@ export default function Research({ id }) {
     return (
       <div className="page">
         <PageHeader title="Research" />
-        <Card><EmptyState icon={Telescope} title="No research yet">Every Monday we read the news, forums and other companies, then write a short report here before planning the blogs.</EmptyState></Card>
+        <Card><EmptyState icon={Telescope} title="No research yet">Blog writing starts with a short report here, from the news, forums and other companies. {writing.rule} {writing.words}</EmptyState></Card>
       </div>
     );
   }
 
   const n = (a) => a?.length || 0;
+  const old = weekAge(brief.week_start);
 
   return (
     <div className="page page-read">
@@ -104,7 +107,7 @@ export default function Research({ id }) {
       <PageHeader
         size="detail"
         className="lg:!mb-8"
-        eyebrow={<span className="tnum">Research · for blogs going live {weekRange(brief.week_start)}</span>}
+        eyebrow={<span className="tnum">Research · for blogs planned for {weekRange(brief.week_start)}</span>}
         title={`Week of ${formatDate(dateOnly(brief.week_start), { day: "numeric", month: "long" })}`}
         actions={d.briefs.length > 1 ? (
           <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -128,6 +131,13 @@ export default function Research({ id }) {
           </div>
         ) : null}
       />
+
+      {/* Old research never reads as this week's: its period and age, and why there is nothing newer. */}
+      {old && (
+        <p className="mb-5 rounded-card bg-warn-tint px-4 py-3 text-callout text-ink" role="status" data-testid="research-age">
+          <span className="font-semibold">{old}</span>{brief.id === d.briefs[0]?.id && notRunning(writing) ? ` There is nothing newer. Blog writing: ${writing.words}` : brief.id !== d.briefs[0]?.id ? " A newer report is in the list above." : ""}
+        </p>
+      )}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={brief.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>

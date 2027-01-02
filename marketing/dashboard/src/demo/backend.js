@@ -1,9 +1,11 @@
 // In-memory backend with the same interface as lib/backend.js. Bundled only for demo builds.
+import { buildStudio } from "./studio.js";
 import { buildFixtures, buildSite, DEMO_COUNTRIES, DEMO_CHANNELS, splitWhole } from "./fixtures.js";
 import { uuid, weekStartIST, todayIST } from "../lib/format.js";
 import { freshSignIn } from "../lib/session.js";
 import { canMove, NEEDS_REASON, SALES_FEEDBACK, REASON_MAX, NOTE_MAX } from "../lib/leads.js";
 import { ISSUE_NOTE_MAX } from "../lib/site.js";
+import { linkProblem } from "../lib/channels.js";
 import { COMPETITOR_MAX, NOTE_MAX as MARKET_NOTE_MAX } from "../lib/market.js";
 
 /** Demo sign-in: any address gets a "code"; the code is always 123456. Addresses starting "outsider" are not on
@@ -178,6 +180,7 @@ function statusOf(c, posts) {
 export function createDemoBackend() {
   const db = buildFixtures();
   let li = loadLi();
+  const studio = buildStudio(db);
   // ?state=clear: everything already reviewed (shows the "all caught up" home).
   try {
     if (new URLSearchParams(window.location.search).get("state") === "clear") {
@@ -283,6 +286,7 @@ export function createDemoBackend() {
       },
       search_clicks: clicks.length ? { label: "MEASURED", value: clicks.reduce((t, r) => t + r.value, 0) } : { label: "UNAVAILABLE", reason: "Search Console not connected or no data" },
       website_sessions: sessions.length ? { label: "MEASURED", value: sessions.reduce((t, r) => t + r.value, 0) } : { label: "UNAVAILABLE", reason: "GA4 not connected or no data" },
+      blogs: { label: "MEASURED", rows: [{ slug: "corporate-hotel-rate-loading", visits: 41, downloads: 1, leads: 1 }, { slug: "bsp-reconciliation-travel-agencies", visits: 22, downloads: 0, leads: 0 }], leads_without_blog: 2 },
       estimates: {},
       rules: ["Generated leads are not pipeline.", "No revenue or potential revenue is reported.", "MEASURED = counted from our own records; UNAVAILABLE = not connected or no data."],
     };
@@ -585,6 +589,60 @@ export function createDemoBackend() {
 
     /* ---- Website (demo): the same rules as site_issue_set, in memory. ?site=none shows the state before the first
        daily check (no runs, no reports, no issues). Everything is made up (example.com). ---- */
+    /* ---- Studio v8 (made-up numbers on the site's real page list). ?v8=off shows the "not switched on yet" state. ---- */
+    async fetchStudio() {
+      await wait(260);
+      const S = siteMode === "none" ? { runs: [], issues: [], metrics: [] } : db.site;
+      const part = (rows) => ({ rows: clone(rows), off: false, failed: false });
+      const off = new URLSearchParams(window.location.search).get("v8") === "off" || sessionStorage.getItem("dhiti.demo.v8") === "off";
+      const extra = (rows) => (off ? { rows: [], off: true, failed: false } : part(rows));
+      return {
+        metrics: siteMode === "none" ? [] : clone([...S.metrics.filter((m) => ["gsc", "ga4"].includes(m.source) && !m.dimension), ...studio.metrics]), metricsFailed: false,
+        siteRuns: part(S.runs), issues: part(S.issues.filter((i) => ["open", "fix_requested"].includes(i.status))),
+        leads: part(db.leads.companies.map(({ id, name, status, score, created_at, updated_at }) => ({ id, name, status, score, created_at, updated_at }))),
+        packs: extra(studio.packs), packEvents: extra(studio.events), tests: extra(studio.tests), followups: extra(studio.followups),
+      };
+    },
+    async channelPostAct(id, action, { sha = null, value = null } = {}) {
+      await wait(260);
+      const p = studio.packs.find((x) => x.id === id);
+      if (!p) throw new Error("post not found");
+      const v = String(value || "").trim();
+      const from = p.status;
+      const need = (ok, msg) => { if (!ok) throw new Error(msg); };
+      if (p.claim_key) need(["posted", "not_posted"].includes(action), "the last posting try gave no answer. Look at the channel first, then say if it went out");
+      if (action === "approve") { need(["pending_review", "changes_requested"].includes(from), `cannot approve a post that is ${from}`); need(sha === p.content_sha256, "the text changed since you opened it, read it again"); Object.assign(p, { status: "approved", approved_sha256: p.content_sha256, approved_at: new Date().toISOString(), note: null }); }
+      else if (action === "undo") { need(["approved", "failed"].includes(from), "nothing to undo"); Object.assign(p, { status: "pending_review", approved_sha256: null, approved_at: null, scheduled_for: null }); }
+      else if (action === "changes") { need(["pending_review", "changes_requested"].includes(from), "undo the approval first"); need(v, "say what to change"); Object.assign(p, { status: "changes_requested", note: v }); }
+      else if (action === "schedule") { need(from === "approved", "approve it first"); need(v >= todayIST(), "pick today or a later day"); p.scheduled_for = v; }
+      else if (action === "posted") { if (from === "posted" && p.posted_url === v) return clone(p); need(["approved", "failed"].includes(from), "approve it first"); need(!linkProblem(p.channel, v), linkProblem(p.channel, v)); Object.assign(p, { status: "posted", posted_url: v, posted_at: new Date().toISOString(), claim_key: null }); }
+      else if (action === "fix_link") { need(from === "posted", "it is not posted yet"); need(!linkProblem(p.channel, v), linkProblem(p.channel, v)); p.posted_url = v; }
+      else if (action === "not_posted") { need(p.claim_key, "there is no open posting try"); Object.assign(p, { status: "failed", claim_key: null, last_error: "A person looked: it did not go out" }); }
+      else if (action === "cancel") { need(from !== "posted", "it is already posted"); p.status = "cancelled"; }
+      else throw new Error("unknown action");
+      p.updated_at = new Date().toISOString();
+      studio.events.unshift({ id: studio.events.length + 1, post_id: id, action, from_status: from, to_status: p.status, note: v || null, created_at: p.updated_at });
+      return clone(p);
+    },
+    async growthTestSet(t) {
+      await wait(220);
+      if (["worked", "no_change"].includes(t.status) && !String(t.result || "").trim()) throw new Error("write what the numbers showed");
+      let row = studio.tests.find((x) => x.key === t.key);
+      if (row && t.status === "running") Object.assign(row, { title: t.title, evidence: t.evidence || "", measure: t.measure || "", result: null });
+      if (!row) { row = { key: t.key, title: t.title, evidence: t.evidence || "", measure: t.measure || "", result: null, review_on: null, created_at: new Date().toISOString() }; studio.tests.unshift(row); }
+      Object.assign(row, { status: t.status, result: t.result || row.result, review_on: t.review_on || row.review_on, updated_at: new Date().toISOString() });
+      return clone(row);
+    },
+    async leadFollowupSet(companyId, { owner = "", next_step = "", due_on = null }) {
+      await wait(220);
+      if (!next_step.trim() && due_on) throw new Error("write the next step");
+      let row = studio.followups.find((x) => x.company_id === companyId);
+      if (!row) { row = { company_id: companyId }; studio.followups.push(row); }
+      Object.assign(row, { owner: owner.trim(), next_step: next_step.trim(), due_on, updated_at: new Date().toISOString() });
+      db.leads.activity.push({ id: uuid(), company_id: companyId, actor: "owner", action: "followup", from_status: null, to_status: null, reason: next_step.trim() ? `${next_step.trim()}${due_on ? ` (by ${due_on})` : ""}` : "Follow-up cleared", created_at: new Date().toISOString() });
+      return clone(row);
+    },
+
     async fetchSite() {
       await wait(300);
       const S = siteMode === "none" ? { runs: [], issues: [], reports: [], metrics: [] } : db.site;

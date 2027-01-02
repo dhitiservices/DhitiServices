@@ -1,13 +1,14 @@
 /**
- * Dhiti Studio design tokens, v7 (DESIGN-V7.md section 2; behaviour rules stay in UI-SPEC.md). Colours resolve to CSS
- * variables in src/index.css so light and dark swap. Warm neutrals carry the UI; Dhiti red is an accent used with
+ * Dhiti Studio design tokens, v8 (STUDIO-V8.md; behaviour rules stay in UI-SPEC.md). Colours resolve to CSS
+ * variables in src/index.css so light and dark swap. Neutral greys carry the UI; Dhiti red is an accent used with
  * restraint (the logo, the needs-you count, the one primary action). Nothing below 12 px.
  */
 import plugin from "tailwindcss/plugin";
 
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
-// "Dhiti Hyphen" covers U+002D only (src/styles/fonts.css), so it never changes any other glyph.
-const SANS = ['"Dhiti Hyphen"', '"Plus Jakarta Sans Variable"', '"Jakarta Fallback"', "ui-sans-serif", "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"];
+// v8: the system face first, so every Apple device shows its own SF Pro (never bundled: licence). Everywhere else the
+// self-hosted Inter (src/styles/fonts.css) stands in; its metric fallback keeps the layout still while it loads.
+const SANS = ["-apple-system", "BlinkMacSystemFont", '"SF Pro Text"', '"Inter Variable"', '"Inter Fallback"', '"Segoe UI"', "sans-serif"];
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -40,22 +41,22 @@ export default {
           50: "#FFF1EF", 100: "#FFE0DB", 200: "#FFC2B8", 300: "#FF8A7C", 400: "#FF3322", 500: "#EE0800", 550: "#D3120B",
           600: "#D90700", 650: "#C80D07", 700: "#C20600", 750: "#B00B06", 800: "#9A0500", 900: "#5C0A06", 950: "#2A1715",
         },
-        cream: "#F5EAE2",
+        cream: "#F1F1F3",
         blush: "#FFF1EF",
         coral: "#FF8A7C",
         chart: { 1: v("chart-1"), 2: v("chart-2"), 3: v("chart-3"), 4: v("chart-4"), 5: v("chart-5"), highlight: v("chart-highlight") },
       },
       fontFamily: {
         sans: SANS,
-        display: ['"Fraunces Display"', '"Fraunces Fallback"', '"Iowan Old Style"', "Georgia", "serif"],
-        num: ['"Space Grotesk Variable"', '"Grotesk Fallback"', "ui-monospace", '"SF Mono"', "monospace"],
+        display: SANS,
+        num: SANS,
       },
       fontSize: {
         // DESIGN-V7 2.8. body follows the screen: 16/24 on phones, 15/23 from 1024 px (CSS variables in index.css).
-        "display-xl": ["60px", { lineHeight: "64px", letterSpacing: "-0.03em" }],
-        "display-l": ["44px", { lineHeight: "50px", letterSpacing: "-0.025em" }],
-        "display-m": ["34px", { lineHeight: "40px", letterSpacing: "-0.02em" }],
-        "display-s": ["26px", { lineHeight: "32px", letterSpacing: "-0.015em" }],
+        "display-xl": ["48px", { lineHeight: "54px", letterSpacing: "-0.03em" }],
+        "display-l": ["32px", { lineHeight: "38px", letterSpacing: "-0.025em" }],
+        "display-m": ["28px", { lineHeight: "34px", letterSpacing: "-0.022em" }],
+        "display-s": ["22px", { lineHeight: "28px", letterSpacing: "-0.015em" }],
         "hero-line": ["22px", { lineHeight: "28px", letterSpacing: "-0.015em" }],
         display: ["40px", { lineHeight: "46px", letterSpacing: "-0.026em" }],
         "title-l": ["34px", { lineHeight: "40px", letterSpacing: "-0.022em" }],
@@ -70,14 +71,14 @@ export default {
         eyebrow: ["12px", { lineHeight: "16px", letterSpacing: "0.12em" }],
         kind: ["12px", { lineHeight: "16px", letterSpacing: "0.04em" }],
         "num-hero": ["var(--num-hero)", { lineHeight: "1", letterSpacing: "-0.03em" }],
-        "num-xl": ["44px", { lineHeight: "48px", letterSpacing: "-0.025em" }],
-        "num-l": ["32px", { lineHeight: "36px", letterSpacing: "-0.02em" }],
+        "num-xl": ["36px", { lineHeight: "40px", letterSpacing: "-0.025em" }],
+        "num-l": ["28px", { lineHeight: "34px", letterSpacing: "-0.02em" }],
         "num-m": ["22px", { lineHeight: "28px", letterSpacing: "-0.01em" }],
         "num-s": ["13px", { lineHeight: "18px", letterSpacing: "0" }],
         "number-l": ["32px", { lineHeight: "36px", letterSpacing: "-0.02em" }],
       },
       // v7 radius names (2.4). The v6 remap of xl/2xl/3xl is gone: the codemod moved every use to these names.
-      borderRadius: { tag: "8px", control: "12px", card: "16px", sheet: "24px", hero: "28px" },
+      borderRadius: { tag: "7px", control: "10px", card: "14px", sheet: "18px", hero: "18px" },
       boxShadow: {
         xs: "var(--shadow-xs)",
         sm: "var(--shadow-sm)",
@@ -97,8 +98,8 @@ export default {
         "hair-lg": "0 0 0 var(--hair-w) var(--hairline), var(--shadow-lg)",
         bar: "0 var(--hair-w) 0 var(--separator)",
         "ring-accent": "0 0 0 2px rgb(var(--accent))",
-        mark: "0 0 0 1px rgb(21 22 26 / 0.06), 0 1px 2px rgb(40 24 20 / 0.08)",
-        "mark-lg": "0 0 0 1px rgb(21 22 26 / 0.08), 0 2px 4px rgb(40 24 20 / 0.08), 0 12px 24px -10px rgb(40 24 20 / 0.32)",
+        mark: "0 0 0 1px rgb(17 17 19 / 0.06), 0 1px 2px rgb(0 0 0 / 0.08)",
+        "mark-lg": "0 0 0 1px rgb(17 17 19 / 0.08), 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 24px -10px rgb(0 0 0 / 0.32)",
       },
       transitionTimingFunction: {
         apple: "cubic-bezier(.2, 0, 0, 1)",

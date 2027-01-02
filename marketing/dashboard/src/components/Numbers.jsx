@@ -6,6 +6,7 @@ import { List, ListRow } from "./List.jsx";
 import { KindChip, Skeleton, cx } from "./ui.jsx";
 import { StatTile } from "./Figures.jsx";
 import { readNumbers, formatNumber, TODAY_KEYS, NUMBER_LABEL } from "../lib/market.js";
+import { zeroReason } from "../lib/truth.js";
 
 /** Calls backend.fetchDigestNumbers(start, end) when the dates change. {status: loading|ready|error, data, error, load}. */
 export function useDigestNumbers(backend, start, end) {
@@ -40,7 +41,7 @@ export function NumbersTable({ numbers, testid = "numbers", footer }) {
             <ListRow
               key={row.key}
               title={row.label}
-              subtitle={row.now ? "As it was when counted, not for the whole period" : null}
+              subtitle={row.reason || (row.now ? "As it was when counted, not for the whole period" : null)}
               accessory={<Value value={row.value} unit={row.unit} kind={row.kind} />}
               testid="number-row"
               data-key={row.key}
@@ -87,7 +88,8 @@ export function NumberTiles({ numbers, loading, failed, keys = TODAY_KEYS, class
     <div className={cx("grid grid-cols-2 gap-3 sm:grid-cols-3", className)} data-testid={testid} {...rail}>
       {keys.map(([k, label]) => {
         const v = failed ? null : m[k];
-        const kind = typeof v === "number" ? "measured" : "unavailable";
+        const reason = failed ? null : zeroReason(k, m); // a zero from a source that was not recording is no measurement
+        const kind = typeof v === "number" && !reason ? "measured" : "unavailable";
         const unit = NUMBER_LABEL[k]?.unit || "count";
         return (
           <StatTile
@@ -96,7 +98,8 @@ export function NumberTiles({ numbers, loading, failed, keys = TODAY_KEYS, class
             value={kind === "measured" ? formatNumber(v, unit) : null}
             format={String}
             kind={kind}
-            missingText={failed ? "Couldn't count" : "Not connected"}
+            missingText={failed ? "Couldn't count" : reason ? "No data" : "Not connected"}
+            sub={reason}
             testid="number-tile"
             data-key={k}
             data-kind={kind}
