@@ -90,7 +90,7 @@ first, so `next-job` passes over it. Graphics, carousels and videos are marked p
 | --- | --- | --- | --- |
 | 1 | Website content | **Live since 2 Jan 2027** (`fc40fc9`) | `git revert fc40fc9` |
 | 2 | January goal | **Set 2 Jan 2027** | Remove `search_goal` from settings |
-| 3 | Studio V8: preview, code, database, engine, dashboard | `RELEASE-V8.md`, steps 1 to 7 | There, step by step |
+| 3 | Studio V8: review copy, code, dashboard; then backup, database, engine | `RELEASE-V8.md`, steps 1 to 8 | There, step by step |
 | 4 | Late approved posts | Decide each one in Studio before step 6 | They stay as they are until then |
 | 5 | Site report | GitHub, Actions, "Site report": enable, then run once by hand with `days` = 45, so December and January have no gap | Disable it |
 | 6 | Publisher | Enable "Marketing publish" only after step 4 | Disable it |

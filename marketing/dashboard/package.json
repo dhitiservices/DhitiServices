@@ -9,6 +9,7 @@
     "build": "vite build",
     "release": "node scripts/release.mjs",
     "build:demo": "VITE_DEMO=1 vite build --outDir dist-demo",
+    "build:review": "vite build --config review/vite.config.js",
     "preview": "vite preview",
     "test": "node --test test/*.test.mjs",
     "check:contrast": "node scripts/contrast-check.mjs"

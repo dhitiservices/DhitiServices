@@ -11,17 +11,24 @@ email, and no step changes, moves or withdraws an old post.
 | Cost article, example sums, 2 Jan 2027 | `main` at `c03777b`, one file. Live page shows $1,200, $6,225 and $2,325; all 50 pages, sitemap and robots are the reviewed build. Undo: `git revert c03777b` |
 | January goal | `settings.data.search_goal` (month, impressions, clicks; the values stay in the database). Only this key was added. Undo: `update settings set data = data - 'search_goal' where id = 1;` |
 
-## The order
+## The order: dashboard first, database later
+
+The first part changes no database at all, so it needs no backup and its undo is one click. The second part waits until
+a real backup exists.
 
 | # | Step | Needs | Undo |
 | --- | --- | --- | --- |
-| 1 | Private preview: `npm run release -- --preview`, upload `release/` to the preview site (team sign-in only) | nothing | Publish its previous deploy |
-| 2 | Owner's smoke test on the preview (below) | 1 | – |
-| 3 | Merge `studio-v8` into `main` with a merge commit. Render rebuilds the website; its pages do not change | 2 | `git revert -m 1 <merge>` |
-| 4 | Database: `v8_0_channels_growth_followups.sql` (below) | 3 | The rollback lines at the end of that file |
-| 5 | Engine function 2.12.0, from `main` | 4 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
-| 6 | Dashboard: in a fresh checkout of `main`, `npm ci && npm run release`, upload `release/` to `dhiti-studio` | 4 | Netlify, Deploys, `6b16c9db` (7 Dec), "Publish deploy" |
-| 7 | Smoke test again on the real address | 6 | – |
+| 1 | Owner looks at the review copy (`npm run build:review`, private page, made-up data) and runs the smoke test below | nothing | – |
+| 2 | Merge `studio-v8` into `main` with a merge commit. Render rebuilds the website; its pages do not change | 1 | `git revert -m 1 <merge>` |
+| 3 | Dashboard: in a fresh checkout of `main`, `npm ci && npm run release`, upload `release/` to `dhiti-studio` | 2 | Netlify, Deploys, `6b16c9db` (7 Dec), "Publish deploy" |
+| 4 | Smoke test on the real address. Channel posts, tests and follow-ups say "not switched on yet" | 3 | – |
+| 5 | Backup of the database, by the owner (below) | – | – |
+| 6 | Database: `v8_0_channels_growth_followups.sql`, in one transaction (below) | 4, 5 | `supabase/tests/soft-off.sql` (deletes nothing), or the full rollback |
+| 7 | Engine function 2.12.0, from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
+| 8 | Smoke test again; the three parts now open | 7 | – |
+
+Steps 2 to 4 can stay as they are for as long as wanted. There is no Netlify preview: the upload available here always
+publishes the site it goes to and starts a Netlify build, and a draft deploy needs a Netlify token that is not here.
 
 Later and separately: decide the late approved posts, then the site report, then the publisher, then the writing run
 (`STUDIO-V8.md`, section 5).
@@ -40,7 +47,8 @@ If it does not, publish the previous deploy.
 cd marketing/dashboard/release && npx netlify deploy --prod --no-build --dir . --site <site id>
 ```
 
-The command was checked against the Netlify tool's own options, not run: uploading is the step that needs a yes.
+The command was checked against the Netlify tool's own options, not run: uploading is the step that needs a yes, and it
+needs the owner's Netlify sign-in.
 
 ## The database step, exactly
 
@@ -55,19 +63,51 @@ downtime. Nothing calls `channel_post_claim` or `channel_post_result`, so nothin
 members read the tables and change them only through the functions; visitors have no access. Deleting a lead also deletes
 its follow-up.
 
-**Backup:** the project is on the free plan, which has no automatic backups. Run `supabase/tests/fingerprint.sql` (read
-only, hashes and counts) just before and just after: the two results must be identical. If they are not, run the rollback
-and look at the difference. Keep the result out of this public repository.
+**Backup:** none exists today, and none can be made from a Claude session. The project is on the free plan, which has no
+automatic backups. `pg_dump` needs the database password, which is not available there; the SQL connection that is
+available returns rows into the chat, which must not happen with lead and contact records; and a copy inside the same
+database would be a change to the live database and would be lost with it. So the owner makes it, on the owner's own
+computer, with the connection string from the Supabase dashboard ("Connect", session pooler). `pg_dump` must be version
+17 or newer. Keep the file private, out of this repository, and delete it once the release is settled: it holds contact
+records. It holds the `public` part: every table, row, function and rule of Studio. It does not hold the sign-in accounts,
+the one trigger on them, the 3 storage rules, the 4 scheduled jobs or the files in the private storage bucket. The v8_0
+step touches none of those; a new project would need them set up again from the older migrations.
 
-**Rollback:** the last three statements of the migration file. They remove only these 4 tables and 8 functions, with
+```bash
+pg_dump --format=custom --schema=public --no-owner --file=dhiti-before-v8.dump "<connection string>"
+```
+
+Check that the file can be read, and that it lists 38 tables:
+
+```bash
+pg_restore --list dhiti-before-v8.dump | grep -c "TABLE public"
+```
+
+**Apply:** the whole file in one transaction. If any line fails, nothing of it stays. Run `supabase/tests/fingerprint.sql`
+(read only, hashes and counts) just before and just after: the two results must be identical. Keep them out of this
+public repository.
+
+**Soft way back, first choice:** `supabase/tests/soft-off.sql` and the old dashboard. It switches the new parts off and
+deletes nothing; `soft-on.sql` switches them on again.
+
+**Full rollback:** the last three statements of the migration file. They remove only these 4 tables and 8 functions, with
 what was saved in them. Tested locally: after one run, a second run and the rollback, everything that existed before is
 identical (`bash marketing/supabase/tests/run.sh`).
 
+**What no way back undoes:** each saved follow-up also adds one line to that lead's history (`lead_activity`), as every
+lead action does. Those lines stay. Anything else saved after the backup is not in the backup, so restoring it is the
+last resort, into a new project, never over the live one.
+
+**Rehearsed** on made-up data (`bash marketing/supabase/tests/restore-drill.sh`): a dump restored into a new database is
+identical to before the step; a run that fails at its last line leaves nothing; the soft way back keeps the saved rows.
+The same has not been done with the live data.
+
 ## Smoke test, signed in
 
-It uses the real database, so press only what is listed. Nothing here saves, publishes or sends.
+The review copy has made-up data and saves nothing, so there every button may be pressed. The real address uses the real
+database: press only what is listed. Nothing in the list saves, publishes or sends.
 
-1. Open the preview and sign in with the password or the 6-digit code, not with the link in the email (it may open the live site). Today opens.
+1. Sign in with the password or the 6-digit code. Today opens. In the review copy: sign out under Settings, then use the address and code in its top bar.
 2. Today: at most three actions; the paused jobs say "Nothing since … Dec 2026", not "working".
 3. Growth: a note that the last data is weeks old, missing and not zero. The January goal shows both targets and "No data".
 4. Growth: switch the table between Searches, Pages and Visits, and filter. Do not press "Start this test".
@@ -76,7 +116,7 @@ It uses the real database, so press only what is listed. Nothing here saves, pub
 7. Review: open a waiting post, if there is one, and read it. Do not approve it or send it back.
 8. Calendar: one month back and forward again; click a live post.
 9. Leads: open one lead. If a Follow-up card is there: "Add a next step", then Cancel.
-10. More tools: Website checks, Reports, Research, Market and Automations each say "Not running now" with the last date. "Live visitors" may fail on a preview address, which that service does not accept.
+10. More tools: Website checks, Reports, Research, Market and Automations each say "Not running now" with the last date. "Live visitors" does not work in the review copy.
 11. Settings, History: the last runs are from early December. Do not save.
 12. Steps 2, 3 and 5 on a phone; reload the page while an article is open. Then sign out.
 
