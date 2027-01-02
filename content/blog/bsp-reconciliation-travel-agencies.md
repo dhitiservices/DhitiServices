@@ -41,7 +41,7 @@ A system that size feels like it must be right. But [IATA's BSP Manual for Agent
 
 ## You now have less time to do it
 
-Until this year, some markets that pay weekly could choose their own payment day. That ended in June 2026. Under the [amended Resolution 812](https://www.iata.org/contentassets/2e17a392af2549e688bf04aa8065a05b/recent-changes-to-bsp-remittance-rules.pdf), weekly markets must pay by the fifth working day or the seventh calendar day after the period closes. IATA said 26 of its 134 weekly markets still had to move to that schedule.
+Until June 2026, some markets that pay weekly could choose their own payment day. That has ended. Under the [amended Resolution 812](https://www.iata.org/contentassets/2e17a392af2549e688bf04aa8065a05b/recent-changes-to-bsp-remittance-rules.pdf), weekly markets must pay by the fifth working day or the seventh calendar day after the period closes. IATA said 26 of its 134 weekly markets still had to move to that schedule.
 
 [Travel agent associations objected](https://traveltalkmedia.com.au/travel-agent-bodies-push-back-on-bsp-remittance-move/), arguing that local conditions should still count. Whatever you think of the rule, the practical effect is simple. If your agency reconciles at month end, it has already paid three or four billings it never checked.
 
@@ -127,4 +127,4 @@ Give the whole routine to one person: the 15-minute morning check, the billing-d
 
 Then the next billing lands on a Tuesday morning, and by lunchtime every line has a name next to it.
 
-Dhiti supports travel agencies and TMCs with back-office operations, accounts and finance support and reporting, with more than 200 trained specialists. If your billing and your books never quite agree, we would be glad to help you set up a routine that explains every line before you pay.
+Dhiti supports travel agencies and TMCs with [back-office operations](../../services/data-back-office/), accounts and finance support and reporting, with more than 200 trained specialists. If your billing and your books never quite agree, we would be glad to help you set up a routine that explains every line before you pay.

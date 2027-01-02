@@ -1,5 +1,6 @@
 ---
 title: "When records disagree, build a better exception queue"
+seo_title: "Reconciliation exception management: a better queue"
 description: "A practical approach to reconciliation and exception management: preserve evidence, define matching rules and make unresolved items visible."
 category: "Quality"
 image: "service-quality.webp"
@@ -12,7 +13,7 @@ Reconciliation work begins when two views of the same process do not agree. A re
 
 The goal is not to make every difference disappear as quickly as possible. It is to establish which records should agree, understand the remaining differences and resolve them through an authorised decision. A tidy report is not useful if it hides unresolved problems.
 
-This guide covers general operational reconciliation. It is not accounting, audit or legal advice, and it does not prescribe controls for financial transactions. Use specialist review when the records or decisions require it.
+This guide covers general [operational reconciliation](../../services/data-back-office/). It is not accounting, audit or legal advice, and it does not prescribe controls for financial transactions. Use specialist review when the records or decisions require it.
 
 ## Define what should match
 

@@ -1,5 +1,6 @@
 ---
 title: "Hand over the process. Not the problems."
+seo_title: "Business process handover checklist for operations"
 description: "A practical business process handover checklist for clear ownership, useful documentation and a first batch you can trust."
 category: "Operations"
 image: "door-business.webp"
@@ -8,7 +9,7 @@ order: 1
 date: "2026-09-21"
 ---
 
-A business process handover should make work easier to run, not merely move the same confusion to another team. Before you transfer a queue, a spreadsheet or a customer workflow, decide what the receiving team needs to complete the work without depending on your memory.
+A business process handover should make work easier to run, not merely move the same confusion to another team. Before you transfer a queue, a spreadsheet or a customer workflow to a [dedicated operations team](../../services/dedicated-operations/), decide what that team needs to complete the work without depending on your memory.
 
 Think of the handover as a small operating agreement. It should explain what arrives, what good output looks like, who makes decisions and what happens when the normal steps do not apply. This guide offers a practical way to build that agreement without turning a straightforward process into a documentation project.
 

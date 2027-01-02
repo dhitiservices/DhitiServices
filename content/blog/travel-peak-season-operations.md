@@ -7,6 +7,7 @@ image: "travel-peak-season-operations.webp"
 imageAlt: "An operations manager walks colleagues through a rising booking-volume chart while a large team works calmly"
 order: 15
 date: "2026-11-04"
+updated: "2027-01-02"
 ---
 
 It is the second week of December. Group bookings for the holidays are still coming in, a storm in Europe has just cancelled forty flights, and the support inbox has crossed four hundred unread emails. The operations manager is answering calls herself, because the two people hired last week are still learning the booking system.
@@ -37,7 +38,7 @@ The usual answer to a peak is to hire in a hurry. It feels sensible, but it ofte
 
 A new person needs time to learn your systems, your suppliers and your rules. During that time, your most experienced people stop to train them, answer their questions and check their work. In the busiest weeks of the year, **your capacity can actually drop before it rises.**
 
-Quality suffers too. Rushed training leads to small mistakes, and in peak season small mistakes become refunds, complaints and long reconciliation work in January.
+Quality suffers too. Rushed training leads to small mistakes, and in peak season small mistakes become refunds, complaints and long reconciliation work in January. Our guide to [practising for a first operations job](../first-operations-job-training/) shows what a new person can learn before day one.
 
 ## Plan the peak in three steps
 
@@ -59,7 +60,7 @@ That bench works only if the work is written down. Clear instructions for amendm
 
 Cross-training helps as well. If two people can handle refunds and two can handle supplier confirmations, a sudden spike in one area no longer stops the whole operation.
 
-As an illustration, a travel company that usually handles three hundred amendments a week might see that number triple during the holidays. If one trained person clears around sixty amendments a day, the extra volume needs roughly three additional people for those weeks. Knowing that number in September, rather than discovering it in December, changes everything about how the peak feels.
+As an illustration, a travel company that usually handles three hundred amendments a week might see that number triple during the holidays. If one trained person clears around sixty amendments a day, the extra volume needs two additional people working five days a week. Knowing that number in September, rather than discovering it in December, changes everything about how the peak feels.
 
 The same thinking applies to hotels. Group arrivals, rooming lists, guest queries and [night audit](../hotel-night-audit-checklist/) volumes all rise together, and a bench that already knows your property systems can absorb the extra load without slowing the front desk down.
 
@@ -91,4 +92,4 @@ The peak does not end on the last busy day. Refunds, credits and supplier reconc
 
 Then hold a short review. What arrived earlier or larger than expected? Which tasks caused the most delay? What should be written down before next year? Ten honest answers now make next year's peak far calmer. Write them into your plan for next September, while the details are still fresh in everyone's mind.
 
-Dhiti supports corporate travel and hotel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists who can step in when volume rises. If your next peak season is already worrying you, we would be glad to help you plan it.
+Dhiti supports corporate travel and hotel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 [trained specialists who can step in when volume rises](../../services/dedicated-operations/). If your next peak season is already worrying you, we would be glad to help you plan it.

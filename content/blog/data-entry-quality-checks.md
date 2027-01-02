@@ -1,5 +1,6 @@
 ---
 title: "Data entry quality starts before the first keystroke"
+seo_title: "Data entry quality checks: field rules and review"
 description: "Build data quality checks around the way records will be used, with clear field rules, exception handling and a practical review routine."
 category: "Quality"
 image: "service-data.webp"
@@ -8,7 +9,7 @@ order: 2
 date: "2026-09-21"
 ---
 
-Data entry quality is not a typing contest. A quickly completed record is only useful if the next person or system can rely on it. Before asking a team to process more volume, agree what a usable record contains and what should happen when the source information is unclear.
+Data entry quality is not a typing contest. A quickly completed record is only useful if the next person or system can rely on it. Before asking a [data and back-office team](../../services/data-back-office/) to process more volume, agree what a usable record contains and what should happen when the source information is unclear.
 
 This guide proposes a practical quality routine for ordinary operational records. It is not an assurance standard, a universal sampling plan or a substitute for specialist controls where the information is sensitive or the consequences of an error are significant.
 

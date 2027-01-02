@@ -109,4 +109,4 @@ Give it one owner who runs the checks, signs the foot of the report and keeps th
 
 The GM in that Thursday meeting did not need a prettier report. She needed one she could act on without questioning it.
 
-Dhiti supports hotels and hotel groups with reporting and MIS, accounts and finance support and quality checks, with more than 200 trained specialists. If your morning numbers start more arguments than decisions, we would be glad to help you build a flash report your team can trust.
+Dhiti supports hotels and hotel groups with reporting and MIS, accounts and finance support and [quality checks](../../services/quality-audit/), with more than 200 trained specialists. If your morning numbers start more arguments than decisions, we would be glad to help you build a flash report your team can trust.

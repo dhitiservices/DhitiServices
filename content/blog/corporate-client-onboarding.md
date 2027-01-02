@@ -47,7 +47,7 @@ At a minimum, ask for:
 >
 > **Approval structure:** who approves whom, and what happens when an approver is away.
 >
-> **Billing set-up:** legal entities, cost centres, project codes and invoice delivery preferences.
+> **Billing set-up:** legal entities, cost centres, project codes and invoice delivery preferences. Clean billing at the start also makes [collecting payment](../corporate-client-collections/) easier later.
 
 Our [process handover checklist](../business-process-handover-checklist/) covers the same thinking for any process, and is a useful companion here.
 
@@ -98,4 +98,4 @@ Sharing these numbers openly builds trust, especially when they improve week by 
 
 Your account manager should own the relationship, the kick-off meeting and the joint reviews. The work behind it is different: cleaning and loading hundreds or thousands of profiles, setting up policies, checking samples, running test bookings and preparing reports. That work is detailed, time-bound and often arrives exactly when your existing team is busiest.
 
-Dhiti supports corporate travel and hotel businesses with back-office operations, data and profile management, accounts and finance, reporting and sales support, with more than 200 trained specialists. If your next client launch needs extra hands, we would be glad to help you get the first 60 days right.
+Dhiti supports corporate travel and hotel businesses with back-office operations, [data and profile management](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If your next client launch needs extra hands, we would be glad to help you get the first 60 days right.

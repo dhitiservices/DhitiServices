@@ -86,7 +86,7 @@ Our [night audit checklist](../hotel-night-audit-checklist/) catches the room-le
 
 Once a week, match three things: what each card was loaded with, what you actually charged, and what the folio shows. Any line where the three disagree is an exception, and exceptions get a named owner and a due date. Our guide to [managing reconciliation exceptions](../reconciliation-exception-management/) shows how to keep that list short.
 
-Then sort every uncharged card by check-out date. Anything within 30 days of its expiry goes to the top. For Expedia, that means June check-outs are urgent in December. For Booking.com, cards from last December's stays are urgent now.
+Then sort every uncharged card by check-out date. Anything within 30 days of its expiry goes to the top. For Expedia, that means June check-outs are urgent in December. For Booking.com, cards from stays twelve months earlier are the urgent ones.
 
 Check city tax separately. RobosizeME describes [a four-star hotel that recovered](https://www.hospitalitynet.org/news/4133028/robosizeme-webinar-shows-how-automation-helps-hotels-tackle-ota-revenue-leakage-following-100000-recovery-at-four-star-hotel) more than €100,000 in uncollected city tax after years of leakage. One wrong tax setting repeats on every booking until someone looks.
 
@@ -124,4 +124,4 @@ The hotels that collect every payment give the whole routine to one owner: the d
 
 With that routine, the Lisbon hotel charges each June card on the day it activates, and the December report shows nothing to chase.
 
-Dhiti supports hotels, travel agencies and TMCs with back-office operations, accounts and finance support and partner support, with more than 200 trained specialists. If virtual card payments keep slipping past their expiry dates, we would be glad to help you build a collection routine that charges every card on time.
+Dhiti supports hotels, travel agencies and TMCs with [back-office operations](../../services/data-back-office/), accounts and finance support and partner support, with more than 200 trained specialists. If virtual card payments keep slipping past their expiry dates, we would be glad to help you build a collection routine that charges every card on time.

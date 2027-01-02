@@ -1,5 +1,6 @@
 ---
 title: "Measure the work, not just the activity"
+seo_title: "Operations metrics that matter: output, rework, waiting"
 description: "Choose operational metrics that reveal usable output, waiting time, rework and ownership without turning reporting into another full-time job."
 category: "Operations"
 image: "why-choose.webp"
@@ -56,7 +57,7 @@ Do not equate a low incident count with proof that all risks are controlled. The
 
 ## Pair numbers that balance each other
 
-Avoid evaluating speed entirely separately from quality. If you ask for faster handling, also review returned work and the completeness of records. If you ask for fewer escalations, check whether uncertain items are being resolved correctly or simply left unreported.
+Avoid evaluating speed entirely separately from quality. If you ask for faster handling, also [review returned work and the completeness of records](../../services/quality-audit/). If you ask for fewer escalations, check whether uncertain items are being resolved correctly or simply left unreported.
 
 Choose pairings that reflect the likely trade-off in your process. Turnaround and accepted output may be one pair. Volume and oldest-open-item age may be another. The purpose is not to create a complex score, but to stop one target from encouraging an unwanted shortcut.
 

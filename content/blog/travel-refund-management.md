@@ -52,7 +52,7 @@ The travel companies that handle refunds well treat them as a pipeline with clea
 
 > **1. Requested:** the client's request is logged with the booking reference and reason.
 >
-> **2. Checked:** fare rules and supplier terms confirm what can be refunded, and the client is told.
+> **2. Checked:** fare rules and supplier terms confirm what can be refunded, and the client is told. For flights sold in India, check the [DGCA refund rules for agent bookings](../dgca-refund-rules-agent-bookings/) too.
 >
 > **3. Claimed:** the refund is submitted to the airline, hotel or other supplier.
 >
@@ -101,4 +101,4 @@ Review them alongside your [month-end close](../travel-month-end-close/), becaus
 
 Deciding on exceptions, such as goodwill refunds for a key account, belongs with your management. The daily work is different: logging requests, checking fare rules, filing supplier claims, matching receipts and sending updates. That is careful, steady work that a trained back-office team can run every day, so refunds keep moving even when your front office is busy.
 
-Dhiti supports corporate travel and hotel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If your refund queue keeps growing, we would be glad to help you clear it and keep it moving.
+Dhiti supports corporate travel and hotel businesses with [back-office operations](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If your refund queue keeps growing, we would be glad to help you clear it and keep it moving.

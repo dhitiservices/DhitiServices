@@ -16,7 +16,7 @@ A good playbook should make a good response easier, not turn every conversation 
 
 The useful middle ground is a set of reliable guardrails. Agents should not have to invent refund rules or improvise commitments. They should also be able to acknowledge a specific problem without sounding as if they ignored the message in front of them.
 
-This guide is a suggested operating structure for a support team. The scenarios are examples, and the proposed checks should be adapted to your products, customer promises, risk and approval requirements.
+This guide is a suggested operating structure for a [support team](../../services/customer-support/). The scenarios are examples, and the proposed checks should be adapted to your products, customer promises, risk and approval requirements.
 
 ## Organise around customer intent
 

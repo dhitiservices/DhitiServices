@@ -48,7 +48,7 @@ The best candidates are tasks that follow a clear pattern and do not require a r
 >
 > **Proposal preparation.** Filling approved templates, inserting current rates and checking every number before it reaches the client.
 >
-> **CRM hygiene.** Logging activity from emails and notes, keeping stages current and cleaning duplicates every week.
+> **CRM hygiene.** Logging activity from emails and notes, keeping stages current and cleaning duplicates every week. Our guide to [cleaning up a travel CRM](../travel-crm-data-cleanup/) gives the order to do it in.
 >
 > **Follow-up scheduling.** Tracking every open quote and making sure nothing goes quiet without a decision.
 
@@ -91,4 +91,4 @@ As an illustration, a corporate travel sales team of four might find that propos
 
 Most teams are surprised by what they find. The same five or six tasks usually take up most of the time, and almost all of them pass the tests above. That list is your starting point, and it usually makes the first handover decision for you.
 
-Dhiti supports corporate travel and hotel businesses with sales and marketing support, back-office operations, accounts and finance, and reporting, with more than 200 trained specialists. If your sales team spends more time on admin than with clients, we would be glad to talk.
+Dhiti supports corporate travel and hotel businesses with sales and marketing support, [back-office operations](../../services/data-back-office/), accounts and finance, and reporting, with more than 200 trained specialists. If your sales team spends more time on admin than with clients, we would be glad to talk.

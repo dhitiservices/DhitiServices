@@ -61,12 +61,12 @@ Most templates rank issues by how angry the customer sounds. Rank them by what h
 
 Use these targets as a starting point and adjust them to your contracts, opening hours and team size.
 
-| Level | First response | Resolution target | Owner | Moves up when |
-|---|---|---|---|---|
-| 1. Stranded or trip at risk | 15 minutes | Within 2 hours | Duty manager on call | No solution within 30 minutes, or spend above policy needed |
-| 2. Money or deadline at risk | 2 hours | Before the deadline | Team lead for that function | Deadline within 24 hours and no owner has replied |
-| 3. Change needed | Same business day | 2 business days | Specialist team | Second contact from the customer about the same case |
-| 4. Information or feedback | 1 business day | 3 business days | Frontline agent | Customer asks for a manager, or the issue repeats |
+| Level | First response, then solved | Owner | Moves up when |
+|---|---|---|---|
+| 1. Stranded or trip at risk | 15 minutes, then within 2 hours | Duty manager on call | No solution within 30 minutes, or spend above policy needed |
+| 2. Money or deadline at risk | 2 hours, then before the deadline | Team lead for that function | Deadline within 24 hours and no owner has replied |
+| 3. Change needed | Same business day, then 2 business days | Specialist team | Second contact from the customer about the same case |
+| 4. Information or feedback | 1 business day, then 3 business days | Frontline agent | Customer asks for a manager, or the issue repeats |
 
 Two rules make the table work. First, every level has a named owner for nights, weekends and public holidays, not only office hours. Second, every agent knows what they can decide alone. In the Frankfurt case, a written rule such as "Rebook up to 20% above the rate cap when the traveller is stranded, then inform the travel manager" would have solved the problem in five minutes.
 
@@ -119,4 +119,4 @@ An escalation matrix only works if someone answers at 23:10 on a Friday. For man
 
 With that in place, the Frankfurt traveller gets a call back within 15 minutes, a room within the agreed limit and a note to her travel manager before she reaches the lift.
 
-Dhiti supports travel agencies, TMCs and hotels with customer and partner support, back-office operations and accounts support, with more than 200 trained specialists. If escalations keep falling between teams, we would be glad to help you build a matrix your team can run every day. Our guide on [what to hand over first, and what to keep](../travel-back-office-outsourcing/) explains how to start.
+Dhiti supports travel agencies, TMCs and hotels with [customer and partner support](../../services/customer-support/), back-office operations and accounts support, with more than 200 trained specialists. If escalations keep falling between teams, we would be glad to help you build a matrix your team can run every day. Our guide on [what to hand over first, and what to keep](../travel-back-office-outsourcing/) explains how to start.

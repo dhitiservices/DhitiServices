@@ -19,7 +19,7 @@ Every ticket was cancelled for a good reason. The money was lost later, quietly,
 
 ## What counts as an unused airline ticket
 
-A ticket becomes "unused" when the traveller does not fly but the ticket is not refunded. Common reasons are a cancelled meeting, a changed project date, an employee leaving, or an airline schedule change the traveller never acted on.
+A ticket becomes "unused" when the traveller does not fly but the ticket is not refunded. Common reasons are a cancelled meeting, a changed project date, an employee leaving, or an [airline schedule change](../airline-schedule-change-process/) the traveller never acted on.
 
 A ticket can also be partly used. The traveller flies out on the first leg, plans change, and the return is never flown. That return coupon may still carry value under the fare rules, and it is the one most often forgotten.
 
@@ -88,7 +88,7 @@ Unused tickets fall between the travel desk, accounts and the account manager, s
 
 The agencies that recover the most give the log to one owner, with a monthly routine and a short report for each client. It is steady, rule-based work, which makes it a natural process to hand to a trained back-office team. Our guide on [what to hand over first, and what to keep](../travel-back-office-outsourcing/) explains how to decide, and our guide to [the monthly report corporate clients will actually read](../corporate-travel-reporting/) shows where unused ticket value belongs.
 
-Dhiti supports travel agencies, TMCs and hotels with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If unused tickets are expiring before anyone acts, we would be glad to help you set up a tracking routine that brings that value back.
+Dhiti supports travel agencies, TMCs and hotels with [back-office operations](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If unused tickets are expiring before anyone acts, we would be glad to help you set up a tracking routine that brings that value back.
 
 ## Frequently asked questions
 

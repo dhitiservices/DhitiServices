@@ -19,7 +19,7 @@ Most hotels have had this call. Few treat it as an operations problem. **Rate pa
 
 ## How common this is
 
-It is not a rare event. In HOTREC's distribution study of 1,882 European hotels, published this September, [51% said an OTA sells their rooms below their own rate](https://www.hospitalitynet.org/opinion/4134595/hotels-losing-pricing-control-you-set-the-rate-bookingcom-sets-the-price), either often or now and then.
+It is not a rare event. In HOTREC's distribution study of 1,882 European hotels, published in September 2026, [51% said an OTA sells their rooms below their own rate](https://www.hospitalitynet.org/opinion/4134595/hotels-losing-pricing-control-you-set-the-rate-bookingcom-sets-the-price), either often or now and then.
 
 Closer to home, a 2026 RateGain report found that [63% of hotels across Asia-Pacific, the Middle East and Africa show higher prices on their own websites than on OTAs](https://travtalkindia.com/websites-of-63-hotels-across-apmea-offer-higher-rates-vis-a-vis-otas-rategain-report/), which pushes guests towards third-party channels.
 
@@ -87,4 +87,4 @@ The hotels that hold parity give the daily check to one owner, with a fixed rout
 
 The next time a guest calls with a cheaper price, the best answer is the one your team already knows: where it came from, and that it has already been fixed.
 
-Dhiti supports hotel and corporate travel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If rate gaps are costing you direct bookings, we would be glad to help you build a daily parity routine that catches them early.
+Dhiti supports hotel and corporate travel businesses with [back-office operations](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If rate gaps are costing you direct bookings, we would be glad to help you build a daily parity routine that catches them early.

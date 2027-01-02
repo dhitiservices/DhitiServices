@@ -22,7 +22,7 @@ An agency debit memo, or ADM (often called an airline debit memo), is a charge a
 
 Some memos are fair. Many are avoidable. And some are simply wrong. The problem is that all three look the same when they land, and the team has very little time to tell them apart.
 
-The scale can be surprising. At an industry event in Lagos this year, travel leaders said Nigerian agencies had [lost at least ₦1 billion to ADMs in 2025](https://nigerianflightdeck.com/?p=583815), and argued that much of it could have been avoided. A common complaint, in Nigeria and elsewhere, is that [memos arrive months after the ticket was sold](https://travelnews.africa/news-single.html?id=17230), when the details are hardest to rebuild.
+The scale can be surprising. At an industry event in Lagos in 2026, travel leaders said Nigerian agencies had [lost at least ₦1 billion to ADMs in 2025](https://nigerianflightdeck.com/?p=583815), and argued that much of it could have been avoided. A common complaint, in Nigeria and elsewhere, is that [memos arrive months after the ticket was sold](https://travelnews.africa/news-single.html?id=17230), when the details are hardest to rebuild.
 
 ## Where most ADMs come from
 
@@ -89,4 +89,4 @@ ADM management sits awkwardly between ticketing, finance and operations, which i
 
 The agencies that handle it well give it one clear owner, with a daily routine and a monthly report. For many travel businesses, that kind of steady, rule-based work is also a natural process to hand to a trained back-office team, so agents and finance leads can focus on clients and decisions. Our guide on [what to hand over first, and what to keep](../travel-back-office-outsourcing/) explains how to decide.
 
-Dhiti supports corporate travel and hotel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If debit memos are quietly eating into your margins, we would be glad to help you build a process that keeps that money in the business.
+Dhiti supports corporate travel and hotel businesses with [back-office operations](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If debit memos are quietly eating into your margins, we would be glad to help you build a process that keeps that money in the business.

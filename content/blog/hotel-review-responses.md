@@ -28,7 +28,7 @@ A fraction of a star may sound small. On platforms that round ratings to the nea
 
 Almost every hotel agrees that replying matters. Most still fall behind, for ordinary reasons:
 
-- **Reviews arrive everywhere:** on OTAs, Google, TripAdvisor and social media, each with its own login.
+- **Reviews arrive everywhere:** on OTAs (often next to [a lower price than your own site](../hotel-rate-parity/)), Google, TripAdvisor and social media, each with its own login.
 - **Nobody owns the task:** the general manager means to do it, the front office is busy and marketing assumes operations has it covered.
 - **Negative reviews are hard to write:** so they get postponed, which is the worst possible outcome.
 - **Busy seasons crowd it out:** exactly when review volume is highest.
@@ -101,6 +101,6 @@ Our guide to [operations metrics that matter](../operations-metrics-that-matter/
 
 ## Who should write the replies?
 
-The best replies sound like the hotel, so your management should set the tone, approve sensitive answers and own the relationship with unhappy guests. The daily work around it is a different matter: collecting reviews, drafting replies in the house style, tracking response times and summarising themes. That is steady, repeatable work that a trained support team can run every day, even in peak season.
+The best replies sound like the hotel, so your management should set the tone, approve sensitive answers and own the relationship with unhappy guests. The daily work around it is a different matter: collecting reviews, drafting replies in the house style, tracking response times and summarising themes. That is steady, repeatable work that a [trained support team](../../services/customer-support/) can run every day, even in peak season.
 
 Dhiti supports hotel and corporate travel businesses with sales and marketing support, back-office operations, accounts and finance, and reporting, with more than 200 trained specialists. If your reviews are piling up without replies, we would be glad to help you build a routine that keeps up.

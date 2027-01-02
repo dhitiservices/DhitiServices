@@ -124,4 +124,4 @@ Give it one owner with written matching criteria, a weekly routine and the autho
 
 The sales head with one family spread across several records does not need a new CRM. She needs one record per family, with a clear answer to whether she may write to them.
 
-Dhiti supports tour operators, DMCs and travel agencies with sales and marketing support, back-office operations and quality checks, with more than 200 trained specialists. If your CRM has more duplicates than customers, we would be glad to help you clean it and keep it clean.
+Dhiti supports tour operators, DMCs and travel agencies with sales and marketing support, [back-office operations](../../services/data-back-office/) and quality checks, with more than 200 trained specialists. If your CRM has more duplicates than customers, we would be glad to help you clean it and keep it clean.

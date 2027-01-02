@@ -1,5 +1,6 @@
 ---
 title: "Let AI assist the work. Keep a person accountable."
+seo_title: "Human review of AI in operations: a practical guide"
 description: "Design AI-assisted operations with clear boundaries, source checks, meaningful human review and a safe route back to manual work."
 category: "Operations"
 image: "train-mentor.webp"
@@ -16,7 +17,7 @@ This guide offers a practical design approach for a controlled pilot. It is not 
 
 ## Choose a task with a clear review standard
 
-Select work where a reviewer can compare the output with an authoritative input. Examples might include extracting specified fields from an approved document, drafting a response from an approved policy or suggesting a category from a defined list.
+Select work where a reviewer can [compare the output with an authoritative input](../../services/quality-audit/). Examples might include extracting specified fields from an approved document, drafting a response from an approved policy or suggesting a category from a defined list.
 
 Avoid beginning with a vague instruction such as “handle all customer requests.” That combines interpretation, policy, identity, decision-making and communication into one broad task. It becomes difficult to determine which part failed when the result is wrong.
 
@@ -34,7 +35,7 @@ Use a controlled destination for approved output. Copying a suggestion into a li
 
 Ask the tool to return the relevant source passage or record reference alongside any extracted or summarised fact. Then design the review so the person can actually inspect that evidence. A source field is not useful if it contains an inaccessible or unrelated reference.
 
-NIST’s [Generative AI Profile](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf) identifies confabulation as the production of confidently stated erroneous or false content. For operational design, the practical implication is to check a plausible-looking answer against the approved source rather than treating fluency as evidence.
+NIST’s [Generative AI Profile](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf) identifies confabulation as the production of confidently stated erroneous or false content. For operational design, the practical implication is to check a plausible-looking answer against the approved source rather than treating fluency as evidence. Our article on [an AI agent that books the wrong hotel room](../ai-booked-wrong-hotel-room/) looks at who pays when nobody checks.
 
 Distinguish between a direct extraction and an inference. If a document gives a date explicitly, the reviewer can compare it. If the model inferred a likely deadline, that should be labelled as an inference and should not silently become a confirmed business commitment.
 
