@@ -17,7 +17,7 @@ const VARIANTS = {
   plain: "text-ink-soft hover:bg-fill hover:text-ink active:bg-fill-strong disabled:opacity-40",
   danger: "bg-surface text-danger shadow-[0_0_0_1px_rgb(var(--danger)/0.35)] hover:bg-danger-tint disabled:opacity-40",
   destructive: "btn-destructive bg-danger-fill text-white hover:opacity-90 disabled:opacity-40",
-  inverse: "bg-white text-[#15161A] shadow-xs hover:bg-cream disabled:opacity-40",
+  inverse: "bg-white text-[#111113] shadow-xs hover:bg-cream disabled:opacity-40",
 };
 // Old names still used here and there map to the new set.
 VARIANTS.dark = VARIANTS.primary;
@@ -164,7 +164,7 @@ export function Skeleton({ className, style }) {
 
 /* ---------------------------------------------------------------- Empty state (3.10) */
 /**
- * A soft cream "token" with the glyph in deep red (the one red detail on an empty screen), a Jakarta title and plain
+ * A soft cream "token" with the glyph in deep red (the one red detail on an empty screen), a title and plain
  * words. `shapes` (optional) adds two still orbs behind the token, for full-page empty and done states only.
  */
 /** The 3.10 token: a 72 px hero-cream squircle with a 28 px glyph. tone "tint" (default: the empty screen's one red
@@ -189,8 +189,8 @@ export function EmptyState({ icon: Icon, title, children, action, className, sha
         <div className="relative mb-5">
           {shapes && (
             <span className="pointer-events-none absolute inset-0" aria-hidden>
-              <span className="orb -left-14 -top-6 h-16 w-16" style={{ "--orb": "#FFC2B8" }} />
-              <span className="orb -right-12 top-8 h-10 w-10" style={{ "--orb": "#D8CBC1" }} />
+              <span className="orb -left-14 -top-6 h-16 w-16" style={{ "--orb": "#E4E4E7" }} />
+              <span className="orb -right-12 top-8 h-10 w-10" style={{ "--orb": "#D4D4D8" }} />
             </span>
           )}
           <Token icon={Icon} />
@@ -355,7 +355,7 @@ export function Switch({ checked, onChange, label, disabled }) {
     >
       <span
         className={cx(
-          "block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_4px_rgb(40_24_20/0.2),0_0_0_0.5px_rgb(0_0_0/0.04)] transition-transform duration-emphasis ease-spring motion-reduce:transition-none",
+          "block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_4px_rgb(0_0_0/0.2),0_0_0_0.5px_rgb(0_0_0/0.04)] transition-transform duration-emphasis ease-spring motion-reduce:transition-none",
           checked && "translate-x-5",
         )}
       />

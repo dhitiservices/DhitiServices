@@ -49,7 +49,7 @@ const darkMq = typeof window !== "undefined" ? window.matchMedia("(prefers-color
 function applyTheme() {
   const dark = themeValue === "dark" || (themeValue === "system" && darkMq?.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#131012" : "#F7F3EF"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0C0C0D" : "#F7F7F8"));
 }
 darkMq?.addEventListener("change", applyTheme);
 function setThemeValue(t) {

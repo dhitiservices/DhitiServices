@@ -11,8 +11,8 @@ const parse = (text) => Object.fromEntries([...text.matchAll(/(--[a-z0-9-]+):\s*
 const light = parse(block(/:root\s*\{([\s\S]*?)\n  \}/));
 const dark = { ...light, ...parse(block(/:root\[data-theme="dark"\]\s*\{([\s\S]*?)\n  \}/)) };
 // Materials that are a channel token plus an alpha in CSS (glass bar, sidebar at .55 / .60).
-// hero-cream is a gradient; its darker end is the one checked (light #F5EAE2, dark #221B1A).
-for (const [t, side, cream] of [[light, 0.55, "#F5EAE2"], [dark, 0.6, "#221B1A"]]) {
+// hero-cream is a gradient; its darker end is the one checked (v8: the plain surface).
+for (const [t, side, cream] of [[light, 0.55, "#FFFFFF"], [dark, 0.6, "#18181A"]]) {
   t["hero-cream"] = cream;
   t["glass-bar"] = `rgb(${t.glass} / ${t["glass-alpha"]})`;
   t["sidebar-glass"] = `rgb(${t.sidebar} / ${side})`;

@@ -104,8 +104,8 @@ function TokenInput({ value, onChange, placeholder }) {
 // Each preview is drawn in its own theme's colours (it shows that theme, whatever the current one is). Inline styles:
 // no extra CSS for a few small swatches. The swatch is aria-hidden; each tile is named "Light", "Dark" or "Auto".
 const LOOK = {
-  light: { canvas: "#F7F3EF", side: "rgb(255 255 255 / .62)", card: "#FFFFFF", ink: "rgb(21 22 26 / .82)", soft: "rgb(21 22 26 / .13)", edge: "rgb(21 22 26 / .08)", glow: "rgb(255 138 124 / .22)" },
-  dark: { canvas: "#131012", side: "#1C1718", card: "#2A2322", ink: "rgb(246 241 236 / .88)", soft: "rgb(246 241 236 / .16)", edge: "rgb(255 255 255 / .09)", glow: "rgb(92 10 6 / .55)" },
+  light: { canvas: "#F7F7F8", side: "rgb(255 255 255 / .62)", card: "#FFFFFF", ink: "rgb(21 22 26 / .82)", soft: "rgb(21 22 26 / .13)", edge: "rgb(21 22 26 / .08)", glow: "rgb(255 138 124 / .22)" },
+  dark: { canvas: "#0C0C0D", side: "#18181A", card: "#222225", ink: "rgb(246 241 236 / .88)", soft: "rgb(246 241 236 / .16)", edge: "rgb(255 255 255 / .09)", glow: "rgb(92 10 6 / .55)" },
 };
 function MiniWindow({ t, style }) {
   const bar = (w, c, h = 4) => <span className="block rounded-full" style={{ width: w, height: h, background: c }} />;

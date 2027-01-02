@@ -7,8 +7,8 @@ import { cx } from "./ui.jsx";
 
 const ORBS = [
   { c: "#FF8A7C", cls: "right-[-60px] top-[-50px] h-[220px] w-[220px] lg:right-[8%] lg:top-[6%]", d: "drift-a" },
-  { c: "#FFC2B8", cls: "bottom-[-30px] left-[-40px] h-[160px] w-[160px] lg:bottom-[10%] lg:left-[9%]", d: "drift-b" },
-  { c: "#D8CBC1", cls: "hidden lg:block lg:left-[calc(50%+262px)] lg:top-[calc(50%+150px)] h-14 w-14", d: "drift-c" },
+  { c: "#E4E4E7", cls: "bottom-[-30px] left-[-40px] h-[160px] w-[160px] lg:bottom-[10%] lg:left-[9%]", d: "drift-b" },
+  { c: "#D4D4D8", cls: "hidden lg:block lg:left-[calc(50%+262px)] lg:top-[calc(50%+150px)] h-14 w-14", d: "drift-c" },
   { c: "#F5EAE2", cls: "hidden lg:block lg:left-[14%] lg:top-[16%] h-[96px] w-[96px]", d: "drift-c" },
 ];
 
