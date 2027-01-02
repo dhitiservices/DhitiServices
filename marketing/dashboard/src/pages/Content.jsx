@@ -2,16 +2,16 @@
 // looking in Research, Calendar, Review and Live for the same post. /content is the list; /content/:id (an item, a topic
 // or an article's address) is one piece: where it stands, what to do next, its channel posts and its numbers.
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, CalendarClock, ChevronLeft, FileText, Search, Undo2, X } from "lucide-react";
+import { ArrowUpRight, CalendarClock, ChevronLeft, FileText, Play, Search, Undo2, X } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { Button, Card, Chip, EmptyState, SectionTitle, Segmented, Skeleton, cx } from "../components/ui.jsx";
-import { Sheet } from "../components/Sheet.jsx";
+import { Confirm, Sheet } from "../components/Sheet.jsx";
 import { PublishTimePicker } from "../components/PublishTimePicker.jsx";
 import { Channels, ChannelDots } from "../components/Channels.jsx";
 import { useStudio } from "../lib/studio.js";
-import { notRunning, publishState, writingState } from "../lib/truth.js";
-import { coverage, STAGES, daysSince, filterPieces, publishCheck, skippedIdeas, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
+import { notRunning, onDay, publishState, writingState } from "../lib/truth.js";
+import { coverage, STAGES, daysSince, filterPieces, openJobs, publishCheck, skippedIdeas, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
 import { articleMetrics } from "../lib/growth.js";
 import { ARTICLES, ARTICLES_AT, PLAN, SERVICE_NAMES, articleBySlug, liveUrl } from "../lib/articles.js";
 import { defaultBlogSlot } from "../lib/slots.js";
@@ -82,8 +82,24 @@ function ListView({ s }) {
           </Card>
         )}
       {rows.length > shown && <div className="mt-4 text-center"><Button onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</Button></div>}
+      {stage === "idea" && !filtered && <AskForBlogs s={s} open={search.get("ask") === "blogs"} setOpen={(v) => set({ ask: v ? "blogs" : null })} />}
       {stage === "idea" && !filtered && <SkippedIdeas s={s} />}
       <p className="mt-4 text-footnote text-ink-mute">Live posts come from the website files as of {day(ARTICLES_AT)}, when this Studio was built. Search numbers are for 7 days and show a dash when Google has none for a post.</p>
+    </div>
+  );
+}
+
+/** Asks for the weekly writing run, always with a second yes. It says so when nothing would pick the request up. */
+function AskForBlogs({ s, open, setOpen }) {
+  if (s.d.status !== "ready") return null;
+  const waiting = openJobs(s.d.jobs).find((j) => j.kind === "run_weekly");
+  const writing = writingState(s.d);
+  return (
+    <div className="mt-6" data-testid="ask-blogs">
+      {waiting ? <p className="text-callout text-ink-mute">New blogs were asked for {onDay(waiting.created_at)}. {waiting.status === "running" ? "Studio is writing them." : "The request is waiting."}</p>
+        : <Button icon={Play} onClick={() => setOpen(true)}>Ask for this week's blogs</Button>}
+      <Confirm open={open && !waiting} onClose={() => setOpen(false)} title="Ask for this week's blogs?" confirmLabel="Ask for them" onConfirm={() => s.d.actions.runWeekly()}
+        description={notRunning(writing) ? `Blog writing is not running now${writing.at ? `, last run ${onDay(writing.at)}` : ""}. The request would only wait until it runs again. Nothing goes live without your yes.` : "Studio writes them in its next writing run. Each one comes to Review, and nothing goes live without your yes."} />
     </div>
   );
 }

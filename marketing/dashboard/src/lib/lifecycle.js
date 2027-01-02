@@ -290,7 +290,7 @@ export function overdueDecisions({ items = [], articles = [], followups = [], pa
 }
 
 const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-/** The three things worth doing first, each with its reason. Order: what is broken, what is late, what earns most. */
+/** What to do now, each with its reason; Today shows the first three and the rest on request. Order: what is broken, what is late, what earns most. */
 export function topActions({ needs, overdue = [], leads = null, tests = [], health = [], packs = [] }) {
   const out = [];
   if (needs?.failed) out.push({ key: "failed", tone: "danger", title: needs.failed.label, why: needs.failed.why || "Open it to see what happened and try again.", cta: needs.failed.action, to: needs.failed.to });
@@ -302,9 +302,8 @@ export function topActions({ needs, overdue = [], leads = null, tests = [], heal
     out.push({ key: "overdue", tone: "warn", title: `Decide on ${n(late.length, "approved post", "approved posts")} ${late.every((o) => o.undated) ? "with no date" : `past ${late.length === 1 ? "its date" : "their dates"}`}`, why: `${why[0].toUpperCase()}${why.slice(1)}.`, cta: "Decide", to: late.length === 1 ? late[0].to : "/content?stage=scheduled" });
   }
   for (const r of needs?.rows || []) {
-    if (r.key === "storage") continue;
-    const why = { blogs: "It can only be scheduled after you say yes.", pics: "They go out with the blog.", voice: "The reel waits for your recording.", posts: "It goes out once the blog is live.", guides: "Your answer changes how the next posts are written." }[r.key];
-    out.push({ key: r.key, title: r.label[0].toUpperCase() + r.label.slice(1), why, cta: "Open", to: r.to, mins: r.mins });
+    const why = { blogs: "It can only be scheduled after you say yes.", pics: "They go out with the blog.", voice: "The reel waits for your recording.", posts: "It goes out once the blog is live.", guides: "Your answer changes how the next posts are written.", storage: "When it is full, new pictures and files can't be saved." }[r.key];
+    out.push({ key: r.key, title: r.label[0].toUpperCase() + r.label.slice(1), why, ...(r.key === "storage" ? { tone: "warn" } : {}), cta: r.key === "storage" ? r.cta : "Open", to: r.to, mins: r.mins });
   }
   const post = overdue.filter((o) => o.kind === "channel");
   if (post.length) out.push({ key: "channels", tone: post.some((o) => o.failed) ? "danger" : "warn", title: post.length === 1 ? `Post it or move it: ${post[0].title}` : `${post.length} channel posts to post or move`, why: post.length === 1 ? `${post[0].why}.` : "Their day has come. Studio does not post them by itself.", cta: "Open", to: post[0].to });
@@ -318,5 +317,8 @@ export function topActions({ needs, overdue = [], leads = null, tests = [], heal
   if (stale.length) out.push({ key: "stale", tone: "warn", title: stale.length === 1 ? `${stale[0].label} is not running` : `${stale.length} automatic jobs are not running`, why: `${stale.map((h) => h.label).join(", ")}: no new run since ${day(stale.map((h) => h.at).sort().pop())}, so anything from them is old. Restarting needs your OK.`, cta: "See status", to: "/settings#runs" });
   if (leads?.new) out.push({ key: "leads", title: `Review ${n(leads.new, "new company", "new companies")}`, why: leads.top ? `Sales sees a company only after your yes. Start with the best fit, score ${leads.top.score} of 100.` : "Sales sees a company only after your yes.", cta: "Start", to: leads.top ? `/leads/${leads.top.id}` : "/leads" });
   if (tests[0]) out.push({ key: "growth", title: tests[0].title, why: tests[0].evidence, cta: "See why", to: "/growth" });
-  return out.slice(0, 3);
+  return out;
 }
+
+/** Requests the owner made with a button that no run has finished yet, oldest first. */
+export const openJobs = (jobs = []) => jobs.filter((j) => ["queued", "running"].includes(j.status)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));

@@ -99,13 +99,13 @@ export default function Calendar() {
               {cells.map((ymd, i) => {
                 const list = byDay.get(ymd) || [];
                 const out = !ymd.startsWith(month); const isToday = ymd === today;
-                const free = !out && !list.length && ymd >= today && publishDays.includes(DAYS[i % 7]);
+                const goLive = !out && ymd >= today && publishDays.includes(DAYS[i % 7]);
                 return (
                   <div key={ymd} role="group" aria-label={`${formatDate(dateOnly(ymd), { weekday: "long", day: "numeric", month: "long" })}, ${plural(list.length, "item")}`} aria-current={isToday ? "date" : undefined}
                     className={cx("min-h-[116px] min-w-0 p-1.5", i >= 7 && "border-t border-[var(--hairline)]", i % 7 > 0 && "border-l border-l-[var(--hairline)]", out && "bg-canvas/60")}>
                     <div className="flex items-center justify-between px-1.5 pb-1 pt-0.5">
                       <span className={cx("tnum inline-flex h-6 min-w-6 items-center justify-center rounded-full text-footnote font-semibold", isToday ? "bg-brand px-1 text-white" : out ? "text-ink-icon" : ymd < today ? "text-ink-mute" : "text-ink")}>{Number(ymd.slice(8))}</span>
-                      {free && <span className="text-caption text-ink-mute">Free</span>}
+                      {goLive && <span className="truncate pl-1 text-caption text-ink-mute" title="A day Studio may put a blog live, from Settings" data-testid="go-live-day">{list.length ? "Go-live day" : "Go-live, free"}</span>}
                     </div>
                     {!out && <div className="space-y-0.5">
                       {list.slice(0, list.length > MAX ? MAX - 1 : MAX).map((e) => <Event key={e.key} e={e} />)}

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { publishState } from "../src/lib/truth.js";
-import { buildPieces, coverage, publishBlock, changedAfter, filterPieces, isOverdue, liveDates, liveEvents, overdueDecisions, publishCheck, runHealth, skippedIdeas, stepsOf, topActions } from "../src/lib/lifecycle.js";
+import { buildPieces, coverage, publishBlock, changedAfter, filterPieces, isOverdue, liveDates, liveEvents, openJobs, overdueDecisions, publishCheck, runHealth, skippedIdeas, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
 import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
 import { buildArticles, buildPlan } from "../scripts/articles.mjs";
@@ -39,11 +39,11 @@ test("steps: a missing record before a finished step is 'not recorded', not 'now
   assert.equal(s.quality, "unknown"); assert.equal(s.approve, "done"); assert.equal(s.publish, "now"); assert.equal(s.measure, "todo");
 });
 
-test("today shows at most three actions, and a late decision is one of them", () => {
+test("a late decision is among the first three actions, and nothing drops off the list", () => {
   const overdue = overdueDecisions({ items: [blog("x")], articles: [], followups: [{ company_id: "c", name: "Co", next_step: "Call", due_on: "2026-12-30" }] }, NOW);
   assert.equal(overdue.length, 2);
   const a = topActions({ needs: [], overdue, leads: { new: 4, top: null, withSales: 0, meetings: 0 }, tests: [], health: runHealth({ runs: [], siteRuns: [], metrics: [] }, NOW), packs: [{ status: "pending_review", slug: "x" }] });
-  assert.ok(a.length > 0 && a.length <= 3);
+  assert.ok(a.length > 3, "the rest stays reachable");
   assert.ok(a.every((x) => x.title && x.why && x.to && x.cta));
   assert.equal(a[0].key, "overdue"); assert.equal(a[0].to, overdue.find((o) => o.kind === "approved").to);
 });
@@ -216,4 +216,11 @@ test("posts newer than a website check are counted, so old findings are not read
   const all = [article("a", { date: "2026-12-01" }), article("b", { date: "2026-12-20" }), article("c", { date: "2026-11-01", updated: "2027-01-02" })];
   assert.deepEqual(changedAfter(all, "2026-12-09T05:00:00Z").map((x) => x.slug), ["b", "c"]);
   assert.deepEqual(changedAfter(all, null), []);
+});
+
+test("today also says when storage is almost full, and when a request still waits", () => {
+  const a = topActions({ needs: { rows: [{ key: "storage", label: "Storage is almost full", to: "/published?files=1", cta: "Free up space", mins: 0 }] } });
+  assert.deepEqual(a.map((x) => [x.key, x.tone, x.cta, x.to]), [["storage", "warn", "Free up space", "/published?files=1"]]);
+  assert.deepEqual(openJobs([{ id: 2, status: "running", created_at: "2026-12-02" }, { id: 3, status: "done", created_at: "2026-12-01" }, { id: 1, status: "queued", created_at: "2026-12-01" }]).map((j) => j.id), [1, 2]);
+  assert.deepEqual(openJobs(), []);
 });
