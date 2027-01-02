@@ -18,7 +18,7 @@ a real backup exists.
 
 | # | Step | Needs | Undo |
 | --- | --- | --- | --- |
-| 1 | Owner looks at the review copy (`npm run build:review`, private page, made-up data) and runs the smoke test below | nothing | – |
+| 1 | Owner looks at the review copy (`npm run build:review`, one file, made-up data) and runs the smoke test below | nothing | – |
 | 2 | Merge `studio-v8` into `main` with a merge commit. Render rebuilds the website; its pages do not change | 1 | `git revert -m 1 <merge>` |
 | 3 | Dashboard: in a fresh checkout of `main`, `npm ci && npm run release`, upload `release/` to `dhiti-studio` | 2 | Netlify, Deploys, `6b16c9db` (7 Dec), "Publish deploy" |
 | 4 | Smoke test on the real address. Channel posts, tests and follow-ups say "not switched on yet" | 3 | – |

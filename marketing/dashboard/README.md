@@ -28,8 +28,8 @@ Do not let Netlify build this folder: the build reads the articles and the edito
 stops without them. `npm run release` makes the finished `release/` folder to upload. Steps, checks and undo:
 `../RELEASE-V8.md`.
 
-`npm run build:review` makes `dist-review/`: the release code with a made-up server inside the page (`review/`), for a
-private review page. It has no key, no real address and no real record, makes no outside call and saves nothing.
+`npm run build:review` makes `dist-review/index.html`, one file that opens by itself: the release code with a made-up
+server inside the page (`review/`). It has no key, no real address and no real record, makes no outside call and saves nothing.
 
 ## Owner setup (one time, Supabase dashboard)
 
