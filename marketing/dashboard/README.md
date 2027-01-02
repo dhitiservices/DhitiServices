@@ -24,9 +24,9 @@ screenshot builds, never on the production site.
 publish `dist`, SPA redirect, strict security headers (CSP: scripts, styles and fonts from the site itself only;
 data, images and media from the project's Supabase host only; `frame-ancestors 'none'`, HSTS, `noindex`).
 
-The SF Pro Display font files are gitignored (`public/fonts/`), so a build that Netlify runs from Git ships without
-them and the app falls back to the system SF font (Apple devices) or the system UI font. To ship the licensed files,
-deploy from a machine that has them in `public/fonts/`: `npm run build && npx netlify deploy --prod --dir dist`.
+Do not let Netlify build this folder: the build reads the articles and the editorial plan from the whole repository, and
+stops without them. `npm run release` makes the finished `release/` folder to upload. Steps, checks and undo:
+`../RELEASE-V8.md`.
 
 ## Owner setup (one time, Supabase dashboard)
 
@@ -147,10 +147,8 @@ Live dot with an amber "Offline · synced N min ago" pill until the next refresh
 
 ## Design
 
-Type: **SF Pro Display** for everything, from the owner's licensed OTF files in `public/fonts/`
-(`SF-Pro-Display-Regular|Medium|Bold.otf`, gitignored and never committed), loaded with `@font-face` (400/500/700,
-`font-display: swap`, `local()` first) in `src/index.css`. With no Semibold file, Tailwind's `font-semibold` maps to
-500 and the Medium face also covers 600, so nothing renders as Bold by accident; 700 is for titles and numbers.
+Type (v8): Apple devices show their own system font; everywhere else Inter, which comes from npm and is open source. No
+licensed font file is used, bundled or committed.
 Form fields focus with an ink ring; red borders mean an error (`aria-invalid`). Stack: `"SF Pro Display", -apple-system,
 BlinkMacSystemFont, system-ui, sans-serif`. CSP `font-src 'self'`. The splash waits up to 0.9 s for the font so the
 first screen does not swap fonts. Creatives (carousel, graphics, reel, covers) use Inter, embedded by the engine.

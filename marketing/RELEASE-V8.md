@@ -8,7 +8,8 @@ email, and no step changes, moves or withdraws an old post.
 | What | Evidence |
 | --- | --- |
 | Website article fixes, 2 Jan 2027 | `main` moved from `27d5250` to `fc40fc9`, one commit, 35 article files. All 50 pages of the sitemap, `sitemap.xml` and `robots.txt` were byte for byte the reviewed build. Undo: `git revert fc40fc9` |
-| January goal | `settings.data.search_goal = {"month":"2027-01","impressions":10000,"clicks":2000}`. Only this key was added. Undo: `update settings set data = data - 'search_goal' where id = 1;` |
+| Cost article, example sums | Ready on `website-fix-cost-example`, not live. It goes to `main` before step 3; then merge `main` into `studio-v8` |
+| January goal | `settings.data.search_goal` (month, impressions, clicks; the values stay in the database). Only this key was added. Undo: `update settings set data = data - 'search_goal' where id = 1;` |
 
 ## The order
 
@@ -34,6 +35,12 @@ tests and follow-ups. The old dashboard ignores the new tables. The old engine s
 in the build and that no demo or secret key is, and writes `release/` with `netlify.toml` (security headers, no-index,
 page fallback) set to "do not build". After the upload the deploy summary must say 2 redirect rules and 3 header rules.
 If it does not, publish the previous deploy.
+
+```bash
+cd marketing/dashboard/release && npx netlify deploy --prod --no-build --dir . --site <site id>
+```
+
+The command was checked against the Netlify tool's own options, not run: uploading is the step that needs a yes.
 
 ## The database step, exactly
 

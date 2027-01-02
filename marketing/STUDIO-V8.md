@@ -127,4 +127,4 @@ npm run build:preview && npm run test:blog
 - 28 of 38 articles have no downloadable checklist; 4 PDFs are served in the plain design.
 - `corporate-hotel-rate-loading` and `hotel-rate-audit-price-assurance` are close in topic. Keep their search phrases apart.
 - No search volumes: Studio has no keyword tool, so the plan says "not known". Topic gaps after this plan: supplier statement reconciliation outside BSP, a booking quality scorecard, and service pages for sales support and marketing operations.
-- `dhitiservices.com` without www could not be resolved from the test machine, so its redirect was not checked there.
+- `dhitiservices.com` without www: the owner checked in a browser that it goes to `https://www.dhitiservices.com/` (2 Jan 2027). The test machine cannot reach it, so its health check lists that address as not answering.

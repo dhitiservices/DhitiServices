@@ -30,6 +30,8 @@ const roles = [...js.matchAll(/eyJ[\w-]{10,}\.(eyJ[\w-]{10,})\.[\w-]{10,}/g)].ma
 if (/sb_secret_[\w-]{8,}/.test(js) || roles.some((r) => r.includes("service_role"))) stop("a secret key is in the build.");
 if (["item-late-new", "demo-media"].some((m) => js.includes(m))) stop("the demo is in the build.");
 
+if (readdirSync(dist).includes("fonts")) stop("public/fonts is in the build. Those licensed files are not used since v8; use a fresh checkout.");
+
 const toml = readFileSync(join(here, "netlify.toml"), "utf8");
 const out = toml.replace(/command = "npm run build"\s*\n\s*publish = "dist"/, 'command = ""\n  publish = "."');
 if (out === toml) stop("netlify.toml has changed shape; update scripts/release.mjs.");
