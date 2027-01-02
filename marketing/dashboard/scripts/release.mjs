@@ -25,7 +25,9 @@ const js = readdirSync(assets).filter((f) => f.endsWith(".js")).map((f) => readF
 const slugs = readdirSync(join(repo, "content/blog")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3));
 const missing = slugs.filter((s) => !js.includes(`"${s}"`));
 if (missing.length) stop(`these live articles are not in the build: ${missing.join(", ")}`);
-if (/service_role["'`]?\s*[:=]\s*["'`]ey|sb_secret_/.test(js)) stop("a secret key is in the build.");
+// A real key has characters after the prefix; the Supabase library itself holds the bare prefix. A JWT says its role inside.
+const roles = [...js.matchAll(/eyJ[\w-]{10,}\.(eyJ[\w-]{10,})\.[\w-]{10,}/g)].map((m) => Buffer.from(m[1], "base64url").toString());
+if (/sb_secret_[\w-]{8,}/.test(js) || roles.some((r) => r.includes("service_role"))) stop("a secret key is in the build.");
 if (js.includes("Sample data. Nothing here is real")) stop("the demo is in the build.");
 
 const toml = readFileSync(join(here, "netlify.toml"), "utf8");

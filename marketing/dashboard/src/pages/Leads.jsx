@@ -1013,7 +1013,7 @@ function DeleteSheet({ target, company, onClose, onConfirm }) {
       icon={Trash2}
       title={contact ? `Delete ${contact.name}?` : `Delete ${company?.name}?`}
       description={contact
-        ? "This person's name, job title and source are deleted for good. The company stays."
+        ? "This person's name, job title and source are deleted for good. The company stays. If you typed the name in a note or a follow-up, it stays there: delete the company to remove everything."
         : "The company, its contacts, facts and history are deleted for good. Only a note that a deletion happened is kept."}
       width={480}
       footer={

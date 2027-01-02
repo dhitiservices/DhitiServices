@@ -47,7 +47,7 @@ export function FollowUpCard({ companyId, onSaved }) {
       <div className="flex items-center justify-between gap-2"><h2 className="text-headline font-semibold text-ink">Follow-up</h2>{cur && !edit && <Chip size="sm" tone={tone}>{words}</Chip>}</div>
       {edit ? (
         <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); save(edit); }}>
-          <Field label="What is the next step?"><input className="input" maxLength={300} required autoFocus value={edit.next_step} onChange={(e) => setEdit({ ...edit, next_step: e.target.value })} data-testid="followup-step" /></Field>
+          <Field label="What is the next step?" hint="Write the role, not a person's name."><input className="input" maxLength={300} required autoFocus value={edit.next_step} onChange={(e) => setEdit({ ...edit, next_step: e.target.value })} data-testid="followup-step" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Who"><input className="input" maxLength={60} value={edit.owner} onChange={(e) => setEdit({ ...edit, owner: e.target.value })} /></Field>
             <Field label="By"><input className="input" type="date" required value={edit.due_on || ""} onChange={(e) => setEdit({ ...edit, due_on: e.target.value })} /></Field>
