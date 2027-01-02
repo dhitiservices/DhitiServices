@@ -36,7 +36,7 @@ export function useStudio() {
   const x = mine ? s.data : null;
   const derived = useMemo(() => {
     const metrics = x?.metrics || [];
-    const opps = x && !x.metricsFailed ? opportunities({ rows: metrics, articles: ARTICLES, issues: x.issues.rows }) : opportunities({ articles: ARTICLES });
+    const opps = x && !x.metricsFailed ? opportunities({ rows: metrics, articles: ARTICLES, issues: x.issues.rows, filesAt: ARTICLES_AT }) : opportunities({ articles: ARTICLES, filesAt: ARTICLES_AT });
     const pieces = buildPieces({ items: d.items, topics: d.topics, articles: ARTICLES, plan: PLAN.articles, improve: improveMap(opps, ARTICLES) });
     const names = new Map((x?.leads.rows || []).map((l) => [l.id, l]));
     const followups = (x?.followups.rows || []).filter((f) => f.next_step).map((f) => ({ ...f, name: names.get(f.company_id)?.name || "A lead", status: names.get(f.company_id)?.status }));

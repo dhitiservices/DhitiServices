@@ -18,6 +18,7 @@ import { Button, Segmented, EmptyState, Skeleton, Card, cx } from "../components
 import { NumbersTable, NumberTiles, useDigestNumbers } from "../components/Numbers.jsx";
 import { useIsMobile } from "../components/Sheet.jsx";
 import Results from "../components/Results.jsx";
+import { Scorecard } from "../components/Scorecard.jsx";
 import { AgentAvatar, StatusDot } from "../components/Agent.jsx";
 import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { relative } from "../lib/format.js";
@@ -93,6 +94,7 @@ export default function Reports() {
         />
 
         {kind !== "results" && <LiveCard live={live} week={week} lastAt={d.status === "ready" ? lastActivity(d) : null} />}
+        {kind === "weekly" && <Scorecard />}
 
         <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0 lg:mb-6">
           <Segmented

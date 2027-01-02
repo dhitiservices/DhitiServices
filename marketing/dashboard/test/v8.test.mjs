@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { publishState } from "../src/lib/truth.js";
-import { buildPieces, coverage, publishBlock, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
+import { buildPieces, coverage, publishBlock, changedAfter, filterPieces, isOverdue, liveDates, liveEvents, openJobs, overdueDecisions, publishCheck, runHealth, skippedIdeas, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
 import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
 import { buildArticles, buildPlan } from "../scripts/articles.mjs";
@@ -39,11 +39,11 @@ test("steps: a missing record before a finished step is 'not recorded', not 'now
   assert.equal(s.quality, "unknown"); assert.equal(s.approve, "done"); assert.equal(s.publish, "now"); assert.equal(s.measure, "todo");
 });
 
-test("today shows at most three actions, and a late decision is one of them", () => {
+test("a late decision is among the first three actions, and nothing drops off the list", () => {
   const overdue = overdueDecisions({ items: [blog("x")], articles: [], followups: [{ company_id: "c", name: "Co", next_step: "Call", due_on: "2026-12-30" }] }, NOW);
   assert.equal(overdue.length, 2);
   const a = topActions({ needs: [], overdue, leads: { new: 4, top: null, withSales: 0, meetings: 0 }, tests: [], health: runHealth({ runs: [], siteRuns: [], metrics: [] }, NOW), packs: [{ status: "pending_review", slug: "x" }] });
-  assert.ok(a.length > 0 && a.length <= 3);
+  assert.ok(a.length > 3, "the rest stays reachable");
   assert.ok(a.every((x) => x.title && x.why && x.to && x.cta));
   assert.equal(a[0].key, "overdue"); assert.equal(a[0].to, overdue.find((o) => o.kind === "approved").to);
 });
@@ -179,4 +179,48 @@ test("Review can't approve an old update or a post that is already live", () => 
   const [a] = live; const up = (sha256) => ({ type: "blog", status: "pending_review", body: { slug: a.slug, refresh: { slug: a.slug, live: { sha256 } } } });
   assert.ok(publishBlock(up("0".repeat(64)), live)); assert.equal(publishBlock(up(a.sha256), live), null);
   assert.ok(publishBlock({ type: "blog", status: "approved", body: { slug: a.slug } }, live)); assert.equal(publishBlock({ type: "blog", status: "approved", body: { slug: "not-live-yet" } }, live), null);
+});
+
+test("a skipped idea is offered back only when it would really return to the list", () => {
+  const topics = [{ id: "a", status: "skipped" }, { id: "b", status: "skipped" }, { id: "c", status: "planned" }];
+  assert.deepEqual(skippedIdeas(topics, [{ type: "blog", topic_id: "b", status: "rejected" }]).map((t) => t.id), ["a"]);
+  assert.deepEqual(skippedIdeas(), []);
+});
+
+test("the day a post went live and the day it was updated are never mixed up", () => {
+  const a = article("old", { date: "2026-11-04", updated: "2027-01-02" });
+  assert.deepEqual(liveDates(a), { published: "2026-11-04", updated: "2027-01-02" });
+  assert.deepEqual(liveDates(article("same", { date: "2026-12-07", updated: "2026-12-07" })), { published: "2026-12-07", updated: null }, "the same day is not an update");
+  assert.deepEqual(liveDates(null, { published_at: "2026-12-03T20:00:00Z" }), { published: "2026-12-04", updated: null }, "Studio's own record, as an Indian day");
+  assert.deepEqual(liveDates(null, { status: "published", created_at: "2026-12-01T00:00:00Z" }), { published: null, updated: null }, "no date is invented");
+  const pieces = buildPieces({ articles: [a, article("new", { date: "2027-01-01" })] });
+  assert.deepEqual(pieces.map((p) => [p.slug, p.date, p.updated]), [["new", "2027-01-01", null], ["old", "2026-11-04", "2027-01-02"]], "an update does not move a post to the top");
+});
+
+test("the calendar counts a post as live once, and shows an update as an update", () => {
+  const a = article("old", { date: "2026-11-04", updated: "2026-12-21" });
+  const up = (id, at, updated) => blog(id, { status: "published", published_at: at, body: { slug: "old", refresh: { slug: "old" }, frontmatter: { title: "Old", date: "2026-11-04", updated } } });
+  const ev = (items) => liveEvents({ pieces: buildPieces({ items, articles: [a] }), items }).map((e) => `${e.day} ${e.kind}`).sort();
+  assert.deepEqual(ev([]), ["2026-11-04 live", "2026-12-21 updated"]);
+  const i1 = up("u1", "2026-12-21T05:00:00Z", "2026-12-21"); const i2 = up("u2", "2026-12-10T05:00:00Z", "2026-12-10");
+  assert.deepEqual(ev([i1, i2]), ["2026-11-04 live", "2026-12-10 updated", "2026-12-21 updated"], "the same update is not shown twice");
+});
+
+test("a missing service link names the post and the day the files were read", () => {
+  const one = opportunities({ articles: [article("x", { services: [] }), article("y")], filesAt: "2027-01-02T12:00:00Z" }).find((o) => o.key === "service-links");
+  assert.equal(one.slug, "x"); assert.match(one.title, /Title x/); assert.match(one.when, /2 Jan/); assert.match(one.source, /not from a website check/);
+  assert.equal(opportunities({ articles: [article("y")] }).some((o) => o.key === "service-links"), false);
+});
+
+test("posts newer than a website check are counted, so old findings are not read as today's", () => {
+  const all = [article("a", { date: "2026-12-01" }), article("b", { date: "2026-12-20" }), article("c", { date: "2026-11-01", updated: "2027-01-02" })];
+  assert.deepEqual(changedAfter(all, "2026-12-09T05:00:00Z").map((x) => x.slug), ["b", "c"]);
+  assert.deepEqual(changedAfter(all, null), []);
+});
+
+test("today also says when storage is almost full, and when a request still waits", () => {
+  const a = topActions({ needs: { rows: [{ key: "storage", label: "Storage is almost full", to: "/published?files=1", cta: "Free up space", mins: 0 }] } });
+  assert.deepEqual(a.map((x) => [x.key, x.tone, x.cta, x.to]), [["storage", "warn", "Free up space", "/published?files=1"]]);
+  assert.deepEqual(openJobs([{ id: 2, status: "running", created_at: "2026-12-02" }, { id: 3, status: "done", created_at: "2026-12-01" }, { id: 1, status: "queued", created_at: "2026-12-01" }]).map((j) => j.id), [1, 2]);
+  assert.deepEqual(openJobs(), []);
 });

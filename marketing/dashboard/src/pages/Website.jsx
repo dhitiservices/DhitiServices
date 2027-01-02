@@ -26,6 +26,8 @@ import { useIsMobile } from "../components/Sheet.jsx";
 import { AnimatedNumber, Sparkline, StatTile } from "../components/Figures.jsx";
 import { relative, formatDateTime, formatDate, plural, addDays } from "../lib/format.js";
 import { safeHref } from "../lib/safe.js";
+import { ARTICLES } from "../lib/articles.js";
+import { changedAfter } from "../lib/lifecycle.js";
 import { ageLine, dayWords, jobState, newestOf, onDay, weekAge } from "../lib/truth.js";
 import {
   SOURCES, SOURCE_BY_KEY, SOURCE_STATUS, sourceState, connectedCount, ISSUE_TABS, SEVERITIES, canSetIssue, ISSUE_NOTE_MAX,
@@ -531,9 +533,11 @@ function IssuesSection({ check, run, issues, backend, reload }) {
 
   const tabLabel = ISSUE_TABS.find((t) => t.value === tab)?.label;
   const phone = useIsMobile();
+  const newer = changedAfter(ARTICLES, run?.started_at).length;
   return (
     <section className={SECTION} data-testid="website-issues" aria-labelledby="iss-h">
       <SectionHead id="iss-h" title="Issues the checks found" />
+      {tab === "open" && rows.length > 0 && newer > 0 && <p className="-mt-2 mb-4 text-footnote text-ink-mute" data-testid="issues-older">From the check {onDay(run.started_at)}. {plural(newer, "post")} went live or changed after it, so something here may already be fixed. The next check will tell.</p>}
       <div className={cx("edge-fade no-scrollbar -mx-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0", phone ? "mb-3" : "mb-5")}>
         <Segmented
           value={tab}

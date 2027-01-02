@@ -9,15 +9,19 @@ import { DateTile } from "../components/ItemBits.jsx";
 import { TodaySearch } from "../components/Shell.jsx";
 import { useStudio } from "../lib/studio.js";
 import { change, headline, rangeWords } from "../lib/growth.js";
-import { istDay } from "../lib/lifecycle.js";
-import { notRunning, writingState } from "../lib/truth.js";
+import { istDay, openJobs } from "../lib/lifecycle.js";
+import { JOB_KIND } from "../lib/model.js";
+import { notRunning, onDay, writingState } from "../lib/truth.js";
 import { formatLongDay, dateOnly, greeting, formatTime, plural, todayIST } from "../lib/format.js";
 
+const TOP = 3;
 const num = (v) => (v == null ? "–" : Number(v).toLocaleString("en-IN"));
 
 export default function Overview() {
   const s = useStudio();
+  const [more, setMore] = useState(false);
   const now = new Date();
+  const asked = openJobs(s.d.jobs);
   const ready = s.d.status === "ready" && !s.loading;
   const quiet = notRunning(writingState(s.d)); // a planned date is no promise while nothing writes
   const next = useMemo(() => {
@@ -40,12 +44,15 @@ export default function Overview() {
         <Head id="first-h" title="Do these first" />
         {!ready ? <Skeleton className="h-[232px] rounded-card" /> : s.actions.length ? (
           <Card className="overflow-hidden">
-            <ol className="divide-y divide-[var(--hairline)]">{s.actions.map((a, i) => <Action key={a.key} a={a} n={i + 1} primary={i === 0} />)}</ol>
+            <ol className="divide-y divide-[var(--hairline)]">{s.actions.slice(0, more ? s.actions.length : TOP).map((a, i) => <Action key={a.key} a={a} n={i + 1} primary={i === 0} />)}</ol>
+            {s.actions.length > TOP && <button type="button" aria-expanded={more} onClick={() => setMore(!more)} data-testid="more-actions" className="min-h-[44px] w-full border-t border-[var(--hairline)] px-4 text-left text-callout font-semibold text-ink-soft transition-colors hover:bg-[var(--hover)] hover:text-ink lg:px-5">{more ? "Show only the first three" : `${s.actions.length - TOP} more`}</button>}
           </Card>
         ) : (
           <Card className="flex items-center gap-4 p-5" data-testid="all-clear"><CheckCircle2 className="h-6 w-6 shrink-0 text-ok" strokeWidth={1.75} aria-hidden /><div><p className="text-headline font-semibold text-ink">Nothing needs you right now</p><p className="text-callout text-ink-mute">{s.partial ? "Nothing in the parts that loaded. Some parts did not load, so look again in a minute." : s.health.every((h) => ["ok", "idle"].includes(h.state)) ? "No late decisions, no failed step, and every job ran on time." : "No late decisions and no failed step."}</p></div></Card>
         )}
       </section>
+
+      {ready && asked.length > 0 && <p className="mt-3 text-footnote text-ink-mute" data-testid="asked">{asked.map((j) => `${JOB_KIND[j.kind] || "A request"}: ${j.status === "running" ? "started" : "asked"} ${onDay(j.started_at || j.created_at)}, ${j.status === "running" ? "not finished yet" : "not started yet"}.`).join(" ")}{quiet ? " Blog writing is not running now." : ""}</p>}
 
       <div className="mt-10 grid grid-cols-1 gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-12">
         <div className="min-w-0 space-y-10 lg:col-span-7 lg:space-y-12">

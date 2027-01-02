@@ -75,7 +75,17 @@ function stageOfItem(i) {
   }
 }
 
-/** All pieces, newest activity first. `improve` is a flag on live pieces as well as a filter. */
+/**
+ * The two dates of a live post, kept apart: the day it first went live and, when its text was changed later, the day of
+ * the newest change. From the post's own file; Studio's record of the go-live only when the post has no file here.
+ */
+export function liveDates(article, item = null) {
+  const published = article?.date || (item?.published_at ? istDay(item.published_at) : null);
+  const updated = article?.updated && (!published || article.updated > published) ? article.updated : null;
+  return { published, updated };
+}
+
+/** All pieces, newest first; a live post stands at the day it first went live, never at the day of an update. `improve` is a flag on live pieces as well as a filter. */
 export function buildPieces({ items = [], topics = [], articles = [], plan = [], improve = new Map(), now = Date.now() }) {
   const out = [];
   const bySlug = new Map(articles.map((a) => [a.slug, a]));
@@ -95,14 +105,14 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
     out.push({
       key: `item:${i.id}`, id: i.id, slug, stage, update: isUpdate(i), item: i, article: article || null,
       title: i.body?.frontmatter?.title || i.title || article?.title || "Untitled", category: i.body?.frontmatter?.category || article?.category || "",
-      date: stage === "live" ? article?.updated || article?.date || i.published_at : i.scheduled_for || i.updated_at || i.created_at,
+      date: stage === "live" ? liveDates(article, i).published : i.scheduled_for || i.updated_at || i.created_at, updated: stage === "live" ? liveDates(article, i).updated : null,
       planned: stage === "live" ? null : i.scheduled_for || topicDate.get(i.topic_id) || null, undated: isUndated(i),
       stalled: i.status === "generating" && daysSince(i.updated_at || i.created_at, now) >= STALLED_DAYS, overdue: isOverdue(i, now), failed: i.status === "failed", improve: stage === "live" ? improve.get(slug) || null : null,
     });
   }
   for (const a of articles) {
     if (claimed.has(a.slug)) continue;
-    out.push({ key: `live:${a.slug}`, id: null, slug: a.slug, stage: "live", update: false, item: null, article: a, title: a.title, category: a.category, date: a.updated || a.date, overdue: false, failed: false, improve: improve.get(a.slug) || null });
+    out.push({ key: `live:${a.slug}`, id: null, slug: a.slug, stage: "live", update: false, item: null, article: a, title: a.title, category: a.category, date: a.date, updated: liveDates(a).updated, overdue: false, failed: false, improve: improve.get(a.slug) || null });
   }
   for (const t of topics) {
     if (!["planned", "producing", "failed"].includes(t.status) || topicsWithBlog.has(t.id)) continue;
@@ -117,6 +127,35 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
   }
   return out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
+
+/**
+ * What happened on the website, as calendar entries: each post once on the day it first went live, and each known update
+ * on its own day as an update. An update that Studio published and the date in the post's file are one event, not two.
+ */
+export function liveEvents({ pieces = [], items = [] }) {
+  const out = [];
+  const live = pieces.filter((p) => p.stage === "live");
+  for (const p of live) {
+    const { published, updated } = liveDates(p.article, p.item);
+    const done = new Set();
+    if (published) out.push({ key: `live:${p.slug || p.id}`, day: published, kind: "live", piece: p });
+    for (const i of items) {
+      if (i.type !== "blog" || i.status !== "published" || !i.published_at || !isUpdate(i) || slugOf(i) !== p.slug) continue;
+      const at = istDay(i.published_at);
+      if (at === published || done.has(at)) continue;
+      done.add(at); if (i.body?.frontmatter?.updated) done.add(i.body.frontmatter.updated);
+      out.push({ key: `updated:${i.id}`, day: at, kind: "updated", piece: p });
+    }
+    if (updated && !done.has(updated)) out.push({ key: `updated:${p.slug}:${updated}`, day: updated, kind: "updated", piece: p });
+  }
+  return out;
+}
+
+/** Posts that went live or were updated after a day, by the dates in their files: older findings may not hold for them. */
+export const changedAfter = (articles = [], at = null) => (at ? articles.filter((a) => (liveDates(a).updated || a.date || "") > istDay(at)) : []);
+
+/** Skipped ideas that can come back as an idea. One that already has a blog would not return to any list. */
+export const skippedIdeas = (topics = [], items = []) => topics.filter((t) => t.status === "skipped" && !items.some((i) => i.type === "blog" && i.topic_id === t.id));
 
 /** Each kind of work: posts live, posts on the way, and the day of the next one. Shows where the site says too little. */
 export function coverage({ capabilities = [], articles = [], pieces = [] }) {
@@ -251,7 +290,7 @@ export function overdueDecisions({ items = [], articles = [], followups = [], pa
 }
 
 const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
-/** The three things worth doing first, each with its reason. Order: what is broken, what is late, what earns most. */
+/** What to do now, each with its reason; Today shows the first three and the rest on request. Order: what is broken, what is late, what earns most. */
 export function topActions({ needs, overdue = [], leads = null, tests = [], health = [], packs = [] }) {
   const out = [];
   if (needs?.failed) out.push({ key: "failed", tone: "danger", title: needs.failed.label, why: needs.failed.why || "Open it to see what happened and try again.", cta: needs.failed.action, to: needs.failed.to });
@@ -263,9 +302,8 @@ export function topActions({ needs, overdue = [], leads = null, tests = [], heal
     out.push({ key: "overdue", tone: "warn", title: `Decide on ${n(late.length, "approved post", "approved posts")} ${late.every((o) => o.undated) ? "with no date" : `past ${late.length === 1 ? "its date" : "their dates"}`}`, why: `${why[0].toUpperCase()}${why.slice(1)}.`, cta: "Decide", to: late.length === 1 ? late[0].to : "/content?stage=scheduled" });
   }
   for (const r of needs?.rows || []) {
-    if (r.key === "storage") continue;
-    const why = { blogs: "It can only be scheduled after you say yes.", pics: "They go out with the blog.", voice: "The reel waits for your recording.", posts: "It goes out once the blog is live.", guides: "Your answer changes how the next posts are written." }[r.key];
-    out.push({ key: r.key, title: r.label[0].toUpperCase() + r.label.slice(1), why, cta: "Open", to: r.to, mins: r.mins });
+    const why = { blogs: "It can only be scheduled after you say yes.", pics: "They go out with the blog.", voice: "The reel waits for your recording.", posts: "It goes out once the blog is live.", guides: "Your answer changes how the next posts are written.", storage: "When it is full, new pictures and files can't be saved." }[r.key];
+    out.push({ key: r.key, title: r.label[0].toUpperCase() + r.label.slice(1), why, ...(r.key === "storage" ? { tone: "warn" } : {}), cta: r.key === "storage" ? r.cta : "Open", to: r.to, mins: r.mins });
   }
   const post = overdue.filter((o) => o.kind === "channel");
   if (post.length) out.push({ key: "channels", tone: post.some((o) => o.failed) ? "danger" : "warn", title: post.length === 1 ? `Post it or move it: ${post[0].title}` : `${post.length} channel posts to post or move`, why: post.length === 1 ? `${post[0].why}.` : "Their day has come. Studio does not post them by itself.", cta: "Open", to: post[0].to });
@@ -279,5 +317,8 @@ export function topActions({ needs, overdue = [], leads = null, tests = [], heal
   if (stale.length) out.push({ key: "stale", tone: "warn", title: stale.length === 1 ? `${stale[0].label} is not running` : `${stale.length} automatic jobs are not running`, why: `${stale.map((h) => h.label).join(", ")}: no new run since ${day(stale.map((h) => h.at).sort().pop())}, so anything from them is old. Restarting needs your OK.`, cta: "See status", to: "/settings#runs" });
   if (leads?.new) out.push({ key: "leads", title: `Review ${n(leads.new, "new company", "new companies")}`, why: leads.top ? `Sales sees a company only after your yes. Start with the best fit, score ${leads.top.score} of 100.` : "Sales sees a company only after your yes.", cta: "Start", to: leads.top ? `/leads/${leads.top.id}` : "/leads" });
   if (tests[0]) out.push({ key: "growth", title: tests[0].title, why: tests[0].evidence, cta: "See why", to: "/growth" });
-  return out.slice(0, 3);
+  return out;
 }
+
+/** Requests the owner made with a button that no run has finished yet, oldest first. */
+export const openJobs = (jobs = []) => jobs.filter((j) => ["queued", "running"].includes(j.status)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));

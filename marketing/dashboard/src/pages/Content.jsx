@@ -2,16 +2,16 @@
 // looking in Research, Calendar, Review and Live for the same post. /content is the list; /content/:id (an item, a topic
 // or an article's address) is one piece: where it stands, what to do next, its channel posts and its numbers.
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, CalendarClock, ChevronLeft, FileText, Search, Undo2, X } from "lucide-react";
+import { ArrowUpRight, CalendarClock, ChevronLeft, FileText, Play, Search, Undo2, X } from "lucide-react";
 import { Link, navigate, useLocation } from "../lib/router.jsx";
 import { PageHeader } from "../components/Shell.jsx";
 import { Button, Card, Chip, EmptyState, SectionTitle, Segmented, Skeleton, cx } from "../components/ui.jsx";
-import { Sheet } from "../components/Sheet.jsx";
+import { Confirm, Sheet } from "../components/Sheet.jsx";
 import { PublishTimePicker } from "../components/PublishTimePicker.jsx";
 import { Channels, ChannelDots } from "../components/Channels.jsx";
 import { useStudio } from "../lib/studio.js";
-import { publishState } from "../lib/truth.js";
-import { coverage, STAGES, daysSince, filterPieces, publishCheck, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
+import { notRunning, onDay, publishState, writingState } from "../lib/truth.js";
+import { coverage, STAGES, daysSince, filterPieces, openJobs, publishCheck, skippedIdeas, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
 import { articleMetrics } from "../lib/growth.js";
 import { ARTICLES, ARTICLES_AT, PLAN, SERVICE_NAMES, articleBySlug, liveUrl } from "../lib/articles.js";
 import { defaultBlogSlot } from "../lib/slots.js";
@@ -82,15 +82,31 @@ function ListView({ s }) {
           </Card>
         )}
       {rows.length > shown && <div className="mt-4 text-center"><Button onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</Button></div>}
+      {stage === "idea" && !filtered && <AskForBlogs s={s} open={search.get("ask") === "blogs"} setOpen={(v) => set({ ask: v ? "blogs" : null })} />}
       {stage === "idea" && !filtered && <SkippedIdeas s={s} />}
       <p className="mt-4 text-footnote text-ink-mute">Live posts come from the website files as of {day(ARTICLES_AT)}, when this Studio was built. Search numbers are for 7 days and show a dash when Google has none for a post.</p>
     </div>
   );
 }
 
+/** Asks for the weekly writing run, always with a second yes. It says so when nothing would pick the request up. */
+function AskForBlogs({ s, open, setOpen }) {
+  if (s.d.status !== "ready") return null;
+  const waiting = openJobs(s.d.jobs).find((j) => j.kind === "run_weekly");
+  const writing = writingState(s.d);
+  return (
+    <div className="mt-6" data-testid="ask-blogs">
+      {waiting ? <p className="text-callout text-ink-mute">New blogs were asked for {onDay(waiting.created_at)}. {waiting.status === "running" ? "Studio is writing them." : "The request is waiting."}</p>
+        : <Button icon={Play} onClick={() => setOpen(true)}>Ask for this week's blogs</Button>}
+      <Confirm open={open && !waiting} onClose={() => setOpen(false)} title="Ask for this week's blogs?" confirmLabel="Ask for them" onConfirm={() => s.d.actions.runWeekly()}
+        description={notRunning(writing) ? `Blog writing is not running now${writing.at ? `, last run ${onDay(writing.at)}` : ""}. The request would only wait until it runs again. Nothing goes live without your yes.` : "Studio writes them in its next writing run. Each one comes to Review, and nothing goes live without your yes."} />
+    </div>
+  );
+}
+
 /** Ideas the owner skipped, with the way back. */
 function SkippedIdeas({ s }) {
-  const rows = (s.d.topics || []).filter((t) => t.status === "skipped");
+  const rows = skippedIdeas(s.d.topics, s.d.items);
   if (!rows.length) return null;
   return (
     <details className="mt-6" data-testid="skipped-ideas">
@@ -109,7 +125,7 @@ function chipOf(p) {
 
 function Row({ p, m, packs, improve }) {
   const [label, tone] = chipOf(p);
-  const sub = improve && p.improve ? p.improve.words : [p.update && "Update", topicOf(p), p.stage === "live" ? day(p.date) : p.planned ? `Planned ${day(p.planned, { day: "numeric", month: "short" })}` : "No date yet"].filter(Boolean).join(" · ");
+  const sub = improve && p.improve ? p.improve.words : [p.update && p.stage !== "live" && "Update", topicOf(p), p.stage === "live" ? [p.date ? `Went live ${day(p.date)}` : "Go-live date not on record", p.updated && `updated ${day(p.updated)}`].filter(Boolean).join(", ") : p.planned ? `Planned ${day(p.planned, { day: "numeric", month: "short" })}` : "No date yet"].filter(Boolean).join(" · ");
   return (
     <li>
       <Link to={`/content/${p.id || p.slug}`} className="flex min-h-[64px] items-center gap-4 px-4 py-3 transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:px-5" data-testid="content-row" data-stage={p.stage}>
@@ -195,7 +211,7 @@ function NextStep({ piece, s }) {
   } else if (piece.stage === "making") {
     title = piece.failed ? "It couldn't be made" : item?.status === "changes_requested" ? "Sent back with your note" : piece.stalled ? "Started, but not finished" : "Being written"; words = piece.stalled ? "The run that was writing it ended before it was done. The next writing run can pick it up again." : piece.failed ? item?.error || "The run stopped. Open it to try again." : item?.feedback || "It comes to Review when it is ready."; buttons = item && <Button onClick={() => navigate(`/review/${item.id}?filter=all`)}>Open</Button>;
   } else if (piece.stage === "idea") {
-    title = piece.plan ? "In the plan, not written yet" : "An idea, not written yet"; words = piece.plan ? piece.plan.problem : piece.topic?.rationale || "It is written in the weekly run."; buttons = piece.topic && <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
+    title = piece.plan ? "In the plan, not written yet" : "An idea, not written yet"; words = piece.plan ? piece.plan.problem : piece.topic?.rationale || (notRunning(writingState(s.d)) ? "Blog writing is not running now." : "It is written in the weekly run."); buttons = piece.topic && <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
   } else {
     title = piece.improve ? piece.improve.words.replace(` of “${piece.title}”`, "").replace(`“${piece.title}”`, "this post") : s.metricsFailed ? "Live" : "Live, nothing flagged"; words = !piece.improve && s.metricsFailed ? "Couldn't load the numbers, so nothing was checked." : piece.improve ? "Studio drafts the change on a branch. You approve it before it goes live." : "Studio checks it again with every new batch of numbers."; 
     buttons = <><a href={liveUrl(piece.slug)} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex h-11 items-center gap-2 rounded-control px-4 text-callout font-semibold lg:h-10">Open the live page <ArrowUpRight className="h-4 w-4" aria-hidden /></a>{piece.improve && piece.improve.key !== "editorial" && <Button variant="plain" onClick={() => navigate("/growth")}>See the evidence</Button>}</>;
@@ -279,7 +295,7 @@ function Coverage({ pieces }) {
 function Facts({ a }) {
   const x = a.map || {};
   const rows = [["Search phrase", x.keyword], ["Reader wants", x.intent], ["Stage", x.stage], ["Written for", x.audience], ["Supports", SERVICE_NAMES[x.service] || (x.service === "none" ? "No service, by choice" : null)],
-    ["Length", `${a.words.toLocaleString("en-IN")} words`], ["Sources", `${a.sources} linked`], ["Links in", a.inbound ? `${plural(a.inbound, "post")} link here` : "No post links here"], ["Updated", day(a.updated || a.date)]].filter(([, v]) => v);
+    ["Length", `${a.words.toLocaleString("en-IN")} words`], ["Sources", `${a.sources} linked`], ["Links in", a.inbound ? `${plural(a.inbound, "post")} link here` : "No post links here"], ["First went live", day(a.date)], ["Last updated", a.updated && a.updated > a.date ? day(a.updated) : null]].filter(([, v]) => v);
   const over = (x.overlaps || []).filter((o) => articleBySlug.has(o));
   return (
     <section><SectionTitle>About this post</SectionTitle>
