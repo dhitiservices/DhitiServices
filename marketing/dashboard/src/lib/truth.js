@@ -4,9 +4,9 @@
 //   2. The app sees records, not schedules, so it says "not running", never who stopped it or that it will come back.
 //   3. Not loaded and failed to load are said as such. A zero counts as measured only when the source was recording.
 import { addDays, dateOnly, formatDate, plural, todayIST } from "./format.js";
-import { isOverdue, isUndated } from "./lifecycle.js";
 
 const DAY = 86400000;
+const HOUR = 3600000;
 /** A run that started this long ago without an end did not simply take its time. */
 const STUCK_MS = DAY / 4;
 /** Research, briefs, digests and market items older than this carry a line with their age. */
@@ -61,17 +61,19 @@ export function ageLine(start, end, now = Date.now()) {
 /** The same for a Monday-to-Sunday week, given its Monday. */
 export const weekAge = (monday, now = Date.now()) => (monday ? ageLine(String(monday).slice(0, 10), addDays(String(monday).slice(0, 10), 6), now) : null);
 
-/** The same for a whole month, given any day in it. */
+/** The same for a whole month, given any day in it, but only once the next month's report should exist. */
 export function monthAge(month, now = Date.now()) {
   if (!month) return null;
   const first = `${String(month).slice(0, 7)}-01`;
-  return ageLine(first, addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1), now);
+  const end = addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1);
+  return daysAgo(end, now) >= JOBS.monthly.max ? ageLine(first, end, now) : null;
 }
 
 /* ------------------------------------------------------------------ jobs */
 /** The newest value of `key` among the rows that pass `test`, or null. */
 export const newestOf = (rows, key, test = () => true) => (rows || []).reduce((best, r) => (r?.[key] && test(r) && (!best || toTime(r[key]) > toTime(best)) ? r[key] : best), null);
-const newestRun = (runs, kinds) => (runs || []).filter((r) => kinds.includes(r.kind) && r.started_at).sort((a, b) => toTime(b.started_at) - toTime(a.started_at))[0] || null;
+/** Newest run of these kinds. `lastRuns` holds kinds that a busy publisher pushed out of the 40 newest (lib/backend.js). */
+const newestRun = (d, kinds) => [...(d?.runs || []), ...(d?.lastRuns || [])].filter((r) => kinds.includes(r.kind) && r.started_at).sort((a, b) => toTime(b.started_at) - toTime(a.started_at))[0] || null;
 
 /**
  * What the newest record of a job says. status: "ready" | "loading" | "failed" (how its rows loaded). ok: false when
@@ -93,23 +95,31 @@ export function jobState(key, { at = null, ok = true, status = "ready" } = {}, n
 const loadOf = (d) => (d?.status === "loading" ? "loading" : d?.status === "error" ? "failed" : "ready");
 /** Blog writing: the weekly run or a run by hand. Without one in the list, the newest research brief is the record. */
 export function writingState(d, now) {
-  const r = newestRun(d.runs, ["weekly", "manual"]);
+  const r = newestRun(d, ["weekly", "manual"]);
   return jobState("writing", { at: r?.started_at || newestOf(d.briefs, "created_at"), ok: r?.status !== "failed", status: loadOf(d) }, now);
 }
 /** Blogs sent back are fixed by a fix-up run or by the writing run itself. */
 export function fixesState(d, now) {
-  const r = newestRun(d.runs, ["jobs", "weekly", "manual"]);
+  const r = newestRun(d, ["jobs", "weekly", "manual"]);
   return jobState("fixes", { at: r?.started_at, ok: r?.status !== "failed", status: loadOf(d) }, now);
 }
-/** The publisher leaves a record only when a blog is due, so its silence counts only when one is ("idle" otherwise). */
+/**
+ * The publisher leaves a record only when a blog is due, so its silence counts only when one is ("idle" otherwise).
+ * due: approved blogs whose time has come, or that have no date. They count as missed after two hours without a run.
+ * Today, Settings, AI Team, Content and Review all read this one answer.
+ */
 export function publishState(d, now = Date.now()) {
-  const r = newestRun(d.runs, ["publish"]);
+  const r = newestRun(d, ["publish"]);
   const s = jobState("publish", { at: r?.started_at, ok: r?.status !== "failed", status: loadOf(d) }, now);
   if (s.state === "unknown") return { ...s, due: 0 };
-  const due = (d.items || []).filter((i) => i.type === "blog" && (isOverdue(i, now) || (isUndated(i) && now - toTime(i.approved_at || i.updated_at) > DAY))).length;
-  const late = `${plural(due, "approved blog", "approved blogs")} did not go live on time.`;
-  if (due && daysAgo(r?.started_at || 0, now) > 1) return { ...s, due, state: "stale", words: `Not running now. ${s.at ? `Last ran ${whenWords(s.at, now)}.` : "No recent run on record."} ${late}` };
-  if (s.state === "stale" || s.state === "never") return { ...s, due, state: "idle", words: `${s.at ? `Last ran ${whenWords(s.at, now)}.` : s.words} No blog is due, and it leaves a record only when one is.` };
+  const from = (i) => toTime(i.scheduled_for || i.approved_at || i.updated_at);
+  const blogs = (d.items || []).filter((i) => i.type === "blog" && i.status === "approved" && (!i.scheduled_for || toTime(i.scheduled_for) <= now));
+  const due = blogs.length;
+  const missed = blogs.some((i) => now - from(i) > 2 * HOUR);
+  const last = s.at ? `Last ran ${whenWords(s.at, now)}.` : "No recent run on record.";
+  const waits = `${plural(due, "approved blog", "approved blogs")} ${due === 1 ? "is due and has" : "are due and have"} not gone live yet.`;
+  if (missed && (!s.at || daysAgo(s.at, now) > 1)) return { ...s, due, state: "stale", words: `Not running now. ${last} ${waits}` };
+  if (s.state === "stale" || s.state === "never") return { ...s, due, state: "idle", words: `${last} ${due ? waits : "No blog is due, and it leaves a record only when one is."}` };
   return { ...s, due };
 }
 /** Clean-up writes a record only when it deletes something, so a quiet log proves nothing either way. */
@@ -122,11 +132,23 @@ export function cleanupState({ rows = null, status = "ready" } = {}, now) {
 /** True when the newest record says the job is not running, or there is none. */
 export const notRunning = (s) => s.state === "stale" || s.state === "never";
 
+/* What happens after a button, as a rule and never as a date. When the job is not running, that is said too. */
+const plus = (rule, s) => (notRunning(s) || s.state === "failed" ? `${rule} ${s.words}` : rule);
+export const afterSentBack = (d, now) => plus("It is fixed the next time blog writing runs.", fixesState(d, now));
+export const afterWriting = (d, now) => plus("New blogs come to Review after the next writing run.", writingState(d, now));
+export const afterVoice = (d, now) => plus("The reel comes back for your OK after the next writing run.", fixesState(d, now));
+export const afterDue = (d, now) => plus("It goes live the next time the publisher runs.", publishState(d, now));
+/** A date the owner picked: a plan, and the publisher's state when it would not be kept. */
+export const afterDate = (d, when, now) => plus(`Planned for ${when}.`, publishState(d, now));
+/** The LinkedIn post of a blog, once the blog is live. */
+export const afterLive = (d, now) => { const s = linkedInState(d, now); return s.state === "ok" || s.state === "idle" ? "Its LinkedIn post is set to go out after that." : s.words; };
+
 /** Posting on LinkedIn by itself: only when connected, switched on and not leaving approved posts behind. */
-export function linkedInState({ linkedin = null, socialPosts = [], items = [], status } = {}, now = Date.now()) {
+export function linkedInState({ linkedin = null, linkedinFailed = false, socialPosts = [], items = [], status } = {}, now = Date.now()) {
   const at = newestOf(socialPosts, "published_at");
   const out = (state, words) => ({ key: "linkedin", at, state, words });
   if (status === "loading") return out("unknown", "Loading the LinkedIn connection.");
+  if (linkedinFailed) return out("unknown", "Couldn't load the LinkedIn connection.");
   if (!linkedin) return out("off", "Studio sees no LinkedIn connection, so nothing posts by itself.");
   if (linkedin.status !== "connected") return out("off", "LinkedIn is not connected, so nothing posts by itself.");
   if (linkedin.paused) return out("paused", "LinkedIn posting is switched off in Settings.");
@@ -170,7 +192,7 @@ export function zeroReason(key, measured = {}) {
   const m = measured || {};
   if (Number(m[key]) !== 0 || m[key] == null) return null;
   const has = (k) => Number(m[k]) > 0;
-  if (/^site_issues_/.test(key)) return has("site_checks") ? null : m.site_checks == null ? "Nothing recorded. These numbers don't show if the website check ran." : "Nothing recorded, the website check did not run.";
+  if (/^site_issues_/.test(key)) return has("site_checks") ? null : m.site_checks == null ? "Nothing recorded. These numbers don't show if the website check ran." : "No data, no website check is on record for these dates.";
   if (key === "runs_failed") return has("runs_total") ? null : "No data, no run was recorded.";
   if (key === "competitor_changes") return CANT_TELL.competitors;
   if (key === "market_items") return has("opportunities_new") ? null : CANT_TELL.brief;

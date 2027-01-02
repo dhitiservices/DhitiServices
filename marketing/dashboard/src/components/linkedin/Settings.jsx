@@ -256,7 +256,7 @@ export function LinkedInSettings() {
                   <p className="mt-2 max-w-[560px] text-footnote text-ink-mute">
                     {needsReconnect
                       ? "Approved posts wait safely. You tap the button, then Allow on LinkedIn."
-                      : "After a blog goes live, its LinkedIn post goes out on the page, with the blog link in the first comment. Nothing posts without your Approve."}
+                      : "After a blog is live, its LinkedIn post is set to go out on the page, with the blog link in the first comment. Nothing posts without your Approve."}
                   </p>
                   {needsReconnect && (
                     <Button className="mt-3" variant="primary" icon={Link2} onClick={connect} loading={connecting} disabled={!keysSaved || unavailable || connecting} data-testid="li-connect">Connect again</Button>
@@ -316,7 +316,7 @@ export function LinkedInSettings() {
         open={confirm}
         onClose={() => setConfirm(false)}
         title="Disconnect LinkedIn?"
-        description="Nothing posts on LinkedIn until you connect again. Approved posts wait. Blogs still go live on the website."
+        description="Nothing posts on LinkedIn until you connect again. Approved posts wait. Blogs on the website are not affected."
         confirmLabel="Disconnect"
         tone="danger"
         confirmIcon={Unplug}

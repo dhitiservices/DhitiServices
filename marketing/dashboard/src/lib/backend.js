@@ -61,14 +61,7 @@ export function createSupabaseBackend() {
 
   // LinkedIn tables (migration linkedin_core) may not exist yet: their reads fall back quietly, so the rest of the
   // studio keeps working while LinkedIn is dormant.
-  const optional = async (q, fallback) => {
-    try {
-      const { data, error } = await q;
-      return error ? fallback : data ?? fallback;
-    } catch { return fallback; }
-  };
-
-  // Like `optional`, but says whether it failed (the storage meter must say "couldn't check", never show 0).
+  // A read that may fail without stopping the page; it says whether it failed (the storage meter must say "couldn't check", never show 0).
   const attempt = async (q) => {
     try {
       const { data, error } = await q;
@@ -151,8 +144,8 @@ export function createSupabaseBackend() {
     /** Everything the app shows. `withAssets: false` skips the asset rows (polls while realtime keeps them fresh). */
     async fetchAll({ withAssets = true } = {}) {
       const extra = Promise.all([
-        optional(sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(200), []),
-        optional(sb.from("linkedin_connection").select("*").eq("id", 1).maybeSingle(), null),
+        attempt(sb.from("social_posts").select("*").order("created_at", { ascending: false }).limit(200)),
+        attempt(sb.from("linkedin_connection").select("*").eq("id", 1).maybeSingle()),
         // v5 learning loop and storage (team read only). A failure here never blocks the rest of the studio.
         attempt(sb.from("lessons").select("*").order("confidence", { ascending: false }).order("updated_at", { ascending: false }).limit(200)),
         attempt(sb.from("playbook_proposals").select("*").order("created_at", { ascending: false }).limit(100)),
@@ -169,9 +162,13 @@ export function createSupabaseBackend() {
         sb.from("jobs").select("*").order("created_at", { ascending: false }).limit(60).then(must),
         sb.from("library_assets").select("*").order("created_at", { ascending: false }).limit(400).then(must),
       ]);
-      const [socialPosts, linkedin, lessons, proposals, scorecards, storage] = await extra;
+      const [social, li, lessons, proposals, scorecards, storage] = await extra;
+      // A busy publisher can fill all 40 rows. Then ask for the newest run of the kinds it pushed out.
+      const gone = runs.length < 40 ? [] : [["weekly", "manual"], ["jobs"], ["publish"]].filter((k) => !runs.some((r) => k.includes(r.kind)));
+      const lastRuns = (await Promise.all(gone.map((k) => sb.from("runs").select(RUN_COLS).in("kind", k).order("started_at", { ascending: false }).limit(1).then(must)))).flat();
       return {
-        settings: settings?.data ?? {}, settingsUpdatedAt: settings?.updated_at ?? null, runs, briefs, topics, items, assets, jobs, library, socialPosts, linkedin,
+        settings: settings?.data ?? {}, settingsUpdatedAt: settings?.updated_at ?? null, runs, lastRuns, briefs, topics, items, assets, jobs, library,
+        socialPosts: social.failed ? null : social.data || [], linkedin: li.data, linkedinFailed: li.failed || social.failed,
         lessons: lessons.data, proposals: proposals.data, scorecards: scorecards.data,
         storage: storage.data, storageFailed: storage.failed, learningFailed: lessons.failed || proposals.failed || scorecards.failed,
       };

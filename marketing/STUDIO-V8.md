@@ -76,6 +76,7 @@ first, so `next-job` passes over it. Graphics, carousels and videos are marked p
 - [x] Website: service links, inbound links, dated wording, search titles, escalation table
 - [x] Unit tests, browser journeys, contrast, builds, blog and site checks, one real read-only check of the live site
 - [x] Independent review: 15 findings fixed; old screens now say what is not running
+- [x] Second check of the old screens: 12 findings fixed; no button promises a time any more, and Today, Settings, Review and Content read one publisher rule
 - [x] January goal, editorial plan, coverage, next-job check, measured usage
 - [x] One small real run: next-job and reconcile on live data (read only), one channel pack written and checked, usage measured. Nothing saved or posted
 - [ ] Owner decisions in section 5

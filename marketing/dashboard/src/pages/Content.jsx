@@ -10,6 +10,7 @@ import { Sheet } from "../components/Sheet.jsx";
 import { PublishTimePicker } from "../components/PublishTimePicker.jsx";
 import { Channels, ChannelDots } from "../components/Channels.jsx";
 import { useStudio } from "../lib/studio.js";
+import { publishState } from "../lib/truth.js";
 import { coverage, STAGES, daysSince, filterPieces, publishCheck, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
 import { articleMetrics } from "../lib/growth.js";
 import { ARTICLES, ARTICLES_AT, PLAN, SERVICE_NAMES, articleBySlug, liveUrl } from "../lib/articles.js";
@@ -166,7 +167,7 @@ function NextStep({ piece, s }) {
     title = held ? "Approved, but the publisher stopped it" : "Approved, but it can't go live"; words = held ? `${held.replace(/[.\s]*$/, "")}. It stops again each time until this is fixed, so a new date does not help. Take it back and ask for the fix.` : `${check.words} Take it back. Studio can write it again from today's version.`;
     buttons = <><Button variant="primary" icon={Undo2} onClick={() => s.d.actions.unapprove(item)} data-testid="take-back">Take it back to Review</Button><Button variant="plain" onClick={() => navigate(`/review/${item.id}?filter=all`)}>Read it</Button></>;
   } else if (piece.undated) {
-    title = "Approved, but it has no date"; words = "Without a date it goes live the first time publishing runs. Give it a day, or take it back.";
+    title = "Approved, but it has no date"; words = "Without a date the publisher takes it the first time it runs. Give it a day, or take it back.";
     buttons = <><Button variant="primary" icon={CalendarClock} onClick={openPicker} data-testid="give-date">Give it a date</Button><Button icon={Undo2} onClick={() => s.d.actions.unapprove(item)}>Take it back to Review</Button></>;
   } else if (piece.overdue) {
     title = `Approved, but ${plural(daysSince(item.scheduled_for), "day")} past its date`;
@@ -175,7 +176,8 @@ function NextStep({ piece, s }) {
   } else if (piece.stage === "review") {
     title = "Waits for your yes or no"; words = "Read it once in full. Sources and the quality score are next to the text."; buttons = <Button variant="primary" onClick={() => navigate(`/review/${item.id}`)}>Read and decide</Button>;
   } else if (piece.stage === "scheduled") {
-    title = `Goes live ${formatDateTime(item.scheduled_for)}`; words = `${check.words}${["ok", "idle"].includes(s.health.find((h) => h.key === "publish")?.state) ? "" : " Publishing is not running now, so it waits until you restart it."}`; buttons = <><Button icon={CalendarClock} onClick={openPicker}>Change the date</Button><Button variant="plain" onClick={() => navigate(`/review/${item.id}?filter=all`)}>Read it</Button></>;
+    const pub = publishState(s.d);
+    title = `${new Date(item.scheduled_for) > new Date() ? "Planned for" : "Was planned for"} ${formatDateTime(item.scheduled_for)}`; words = `${check.words} ${pub.state === "ok" || (pub.state === "idle" && !pub.due) ? "The publisher puts it live when its time comes." : `Publisher: ${pub.words}`}`; buttons = <><Button icon={CalendarClock} onClick={openPicker}>Change the date</Button><Button variant="plain" onClick={() => navigate(`/review/${item.id}?filter=all`)}>Read it</Button></>;
   } else if (piece.stage === "making") {
     title = piece.failed ? "It couldn't be made" : item?.status === "changes_requested" ? "Sent back with your note" : piece.stalled ? "Started, but not finished" : "Being written"; words = piece.stalled ? "The run that was writing it ended before it was done. The next writing run can pick it up again." : piece.failed ? item?.error || "The run stopped. Open it to try again." : item?.feedback || "It comes to Review when it is ready."; buttons = item && <Button onClick={() => navigate(`/review/${item.id}?filter=all`)}>Open</Button>;
   } else if (piece.stage === "idea") {

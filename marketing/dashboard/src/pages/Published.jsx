@@ -73,7 +73,7 @@ export default function Published() {
           </div>
         ))}</div>
       ) : !rows.length ? (
-        <Card><EmptyState icon={Globe2} title={withFiles ? "No files to delete" : tab === "blog" ? "No blogs live yet" : "Nothing posted yet"}>{withFiles ? "Every live post here has had its files deleted." : tab === "blog" ? "Approved blogs go live by themselves at the time you picked." : "Tap I posted it in To post."}</EmptyState></Card>
+        <Card><EmptyState icon={Globe2} title={withFiles ? "No files to delete" : tab === "blog" ? "No blogs live yet" : "Nothing posted yet"}>{withFiles ? "Every live post here has had its files deleted." : tab === "blog" ? "Approved blogs are put live when the publisher runs." : "Tap I posted it in To post."}</EmptyState></Card>
       ) : (
         <motion.ul key={`${tab}-${withFiles}`} variants={list} initial="initial" animate="animate" className="card overflow-hidden">
           {rows.map((i, k) => {

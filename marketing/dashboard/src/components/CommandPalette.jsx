@@ -58,7 +58,7 @@ export function CommandPalette({ open, onClose }) {
     const out = [];
     const pages = NAV.map((n) => ({ id: `nav:${n.to}`, group: "Go to", label: n.label, icon: n.icon, run: () => navigate(n.to), s: score(n.label, q) }));
     const acts = [
-      { id: "act:run", group: "Actions", label: "Make this week's blogs now", icon: Play, agent: "blog-writer", run: () => data.actions.runWeekly(), s: score("make this week blogs now run weekly", q) },
+      { id: "act:run", group: "Actions", label: "Ask for this week's blogs", icon: Play, agent: "blog-writer", run: () => data.actions.runWeekly(), s: score("make this week blogs now run weekly", q) },
       { id: "act:light", group: "Actions", label: "Use the light look", icon: Sun, run: () => setTheme("light"), s: score("light theme appearance", q) },
       { id: "act:dark", group: "Actions", label: "Use the dark look", icon: Moon, run: () => setTheme("dark"), s: score("dark theme appearance", q) },
     ];

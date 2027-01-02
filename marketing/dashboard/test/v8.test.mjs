@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { publishState } from "../src/lib/truth.js";
 import { buildPieces, coverage, publishBlock, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
 import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
@@ -117,7 +118,9 @@ test("job status: a failed run is failed, a quiet publisher is late only when so
   const runs = [{ kind: "weekly", status: "failed", started_at: "2027-01-01T03:00:00Z" }, { kind: "publish", status: "succeeded", started_at: "2026-12-11T03:00:00Z" }];
   const by = (o) => Object.fromEntries(runHealth({ runs, siteRuns: [{ started_at: "2027-01-01T03:00:00Z", ok: false }], metrics: [], ...o }, NOW).map((h) => [h.key, h.state]));
   assert.deepEqual(by({}), { writing: "failed", publish: "idle", site: "failed", search: "never", visits: "never" });
-  assert.equal(by({ due: true }).publish, "stale");
+  const late = [{ type: "blog", status: "approved", scheduled_for: new Date(NOW - 5 * 3600000).toISOString() }];
+  assert.equal(by({ items: late }).publish, "stale");
+  for (const ago of [0, 1, 2, 3, 20]) { const r = [{ kind: "publish", status: "succeeded", started_at: new Date(NOW - ago * 86400000 - 60000).toISOString() }]; assert.equal(by({ runs: r, items: late }).publish, publishState({ runs: r, items: late }, NOW).state, `${ago} days`); }
   assert.equal(by({ runs: null }).writing, "unknown");
 });
 test("GA4 pages match ours however GA4 spells them, and '(not set)' is not a page", () => {

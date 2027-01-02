@@ -60,7 +60,7 @@ export default function Lessons() {
                     : <LessonCard key={x.l.id} l={x.l} lead={k === 0} />))}
                 </motion.ol>
               ) : (
-                <Card className="mt-4"><EmptyState icon={Lightbulb} title="Nothing waiting">Studio suggests changes on Mondays when it sees a pattern in your reviews.</EmptyState></Card>
+                <Card className="mt-4"><EmptyState icon={Lightbulb} title="Nothing waiting">The writing run suggests a change when it sees a pattern in your reviews.</EmptyState></Card>
               )}
             </section>
 
@@ -209,7 +209,7 @@ function ProposalCard({ p, lessons, lead }) {
         open={ask}
         onClose={() => setAsk(false)}
         title="Approve this change?"
-        description={`Studio adds it to the ${guide.toLowerCase()} on Monday, with the new blogs. To undo it later, ask for the guide to be edited back.`}
+        description={`Studio adds it to the ${guide.toLowerCase()} at the next writing run. To undo it later, ask for the guide to be edited back.`}
         confirmLabel="Approve change"
         onConfirm={() => d.actions.decideProposal(p, "approved").catch(() => {})}
       />

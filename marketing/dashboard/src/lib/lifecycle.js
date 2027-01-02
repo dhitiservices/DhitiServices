@@ -4,6 +4,7 @@
 // agree. A step without evidence says so; nothing is assumed done.
 import { todayIST, formatDate, dateOnly } from "./format.js";
 import { CHANNELS } from "./channels.js";
+import { JOBS, publishState } from "./truth.js";
 
 const DAY = 86400000;
 /** The publisher runs once on a go-live day. A post a full day past its time was not picked up. */
@@ -54,7 +55,7 @@ export function publishCheck(item, articles, builtAt = null) {
       ? { state: "clear", words: "The live post has not changed since this update was written." }
       : { state: "stale", words: "The live post changed after this update was written, so publishing it would undo newer work. The publisher refuses it." };
   }
-  return live ? { state: "exists", words: "A post with this address is already live." } : { state: "clear", words: "Not on the website yet. It goes live the next time publishing runs." };
+  return live ? { state: "exists", words: "A post with this address is already live." } : { state: "clear", words: "Not on the website yet." };
 }
 
 /** Why this blog must not be approved or put live, in a few words, or null. Only what the index can prove. */
@@ -185,10 +186,10 @@ export function stepsOf(piece, { topic, metrics, packs = [] } = {}) {
 
 /* ------------------------------------------------------------------ run health */
 // The rhythm in .github/workflows and the writing schedule. Search and visit numbers arrive with the Monday website check.
-const HEALTH = [
-  { key: "writing", label: "Blog writing", every: "Mondays and Thursdays", max: 5 },
+const HEALTH = () => [
+  { key: "writing", label: "Blog writing", every: "Mondays and Thursdays", max: JOBS.writing.max },
   { key: "publish", label: "Publishing", every: "On publish days", max: 4 },
-  { key: "site", label: "Website check", every: "Every Monday", max: 8 },
+  { key: "site", label: "Website check", every: "Every Monday", max: JOBS.site.max },
   { key: "search", label: "Google Search data", every: "With the website check, about 3 days late", max: 11 },
   { key: "visits", label: "Visitor data", every: "With the website check, one day late", max: 9 },
 ];
@@ -198,9 +199,9 @@ const HEALTH = [
  *   stale   older than its rhythm   idle    the publisher had nothing due, so silence is normal
  *   never   no run on record        unknown not loaded, so nothing is claimed
  * The dashboard cannot see whether a schedule was paused on purpose, so it never says who stopped it.
- * `due`: an approved post has passed its date; only then is a quiet publisher late.
+ * `items`: a quiet publisher is late only when an approved post has passed its time.
  */
-export function runHealth({ runs = null, siteRuns = null, metrics = null, due = false }, now = Date.now()) {
+export function runHealth({ runs = null, siteRuns = null, metrics = null, items = [] }, now = Date.now()) {
   const newest = (rows) => [...rows].sort((a, b) => String(a.started_at).localeCompare(String(b.started_at))).pop() || null;
   const run = (kinds) => (runs ? newest(runs.filter((r) => kinds.includes(r.kind))) : undefined);
   const lastDay = (source, metric) => { const d = (metrics || []).filter((m) => m.source === source && m.metric === metric && !m.dimension && m.value != null).map((m) => m.day).sort().pop(); return d ? { started_at: d } : null; };
@@ -208,16 +209,17 @@ export function runHealth({ runs = null, siteRuns = null, metrics = null, due = 
     writing: run(["weekly", "manual"]), publish: run(["publish"]), site: siteRuns ? newest(siteRuns) : undefined,
     search: metrics ? lastDay("gsc", "clicks") : undefined, visits: metrics ? lastDay("ga4", "sessions") : undefined,
   };
-  return HEALTH.map((h) => {
+  const pub = runs ? publishState({ runs, items }, now) : null; // one answer with Settings, AI Team and Review (lib/truth.js)
+  return HEALTH().map((h) => {
     const r = last[h.key];
     if (r === undefined) return { ...h, at: null, state: "unknown", words: "Not loaded" };
-    if (!r) return { ...h, at: null, state: "never", words: "No run on record" };
+    if (!r) return { ...h, at: null, state: h.key === "publish" ? pub.state : "never", words: "No run on record" };
     const t = r.started_at;
     const age = daysSince(String(t).length === 10 ? `${t}T12:00:00+05:30` : t, now);
     const out = { ...h, at: t, age };
     if (r.status === "failed" || r.ok === false) return { ...out, state: "failed", words: `Failed ${day(t)}` };
-    if (age <= h.max) return { ...out, state: "ok", words: age === 0 ? "Today" : age === 1 ? "Yesterday" : `${age} days ago` };
-    if (h.key === "publish" && !due) return { ...out, state: "idle", words: `Nothing due since ${day(t)}` };
+    if (h.key === "publish" && pub.state === "idle") return { ...out, state: "idle", words: pub.due ? `${pub.due} due now` : `Nothing due since ${day(t)}` };
+    if (h.key === "publish" ? pub.state === "ok" : age <= h.max) return { ...out, state: "ok", words: age === 0 ? "Today" : age === 1 ? "Yesterday" : `${age} days ago` };
     return { ...out, state: "stale", words: `Nothing since ${day(t)}` };
   });
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claudeUse,
+import { afterDate, afterDue, afterLive, afterSentBack, claudeUse,
   JOBS, ageLine, allQuiet, cleanupState, fixesState, isStuck, jobState, lastActivity, linkedInState, monthAge, newestOf,
   notRunning, publishState, quietLeads, runResult, spanWords, weekAge, whenWords, writingState, zeroReason,
 } from "../src/lib/truth.js";
@@ -61,7 +61,7 @@ test("the publisher's silence counts only when a blog is due", () => {
   assert.equal(idle.state, "idle");
   assert.match(idle.words, /^Last ran 11 December\. No blog is due/);
   const late = publishState({ ...ready, runs: old, items: [blog("2026-12-16T04:30:00Z")] }, NOW);
-  assert.deepEqual([late.state, late.words], ["stale", "Not running now. Last ran 11 December. 1 approved blog did not go live on time."]);
+  assert.deepEqual([late.state, late.words], ["stale", "Not running now. Last ran 11 December. 1 approved blog is due and has not gone live yet."]);
   assert.equal(publishState({ ...ready, runs: old, items: [blog("2027-01-06T04:30:00Z")] }, NOW).state, "idle");
   assert.equal(publishState({ ...ready, runs: old, items: [blog(null)] }, NOW).state, "stale"); // no date means due now
   assert.equal(publishState({ ...ready, runs: old, items: [{ ...blog(null), approved_at: "2027-01-02T05:00:00Z" }] }, NOW).state, "idle"); // approved an hour ago
@@ -99,7 +99,7 @@ test("a run's result names a later run only when there is one", () => {
 
 test("a zero is measured only when its source was recording", () => {
   const m = { site_checks: 0, site_issues_fixed: 0, leads_reviewed: 0, blogs_published: 0, competitor_changes: 0, runs_total: 0, runs_failed: 0, market_items: 0, opportunities_new: 0 };
-  assert.match(zeroReason("site_issues_fixed", m), /did not run/);
+  assert.match(zeroReason("site_issues_fixed", m), /no website check is on record/);
   assert.equal(zeroReason("site_issues_fixed", { ...m, site_checks: 1 }), null);
   assert.match(zeroReason("site_issues_fixed", { site_issues_fixed: 0 }), /don't show if/);
   assert.ok(zeroReason("competitor_changes", m));
@@ -134,3 +134,24 @@ test("Claude use is measured or said to be missing, never a made-up zero", () =>
   assert.equal(claudeUse({ kind: "weekly", usage: { measured: false, output_tokens: 0 } }), "Claude use was not recorded for this run.");
   assert.equal(claudeUse({ kind: "publish", usage: null }), "This run does not use Claude.");
 });
+
+test("a blog a few hours past its time is due, and the publisher's silence then counts", () => {
+  const blog = { id: "b", type: "blog", status: "approved", scheduled_for: new Date(NOW - 5 * 3600000).toISOString() };
+  const s = publishState({ ...ready, runs: [run("publish", "2026-12-07T04:30:00Z")], items: [blog] }, NOW);
+  assert.deepEqual([s.state, s.due, /No blog is due/.test(s.words)], ["stale", 1, false]);
+  const fresh = publishState({ ...ready, runs: [run("publish", "2026-12-07T04:30:00Z")], items: [{ ...blog, scheduled_for: new Date(NOW - 1800000).toISOString() }] }, NOW);
+  assert.deepEqual([fresh.state, /1 approved blog is due/.test(fresh.words)], ["idle", true]);
+});
+test("a busy publisher does not hide the last writing run", () => {
+  const runs = Array.from({ length: 40 }, (_, i) => run("publish", new Date(NOW - i * 1800000).toISOString()));
+  assert.equal(writingState({ ...ready, runs, lastRuns: [run("weekly", "2026-12-31T04:30:00Z")] }, NOW).state, "ok");
+});
+test("the message after a button is a rule, and says so when the job is not running", () => {
+  const stopped = { ...ready, runs: [run("weekly", "2026-12-07T04:30:00Z")], items: [{ type: "blog", status: "approved", scheduled_for: "2026-12-16T04:30:00Z" }] };
+  assert.equal(afterSentBack(stopped, NOW), "It is fixed the next time blog writing runs. Not running now. Last ran 7 December.");
+  assert.match(afterDue(stopped, NOW), /Not running now\. No recent run on record/); assert.match(afterDate(stopped, "Mon, 4 Jan", NOW), /^Planned for Mon, 4 Jan\. Not running now/);
+  const on = { ...ready, runs: [run("weekly", "2026-12-31T04:30:00Z"), run("publish", "2027-01-01T04:30:00Z")] };
+  for (const w of [afterSentBack(on, NOW), afterDue(on, NOW), afterDate(on, "Mon, 4 Jan", NOW), afterLive(stopped, NOW)]) assert.doesNotMatch(w, /tomorrow|minutes|will |hours/);
+  assert.equal(linkedInState({ status: "ready", linkedinFailed: true }, NOW).state, "unknown");
+});
+test("a monthly report is old only when the next one should exist", () => { assert.equal(monthAge("2026-12-01", Date.parse("2027-01-20T06:00:00Z")), null); });

@@ -44,8 +44,7 @@ export function useStudio() {
     return { metrics, opps, tests: topTests(open), pieces, followups };
   }, [x, d.items, d.topics]);
   const overdue = useMemo(() => overdueDecisions({ items: d.items, articles: ARTICLES, followups: derived.followups, packs: x?.packs.rows, builtAt: ARTICLES_AT }), [d.items, derived.followups, x]);
-  const due = overdue.some((o) => o.kind === "approved");
-  const health = useMemo(() => runHealth({ runs: x?.lastRuns?.failed ? null : [...(d.runs || []), ...(x?.lastRuns?.rows || [])], due, siteRuns: x && !x.siteRuns.failed ? x.siteRuns.rows : null, metrics: x && !x.metricsFailed ? x.metrics : null }), [x, d.runs, due]);
+  const health = useMemo(() => runHealth({ runs: x?.lastRuns?.failed ? null : [...(d.runs || []), ...(x?.lastRuns?.rows || [])], items: d.items, siteRuns: x && !x.siteRuns.failed ? x.siteRuns.rows : null, metrics: x && !x.metricsFailed ? x.metrics : null }), [x, d.runs, d.items]);
   const leads = useMemo(() => {
     if (!x || x.leads.failed) return null;
     const by = (st) => x.leads.rows.filter((l) => st.includes(l.status));

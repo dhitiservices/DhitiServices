@@ -156,7 +156,7 @@ export function agentView(agent, ctx) {
       const recent = !!lastBatch && daysAgo(lastBatch) <= OLD_DAYS;
       return {
         state: fresh ? "waiting" : recent ? "working" : "quiet",
-        onTime: recent,
+        onTime: false, // it has no fixed day, so it is never "on time"
         note: !cos.length ? "No leads on record yet." : recent ? null : `No new batch since ${whenWords(lastBatch)}.`,
         last: lastBatch ? { at: lastBatch, ok: true, label: "Last batch" } : null,
         waiting: { count: fresh, to: "/leads", label: fresh === 1 ? "new lead to review" : "new leads to review" },
@@ -260,12 +260,12 @@ export function agentView(agent, ctx) {
       const toOk = ctx.postsToOk || [];
       const failed = posts.filter((p) => p.status === "failed" || p.comment_status === "failed");
       const s = linkedInState(ctx);
-      const state = !connected ? "setup" : li.paused ? "paused" : late(s) ? "stopped" : failed.length ? "attention" : toOk.length ? "waiting" : s.state === "ok" ? "working" : "quiet";
+      const state = s.state === "unknown" ? "unknown" : !connected ? "setup" : li.paused ? "paused" : late(s) ? "stopped" : failed.length ? "attention" : toOk.length ? "waiting" : s.state === "ok" ? "working" : "quiet";
       const lastPost = posts.filter((p) => p.published_at).sort((a, b) => b.published_at.localeCompare(a.published_at))[0] || null;
       return {
         state,
-        onTime: s.state === "ok",
-        note: !connected || li.paused || late(s) ? s.words : failed.length ? "A post or its comment didn't go out. Open Live to try again." : s.state === "ok" ? null : s.words,
+        onTime: s.state === "ok" && !failed.length,
+        note: s.state === "unknown" ? s.words : !connected || li.paused || late(s) ? s.words : failed.length ? "A post or its comment didn't go out. Open Live to try again." : s.state === "ok" ? null : s.words,
         noteTo: connected && !li.paused && !late(s) && failed.length ? "/published" : null,
         last: lastPost ? { at: lastPost.published_at, ok: true, label: "Last post" } : null,
         waiting: connected && !li.paused ? { count: toOk.length, to: toOk[0] ? `/review/${toOk[0].blog_item_id}?filter=all&focus=linkedin` : "/review", label: toOk.length === 1 ? "post to OK" : "posts to OK" } : null,
