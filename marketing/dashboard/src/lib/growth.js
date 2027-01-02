@@ -119,7 +119,10 @@ export function opportunities({ rows = [], articles = [], issues = [] }) {
   const slug = (path) => /^\/blog\/([a-z0-9-]+)\/$/.exec(path)?.[1] || null;
   const pages = snapshot(rows, "page");
   const when = pages.day ? `7 days to ${shortDay(pages.day)}` : "";
+  // A post changed after this data was measured: its numbers describe the old version, so they can't justify a new change.
+  const changed = new Set(articles.filter((x) => pages.day && (x.updated || x.date) > pages.day).map((x) => `/blog/${x.slug}/`));
   for (const p of pages.rows) {
+    if (changed.has(p.key)) continue;
     const ctr = p.impressions ? (p.clicks || 0) / p.impressions : 0;
     const t = title(p.key);
     if (p.impressions >= RULES.lowCtrImpressions && ctr < RULES.lowCtr && p.position <= RULES.lowCtrPosition) {

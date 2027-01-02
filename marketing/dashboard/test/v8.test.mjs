@@ -64,6 +64,8 @@ test("search opportunities need enough impressions and carry evidence, owner, ch
   const few = opportunities({ rows: rows(Math.max(1, RULES.lowCtrImpressions - 1), 0), articles: [article("one")] });
   assert.equal(few.filter((o) => o.kind === "snippet").length, 0);
   assert.ok(topTests(many).length <= 3);
+  const rewritten = opportunities({ rows: rows(RULES.lowCtrImpressions * 4, 1), articles: [article("one", { updated: "2026-12-31" })] });
+  assert.equal(rewritten.filter((o) => o.kind === "snippet").length, 0, "old numbers can't ask for a rewrite of the new version");
 });
 
 test("channel links are the engine's, and the copied text carries the link", () => {

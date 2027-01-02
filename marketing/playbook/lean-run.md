@@ -48,3 +48,24 @@ caused by the fact-check failures listed in `blog-writing.md` section 1b.
 | Tuesday to Friday | One session per post, then the owner approves in Review |
 | Any day | A travel news item that changes the reader's daily work may replace a planned topic (`planning.md` section 2) |
 | After approval | The publisher posts approved blogs by itself every 30 minutes |
+
+## 4. Channel pack: one article, four channels (Studio v8, 2 Jan 2027)
+
+Once an article is live (not before: the links must open), the same session writes its channel pack from the article
+alone. No new claims, no new numbers, no second research round.
+
+| Part | Content |
+| --- | --- |
+| `linkedin` | `text` for the company page, `first_comment` (Studio adds the tagged link) |
+| `newsletter` | One Groundwork issue, only when the article teaches a routine: `title`, `subtitle`, `intro`, `sections`, `closing` |
+| `carousel` | `text`, `slides`, and `assets`: what each picture shows and where we get it |
+| `instagram` | `caption` and `reel`: hook, shots with seconds, what to show, what to say, and what is needed |
+
+1. Write `pack.json`, then `node src/cli.js pack check --file pack.json`. It refuses a number the article does not have,
+   banned words, unknown picture sources and bad lengths.
+2. `node src/cli.js pack save --file pack.json` puts it in Studio as "Ready for you". Saving the same pack again changes
+   nothing. A posted or approved text is never overwritten.
+3. The owner approves each channel on its own. Posting is done by hand: copy, post, paste the link. Nothing here posts.
+
+Before any run after a pause, run `node src/cli.js reconcile`: it lists every approved post that is stale, already live or
+past its date. Ask the owner about each one. Never publish them in bulk.

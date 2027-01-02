@@ -1,5 +1,7 @@
 # Go-live status (Dhiti marketing system)
 
+> **2 Jan 2027:** this page describes December 2026. The current state, the switch-on order and the checks are in `STUDIO-V8.md`.
+
 Checked on 2026-12-01 (about 03:30 UTC) with read-only checks: Supabase SQL and logs, GitHub Actions runs,
 the Netlify project, the scheduled tasks list and the public website. All times are UTC. Every fact below is
 `measured` unless it says otherwise. Contract: `ARCHITECTURE.md` (v3.1, v3.2, v5).

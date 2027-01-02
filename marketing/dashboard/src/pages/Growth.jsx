@@ -55,7 +55,7 @@ export default function Growth() {
           </div>
         )}
         <details className="mt-3 text-footnote text-ink-mute"><summary className="cursor-pointer font-semibold">How these are chosen</summary>
-          <p className="mt-2 max-w-[72ch]">Studio's own working rules, not Google's. Low click rate: shown at least {RULES.lowCtrImpressions} times in 7 days, clicked under {RULES.lowCtr * 100}%, average position {RULES.lowCtrPosition} or better. Close to the top: position {RULES.nearFrom} to {RULES.nearTo} and at least {RULES.nearImpressions} impressions. No next step: at least {RULES.noActionSessions} visits started on the page and none led to a key event. Links come from the website files as of {day(ARTICLES_AT)}. Small numbers move a lot, so judge a change after two full weeks.</p></details>
+          <p className="mt-2 max-w-[72ch]">Studio's own working rules, not Google's. Low click rate: shown at least {RULES.lowCtrImpressions} times in 7 days, clicked under {RULES.lowCtr * 100}%, average position {RULES.lowCtrPosition} or better. Close to the top: position {RULES.nearFrom} to {RULES.nearTo} and at least {RULES.nearImpressions} impressions. No next step: at least {RULES.noActionSessions} visits started on the page and none led to a key event. Links come from the website files as of {day(ARTICLES_AT)}. A post changed after the last data is left out until new numbers arrive. Small numbers move a lot, so judge a change after two full weeks.</p></details>
       </section>
 
       {s.growthTests.rows.length > 0 && (
