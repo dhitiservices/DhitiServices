@@ -138,4 +138,4 @@ Give the routine to one owner: the hotel list, the monthly tests, the follow-up 
 
 Then the next time a tool reports $15 saved, someone already knows whether it should have been $35.
 
-Dhiti supports travel management companies and corporate travel teams with back-office operations, quality checks and reporting, with more than 200 trained specialists. If you are not sure your 2027 hotel rates are working, we would be glad to help you test them.
+Dhiti supports travel management companies and corporate travel teams with back-office operations, [quality checks](../../services/quality-audit/) and reporting, with more than 200 trained specialists. If you are not sure your 2027 hotel rates are working, we would be glad to help you test them.

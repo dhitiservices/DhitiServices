@@ -98,4 +98,4 @@ These numbers belong alongside your [month-end close](../travel-month-end-close/
 
 Your leadership should own the supplier relationships and decide when to escalate a dispute or stop working with a hotel that never pays. The work behind it is different: building expected commission records, reconciling payments every month, preparing claims and following up patiently. It is steady, detailed work that pays for itself, as long as somebody does it every month.
 
-Dhiti supports corporate travel and hotel businesses with accounts and finance, back-office operations, reporting and sales support, with more than 200 trained specialists. If commission income is slipping through the cracks, we would be glad to help you track it and bring it home.
+Dhiti supports corporate travel and hotel businesses with accounts and finance, [back-office operations](../../services/data-back-office/), reporting and sales support, with more than 200 trained specialists. If commission income is slipping through the cracks, we would be glad to help you track it and bring it home.

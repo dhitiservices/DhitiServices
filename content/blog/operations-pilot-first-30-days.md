@@ -1,5 +1,6 @@
 ---
 title: "What to test in the first 30 days of an operations pilot"
+seo_title: "Operations pilot plan: what to test in 30 days"
 description: "A four-week operations pilot plan that tests quality, ownership and recovery before you commit to a larger handover."
 category: "Operations"
 image: "train-deliver.webp"
@@ -24,7 +25,7 @@ The [ASQ explanation of Plan-Do-Check-Act](https://asq.org/quality-resources/pdc
 
 ## Week one: establish a shared picture of the work
 
-Use the first stage to map inputs, output requirements, access, decision boundaries and the route for questions. Ask the delivery team to explain the workflow back to you. The explanation should include exceptions, not just the standard sequence.
+Use the first stage to map inputs, output requirements, access, decision boundaries and the route for questions. Ask the [dedicated operations team](../../services/dedicated-operations/) to explain the workflow back to you. The explanation should include exceptions, not just the standard sequence.
 
 Create a small reference set of representative items. Include clear examples, incomplete requests and cases that require judgement. Have the process owner explain why each outcome is acceptable or unacceptable. This gives the team a working standard rather than a vague request to be careful.
 

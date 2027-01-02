@@ -9,7 +9,7 @@ order: 7
 date: "2026-09-21"
 ---
 
-When evaluating a rural operations team, start with the same question you would ask of any delivery partner: can this team run the agreed process reliably? Location is part of the operating context, but it should not replace evidence about capability, supervision or quality.
+When evaluating a rural operations team, start with the same question you would ask of any delivery partner: can this team [run the agreed process reliably](../../services/dedicated-operations/)? Location is part of the operating context, but it should not replace evidence about capability, supervision or quality.
 
 Avoid both extremes. Do not assume a team lacks ability because it works outside a major city. Do not assume a meaningful employment mission automatically makes it the right fit for your workflow. Respect the people and examine the process.
 

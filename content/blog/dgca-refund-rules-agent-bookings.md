@@ -122,4 +122,4 @@ Give the notes one owner, with a monthly check, a weekly sample and the authorit
 
 The traveller with the screenshots did not need a faster agent. He needed one answer, from one note, the first time.
 
-Dhiti supports OTAs, travel-tech companies and travel agencies with customer and partner support, back-office operations and quality checks, with more than 200 trained specialists. If refund questions are turning into complaints at your desk, we would be glad to help you build answers your team can give with confidence.
+Dhiti supports OTAs, travel-tech companies and travel agencies with [customer and partner support](../../services/customer-support/), back-office operations and quality checks, with more than 200 trained specialists. If refund questions are turning into complaints at your desk, we would be glad to help you build answers your team can give with confidence.

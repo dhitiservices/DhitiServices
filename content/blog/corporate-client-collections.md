@@ -19,7 +19,7 @@ Most travel companies know this feeling. Few treat it as a process problem. **La
 
 Travel businesses sit in an awkward spot in the payment chain. Tickets sold through IATA's [Billing and Settlement Plan](https://www.iata.org/en/services/finance/bsp/) are paid to airlines on fixed remittance dates, and hotels and other suppliers have their own terms. Corporate clients, on the other hand, are usually billed on credit.
 
-The payments consultancy Edgar, Dunn & Company described the result clearly this year: travel management companies [receive their money later because they bill corporate clients on credit terms](https://www.edgardunn.com/articles/breaking-the-payment-barriers-for-travel-intermediaries), so they end up funding the gap between paying suppliers and collecting from customers. Every extra week a client takes is a week the travel company is paying for that client's travel.
+The payments consultancy Edgar, Dunn & Company described the result clearly in 2026: travel management companies [receive their money later because they bill corporate clients on credit terms](https://www.edgardunn.com/articles/breaking-the-payment-barriers-for-travel-intermediaries), so they end up funding the gap between paying suppliers and collecting from customers. Every extra week a client takes is a week the travel company is paying for that client's travel.
 
 And late payment is normal, not rare. In Atradius's [2026 survey of B2B payment practices in India](https://atradius.de/newsroom/reports/b2b-payment-practices-trends-in-india-2026), nearly nine in ten firms reported overdue invoices, and standard terms already run one to two months after invoicing. Add a few weeks of delay on top, and a growing travel business can find that its best clients are also its biggest drain on cash.
 
@@ -88,4 +88,4 @@ The travel companies that collect well give this work one clear owner, with a we
 
 Friday's airline settlement will keep arriving on schedule. With a routine like this, your clients' payments can start arriving on schedule too.
 
-Dhiti supports corporate travel and hotel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If slow-paying clients are tying up your cash, we would be glad to help you build a collections routine that brings it in sooner.
+Dhiti supports corporate travel and hotel businesses with [back-office operations](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If slow-paying clients are tying up your cash, we would be glad to help you build a collections routine that brings it in sooner.

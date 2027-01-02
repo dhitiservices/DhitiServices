@@ -99,4 +99,4 @@ Our guide to [operations metrics that matter](../operations-metrics-that-matter/
 
 Negotiation belongs with the people who own the hotel relationships and the client's travel policy. The work that follows is different: building the master rate list, checking codes and inclusions, running test searches, following up with hotels and repeating the audits through the year. It is detailed, deadline-driven work that lands at the busiest time of the year.
 
-Dhiti supports corporate travel and hotel businesses with back-office operations, data and rate management, accounts and finance, reporting and sales support, with more than 200 trained specialists. If your negotiated rates need to show up where travellers book, we would be glad to help you load and protect them.
+Dhiti supports corporate travel and hotel businesses with back-office operations, [data and rate management](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If your negotiated rates need to show up where travellers book, we would be glad to help you load and protect them.

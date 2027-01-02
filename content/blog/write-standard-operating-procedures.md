@@ -1,5 +1,6 @@
 ---
 title: "Write an SOP someone can actually work from"
+seo_title: "How to write an SOP people can actually work from"
 description: "Turn process knowledge into short, usable standard operating procedures with clear decisions, examples and a reliable update routine."
 category: "Operations"
 image: "service-group.webp"
@@ -12,7 +13,7 @@ A standard operating procedure should help someone do the work correctly when th
 
 Start with one specific job. “Manage customer operations” is too broad for a practical SOP. “Check and route a customer address-change request” gives the document a clear beginning, a clear outcome and a manageable set of decisions.
 
-The approach below is intended for everyday operational work. Specialist procedures involving regulated activities, safety or significant financial consequences need the appropriate expert review. A well-written document does not, by itself, establish compliance.
+The approach below is intended for [everyday operational work](../../services/dedicated-operations/). Specialist procedures involving regulated activities, safety or significant financial consequences need the appropriate expert review. A well-written document does not, by itself, establish compliance.
 
 ## Watch the work before describing it
 

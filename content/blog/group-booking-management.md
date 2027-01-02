@@ -94,4 +94,4 @@ Then hold a short review with the client: what changed most, which deadline was 
 
 Your account manager should own the client relationship, the contract negotiation and the decisions on exceptions. The work behind a group booking is different: maintaining the master list, processing every name change, checking flights against rooms each day, tracking deadlines and reconciling invoices. It is detailed, deadline-driven work that tends to peak exactly when your team is busiest.
 
-Dhiti supports corporate travel and hotel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If your next group booking needs steady extra hands, we would be glad to help.
+Dhiti supports corporate travel and hotel businesses with [back-office operations](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If your next group booking needs steady extra hands, we would be glad to help.

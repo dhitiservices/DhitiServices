@@ -33,7 +33,7 @@ None of these was a big mistake. Each one was a two-minute check that nobody had
 
 Hotels run on a "business day" that does not match the calendar. The night audit [closes the books on one hotel day and opens them on the next](https://www.hospitalitynet.org/news/4103800.html), and its main job is to confirm that guest and non-guest accounts are accurate and complete.
 
-Everything the hotel reports the next morning, from occupancy to revenue to guest balances, comes from this close. A mistake that gets through the audit gets into all of it.
+Everything the hotel reports the next morning, from occupancy to revenue to guest balances, comes from this close. A mistake that gets through the audit gets into all of it, starting with the [morning flash report](../hotel-flash-report/).
 
 ## Why errors slip through at night
 
@@ -99,7 +99,7 @@ The night auditor closes the day, but the follow-up often belongs to nobody. Fro
 
 The hotels with clean books give the morning review and its log to one owner, with a fixed routine and a short weekly summary for the general manager. It is steady, rule-based work that does not need to happen at the front desk, which makes it a natural process to hand to a trained back-office team. Our guide on [what to hand over first, and what to keep](../travel-back-office-outsourcing/) explains how to decide, and a clean daily close makes [month-end](../travel-month-end-close/) far faster.
 
-Dhiti supports hotels and travel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If small night audit errors keep reaching your guests or your month-end, we would be glad to help you set up a morning review that catches them first.
+Dhiti supports hotels and travel businesses with back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If small night audit errors keep reaching your guests or your month-end, we would be glad to help you set up [a morning review that catches them first](../../services/quality-audit/).
 
 ## Frequently asked questions
 

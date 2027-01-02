@@ -77,10 +77,10 @@ Agree a short scorecard before the first item moves. For most back-office work, 
 
 Watch the trend rather than one bad day, and always ask why a number moved. Our guide to [operations metrics that matter](../operations-metrics-that-matter/) explains how to keep this light.
 
-When you speak to a potential partner, ask how they will learn your process, what happens when an item does not fit the rules, who checks quality, and how you would scale back if you needed to. Specific answers are a good sign. Big promises about speed and savings, made before anyone has seen your work, are not. To check a quote against your own numbers, use our guide to [travel back office outsourcing cost](../travel-back-office-outsourcing-cost/).
+When you speak to a potential partner, or [evaluate a rural operations team](../evaluate-rural-operations-team/), ask how they will learn your process, what happens when an item does not fit the rules, who checks quality, and how you would scale back if you needed to. Specific answers are a good sign. Big promises about speed and savings, made before anyone has seen your work, are not. To check a quote against your own numbers, use our guide to [travel back office outsourcing cost](../travel-back-office-outsourcing-cost/).
 
 ## Where to go from here
 
 Done well, outsourcing gives your most experienced people their month-end back while you keep the decisions that matter. Start with one ready process, keep the money and the relationships in your own hands, measure honestly and grow from there.
 
-Dhiti works with corporate travel and hotel businesses on back-office operations, accounts and finance, reporting and sales support, with more than 200 trained specialists. If your 28th of the month looks like the one above, we would be glad to talk.
+Dhiti works with corporate travel and hotel businesses on [back-office operations](../../services/data-back-office/), accounts and finance, reporting and sales support, with more than 200 trained specialists. If your 28th of the month looks like the one above, we would be glad to talk.
