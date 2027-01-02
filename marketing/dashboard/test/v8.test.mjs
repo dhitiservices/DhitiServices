@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { publishState } from "../src/lib/truth.js";
-import { buildPieces, coverage, publishBlock, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
+import { buildPieces, coverage, publishBlock, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, skippedIdeas, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
 import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
 import { buildArticles, buildPlan } from "../scripts/articles.mjs";
@@ -179,4 +179,10 @@ test("Review can't approve an old update or a post that is already live", () => 
   const [a] = live; const up = (sha256) => ({ type: "blog", status: "pending_review", body: { slug: a.slug, refresh: { slug: a.slug, live: { sha256 } } } });
   assert.ok(publishBlock(up("0".repeat(64)), live)); assert.equal(publishBlock(up(a.sha256), live), null);
   assert.ok(publishBlock({ type: "blog", status: "approved", body: { slug: a.slug } }, live)); assert.equal(publishBlock({ type: "blog", status: "approved", body: { slug: "not-live-yet" } }, live), null);
+});
+
+test("a skipped idea is offered back only when it would really return to the list", () => {
+  const topics = [{ id: "a", status: "skipped" }, { id: "b", status: "skipped" }, { id: "c", status: "planned" }];
+  assert.deepEqual(skippedIdeas(topics, [{ type: "blog", topic_id: "b", status: "rejected" }]).map((t) => t.id), ["a"]);
+  assert.deepEqual(skippedIdeas(), []);
 });

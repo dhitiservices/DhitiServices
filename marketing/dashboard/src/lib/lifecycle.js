@@ -118,6 +118,9 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
   return out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
 
+/** Skipped ideas that can come back as an idea. One that already has a blog would not return to any list. */
+export const skippedIdeas = (topics = [], items = []) => topics.filter((t) => t.status === "skipped" && !items.some((i) => i.type === "blog" && i.topic_id === t.id));
+
 /** Each kind of work: posts live, posts on the way, and the day of the next one. Shows where the site says too little. */
 export function coverage({ capabilities = [], articles = [], pieces = [] }) {
   return capabilities.map((c) => {

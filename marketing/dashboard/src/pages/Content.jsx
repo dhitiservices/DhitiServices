@@ -10,8 +10,8 @@ import { Sheet } from "../components/Sheet.jsx";
 import { PublishTimePicker } from "../components/PublishTimePicker.jsx";
 import { Channels, ChannelDots } from "../components/Channels.jsx";
 import { useStudio } from "../lib/studio.js";
-import { publishState } from "../lib/truth.js";
-import { coverage, STAGES, daysSince, filterPieces, publishCheck, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
+import { notRunning, publishState, writingState } from "../lib/truth.js";
+import { coverage, STAGES, daysSince, filterPieces, publishCheck, skippedIdeas, stageCounts, stepsOf, topicOf } from "../lib/lifecycle.js";
 import { articleMetrics } from "../lib/growth.js";
 import { ARTICLES, ARTICLES_AT, PLAN, SERVICE_NAMES, articleBySlug, liveUrl } from "../lib/articles.js";
 import { defaultBlogSlot } from "../lib/slots.js";
@@ -90,7 +90,7 @@ function ListView({ s }) {
 
 /** Ideas the owner skipped, with the way back. */
 function SkippedIdeas({ s }) {
-  const rows = (s.d.topics || []).filter((t) => t.status === "skipped");
+  const rows = skippedIdeas(s.d.topics, s.d.items);
   if (!rows.length) return null;
   return (
     <details className="mt-6" data-testid="skipped-ideas">
@@ -195,7 +195,7 @@ function NextStep({ piece, s }) {
   } else if (piece.stage === "making") {
     title = piece.failed ? "It couldn't be made" : item?.status === "changes_requested" ? "Sent back with your note" : piece.stalled ? "Started, but not finished" : "Being written"; words = piece.stalled ? "The run that was writing it ended before it was done. The next writing run can pick it up again." : piece.failed ? item?.error || "The run stopped. Open it to try again." : item?.feedback || "It comes to Review when it is ready."; buttons = item && <Button onClick={() => navigate(`/review/${item.id}?filter=all`)}>Open</Button>;
   } else if (piece.stage === "idea") {
-    title = piece.plan ? "In the plan, not written yet" : "An idea, not written yet"; words = piece.plan ? piece.plan.problem : piece.topic?.rationale || "It is written in the weekly run."; buttons = piece.topic && <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
+    title = piece.plan ? "In the plan, not written yet" : "An idea, not written yet"; words = piece.plan ? piece.plan.problem : piece.topic?.rationale || (notRunning(writingState(s.d)) ? "Blog writing is not running now." : "It is written in the weekly run."); buttons = piece.topic && <Button variant="plain" onClick={() => s.d.actions.skipTopic(piece.topic)}>Skip this idea</Button>;
   } else {
     title = piece.improve ? piece.improve.words.replace(` of “${piece.title}”`, "").replace(`“${piece.title}”`, "this post") : s.metricsFailed ? "Live" : "Live, nothing flagged"; words = !piece.improve && s.metricsFailed ? "Couldn't load the numbers, so nothing was checked." : piece.improve ? "Studio drafts the change on a branch. You approve it before it goes live." : "Studio checks it again with every new batch of numbers."; 
     buttons = <><a href={liveUrl(piece.slug)} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex h-11 items-center gap-2 rounded-control px-4 text-callout font-semibold lg:h-10">Open the live page <ArrowUpRight className="h-4 w-4" aria-hidden /></a>{piece.improve && piece.improve.key !== "editorial" && <Button variant="plain" onClick={() => navigate("/growth")}>See the evidence</Button>}</>;

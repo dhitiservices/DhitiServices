@@ -9,6 +9,7 @@ email, and no step changes, moves or withdraws an old post.
 | --- | --- |
 | Website article fixes, 2 Jan 2027 | `main` moved from `27d5250` to `fc40fc9`, one commit, 35 article files. All 50 pages of the sitemap, `sitemap.xml` and `robots.txt` were byte for byte the reviewed build. Undo: `git revert fc40fc9` |
 | Cost article, example sums, 2 Jan 2027 | `main` at `c03777b`, one file. Live page shows $1,200, $6,225 and $2,325; all 50 pages, sitemap and robots are the reviewed build. Undo: `git revert c03777b` |
+| Dashboard, without the database part, 2 Jan 2027 | `main` at `061406e` (3 commits, only `marketing/dashboard`, the content map and the January plan). Netlify `dhiti-studio`, deploy `6b38f7f65223d0555e9915c9`, 2 redirect and 3 header rules, team sign-in still needed for every deploy. The 52 website addresses and every row of the database were the same before and after. Undo: Netlify, Deploys, `6b16c9dbf5906e0072832d5c` (7 Dec), "Publish deploy" |
 | January goal | `settings.data.search_goal` (month, impressions, clicks; the values stay in the database). Only this key was added. Undo: `update settings set data = data - 'search_goal' where id = 1;` |
 
 ## The order: dashboard first, database later
@@ -18,16 +19,14 @@ a real backup exists.
 
 | # | Step | Needs | Undo |
 | --- | --- | --- | --- |
-| 1 | Owner looks at the review copy (`npm run build:review`, one file, made-up data) and runs the smoke test below | nothing | – |
-| 2 | Merge `studio-v8` into `main` with a merge commit. Render rebuilds the website; its pages do not change | 1 | `git revert -m 1 <merge>` |
-| 3 | Dashboard: in a fresh checkout of `main`, `npm ci && npm run release`, upload `release/` to `dhiti-studio` | 2 | Netlify, Deploys, `6b16c9db` (7 Dec), "Publish deploy" |
-| 4 | Smoke test on the real address. Channel posts, tests and follow-ups say "not switched on yet" | 3 | – |
+| 1 to 3 | **Done:** the dashboard, from the narrow branch `studio-v8-dashboard` | – | See above |
+| 4 | **Next, by the owner:** smoke test on the real address, signed in. Channel posts, tests and follow-ups say "not switched on yet" | 3 | – |
 | 5 | Backup of the database, by the owner (below) | – | – |
 | 6 | Database: `v8_0_channels_growth_followups.sql`, in one transaction (below) | 4, 5 | `supabase/tests/soft-off.sql` (deletes nothing), or the full rollback |
-| 7 | Engine function 2.12.0, from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
+| 7 | Merge `studio-v8` into `main` (database file, engine, two small dashboard fixes; the website does not change), then engine function 2.12.0 and the dashboard from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
 | 8 | Smoke test again; the three parts now open | 7 | – |
 
-Steps 2 to 4 can stay as they are for as long as wanted. There is no Netlify preview: the upload available here always
+The dashboard can stay as it is for as long as wanted. There is no Netlify preview: the upload available here always
 publishes the site it goes to and starts a Netlify build, and a draft deploy needs a Netlify token that is not here.
 
 Later and separately: decide the late approved posts, then the site report, then the publisher, then the writing run
