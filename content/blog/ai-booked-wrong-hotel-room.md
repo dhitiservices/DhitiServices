@@ -101,4 +101,6 @@ What we would avoid is a blanket answer in either direction. "AI bookings are ne
 
 Three things would make parts of this page out of date: Amex publishing the full terms of its protection, Visa or Mastercard adding a dispute reason made for agent mistakes, and a court or regulator deciding a case about a booking rather than a chatbot. Until then, good records beat good arguments.
 
+Not sure your own files would hold up? Pull ten recent bookings and look for the five things above. If you would like someone outside the hotel to run that test every month, it is the kind of work our [quality and audit team](../../services/quality-audit/) does.
+
 This is a practical guide, not legal advice. Your card processor's contract and your local consumer law come first.
