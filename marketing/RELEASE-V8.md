@@ -21,7 +21,7 @@ a real backup exists.
 | --- | --- | --- | --- |
 | 1 to 3 | **Done:** the dashboard, from the narrow branch `studio-v8-dashboard` | – | See above |
 | 4 | **Next, by the owner:** smoke test on the real address, signed in. Channel posts, tests and follow-ups say "not switched on yet" | 3 | – |
-| 5 | Backup of the database, by the owner (below) | – | – |
+| 5 | Backup of the database, by the owner, one command that also proves it (below) | – | – |
 | 6 | Database: `v8_0_channels_growth_followups.sql`, in one transaction (below) | 4, 5 | `supabase/tests/soft-off.sql` (deletes nothing), or the full rollback |
 | 7 | Merge `studio-v8` into `main` (database file, engine, two small dashboard fixes; the website does not change), then engine function 2.12.0 and the dashboard from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
 | 8 | Smoke test again; the three parts now open | 7 | – |
@@ -62,25 +62,42 @@ downtime. Nothing calls `channel_post_claim` or `channel_post_result`, so nothin
 members read the tables and change them only through the functions; visitors have no access. Deleting a lead also deletes
 its follow-up.
 
-**Backup:** none exists today, and none can be made from a Claude session. The project is on the free plan, which has no
-automatic backups. `pg_dump` needs the database password, which is not available there; the SQL connection that is
-available returns rows into the chat, which must not happen with lead and contact records; and a copy inside the same
-database would be a change to the live database and would be lost with it. So the owner makes it, on the owner's own
-computer, with the connection string from the Supabase dashboard ("Connect", session pooler). `pg_dump` must be version
-17 or newer. Keep the file private, out of this repository, and delete it once the release is settled: it holds contact
-records. It holds the `public` part: every table, row, function and rule of Studio. It does not hold the sign-in accounts,
-the one trigger on them, the 3 storage rules, the 4 scheduled jobs or the files in the private storage bucket. The v8_0
-step touches none of those; a new project would need them set up again from the older migrations.
+**Backup:** none exists today, and none can be made from a Claude session: the free plan has no automatic backups, a full
+copy needs the database password, and lead and contact rows must not pass through a chat. So the owner makes it, with one
+command on the owner's own computer. It is a backup only if it can be restored, so the command proves that itself.
+
+1. Install PostgreSQL 17 or newer, the full one with its server: Mac from postgresapp.com, Windows from
+   postgresql.org/download (run the command in Git Bash). The live database is version 17.
+2. In Supabase open the project, "Connect", "Session pooler". Note the host and the user. They are not secret.
+3. In a checkout of this branch:
 
 ```bash
-pg_dump --format=custom --schema=public --no-owner --file=dhiti-before-v8.dump "<connection string>"
+bash marketing/supabase/owner-backup.sh
 ```
 
-Check that the file can be read, and that it lists 38 tables:
+It asks for the host, the user and the database password. The password is typed there, is not shown and is not saved.
+Never type it in a chat. Then the script reads the database, restores the copy into a throwaway database on the same
+computer, compares every table, rule, right and function with the original, and asks for a new password that locks the
+file. Good is: `38 tables ... identical in the restored copy` and the name of one file in `dhiti-backup`. If anything
+differs it says which part, keeps nothing, and the database step must wait. Only the words "ok" or "STOPPED" are needed in
+the chat, not the file and not the details.
+
+If the database password is not known: Supabase, Project settings, Database, "Reset database password". The dashboard and
+the engine do not use it; any other tool that signs in to the database directly would need the new one.
+
+Keep the file on that computer only, not in this repository or a shared folder, with the disk locked (FileVault or
+BitLocker), and delete it once the release is settled: it holds contact records. It has the `public` part: every table,
+row, function and rule of Studio. It does not have the sign-in accounts and the one trigger on them, the 3 storage rules,
+the 4 scheduled jobs, or the files in the private storage bucket. The v8_0 step touches none of those; a new project would
+need them set up again. To open it again:
 
 ```bash
-pg_restore --list dhiti-before-v8.dump | grep -c "TABLE public"
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in <file>.dump.enc -out dhiti.dump
 ```
+
+Tested on made-up data, on Linux (`bash marketing/supabase/tests/owner-backup-test.sh`): a good copy is kept and locked, a
+wrong password makes nothing, and a copy that lost a row or a rule is refused. Not run on a Mac or on Windows, and not
+against the live database.
 
 **Apply:** the whole file in one transaction. If any line fails, nothing of it stays. Run `supabase/tests/fingerprint.sql`
 (read only, hashes and counts) just before and just after: the two results must be identical. Keep them out of this
