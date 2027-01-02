@@ -7,6 +7,7 @@ image: "travel-back-office-outsourcing-cost.webp"
 imageAlt: "A travel company finance manager compares two printed cost reports at her desk with a laptop and calculator"
 order: 37
 date: "2026-12-29"
+updated: "2027-01-02"
 lead_magnet:
   title: "Outsourcing cost worksheet"
   type: "checklist"
@@ -27,7 +28,7 @@ lead_magnet:
 
 The quote on your screen says $3,200 a month to match 1,000 supplier invoices. Your own coordinator costs about $5,500. The decision looks easy.
 
-Six weeks later it does not. Your finance lead now spends more than two hours a day answering questions. Which client does this no-show belong to? Has the commission already been taken off? Why is this invoice in euros? Nobody put those hours in the comparison. Add them and the cheaper option costs $6,240 a month.
+Six weeks later it does not. Your finance lead now spends more than two hours a day checking the work and answering questions. Which client does this no-show belong to? Has the commission already been taken off? Why is this invoice in euros? Nobody put those hours in the comparison. Add them and the cheaper option costs $6,225 a month.
 
 **The number that decides what outsourcing costs is not in the quote. It is the time the work still takes from your own team.**
 
@@ -73,10 +74,10 @@ Here is the opening example in full. The figures are invented to show the method
 | Software seat | $250 |
 | Handover: 120 hours, spread over 12 months | $450 |
 | Checking: 25 hours | $1,125 |
-| Questions: 80 invoices at 20 minutes each | $1,215 |
-| Partner total | $6,240 |
+| Questions: 80 invoices at 20 minutes each | $1,200 |
+| Partner total | $6,225 |
 
-The fee is only about half of the total. Checking and questions add another $2,340.
+The fee is only about half of the total. Checking and questions add another $2,325.
 
 Now change nothing about the price. Write down the rules for the most common exceptions, so 30 invoices a month come back instead of 80. Trust grows and checking drops to 10 hours. The partner total falls to $4,800, which is $1,190 less than in-house.
 
