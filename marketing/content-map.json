@@ -1,0 +1,425 @@
+{
+ "note": "Editorial map of the live articles: one row per slug. Studio reads it at build time (dashboard/scripts/articles.mjs). Update the row when a post is added or its focus changes.",
+ "reviewed": "2027-01-02",
+ "articles": {
+  "agency-debit-memos": {
+   "keyword": "agency debit memos",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "agency",
+   "service": "data-back-office",
+   "topic": "airline back office",
+   "overlaps": [
+    "bsp-reconciliation-travel-agencies"
+   ],
+   "capability": "data-back-office"
+  },
+  "ai-booked-wrong-hotel-room": {
+   "keyword": "AI booked wrong hotel room",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "hotel",
+   "service": "quality-audit",
+   "topic": "hotel operations",
+   "overlaps": [],
+   "capability": "quality-audit"
+  },
+  "airline-schedule-change-process": {
+   "keyword": "airline schedule change process",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "agency",
+   "service": "customer-support",
+   "topic": "airline back office",
+   "overlaps": [],
+   "capability": "customer-support"
+  },
+  "bsp-reconciliation-travel-agencies": {
+   "keyword": "BSP reconciliation",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "agency",
+   "service": "data-back-office",
+   "topic": "airline back office",
+   "overlaps": [
+    "agency-debit-memos"
+   ],
+   "capability": "finance-support"
+  },
+  "business-process-handover-checklist": {
+   "keyword": "business process handover checklist",
+   "intent": "template",
+   "stage": "decision",
+   "audience": "general",
+   "service": "dedicated-operations",
+   "topic": "outsourcing decision",
+   "overlaps": [
+    "operations-pilot-first-30-days"
+   ],
+   "capability": "group-internal-operations"
+  },
+  "corporate-client-collections": {
+   "keyword": "corporate client collections",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "tmc",
+   "service": "data-back-office",
+   "topic": "finance and reconciliation",
+   "overlaps": [],
+   "capability": "finance-support"
+  },
+  "corporate-client-onboarding": {
+   "keyword": "corporate client onboarding travel",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "tmc",
+   "service": "data-back-office",
+   "topic": "corporate travel programmes",
+   "overlaps": [],
+   "capability": "data-back-office"
+  },
+  "corporate-hotel-rate-loading": {
+   "keyword": "corporate hotel rate loading",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "tmc",
+   "service": "data-back-office",
+   "topic": "corporate travel programmes",
+   "overlaps": [
+    "hotel-rate-audit-price-assurance"
+   ],
+   "capability": "data-back-office"
+  },
+  "corporate-travel-reporting": {
+   "keyword": "corporate travel reporting",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "tmc",
+   "service": "data-back-office",
+   "topic": "corporate travel programmes",
+   "overlaps": [],
+   "capability": "data-back-office"
+  },
+  "customer-escalation-matrix": {
+   "keyword": "customer escalation matrix",
+   "intent": "template",
+   "stage": "consideration",
+   "audience": "any-travel",
+   "service": "customer-support",
+   "topic": "customer support",
+   "overlaps": [
+    "customer-support-playbook"
+   ],
+   "capability": "customer-support"
+  },
+  "customer-support-playbook": {
+   "keyword": "customer support playbook",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "general",
+   "service": "customer-support",
+   "topic": "customer support",
+   "overlaps": [
+    "customer-escalation-matrix"
+   ],
+   "capability": "customer-support"
+  },
+  "data-entry-quality-checks": {
+   "keyword": "data entry quality checks",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "general",
+   "service": "data-back-office",
+   "topic": "process and quality",
+   "overlaps": [],
+   "capability": "data-management"
+  },
+  "dgca-refund-rules-agent-bookings": {
+   "keyword": "DGCA refund rules for agent bookings",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "ota",
+   "service": "customer-support",
+   "topic": "customer support",
+   "overlaps": [
+    "travel-refund-management"
+   ],
+   "capability": "customer-support"
+  },
+  "evaluate-rural-operations-team": {
+   "keyword": "evaluate rural operations team",
+   "intent": "commercial",
+   "stage": "decision",
+   "audience": "general",
+   "service": "dedicated-operations",
+   "topic": "outsourcing decision",
+   "overlaps": [],
+   "capability": "group-internal-operations"
+  },
+  "first-operations-job-training": {
+   "keyword": "first operations job",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "job-seeker",
+   "service": "none",
+   "topic": "careers",
+   "overlaps": [],
+   "capability": "group-internal-operations"
+  },
+  "group-booking-management": {
+   "keyword": "group booking management",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "any-travel",
+   "service": "data-back-office",
+   "topic": "seasonal and group operations",
+   "overlaps": [],
+   "capability": "group-internal-operations"
+  },
+  "hotel-flash-report": {
+   "keyword": "hotel flash report",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "hotel",
+   "service": "quality-audit",
+   "topic": "hotel operations",
+   "overlaps": [
+    "hotel-night-audit-checklist"
+   ],
+   "capability": "quality-audit"
+  },
+  "hotel-night-audit-checklist": {
+   "keyword": "hotel night audit checklist",
+   "intent": "template",
+   "stage": "consideration",
+   "audience": "hotel",
+   "service": "quality-audit",
+   "topic": "hotel operations",
+   "overlaps": [
+    "hotel-flash-report"
+   ],
+   "capability": "quality-audit"
+  },
+  "hotel-rate-audit-price-assurance": {
+   "keyword": "hotel rate audit",
+   "intent": "comparison",
+   "stage": "consideration",
+   "audience": "tmc",
+   "service": "quality-audit",
+   "topic": "corporate travel programmes",
+   "overlaps": [
+    "corporate-hotel-rate-loading"
+   ],
+   "capability": "quality-audit"
+  },
+  "hotel-rate-parity": {
+   "keyword": "hotel rate parity",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "hotel",
+   "service": "data-back-office",
+   "topic": "hotel operations",
+   "overlaps": [],
+   "capability": "quality-audit"
+  },
+  "hotel-review-responses": {
+   "keyword": "hotel review responses",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "hotel",
+   "service": "customer-support",
+   "topic": "hotel operations",
+   "overlaps": [],
+   "capability": "customer-support"
+  },
+  "human-review-ai-operations": {
+   "keyword": "human review of AI",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "general",
+   "service": "quality-audit",
+   "topic": "process and quality",
+   "overlaps": [],
+   "capability": "quality-audit"
+  },
+  "operations-metrics-that-matter": {
+   "keyword": "operations metrics",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "general",
+   "service": "quality-audit",
+   "topic": "process and quality",
+   "overlaps": [],
+   "capability": "quality-audit"
+  },
+  "operations-pilot-first-30-days": {
+   "keyword": "operations pilot plan",
+   "intent": "template",
+   "stage": "decision",
+   "audience": "general",
+   "service": "dedicated-operations",
+   "topic": "outsourcing decision",
+   "overlaps": [
+    "business-process-handover-checklist"
+   ],
+   "capability": "group-internal-operations"
+  },
+  "ota-virtual-credit-cards": {
+   "keyword": "OTA virtual credit cards",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "hotel",
+   "service": "data-back-office",
+   "topic": "hotel operations",
+   "overlaps": [],
+   "capability": "finance-support"
+  },
+  "reconciliation-exception-management": {
+   "keyword": "reconciliation exception management",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "general",
+   "service": "data-back-office",
+   "topic": "finance and reconciliation",
+   "overlaps": [],
+   "capability": "finance-support"
+  },
+  "travel-agency-chargebacks": {
+   "keyword": "travel agency chargebacks",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "agency",
+   "service": "data-back-office",
+   "topic": "finance and reconciliation",
+   "overlaps": [],
+   "capability": "finance-support"
+  },
+  "travel-back-office-outsourcing": {
+   "keyword": "travel back office outsourcing",
+   "intent": "commercial",
+   "stage": "decision",
+   "audience": "any-travel",
+   "service": "data-back-office",
+   "topic": "outsourcing decision",
+   "overlaps": [
+    "travel-back-office-outsourcing-cost"
+   ],
+   "capability": "data-back-office"
+  },
+  "travel-back-office-outsourcing-cost": {
+   "keyword": "travel back office outsourcing cost",
+   "intent": "commercial",
+   "stage": "decision",
+   "audience": "any-travel",
+   "service": "data-back-office",
+   "topic": "outsourcing decision",
+   "overlaps": [
+    "travel-back-office-outsourcing"
+   ],
+   "capability": "data-back-office"
+  },
+  "travel-crm-data-cleanup": {
+   "keyword": "travel CRM data cleanup",
+   "intent": "template",
+   "stage": "consideration",
+   "audience": "tour-operator",
+   "service": "data-back-office",
+   "topic": "sales support",
+   "overlaps": [
+    "travel-sales-support"
+   ],
+   "capability": "data-management"
+  },
+  "travel-month-end-close": {
+   "keyword": "travel month-end close",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "any-travel",
+   "service": "data-back-office",
+   "topic": "finance and reconciliation",
+   "overlaps": [
+    "year-end-back-office-checklist"
+   ],
+   "capability": "finance-support"
+  },
+  "travel-peak-season-operations": {
+   "keyword": "travel peak season operations",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "any-travel",
+   "service": "dedicated-operations",
+   "topic": "seasonal and group operations",
+   "overlaps": [
+    "year-end-back-office-checklist"
+   ],
+   "capability": "group-internal-operations"
+  },
+  "travel-refund-management": {
+   "keyword": "travel refund management",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "any-travel",
+   "service": "data-back-office",
+   "topic": "finance and reconciliation",
+   "overlaps": [
+    "dgca-refund-rules-agent-bookings"
+   ],
+   "capability": "finance-support"
+  },
+  "travel-sales-support": {
+   "keyword": "travel sales support",
+   "intent": "informational",
+   "stage": "awareness",
+   "audience": "any-travel",
+   "service": "data-back-office",
+   "topic": "sales support",
+   "overlaps": [
+    "travel-crm-data-cleanup"
+   ],
+   "capability": "sales-support"
+  },
+  "unpaid-hotel-commissions": {
+   "keyword": "hotel commission recovery",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "agency",
+   "service": "data-back-office",
+   "topic": "finance and reconciliation",
+   "overlaps": [],
+   "capability": "finance-support"
+  },
+  "unused-airline-tickets": {
+   "keyword": "unused airline tickets",
+   "intent": "informational",
+   "stage": "consideration",
+   "audience": "tmc",
+   "service": "data-back-office",
+   "topic": "airline back office",
+   "overlaps": [],
+   "capability": "data-back-office"
+  },
+  "write-standard-operating-procedures": {
+   "keyword": "how to write an SOP",
+   "intent": "template",
+   "stage": "awareness",
+   "audience": "general",
+   "service": "dedicated-operations",
+   "topic": "process and quality",
+   "overlaps": [],
+   "capability": "group-internal-operations"
+  },
+  "year-end-back-office-checklist": {
+   "keyword": "year-end back office checklist",
+   "intent": "template",
+   "stage": "awareness",
+   "audience": "any-travel",
+   "service": "data-back-office",
+   "topic": "seasonal and group operations",
+   "overlaps": [
+    "travel-month-end-close",
+    "travel-peak-season-operations"
+   ],
+   "capability": "data-back-office"
+  }
+ }
+}

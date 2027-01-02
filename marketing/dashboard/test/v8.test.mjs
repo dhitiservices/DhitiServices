@@ -2,7 +2,7 @@
 // the channel links. Pure functions only; the screens read the same ones.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { publishState } from "../src/lib/truth.js";
 import { buildPieces, coverage, publishBlock, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
@@ -70,7 +70,10 @@ test("search opportunities need enough impressions and carry evidence, owner, ch
 });
 
 test("channel links are the engine's, and the copied text carries the link", () => {
+  // Before the v8_0 step the engine knows fewer channels, and then Studio has no channel posts to link either.
+  const all = existsSync(new URL("../../supabase/migrations/v8_0_channels_growth_followups.sql", import.meta.url));
   for (const c of CHANNELS) {
+    if (!all && !engineUtm.UTM_CHANNELS[c.key === "carousel" ? "linkedin" : c.key]) continue;
     const e = engineUtm.withUtm("https://www.dhitiservices.com/blog/some-post/", c.key === "carousel" ? "linkedin" : c.key, "some-post");
     const link = channelLink(c.key, "some-post");
     assert.equal(link, e);
