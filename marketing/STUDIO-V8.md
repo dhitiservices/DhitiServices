@@ -14,7 +14,7 @@ Evidence = what the database, the code and the live site showed on 2 Jan 2027.
 | Review | **Keep** | The one place for yes or no; exact-text approval works. Decoration removed | `content_items` |
 | Content list and post page | **Add** | One post was spread over Research, Calendar, Review and Live; posts published outside Studio were missing | article index, `content-map.json` |
 | Calendar | **Improve** (rewritten) | Showed one week of planned topics only; now a month with history, live posts and channel posts | `lib/studio.js` |
-| Growth | **Add** | Page, search-phrase and indexing data was collected every day and shown nowhere | `metrics_daily` |
+| Growth | **Add** | Page and search-phrase data stood deep in Website, and indexing data was collected and shown nowhere | `metrics_daily` |
 | Weekly brief and three tests | **Add** | Reports described the past and asked for nothing | `growth_tests` (v8.0) |
 | Channel posts | **Add** | A live article had no path to LinkedIn, newsletter, carousel or Instagram | `channel_posts` (v8.0), engine `save_channel_pack` |
 | January search goal | **Add** | The owner's monthly target had no place. Shows month to date, last full day, a like-for-like week, the gap and the click rate the two targets imply. Missing days are missing, not zero | `settings.search_goal` |
@@ -31,10 +31,12 @@ Evidence = what the database, the code and the live site showed on 2 Jan 2027.
 | Library | **Hide** in More tools | Empty | `library` |
 | Live files | **Hide** in More tools | Content shows the live posts; this page still holds the files | storage |
 | To post | **Hide** in More tools | Old format packs (formats are paused); channel posts replace it | `social_posts` |
-| Floating shapes, unused serif font, agent faces in the sidebar | **Retire** | Decoration only. Code is in git history | none |
+| Floating shapes, the serif font of the titles, agent faces in the sidebar | **Retire** | Decoration only. Code is in git history | none |
 | LinkedIn auto-posting | **Keep off** | Never connected, its job is paused. Posting stays by hand | cron `linkedin-publish-due` |
 | Storage sweep | **Keep off** | Paused on 14 Dec | cron `engine-storage-sweep` |
 | Retention jobs (leads, metrics) | **Keep, untouched** | They run and must run (DPDP Act, GDPR) | crons 3 and 4 |
+
+Every old feature, one by one, with what came back and what was retired: `FEATURE-LEDGER-V8.md`.
 
 No row, file or page was deleted from the data. Every hidden page still opens at its old address.
 

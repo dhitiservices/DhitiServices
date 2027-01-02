@@ -20,10 +20,11 @@ a real backup exists.
 | # | Step | Needs | Undo |
 | --- | --- | --- | --- |
 | 1 to 3 | **Done:** the dashboard, from the narrow branch `studio-v8-dashboard` | – | See above |
-| 4 | **Next, by the owner:** smoke test on the real address, signed in. Channel posts, tests and follow-ups say "not switched on yet" | 3 | – |
+| 4 | **Done, by the owner, 2 Jan 2027:** the main screens were opened on the real address, signed in, nothing saved. Channel posts are off, as meant | 3 | – |
+| 4b | **Next, needs a yes:** the second small dashboard update, branch `studio-v8-dashboard-2` (13 files, only `marketing/dashboard`; at `562eb22`; what is in it: `FEATURE-LEDGER-V8.md`). Checked: 57 unit tests, 31 browser steps, 12 steps on the exact package against a copy of today's database state, one independent review (its three findings are fixed and rechecked). Move `main` to it, then upload the release folder (below) | 4 | Netlify, Deploys, `6b38f7f65223d0555e9915c9`, "Publish deploy" |
 | 5 | Backup of the database, by the owner, one command that also proves it (below) | – | – |
 | 6 | Database: `v8_0_channels_growth_followups.sql`, in one transaction (below) | 4, 5 | `supabase/tests/soft-off.sql` (deletes nothing), or the full rollback |
-| 7 | Merge `studio-v8` into `main` (database file, engine, two small dashboard fixes; the website does not change), then engine function 2.12.0 and the dashboard from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
+| 7 | Merge `studio-v8` into `main` (database file and engine; the website does not change), then engine function 2.12.0 and the dashboard from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
 | 8 | Smoke test again; the three parts now open | 7 | – |
 
 The dashboard can stay as it is for as long as wanted. There is no Netlify preview: the upload available here always
