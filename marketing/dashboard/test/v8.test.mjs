@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { publishState } from "../src/lib/truth.js";
+import { publishState, publishWaits } from "../src/lib/truth.js";
 import { buildPieces, coverage, publishBlock, changedAfter, filterPieces, isOverdue, liveDates, liveEvents, openJobs, overdueDecisions, publishCheck, runHealth, skippedIdeas, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
 import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
@@ -238,4 +238,19 @@ test("a re-check without a change is no update, and an update is never taken for
   assert.equal(buildPieces({ items: [u, first] }).length, 1, "one post is one piece");
   const a = up("a", "2026-12-21T05:00:00Z", {}, "2026-12-10"); const b = up("b", "2026-12-10T05:00:00Z", {}, "2026-12-09");
   assert.deepEqual(ev([a, b], [article("old", { date: "2026-11-04", updated: "2026-12-10" })]), ["2026-11-04 live", "2026-12-10 updated", "2026-12-21 updated"], "a late one does not hide another");
+  // the files were read on 15 Dec, so their 10 Dec is a change made by hand, not the update that went out on the 21st
+  const files = [article("old", { date: "2026-11-04", updated: "2026-12-10" })];
+  const days = (filesAt) => liveEvents({ pieces: buildPieces({ items: [a], articles: files }), items: [a], filesAt }).map((x) => x.day).sort();
+  assert.deepEqual(days("2026-12-15T05:00:00Z"), ["2026-11-04", "2026-12-10", "2026-12-21"]);
+  assert.deepEqual(days("2026-12-22T05:00:00Z"), ["2026-11-04", "2026-12-21"], "one update is not shown twice");
+});
+
+test("a waiting Publish now says that the publisher is not running, also for a post with a later date", () => {
+  const now = Date.parse("2027-01-02T12:00:00Z"); const d = { status: "ready", items: [blog("z", { status: "approved", scheduled_for: "2027-01-20T04:30:00Z" })], runs: [] };
+  const job = (hours, more = {}) => ({ kind: "publish_now", status: "queued", created_at: new Date(now - hours * 3600000).toISOString(), ...more });
+  assert.equal(publishWaits([job(5)], d, now), true);
+  assert.equal(publishWaits([job(0.5)], d, now), false, "just asked");
+  assert.equal(publishWaits([job(5, { status: "running" })], d, now), false, "a run took it");
+  assert.equal(publishWaits([{ ...job(5), kind: "run_weekly" }], d, now), false);
+  assert.equal(publishWaits([], d, now), false);
 });

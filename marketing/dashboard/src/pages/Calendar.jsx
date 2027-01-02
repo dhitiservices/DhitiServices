@@ -9,6 +9,7 @@ import { Button, Card, EmptyState, IconButton, SectionTitle, Segmented, Skeleton
 import { Sheet } from "../components/Sheet.jsx";
 import { DateTile } from "../components/ItemBits.jsx";
 import { useStudio } from "../lib/studio.js";
+import { ARTICLES_AT } from "../lib/articles.js";
 import { istDay, liveEvents } from "../lib/lifecycle.js";
 import { notRunning, writingState } from "../lib/truth.js";
 import { CHANNELS, CHANNEL_STATUS } from "../lib/channels.js";
@@ -38,7 +39,7 @@ export default function Calendar() {
     const m = new Map(); const rest = [];
     const add = (day, e) => m.set(day, [...(m.get(day) || []), e]);
     if (show !== "channels") {
-      for (const e of liveEvents({ pieces: s.pieces, items: s.d.items })) add(e.day, { key: e.key, title: e.piece.title, kind: e.kind, to: `/content/${e.piece.id || e.piece.slug}`, note: null });
+      for (const e of liveEvents({ pieces: s.pieces, items: s.d.items, filesAt: ARTICLES_AT })) add(e.day, { key: e.key, title: e.piece.title, kind: e.kind, to: `/content/${e.piece.id || e.piece.slug}`, note: null });
       for (const p of s.pieces) {
         if (p.stage === "live") continue;
         const at = p.planned;

@@ -19,7 +19,7 @@ Before = the dashboard of 7 December 2026 (`c03777b`). Now = the live dashboard 
 
 **Live check** says how far the live app itself was looked at on 2 January 2027, signed in and without saving anything:
 “Checked” = this exact thing was seen; “Screen opened” = its screen was opened and worked, not each button on it;
-“More tools opened” = the group was opened, but it is not on record which of its screens were looked at; “Live, not looked at yet” = went live with the second update, after that look; “Code only” = not looked at live. Buttons that save, publish or send were not pressed live. The main ones were tried on made-up data
+“More tools opened” = the group was opened, but it is not on record which of its screens were looked at; “Live, not looked at on its own” = part of the second update, which was looked at after a refresh, but this thing was not named; “Code only” = not looked at live. Buttons that save, publish or send were not pressed live. The main ones were tried on made-up data
 (31 browser steps in `marketing/dashboard/scripts/journey.cjs`), not every single one.
 
 ## Where things live now
@@ -122,12 +122,12 @@ This page was rewritten. The code gives one reason for what left it: “Weekly c
 | Today | Rows: pictures and reels to check, reels that need your voice | MOVED | Only in “Do these first”, and only if in the top 3. Always in Review > For you | Screen opened | lib/needs.js:31 | lib/lifecycle.js:282<br>pages/Review.jsx:50 |
 | Today | Row: LinkedIn posts to OK | MOVED | Today shows it only if in the top 3. Also on the Review page when its list is empty, and on the blog itself | Screen opened | lib/needs.js:34 | lib/lifecycle.js:282<br>pages/Review.jsx:489<br>components/linkedin/PostCard.jsx:283 |
 | Today | Row: suggestions from your reviews | MOVED | In “Do these first” only if in the top 3. Otherwise the number on More tools > Guides & lessons | Screen opened | lib/needs.js:36 | lib/lifecycle.js:282<br>components/Shell.jsx:27 |
-| Today | Row: Storage is almost full | BACK | Back among the actions on Today | Live, not looked at yet | lib/needs.js:37 | lib/lifecycle.js:266<br>pages/Published.jsx:62 (061406e)<br>back in 562eb22 |
+| Today | Row: Storage is almost full | BACK | Back among the actions on Today | Live, not looked at on its own | lib/needs.js:37 | lib/lifecycle.js:266<br>pages/Published.jsx:62 (061406e)<br>back in 562eb22 |
 | Today | Something went wrong: first row, opens the exact problem | SAME | First action in “Do these first” | Screen opened | pages/Overview.jsx:296 | lib/lifecycle.js:257 |
 | Today | “You're done for today” | IMPROVED | Says “Nothing needs you right now” and also checks late posts and jobs | Screen opened | pages/Overview.jsx:242 | pages/Overview.jsx:46 |
 | Today | Next go-live in words (“Monday's blog goes live at…”) | MOVED | Going out next list | Screen opened | pages/Overview.jsx:31 | pages/Overview.jsx:53 |
 | Today | Make this week's blogs now, with “are you sure?” | MOVED | Search window only (search button or Ctrl K) > Ask for this week's blogs. No “are you sure?” | Screen opened | pages/Overview.jsx:245<br>pages/Overview.jsx:252 | components/CommandPalette.jsx:61 |
-| Today | “Studio is making new blogs now” after you asked | BACK | Back on Today, as a line for every request that still waits | Live, not looked at yet | pages/Overview.jsx:243 | no match in new src for “making new blogs now”<br>no match in new src for “kind === "run_weekly"” (061406e)<br>back in 562eb22 |
+| Today | “Studio is making new blogs now” after you asked | BACK | Back on Today, as a line for every request that still waits | Live, not looked at on its own | pages/Overview.jsx:243 | no match in new src for “making new blogs now”<br>no match in new src for “kind === "run_weekly"” (061406e)<br>back in 562eb22 |
 | Today | Coming up: blogs to the end of next week | IMPROVED | Going out next: the next 5, with channel posts too | Screen opened | pages/Overview.jsx:120 | pages/Overview.jsx:54 |
 | Today | Coming up: “x of y approved” | RETIRED | Retired: it counted carousel and reel pieces, and those formats are paused | – | pages/Overview.jsx:506 | no match in new src for “of \$\{kids\.length\} approved\|length\} approved” |
 | Today | This week so far: six numbers | MOVED | Sidebar or phone More > More tools > Reports > Weekly or Monthly | Screen opened | pages/Overview.jsx:132 | pages/Reports.jsx:157<br>pages/Overview.jsx:3 |
@@ -136,14 +136,14 @@ This page was rewritten. The code gives one reason for what left it: “Weekly c
 | Today | Market card: number of new opportunities | MOVED | Sidebar or phone More > More tools > Market > Opportunities | Screen opened | pages/Overview.jsx:465 | pages/Market.jsx:304 |
 | Today | Market card: suggested competitors waiting for you | MOVED | Sidebar or phone More > More tools > Market > Competitors. The number shows in Automations > Waiting for you, not in the menu | Screen opened | pages/Overview.jsx:466 | pages/Market.jsx:413<br>lib/agents.js:304 |
 | Today | Storage meter | MOVED | Settings > Storage and clean-up | Screen opened | pages/Overview.jsx:157 | pages/Settings.jsx:538 |
-| Today: weekly scorecard | Approved the first time | BACK | Back: More tools > Reports > How the work went | Live, not looked at yet | lib/learning.js:62 | lib/learning.js:101 (scorecardRows: nothing uses it)<br>lib/backend.js:152 (still loaded) (061406e)<br>back in 562eb22 |
-| Today: weekly scorecard | Changes asked per piece | BACK | Back: More tools > Reports > How the work went | Live, not looked at yet | lib/learning.js:63 | lib/learning.js:101 (scorecardRows: nothing uses it)<br>lib/backend.js:152 (still loaded) (061406e)<br>back in 562eb22 |
-| Today: weekly scorecard | Pieces Studio couldn't make | BACK | Back: More tools > Reports > How the work went | Live, not looked at yet | lib/learning.js:64 | lib/learning.js:101 (scorecardRows: nothing uses it)<br>lib/backend.js:152 (still loaded) (061406e)<br>back in 562eb22 |
+| Today: weekly scorecard | Approved the first time | BACK | Back: More tools > Reports > How the work went | Checked: the scorecard shows | lib/learning.js:62 | lib/learning.js:101 (scorecardRows: nothing uses it)<br>lib/backend.js:152 (still loaded) (061406e)<br>back in 562eb22 |
+| Today: weekly scorecard | Changes asked per piece | BACK | Back: More tools > Reports > How the work went | Checked: the scorecard shows | lib/learning.js:63 | lib/learning.js:101 (scorecardRows: nothing uses it)<br>lib/backend.js:152 (still loaded) (061406e)<br>back in 562eb22 |
+| Today: weekly scorecard | Pieces Studio couldn't make | BACK | Back: More tools > Reports > How the work went | Checked: the scorecard shows | lib/learning.js:64 | lib/learning.js:101 (scorecardRows: nothing uses it)<br>lib/backend.js:152 (still loaded) (061406e)<br>back in 562eb22 |
 | Today: weekly scorecard | Blogs that went live | MOVED | Reports > This week so far; any month in Reports > Results | Screen opened | lib/learning.js:65 | pages/Reports.jsx:157<br>components/Results.jsx:18 |
 | Today: weekly scorecard | Google clicks, last 30 days | MOVED | Growth > Google Search, for 7 days; any month in Reports > Results. The 30-day number is gone | Screen opened | lib/learning.js:67 | pages/Growth.jsx:40<br>components/Results.jsx:20 |
-| Today: weekly scorecard | LinkedIn reactions, last 30 days | BACK | Back: More tools > Reports > How the work went | Live, not looked at yet | lib/learning.js:68 | lib/learning.js:101 (scorecardRows: nothing uses it) (061406e)<br>back in 562eb22 |
-| Today: weekly scorecard | Stock credits used this week | BACK | Back: More tools > Reports > How the work went | Live, not looked at yet | lib/learning.js:71 | lib/learning.js:101 (scorecardRows: nothing uses it) (061406e)<br>back in 562eb22 |
-| Today: weekly scorecard | Better or worse than last week, small line, tap for the note | BACK | Back: More tools > Reports > How the work went, in words, with the note always shown | Live, not looked at yet | pages/Overview.jsx:371 | no match in new src for “score-tile”<br>components/Health.jsx:110 (weekWords: nothing uses it) (061406e)<br>back in 562eb22 |
+| Today: weekly scorecard | LinkedIn reactions, last 30 days | BACK | Back: More tools > Reports > How the work went | Checked: the scorecard shows | lib/learning.js:68 | lib/learning.js:101 (scorecardRows: nothing uses it) (061406e)<br>back in 562eb22 |
+| Today: weekly scorecard | Stock credits used this week | BACK | Back: More tools > Reports > How the work went | Checked: the scorecard shows | lib/learning.js:71 | lib/learning.js:101 (scorecardRows: nothing uses it) (061406e)<br>back in 562eb22 |
+| Today: weekly scorecard | Better or worse than last week, small line, tap for the note | BACK | Back: More tools > Reports > How the work went, in words, with the note always shown | Checked: the scorecard shows | pages/Overview.jsx:371 | no match in new src for “score-tile”<br>components/Health.jsx:110 (weekWords: nothing uses it) (061406e)<br>back in 562eb22 |
 | Today | See what Studio did lately | SAME | Automatic jobs > History (opens Settings > History) | Screen opened | pages/Overview.jsx:169 | pages/Overview.jsx:144 |
 | Today (new) | Do these first: three actions, each with its reason | ADDED | Top of Today | Screen opened | none, it is new | pages/Overview.jsx:40<br>lib/lifecycle.js:255 |
 | Today (new) | Late approved posts: how many and why they did not go out | ADDED | Today > Waiting for your decision | Screen opened | none, it is new | pages/Overview.jsx:92 |
@@ -226,7 +226,7 @@ This page was rewritten. It showed one week of blog ideas; it now shows a month 
 | Calendar | Go to this week | IMPROVED | This month button | Screen opened | pages/Calendar.jsx:62 | pages/Calendar.jsx:83 |
 | Calendar | Opens at the week with open work | RETIRED | Retired: the Calendar opens at this month, and late posts are on Today | – | pages/Calendar.jsx:22 | pages/Calendar.jsx:30 |
 | Calendar | “N blogs planned · they go live on Mon, Thu” | IMPROVED | Now: went live, planned, past their date. The day names are only in Settings > Each week | Screen opened | pages/Calendar.jsx:51 | pages/Calendar.jsx:75<br>pages/Settings.jsx:374 |
-| Calendar | “Go-live day” mark on each go-live day | BACK | Back in the Calendar month; an empty one says “Go-live, free” | Live, not looked at yet | pages/Calendar.jsx:119 | no match in new src for “Go-live day<”<br>pages/Calendar.jsx:98 (061406e)<br>back in 562eb22 |
+| Calendar | “Go-live day” mark on each go-live day | BACK | Back in the Calendar month; an empty one says “Go-live, free” | Live, not looked at on its own | pages/Calendar.jsx:119 | no match in new src for “Go-live day<”<br>pages/Calendar.jsx:98 (061406e)<br>back in 562eb22 |
 | Calendar | “Free” on an empty go-live day | SAME | Desktop grid | Screen opened | pages/Calendar.jsx:142 | pages/Calendar.jsx:111 |
 | Calendar | “Free” on the phone | RETIRED | Retired: the phone list shows only days that have something | – | pages/Calendar.jsx:142 | pages/Calendar.jsx:123 |
 | Calendar | No date yet | SAME | Under the month | Screen opened | pages/Calendar.jsx:153 | pages/Calendar.jsx:131 |
@@ -389,13 +389,13 @@ The dashboard rows went live with `562eb22`. The engine and database rows are on
 
 | Place | Feature | Status | Where it is now | Live check | Evidence before | Evidence now |
 | --- | --- | --- | --- | --- | --- | --- |
-| Dashboard (new) | Skipped ideas: offers back only ideas that can return | ADDED | Content > Ideas. On 061406e, Bring it back on an idea that has a blog shows it nowhere | Live, not looked at yet | none, it is new | 562eb22 lib/lifecycle.js:158 |
-| Dashboard (new) | Idea page says “Blog writing is not running now” | ADDED | Content > open an idea | Live, not looked at yet | none, it is new | 562eb22 pages/Content.jsx:198 |
-| Dashboard (new) | Went-live date and update date kept apart | ADDED | Content and Calendar; new “Updated” mark | Live, not looked at yet | none, it is new | 562eb22 lib/lifecycle.js:82<br>562eb22 pages/Calendar.jsx:21 |
-| Dashboard (new) | Website issues say when posts changed after the check | ADDED | Website checks > Issues | Live, not looked at yet | none, it is new | 562eb22 pages/Website.jsx:540 |
-| Dashboard (new) | Link finding names the post, and says how old the files are | ADDED | Growth | Live, not looked at yet | none, it is new | 562eb22 lib/growth.js:133 |
-| Dashboard (new) | Today: everything past the first three actions, with “more” | ADDED | Today > Do these first | Live, not looked at yet | before V8 in part | 562eb22 |
-| Dashboard (new) | Asking for new blogs always asks “are you sure?”, and has its own button again | ADDED | Content > Ideas, or Search | Live, not looked at yet | before V8 in part | 562eb22 |
+| Dashboard (new) | Skipped ideas: offers back only ideas that can return | ADDED | Content > Ideas. On 061406e, Bring it back on an idea that has a blog shows it nowhere | Live, not looked at on its own | none, it is new | 562eb22 lib/lifecycle.js:158 |
+| Dashboard (new) | Idea page says “Blog writing is not running now” | ADDED | Content > open an idea | Live, not looked at on its own | none, it is new | 562eb22 pages/Content.jsx:198 |
+| Dashboard (new) | Went-live date and update date kept apart | ADDED | Content and Calendar; new “Updated” mark | Checked: 29 Dec and 2 Jan; January 1 live, 2 updated, 14 planned | none, it is new | 562eb22 lib/lifecycle.js:82<br>562eb22 pages/Calendar.jsx:21 |
+| Dashboard (new) | Website issues say when posts changed after the check | ADDED | Website checks > Issues | Live, not looked at on its own | none, it is new | 562eb22 pages/Website.jsx:540 |
+| Dashboard (new) | Link finding names the post, and says how old the files are | ADDED | Growth | Live, not looked at on its own | none, it is new | 562eb22 lib/growth.js:133 |
+| Dashboard (new) | Today: everything past the first three actions, with “more” | ADDED | Today > Do these first | Checked: 1 more | before V8 in part | 562eb22 |
+| Dashboard (new) | Asking for new blogs always asks “are you sure?”, and has its own button again | ADDED | Content > Ideas, or Search | Live, not looked at on its own | before V8 in part | 562eb22 |
 | Engine and database (new) | Database file for channel posts, growth tests, follow-ups | BRANCH-ONLY | Not applied | Not live | none, it is new | branch marketing/supabase/migrations/v8_0_channels_growth_followups.sql:10 |
 | Engine and database (new) | Server action that saves channel posts | BRANCH-ONLY | Not deployed | Not live | none, it is new | branch marketing/supabase/functions/engine/index.ts:1459 |
 | Engine and database (new) | Check of a channel pack before it is saved | BRANCH-ONLY | Engine command | Not live | none, it is new | branch marketing/engine/src/pack.js:56 |

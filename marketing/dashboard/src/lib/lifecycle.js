@@ -135,9 +135,10 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
 /**
  * What happened on the website, as calendar entries: each post once on the day it first went live, and each known update
  * on its own day as an update. An update that Studio published and the date in the post's file are one event, not two.
- * A re-check that left the text as it was (check_only) is not an update.
+ * A re-check that left the text as it was (check_only) is not an update. `filesAt`: when the post files were read; a date in
+ * them cannot come from an update that Studio published after that.
  */
-export function liveEvents({ pieces = [], items = [] }) {
+export function liveEvents({ pieces = [], items = [], filesAt = null }) {
   const out = [];
   for (const p of pieces) {
     if (p.stage !== "live") continue;
@@ -148,7 +149,7 @@ export function liveEvents({ pieces = [], items = [] }) {
     const ups = own.filter((i) => i.status === "published" && i.published_at && isUpdate(i) && !i.body.refresh.check_only);
     const days = new Set(ups.map((i) => istDay(i.published_at)).filter((d) => d !== published));
     for (const d of days) out.push({ key: `updated:${id}:${d}`, day: d, kind: "updated", piece: p });
-    const same = days.has(updated) || ups.some((i) => i.body.frontmatter?.updated === updated);
+    const same = days.has(updated) || ups.some((i) => i.body.frontmatter?.updated === updated && (!filesAt || Date.parse(i.published_at) <= Date.parse(filesAt)));
     if (updated && !same) out.push({ key: `updated:${id}:${updated}`, day: updated, kind: "updated", piece: p });
   }
   return out;

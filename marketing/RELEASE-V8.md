@@ -23,7 +23,8 @@ a real backup exists.
 | 1 to 3 | **Done:** the dashboard, from the narrow branch `studio-v8-dashboard` | – | See above |
 | 4 | **Done, by the owner, 2 Jan 2027:** the main screens were opened on the real address, signed in, nothing saved. Channel posts are off, as meant | 3 | – |
 | 4b | **Done, 2 Jan 2027:** the second small dashboard update, from branch `studio-v8-dashboard-2` (in the table above) | 4 | See above |
-| 4c | **Next, by the owner:** look at it signed in, nothing to save: Content shows "Went live …, updated …", Calendar shows "1 went live, 2 updated", Reports shows "How the work went" | 4b | – |
+| 4c | **Done, by the owner, 2 Jan 2027:** seen live, signed in, after a refresh: Today "1 more", the historical scorecard on Reports, January "1 went live, 2 updated, 14 planned", the cost article first live 29 Dec and updated 2 Jan. (17 planned in the tests was sample data.) | 4b | – |
+| 4d | Two small dashboard fixes wait on `studio-v8`, not urgent: an update made by hand is not hidden by a later Studio update, and a waiting "Publish now" says that the publisher is not running. They go out with step 7 | – | – |
 | 5 | Backup of the database, by the owner, one command that also proves it (below) | – | – |
 | 6 | Database: `v8_0_channels_growth_followups.sql`, in one transaction (below) | 4, 5 | `supabase/tests/soft-off.sql` (deletes nothing), or the full rollback |
 | 7 | Merge `studio-v8` into `main` (database file and engine; the website does not change), then engine function 2.12.0 and the dashboard from `main` | 6 | Deploy `marketing/supabase/functions/engine` of `fc40fc9` (version 2.11.0, the code that is live today) |
@@ -66,40 +67,28 @@ members read the tables and change them only through the functions; visitors hav
 its follow-up.
 
 **Backup:** none exists today, and none can be made from a Claude session: the free plan has no automatic backups, a full
-copy needs the database password, and lead and contact rows must not pass through a chat. So the owner makes it, with one
-command on the owner's own computer. It is a backup only if it can be restored, so the command proves that itself.
+copy needs the database password, and lead and contact rows must not pass through a chat. So the owner makes it, on the
+owner's own computer. It is a backup only if it can be restored, so the script proves that itself.
 
-1. Install PostgreSQL 17 or newer, the full one with its server: Mac from postgresapp.com, Windows from
-   postgresql.org/download (run the command in Git Bash). The live database is version 17.
-2. In Supabase open the project, "Connect", "Session pooler". Note the host and the user. They are not secret.
-3. In a checkout of this branch:
+- **Windows:** `supabase/WINDOWS-BACKUP.md`, step by step. Double click `owner-backup.cmd`.
+- **Mac or Linux:** PostgreSQL 17 with its server (Mac: postgresapp.com) and the Supabase certificate, then:
 
 ```bash
 bash marketing/supabase/owner-backup.sh
 ```
 
-It asks for the host, the user and the database password. The password is typed there, is not shown and is not saved.
-Never type it in a chat. Then the script reads the database, restores the copy into a throwaway database on the same
-computer, compares every table, rule, right and function with the original, and asks for a new password that locks the
-file. Good is: `38 tables ... identical in the restored copy` and the name of one file in `dhiti-backup`. If anything
-differs it says which part, keeps nothing, and the database step must wait. Only the words "ok" or "STOPPED" are needed in
-the chat, not the file and not the details.
-
-If the database password is not known: Supabase, Project settings, Database, "Reset database password". The dashboard and
-the engine do not use it; any other tool that signs in to the database directly would need the new one.
-
-Keep the file on that computer only, not in this repository or a shared folder, with the disk locked (FileVault or
-BitLocker), and delete it once the release is settled: it holds contact records. It has the `public` part: every table,
-row, function and rule of Studio. It does not have the sign-in accounts and the one trigger on them, the 3 storage rules,
-the 4 scheduled jobs, or the files in the private storage bucket. The v8_0 step touches none of those; a new project would
-need them set up again. To open it again:
+Both read the database, restore the copy into a throwaway database on the same computer, compare every table, rule, right
+and function with the original, and lock one file (AES-256). Good is: 38 tables the same in the restored copy. If anything
+differs they say which part, keep nothing, and the database step must wait. Only the "ok" or "STOPPED" lines are needed in
+the chat. What the file holds and does not hold, a later check, and a real restore: `WINDOWS-BACKUP.md`. To open it by hand:
 
 ```bash
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in <file>.dump.enc -out dhiti.dump
 ```
 
-Tested on made-up data, on Linux (`bash marketing/supabase/tests/owner-backup-test.sh`): a good copy is kept and locked, a
-wrong password makes nothing, and a copy that lost a row or a rule is refused. Not run on a Mac or on Windows, and not
+Two faults of the first version were found and fixed on 2 Jan 2027: a good copy was refused when a table had decimal
+numbers, and the server was not proved before the password was sent. Tested on made-up data on Linux
+(`tests/owner-backup-test.sh`, `tests/owner-backup-windows-test.py`), not on a real Mac or Windows computer, and not
 against the live database.
 
 **Apply:** the whole file in one transaction. If any line fails, nothing of it stays. Run `supabase/tests/fingerprint.sql`

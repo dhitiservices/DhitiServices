@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# For the owner, on the owner's own computer (Mac, Linux, or Git Bash on Windows). One private backup of the Studio
+# For the owner, on the owner's own Mac or Linux computer (Windows: WINDOWS-BACKUP.md). One private backup of the Studio
 # database that has been proved: it is restored into a throwaway database on this computer and compared with the original.
 #
 #   bash marketing/supabase/owner-backup.sh
 #
 # It only reads the live database. It prints counts and "ok", never a record or a password. The password is typed, not
-# shown, not saved, and not part of any command. Nothing is uploaded. Needs PostgreSQL 17 or newer on this computer
-# (the full one, with its server): Mac postgresapp.com, Windows postgresql.org/download.
+# shown, not saved, and not part of any command. Nothing is uploaded. Needs PostgreSQL 17 on this computer
+# (the full one, with its server; Mac: postgresapp.com) and the Supabase certificate (Database settings, SSL configuration).
 set -euo pipefail
 umask 077
 here="$(cd "$(dirname "$0")" && pwd)"; fp="$here/tests/fingerprint.sql"
@@ -16,13 +16,13 @@ stop() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
 # --- PostgreSQL on this computer
 bin="${PG_BIN:-}"
 if [ -z "$bin" ]; then
-  for p in /Applications/Postgres.app/Contents/Versions/*/bin /opt/homebrew/opt/postgresql@*/bin /usr/local/opt/postgresql@*/bin "/c/Program Files/PostgreSQL"/*/bin /usr/lib/postgresql/*/bin; do
-    if [ -x "$p/initdb" ] || [ -x "$p/initdb.exe" ]; then
-      v="$("$p/pg_dump" --version | grep -oE '[0-9]+' | head -1)"; if [ "$v" -ge "${best:-0}" ]; then best="$v"; bin="$p"; fi
+  for p in /Applications/Postgres.app/Contents/Versions/*/bin /opt/homebrew/opt/postgresql@*/bin /usr/local/opt/postgresql@*/bin /usr/lib/postgresql/*/bin; do
+    if [ -x "$p/initdb" ]; then
+      v="$("$p/pg_dump" --version | grep -oE '[0-9]+' | head -1)"; if [ "$v" = 17 ]; then bin="$p"; fi
     fi
   done
 fi
-[ -n "$bin" ] || stop "PostgreSQL is not installed here. See the top of this file."
+[ -n "$bin" ] || stop "PostgreSQL 17 is not installed here. See the top of this file."
 command -v openssl >/dev/null || stop "openssl is missing."
 [ "$(id -u)" != 0 ] || stop "Run this as your normal user, not as root."
 
@@ -30,8 +30,14 @@ command -v openssl >/dev/null || stop "openssl is missing."
 host="${DB_HOST:-}"; user="${DB_USER:-}"; port="${DB_PORT:-5432}"; name="${DB_NAME:-postgres}"
 [ -n "$host" ] || read -r -p "Host (ends in pooler.supabase.com): " host
 [ -n "$user" ] || read -r -p "User (starts with postgres.): " user
+export PGSSLMODE="${DB_SSLMODE:-verify-full}" # proves that the password goes to Supabase and to nobody else
+if [ "$PGSSLMODE" = verify-full ]; then
+  PGSSLROOTCERT="${DB_CERT:-}"; for p in "$HOME/Downloads"/prod-ca-*.c*r*; do if [ -z "$PGSSLROOTCERT" ] && [ -f "$p" ]; then PGSSLROOTCERT="$p"; fi; done
+  [ -n "$PGSSLROOTCERT" ] || read -r -p "Supabase certificate file: " PGSSLROOTCERT
+  grep -qs "BEGIN CERTIFICATE" "$PGSSLROOTCERT" || stop "The Supabase certificate is not there."; export PGSSLROOTCERT
+fi
 read -r -s -p "Database password (not shown): " PGPASSWORD; echo; export PGPASSWORD
-export PGSSLMODE="${DB_SSLMODE:-require}" PGCONNECT_TIMEOUT=20
+export PGCONNECT_TIMEOUT=20
 live=(-h "$host" -p "$port" -U "$user" -d "$name")
 
 work="$(mktemp -d)"; out="${BACKUP_DIR:-$HOME/dhiti-backup}"; mkdir -p "$out"; chmod 700 "$out"
@@ -41,10 +47,10 @@ trap cleanup EXIT
 
 server="$("$bin/psql" "${live[@]}" -X -A -t -c "show server_version_num")" || stop "Could not sign in to the database. Nothing was made."
 mine="$("$bin/pg_dump" --version | grep -oE '[0-9]+' | head -1)"
-[ "$mine" -ge "$((server / 10000))" ] || stop "The database is version $((server / 10000)) and this computer has $mine. Install $((server / 10000)) or newer."
+[ "$mine" = "$((server / 10000))" ] || stop "The database is version $((server / 10000)) and this computer has $mine. Use the same one, or the comparison is not fair."
 
 # --- copy, with a fingerprint (counts and hashes only) before and after, so a change in between is noticed
-mark() { "$bin/psql" "$@" -X -q -A -t -v ON_ERROR_STOP=1 -c "set timezone = 'UTC'" -c "set search_path = public" -f "$fp" | grep -v '^scheduled jobs|'; }
+mark() { "$bin/psql" "$@" -X -q -A -t -v ON_ERROR_STOP=1 -c "set timezone = 'UTC'" -c "set extra_float_digits = 1" -c "set search_path = public" -f "$fp" | grep -v '^scheduled jobs|'; }
 say "1 of 4  Reading the database"
 mark "${live[@]}" > "$work/before.txt"
 "$bin/pg_dump" "${live[@]}" --format=custom --schema=public --no-owner --file="$work/live.dump"
@@ -55,7 +61,7 @@ unset PGPASSWORD
 # --- the proof: restore it here and compare
 say "2 of 4  Restoring it into a throwaway database on this computer"
 "$bin/initdb" -D "$work/db" -U postgres -A trust -E UTF8 --no-locale >/dev/null
-lport=$((20000 + RANDOM % 20000)); export PGSSLMODE=disable; unset PGHOST PGUSER PGDATABASE PGPORT || true
+lport=$((20000 + RANDOM % 20000)); export PGSSLMODE=disable; unset PGSSLROOTCERT PGHOST PGUSER PGDATABASE PGPORT || true
 "$bin/pg_ctl" -D "$work/db" -l "$work/log" -o "-p $lport -c listen_addresses=127.0.0.1 -c unix_socket_directories=''" -w start >/dev/null
 copy=(-h 127.0.0.1 -p "$lport" -U postgres -d postgres)
 # What Supabase has around the public part, empty: just enough for the rules and functions to be created.

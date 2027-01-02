@@ -11,7 +11,7 @@ import { useStudio } from "../lib/studio.js";
 import { change, headline, rangeWords } from "../lib/growth.js";
 import { istDay, openJobs } from "../lib/lifecycle.js";
 import { JOB_KIND } from "../lib/model.js";
-import { notRunning, onDay, publishState, writingState } from "../lib/truth.js";
+import { notRunning, onDay, publishWaits, writingState } from "../lib/truth.js";
 import { formatLongDay, dateOnly, greeting, formatTime, plural, todayIST } from "../lib/format.js";
 
 const TOP = 3;
@@ -52,7 +52,7 @@ export default function Overview() {
         )}
       </section>
 
-      {ready && asked.length > 0 && <p className="mt-3 text-footnote text-ink-mute" data-testid="asked">{asked.map((j) => `${JOB_KIND[j.kind] || "A request"}: ${j.status === "running" ? "started" : "asked"} ${onDay(j.started_at || j.created_at)}, ${j.stuck ? "no end on record, it may have stopped" : j.status === "running" ? "not finished yet" : "not started yet"}.`).join(" ")}{quiet && asked.some((j) => j.kind !== "publish_now") ? " Blog writing is not running now." : ""}{asked.some((j) => j.kind === "publish_now") && notRunning(publishState(s.d)) ? " The publisher is not running now." : ""}</p>}
+      {ready && asked.length > 0 && <p className="mt-3 text-footnote text-ink-mute" data-testid="asked">{asked.map((j) => `${JOB_KIND[j.kind] || "A request"}: ${j.status === "running" ? "started" : "asked"} ${onDay(j.started_at || j.created_at)}, ${j.stuck ? "no end on record, it may have stopped" : j.status === "running" ? "not finished yet" : "not started yet"}.`).join(" ")}{quiet && asked.some((j) => j.kind !== "publish_now") ? " Blog writing is not running now." : ""}{publishWaits(asked, s.d) ? " The publisher has not picked it up, so it is not running now." : ""}</p>}
 
       <div className="mt-10 grid grid-cols-1 gap-10 lg:mt-12 lg:grid-cols-12 lg:gap-x-8 lg:gap-y-12">
         <div className="min-w-0 space-y-10 lg:col-span-7 lg:space-y-12">

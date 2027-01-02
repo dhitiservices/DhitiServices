@@ -122,6 +122,11 @@ export function publishState(d, now = Date.now()) {
   if (s.state === "stale" || s.state === "never") return { ...s, due, state: "idle", words: `${last} ${due ? waits : "No blog is due, and it leaves a record only when one is."}` };
   return { ...s, due };
 }
+/** "Publish now" was pressed and no publisher run took it within two hours, also when the post had a later date (so nothing is due). */
+export const publishWaits = (jobs = [], d, now = Date.now()) => {
+  const asked = jobs.filter((j) => j.kind === "publish_now" && j.status === "queued").map((j) => toTime(j.created_at));
+  return asked.length > 0 && (notRunning(publishState(d, now)) || now - Math.min(...asked) > 2 * HOUR);
+};
 /** Clean-up writes a record only when it deletes something, so a quiet log proves nothing either way. */
 export function cleanupState({ rows = null, status = "ready" } = {}, now) {
   const s = jobState("storage", { at: newestOf(rows, "created_at", (p) => p.actor === "sweep"), status }, now);
