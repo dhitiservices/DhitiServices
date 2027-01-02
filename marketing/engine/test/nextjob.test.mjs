@@ -45,3 +45,9 @@ test('usage counts each answer once, adds sub-agents and respects the start time
   assert.equal(sessionUsage(f, '2028-01-01T00:00:00Z').measured, false);
   rmSync(d, { recursive: true });
 });
+
+test('a planned topic that needs the owner first is asked about, not written', () => {
+  const plan = { articles: [{ slug: 'a', title: 'A', date: '2027-01-08', status: 'planned', ask_owner: 'Say yes or no first.' }, { slug: 'b', title: 'B', date: '2027-01-11', status: 'planned' }] };
+  const r = nextJob({ plan }, Date.parse('2027-01-05T00:00:00Z'));
+  assert.equal(r.target.slug, 'b'); assert.deepEqual(r.owner.map((o) => o.id), ['a']);
+});

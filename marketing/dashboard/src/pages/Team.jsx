@@ -1,8 +1,8 @@
 // AI Team (v6.6; UI-SPEC "V6.6 AI Team"; looks: DESIGN-V7 6.3). Every AI helper working for Dhiti, what it did and what
 // is waiting for the owner, from the registry in lib/agents.js and the rows already in Supabase.
 //
-// /team: "the team at work": the nine helpers' faces with their status dots and three figures (Active, Waiting for
-// you, Need attention), then one card per helper: status, "Waiting for you: N" (links to Review, Leads, Website or
+// /team: "the team at work": the nine helpers' faces with their status dots and three figures (ran on time, open items,
+// need attention or not running), then one card per helper: status, "Waiting for you: N" (links to Review, Leads, Website or
 // Market), last run. /team/:key: what it does, when it runs, what it reads, facts as tiles (MEASURED / UNAVAILABLE),
 // the last 10 things it did as a timeline and what it costs (UNAVAILABLE unless a run recorded a cost). Read only:
 // nothing is started or sent from here.
@@ -21,7 +21,7 @@ import { AGENTS, AGENT_BY_KEY, AGENT_STATUS, agentView, useTeam } from "../lib/a
 const asText = (v) => String(v);
 
 function StateChip({ state, size = "sm" }) {
-  const m = AGENT_STATUS[state] || AGENT_STATUS.working;
+  const m = AGENT_STATUS[state] || AGENT_STATUS.unknown;
   // A calm chip: words in ink, the state in its 6 px dot (red only for a helper that really failed, 8.1).
   return <Chip size={size} tone={m.tone} quiet dot>{m.label}</Chip>;
 }
@@ -57,14 +57,16 @@ export default function Team({ id }) {
 function Figure({ value, label }) {
   return (
     <div className="min-w-0">
-      <AnimatedNumber value={value} className="num text-num-l text-ink lg:text-num-xl" />
+      {value == null ? <span className="text-headline text-ink-mute">Loading</span> : <AnimatedNumber value={value} className="num text-num-l text-ink lg:text-num-xl" />}
       <div className="mt-0.5 text-footnote font-medium text-ink-mute lg:mt-1">{label}</div>
     </div>
   );
 }
 
 function TeamHero({ views, waiting, attention }) {
-  const active = views.filter((x) => !["planned", "paused"].includes(x.v.state)).length;
+  // Only a record within the helper's own rhythm counts, never a schedule (lib/truth.js).
+  const loading = views.some((x) => x.v.loading);
+  const onTime = views.filter((x) => x.v.onTime).length;
   return (
     <div className="card p-5 lg:glass-card lg:rounded-hero lg:p-8" data-testid="team-summary">
       <div className="flex items-center gap-6 lg:gap-8">
@@ -81,10 +83,10 @@ function TeamHero({ views, waiting, attention }) {
           ))}
         </ul>
         <div className="grid min-w-0 flex-1 gap-4 lg:ml-auto lg:flex lg:flex-none lg:gap-8 lg:border-l lg:border-[var(--hairline)] lg:pl-8">
-          <Figure value={active} label="Active" />
+          <Figure value={loading ? null : onTime} label="Ran on time" />
           {/* Counts are ink: the red stays on the dot of a helper that really failed (8.1). */}
-          <Figure value={waiting} label="Open items" />
-          <Figure value={attention.length} label="Need attention" />
+          <Figure value={loading ? null : waiting} label="Open items" />
+          <Figure value={loading ? null : attention.length} label="Stopped or failed" />
         </div>
       </div>
     </div>
@@ -95,7 +97,7 @@ function TeamHero({ views, waiting, attention }) {
 function TeamList({ ctx, failed, onRetry }) {
   const views = AGENTS.map((a) => ({ a, v: agentView(a, ctx) }));
   const waiting = views.reduce((t, x) => t + (x.v.waiting?.count || 0), 0);
-  const attention = views.filter((x) => x.v.state === "attention");
+  const attention = views.filter((x) => x.v.state === "attention" || x.v.state === "stopped");
   const loading = ctx.status === "loading";
   return (
     <div className="page" data-testid="team-page">
@@ -126,7 +128,7 @@ function TeamList({ ctx, failed, onRetry }) {
         <div className="grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-44 rounded-card" />)}</div>
       ) : (
         <section data-testid="team-list">
-          {/* What needs the owner first: needs attention, waiting, working, then the rest. 9 = 3 x 3 from 1280 px; in two
+          {/* What needs the owner first: needs attention, not running, waiting, working, then the rest. 9 = 3 x 3 from 1280 px; in two
               columns the odd last card spans the row, so there is no orphan. */}
           <div className="grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
             {[...views].sort((x, y) => (ORDER[x.v.state] ?? 9) - (ORDER[y.v.state] ?? 9)).map(({ a, v }) => <AgentCard key={a.key} a={a} v={v} />)}
@@ -137,19 +139,21 @@ function TeamList({ ctx, failed, onRetry }) {
   );
 }
 
-const ORDER = { attention: 0, waiting: 1, setup: 2, working: 3, paused: 4, planned: 5 };
+const ORDER = { attention: 0, stopped: 1, waiting: 2, setup: 3, working: 4, quiet: 5, unknown: 6, paused: 7, planned: 8 };
+/** States whose note says more than the date of the last run. */
+const NOTE_FIRST = ["paused", "setup", "attention", "planned", "stopped", "quiet", "unknown"];
 
 /** One helper. A stretched link: the whole card opens the helper; the "Waiting for you" link sits above it. */
 function AgentCard({ a, v }) {
   const waitingNow = v.state === "waiting" && v.waiting?.count > 0;
-  const lastWords = v.loading ? "Loading…" : ["paused", "setup", "attention", "planned"].includes(v.state) && v.note ? v.note : v.last ? `${v.last.label} ${relative(v.last.at)}` : v.note || a.schedule;
+  const lastWords = v.loading ? "Loading…" : NOTE_FIRST.includes(v.state) && v.note ? v.note : v.last ? `${v.last.label} ${relative(v.last.at)}` : v.note || a.schedule;
   return (
     <div className="card card-interactive flex min-w-0 flex-col p-4 lg:p-5 lg:last:odd:col-span-2 xl:last:odd:col-span-1" data-testid="agent-row" data-agent={a.key} data-state={v.state}>
       <div className="flex items-start gap-3.5">
         <AgentAvatar agent={a} size={40} />
         <div className="min-w-0 flex-1 pt-0.5">
           <Link to={`/team/${a.key}`} className="block text-title-3 font-semibold text-ink after:absolute after:inset-0 after:rounded-card after:content-['']" data-testid="agent-link">
-            {a.name}<span className="sr-only">: {AGENT_STATUS[v.state].label}</span>
+            {a.name}<span className="sr-only">: {v.loading ? "Loading" : AGENT_STATUS[v.state].label}</span>
           </Link>
           {a.nick && <div className="text-footnote text-ink-mute">{a.nick}</div>}
         </div>
@@ -162,7 +166,7 @@ function AgentCard({ a, v }) {
             <Chip size="sm" tone="neutral" dot className="sm:hidden">Waiting for you: {v.waiting.count}</Chip>
             <WaitingBadge w={v.waiting} className="relative z-[1] max-sm:hidden" />
           </>
-        ) : <StateChip state={v.state} />}
+        ) : !v.loading && <StateChip state={v.state} />}
         <span className="tnum min-w-0 text-footnote text-ink-mute" data-testid="agent-last">{lastWords}</span>
         {v.state !== "waiting" && v.waiting?.count > 0 && (
           <>
@@ -197,7 +201,7 @@ const DOT_TONE = { danger: "bg-warn", ok: "bg-ok" };
 /** What it did lately, as a timeline: a dot per thing in its tone on a hairline, newest first. */
 function Activity({ v }) {
   if (v.loading) return <Card className="p-4"><Skeleton className="h-10" /></Card>;
-  if (!v.activity.length) return <Card className="px-4 py-4 text-body text-ink-mute">Nothing yet.</Card>;
+  if (!v.activity.length) return <Card className="px-4 py-4 text-body text-ink-mute">{v.state === "unknown" ? "Nothing to show from the records Studio could load." : "Nothing on record."}</Card>;
   const last = v.activity.length - 1;
   return (
     <Card as="ol" className="overflow-hidden py-1.5">
@@ -276,14 +280,14 @@ function AgentDetail({ agent, ctx, onRetry }) {
           {agent.module && <div className="eyebrow-caps mb-1.5">{agent.module}</div>}
           <h1 className="break-words font-display text-display-m text-ink" data-testid="agent-name">{agent.name}</h1>
           {agent.subtitle && <div className="mt-1 text-callout text-ink-mute">{agent.subtitle}</div>}
-          <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="agent-state"><StateChip state={v.state} size="md" /></div>
+          <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="agent-state">{v.loading ? <span className="text-footnote text-ink-mute">Loading</span> : <StateChip state={v.state} size="md" />}</div>
         </div>
       </header>
       <div className="read-grid">
         <div className="min-w-0">
           <p className="mb-6 text-body text-ink-soft lg:mb-8">{agent.does}</p>
           {v.note && (
-            <p className={cx("mb-8 rounded-card px-4 py-3 text-callout text-ink", v.state === "attention" ? "bg-danger-tint" : "bg-fill")} data-testid="agent-note">
+            <p className={cx("mb-8 rounded-card px-4 py-3 text-callout text-ink", v.state === "attention" ? "bg-danger-tint" : v.state === "stopped" ? "bg-warn-tint" : "bg-fill")} data-testid="agent-note">
               {/* The note says where to fix it, so it is the way there (never a dead end). */}
               {v.noteTo ? <Link to={v.noteTo} className="hit underline decoration-1 underline-offset-2">{v.note}</Link> : v.note}
             </p>
@@ -306,7 +310,7 @@ function AgentDetail({ agent, ctx, onRetry }) {
           <section className={SECTION}>
             <SectionTitle>How it works</SectionTitle>
             <List className="!mb-0">
-              <ListRow icon={CalendarClock} tile="gray" title="When it runs" subtitle={agent.schedule} />
+              <ListRow icon={CalendarClock} tile="gray" title="When it is meant to run" subtitle={agent.schedule} />
               {v.last && <ListRow icon={Clock} tile="gray" title={v.last.label} subtitle={formatDateTime(v.last.at)} detail={relative(v.last.at)} />}
             </List>
             {agent.reads.length > 0 && (

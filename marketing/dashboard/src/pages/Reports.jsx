@@ -21,6 +21,7 @@ import Results from "../components/Results.jsx";
 import { AgentAvatar, StatusDot } from "../components/Agent.jsx";
 import { AGENT_BY_KEY } from "../lib/agents-registry.js";
 import { relative } from "../lib/format.js";
+import { allQuiet, ageLine, jobState, lastActivity, newestOf, onDay } from "../lib/truth.js";
 import { thisWeek, briefWeekLabel, periodLabel, marathiLines, parseReport, inlineParts, TODAY_KEYS } from "../lib/market.js";
 
 const KIND_KEY = "dhiti.reports.kind";
@@ -80,6 +81,7 @@ export default function Reports() {
   const list = reps.data?.[kind] || [];
   const digest = list.find((x) => x.id === sel) || list[0] || null;
   const shown = more ? list : list.slice(0, SHOWN);
+  const job = kind === "results" ? null : jobState(kind === "weekly" ? "digest" : "monthly", { at: newestOf(list, "created_at"), status: reps.error ? "failed" : reps.status });
 
   return (
     <div className="page" data-testid="reports-page">
@@ -90,7 +92,7 @@ export default function Reports() {
           subtitle="The weekly digest and monthly report for leadership, and the month-by-month Results, from Studio's own records. Numbers are counted, never guessed."
         />
 
-        {kind !== "results" && <LiveCard live={live} week={week} />}
+        {kind !== "results" && <LiveCard live={live} week={week} lastAt={d.status === "ready" ? lastActivity(d) : null} />}
 
         <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 py-0.5 md:mx-0 md:px-0 lg:mb-6">
           <Segmented
@@ -110,16 +112,14 @@ export default function Reports() {
           <div className="space-y-4 lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10 lg:space-y-0" aria-busy><Skeleton className="h-28 rounded-card" /><Skeleton className="h-64 rounded-card" /></div>
         ) : !list.length ? (
           <Card data-testid="reports-empty" data-kind={kind}>
-            <EmptyState icon={Newspaper} title={kind === "weekly" ? "No weekly digest yet" : "No monthly report yet"}>
-              {kind === "weekly"
-                ? "Strategist writes the first one on Monday, from last week's numbers."
-                : "Strategist writes the first monthly report on the 1st of the month, from last month's numbers."}
+            <EmptyState icon={Newspaper} title={kind === "weekly" ? "No weekly digest" : "No monthly report"}>
+              {job.state === "unknown" ? job.words : `${job.rule} None is on record.`}
             </EmptyState>
           </Card>
         ) : (
           // Desktop: the periods as a short list on the left, the chosen digest as a reading view on the right.
           <div className="lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-10 xl:gap-14">
-            <List header={kind === "weekly" ? "Weekly digests" : "Monthly reports"} className="!mb-8 lg:!mb-0" data-testid="report-periods">
+            <List header={kind === "weekly" ? "Weekly digests" : "Monthly reports"} footer={<span data-testid="report-job">{job.rule} {job.words}</span>} className="!mb-8 lg:!mb-0" data-testid="report-periods">
               {shown.map((x) => (
                 <ListRow
                   key={x.id}
@@ -149,14 +149,16 @@ function LiveTiles({ numbers, loading }) {
   return <NumberTiles numbers={numbers} testid="live-tiles" className="lg:gap-4" />;
 }
 
-function LiveCard({ live, week }) {
+function LiveCard({ live, week, lastAt }) {
   const [all, setAll] = useState(false);
+  // A week without anything is one sentence, not a wall of zeros. The full table stays one tap away.
+  const quiet = live.status === "ready" && allQuiet(TODAY_KEYS.map(([k]) => k), live.data?.measured);
   return (
     <section className="mb-10 lg:mb-14" data-testid="reports-live" aria-labelledby="live-h">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:mb-4">
-        <h2 id="live-h" className="text-title-2 font-semibold text-ink">Live numbers · {briefWeekLabel(week.start)}</h2>
+        <h2 id="live-h" className="text-title-2 font-semibold text-ink">This week so far · {briefWeekLabel(week.start)}</h2>
         <span className="hairline inline-flex h-7 items-center gap-2 rounded-full px-3 text-footnote font-semibold text-ink-soft">
-          <StatusDot status={live.status === "ready" ? "live" : "paused"} size={8} />Live, counted now
+          <StatusDot status={live.status === "ready" ? "live" : "paused"} size={8} />{live.status === "ready" ? "Counted now" : live.status === "error" ? "Not counted" : "Counting"}
         </span>
       </div>
       {live.status === "error" ? (
@@ -166,8 +168,12 @@ function LiveCard({ live, week }) {
         </div>
       ) : (
         <>
-          <LiveTiles numbers={live.data} loading={live.status === "loading"} />
-          <p className="mt-2 text-footnote text-ink-mute">This week so far, Monday to Sunday (India time). Found leads are not sales pipeline.</p>
+          {quiet ? (
+            <div className="card p-4 text-callout text-ink-soft lg:p-5" data-testid="live-quiet">
+              No blogs, leads, website fixes or competitor changes were recorded this week.{live.data?.measured?.site_checks === 0 ? " The website check did not run." : ""}{lastAt ? ` The last Studio run, approval or published blog was ${onDay(lastAt)}.` : ""}
+            </div>
+          ) : <LiveTiles numbers={live.data} loading={live.status === "loading"} />}
+          <p className="mt-2 text-footnote text-ink-mute">Monday to Sunday, India time. Found leads are not sales pipeline.</p>
           {live.status === "ready" && (
             <>
               <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="-ml-1 mt-1 flex min-h-[44px] items-center gap-1.5 rounded-tag px-1 text-callout font-semibold text-ink hover:text-ink-soft" data-testid="live-all">
@@ -185,6 +191,7 @@ function LiveCard({ live, week }) {
 
 /* ------------------------------------------------------------------ one digest */
 function DigestView({ digest }) {
+  const old = ageLine(digest.period_start, digest.period_end);
   const mr = marathiLines(digest.marathi);
   const blocks = useMemo(() => parseReport(digest.english), [digest.english]);
   return (
@@ -195,6 +202,7 @@ function DigestView({ digest }) {
           {STRATEGIST && <AgentAvatar agent={STRATEGIST} size={20} />}
           <span>{STRATEGIST ? `${STRATEGIST.nick} · ` : ""}Written {relative(digest.created_at)}</span>
         </p>
+        {old && <p className="mt-2 inline-block rounded-control bg-warn-tint px-3 py-1.5 text-footnote font-medium text-ink" data-testid="digest-age">{old}</p>}
       </header>
 
       {/* The English report first (what the boss reads), then the Marathi summary as its quieter companion. */}

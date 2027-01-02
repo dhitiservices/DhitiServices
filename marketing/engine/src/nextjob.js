@@ -36,7 +36,10 @@ export function nextJob({ items = [], sentBack = [], packSlugs = null, plan = nu
   const week = blogs.filter((i) => !i.body?.refresh && i.status !== 'rejected' && i.created_at && now - Date.parse(i.created_at) < 7 * DAY).length;
   if (week >= LIMITS.new_posts_per_week) return skip(`${week} new posts were written in the last 7 days. That is the weekly limit.`);
   const known = new Set([...liveSlugs, ...blogs.map((i) => i.body?.slug).filter(Boolean)]);
-  const next = (plan?.articles || []).filter((a) => a.status === 'planned' && !known.has(a.slug)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const open = (plan?.articles || []).filter((a) => a.status === 'planned' && !known.has(a.slug)).sort((a, b) => a.date.localeCompare(b.date));
+  // A topic that needs the owner's yes first is listed for the owner and passed over, never written on a guess.
+  for (const a of open) if (a.ask_owner) owner.push({ id: a.slug, title: a.title, why: a.ask_owner });
+  const next = open.find((a) => !a.ask_owner);
   if (next && Date.parse(next.date) - now > 10 * DAY) return skip(`The next planned post is for ${next.date}. Nothing has to be written yet.`);
   if (next) return job('write', `Next in the editorial plan, for ${next.date}.`, { slug: next.slug, title: next.title, keyword: next.keyword, capability: next.capability, sources: next.sources, check_first: next.check_first });
   return job('plan', 'The editorial plan has no open post left.');
@@ -71,7 +74,7 @@ export function sessionUsage(transcript, since = null) {
   const main = add([transcript]); const subs = add(walk(path.join(dir, 'subagents')));
   const k = (a) => main[a] + subs[a];
   const times = [main.first, subs.first, main.last, subs.last].filter((x) => x != null);
-  return { measured: main.answers + subs.answers > 0, sub_agents: subs.files, answers: k('answers'), output_tokens: k('output_tokens'), new_input_tokens: k('new_input_tokens'), reread_tokens: k('reread_tokens'), minutes: times.length ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : 0 };
+  return { measured: main.answers + subs.answers > 0, sub_agents: subs.files, answers: k('answers'), output_tokens: k('output_tokens'), new_input_tokens: k('new_input_tokens'), reread_tokens: k('reread_tokens'), minutes: times.length ? Math.ceil((Math.max(...times) - Math.min(...times)) / 60000) : 0 };
 }
 /** The newest transcript under ~/.claude/projects, which is the session that is asking. */
 export function newestTranscript(home) {

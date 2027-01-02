@@ -1,7 +1,7 @@
 // Market (v6.10, Module 3 "Market & Competitor Intelligence"; UI-SPEC "V6.10 Market page"). The helper is Scout.
 //
-// /market: this week's brief (week picker when there are several; at most 5 items, each with its source, published
-// and verified dates, or "Nothing material this week."), the opportunities Scout suggests (New / Queued / Used /
+// /market: the brief of the chosen week (week picker when there are several; at most 5 items, each with its source, published
+// and verified dates, or "Nothing material"), the opportunities Scout suggests (New / Queued / Used /
 // Dismissed), the competitors (suggested ones to confirm or reject, up to 8 watched with their pages, the ones not
 // watched), the page changes of the last 30 days (text only, never rendered as HTML) and the monthly review.
 // Data: backend.fetchMarket (market_briefs, market_items, opportunities, competitors, competitor_pages with the granted
@@ -28,6 +28,7 @@ import {
   monthLabel, shortDayLabel, dayLabel, domainLabel, pagePath, diffLines, recentChanges, readReview,
 } from "../lib/market.js";
 import { splitRefs } from "../lib/leads.js";
+import { jobState, monthAge, newestOf, weekAge } from "../lib/truth.js";
 
 const TAB_KEY = "dhiti.market.tab";
 const SECTION = "mb-10 lg:mb-14";
@@ -80,7 +81,7 @@ export default function Market() {
   const data = m.data;
   const thisMon = weekStartIST();
   const briefs = useMemo(() => [...(data?.briefs || [])].sort((a, b) => String(b.week_start).localeCompare(String(a.week_start))), [data?.briefs]);
-  // This week is always offered (so a missing brief shows as "not written yet"), then every week with a brief.
+  // This week is always offered (so a missing brief shows as missing), then every week with a brief.
   const weeks = useMemo(() => [...new Set([thisMon, ...briefs.map((b) => String(b.week_start).slice(0, 10))])].sort((a, b) => b.localeCompare(a)), [briefs, thisMon]);
   const week = weekSel && weeks.includes(weekSel) ? weekSel : thisMon;
   const brief = briefs.find((b) => String(b.week_start).slice(0, 10) === week) || null;
@@ -149,6 +150,7 @@ export default function Market() {
               brief={brief}
               items={(data.items || []).filter((x) => String(x.week_start).slice(0, 10) === week)}
               compById={compById}
+              job={jobState("brief", { at: newestOf(briefs, "created_at") })}
               latest={briefs[0] && String(briefs[0].week_start).slice(0, 10) !== week ? briefs[0] : null}
               onLatest={() => setWeekSel(String(briefs[0].week_start).slice(0, 10))}
             />
@@ -166,7 +168,11 @@ export default function Market() {
 }
 
 /* ------------------------------------------------------------------ the brief */
-function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest }) {
+/** The age of a brief, idea or review older than two weeks (lib/truth.js). Nothing for a fresh one. */
+const Age = ({ line, className }) => (line ? <p className={cx("text-footnote font-medium text-warn", className)} data-testid="age-line">{line}</p> : null);
+
+function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest, job }) {
+  const old = brief ? weekAge(week) : null;
   const title = `${week === thisMon ? "This week's brief" : "Brief"} · ${briefWeekLabel(week)}`;
   const read = brief ? `${brief.changes_read || 0} competitor ${brief.changes_read === 1 ? "change" : "changes"}` : "";
   // The page's one hero (hero-cream): the brief's headline, its counts, and who wrote it. The heading is the eyebrow.
@@ -175,6 +181,7 @@ function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest 
       <div className="min-w-0">
         <h2 id="brief-h" className="eyebrow-caps text-ink-soft">{title}</h2>
         {brief?.created_at && <p className="mt-1 text-footnote text-ink-mute">Scout · written {relative(brief.created_at)}</p>}
+        <Age line={old} className="mt-1" />
       </div>
       <AgentAvatar agent={SCOUT} size={40} className="max-sm:hidden" />
       <AgentAvatar agent={SCOUT} size={28} className="sm:hidden" />
@@ -188,10 +195,10 @@ function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest 
           <Card data-testid="brief-none">
             <EmptyState
               icon={Radar}
-              title={week === thisMon ? "No brief for this week yet" : "No brief that week"}
+              title={week === thisMon ? "No brief for this week" : "No brief that week"}
               action={latest ? <Button variant="secondary" onClick={onLatest} data-testid="brief-latest">See the brief of {briefWeekLabel(latest.week_start)}</Button> : null}
             >
-              Scout writes the brief every Monday, from the competitor changes and the news of the week before.
+              {job.rule} {job.words}
             </EmptyState>
           </Card>
         </>
@@ -201,7 +208,7 @@ function BriefSection({ week, thisMon, brief, items, compById, latest, onLatest 
           <div className="mt-5 flex items-start gap-3 lg:mt-6">
             <CheckCircle2 className="mt-1 h-6 w-6 shrink-0 text-ok" strokeWidth={1.75} aria-hidden />
             <div className="min-w-0">
-              <p className="text-title-2 font-semibold text-ink lg:text-title-1">Nothing material this week.</p>
+              <p className="text-title-2 font-semibold text-ink lg:text-title-1">{week === thisMon ? "Nothing material this week." : "Nothing material that week."}</p>
               <p className="mt-2 max-w-[60ch] text-callout text-ink-soft" data-testid="brief-changes-read">
                 Scout read {read} and found nothing that changes what Dhiti should do.
               </p>
@@ -265,7 +272,7 @@ function WeekSheet({ open, onClose, weeks, briefs, thisMon, value, onChange }) {
             <ListRow
               key={w}
               title={`Week of ${briefWeekLabel(w)}${w === thisMon ? " (this week)" : ""}`}
-              subtitle={!b ? "No brief yet" : b.nothing_material ? "Nothing material" : `${b.item_count} ${b.item_count === 1 ? "item" : "items"}`}
+              subtitle={!b ? "No brief" : b.nothing_material ? "Nothing material" : `${b.item_count} ${b.item_count === 1 ? "item" : "items"}`}
               onClick={() => onChange(w)}
               aria-pressed={w === value}
               accessory={w === value ? <Check className="h-5 w-5 shrink-0 text-ink" strokeWidth={2.5} aria-hidden /> : <span className="w-5" />}
@@ -310,7 +317,7 @@ function OpportunitiesSection({ opps, itemsById, busy, act, backend }) {
       {!rows.length ? (
         <Card data-testid="opps-none">
           <EmptyState icon={Lightbulb} title={tab === "new" ? "No new ideas" : `Nothing in ${tabLabel}`}>
-            {tab === "new" ? "Scout suggests blog topics and lead searches with each Monday brief." : tab === "used" ? "Ideas show here once Studio has used them." : "Ideas you move here show up in this list."}
+            {tab === "new" ? "Scout suggests blog topics and lead searches when it writes a brief." : tab === "used" ? "Ideas show here once Studio has used them." : "Ideas you move here show up in this list."}
           </EmptyState>
         </Card>
       ) : (
@@ -320,7 +327,7 @@ function OpportunitiesSection({ opps, itemsById, busy, act, backend }) {
           ))}
         </ul>
       )}
-      <Foot>A blog topic goes into next week's blog plan. A lead search goes to the lead researcher. Nothing is published or sent.</Foot>
+      <Foot>A blog topic is used the next time Studio plans blogs. A lead search goes to the lead researcher. Nothing is published or sent.</Foot>
       <ReasonSheet
         open={!!dismissFor}
         onClose={() => setDismissFor(null)}
@@ -356,7 +363,8 @@ function OppRow({ o, first, primary, itemsById, busy, disabled, onQueue, onDismi
             From the brief of {briefWeekLabel(o.week_start)}: {linked.map((x) => `“${x.title}”`).join(", ")}
           </p>
         )}
-        {o.status === "queued" && <p className="mt-1 text-footnote text-ink-mute">{o.kind === "blog_topic" ? "Waiting for next week's blog plan." : "Waiting for the lead researcher's next batch."}</p>}
+        {["new", "queued"].includes(o.status) && <Age line={weekAge(o.week_start)} className="mt-1" />}
+        {o.status === "queued" && <p className="mt-1 text-footnote text-ink-mute">{o.kind === "blog_topic" ? "Waiting for the next time Studio plans blogs." : "Waiting for the lead researcher to make a new batch."}</p>}
         {o.status === "used" && o.used_ref && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-used"><span className="font-semibold">Used: </span>{o.used_ref}</p>}
         {o.owner_note && o.status !== "used" && <p className="mt-2 rounded-control bg-fill px-3 py-2 text-callout text-ink" data-testid="opp-note"><span className="font-semibold">{o.status === "dismissed" ? "Why dismissed: " : "Your note: "}</span>{o.owner_note}</p>}
       </div>
@@ -382,6 +390,8 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
   const rejected = competitors.filter((c) => c.status === "rejected");
   const pagesOf = (id) => pages.filter((p) => p.competitor_id === id);
   const full = watched.length >= COMPETITOR_MAX;
+  const ids = new Set(watched.map((c) => c.id));
+  const check = jobState("competitors", { at: newestOf(pages, "last_checked", (p) => ids.has(p.competitor_id)) });
 
   const set = (c, status, note, done) => {
     if (!canMoveCompetitor(c.status, status)) return Promise.resolve(false);
@@ -417,7 +427,7 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
                 {pagesOf(c.id).length > 0 && <p className="text-footnote text-ink-mute">Pages Scout would watch: {pagesOf(c.id).map((p) => p.label).join(", ")}</p>}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2 lg:mt-1 lg:shrink-0">
-                  <Button size="sm" variant="secondary" icon={Eye} onClick={() => set(c, "confirmed", null, { title: `Watching ${c.name}`, description: "Scout checks its pages every day from now on." })} disabled={!!busy} loading={busy === c.id} data-testid="comp-confirm">Confirm</Button>
+                  <Button size="sm" variant="secondary" icon={Eye} onClick={() => set(c, "confirmed", null, { title: `Watching ${c.name}`, description: "It's on Scout's list now. Its pages are read the next time the page check runs." })} disabled={!!busy} loading={busy === c.id} data-testid="comp-confirm">Confirm</Button>
                   <Button size="sm" variant="secondary" icon={X} onClick={() => setRejectFor(c)} disabled={!!busy} data-testid="comp-reject">Reject</Button>
                 </div>
               </li>
@@ -434,7 +444,7 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
       ) : (
         <Card data-testid="comp-none">
           <EmptyState icon={Radar} title="No competitors watched yet">
-            {proposed.length ? "Confirm the ones Scout suggested above. Only confirmed competitors are watched." : "Scout suggests competitors with its Monday brief. Only the ones you confirm are watched."}
+            {proposed.length ? "Confirm the ones Scout suggested above. Only confirmed competitors are watched." : "Scout suggests competitors when it writes a brief. Only the ones you confirm are watched."}
           </EmptyState>
         </Card>
       )}
@@ -460,7 +470,7 @@ function CompetitorsSection({ competitors, pages, busy, act, backend }) {
           )}
         </div>
       )}
-      <Foot className="mt-3">Scout watches only the competitors you confirm, {COMPETITOR_MAX} at most. It reads their public pages and never LinkedIn.</Foot>
+      <Foot className="mt-3"><span data-testid="comp-check">{watched.length > 0 && `Page check: ${check.rule.charAt(0).toLowerCase()}${check.rule.slice(1)} ${check.words} `}</span>Scout watches only the competitors you confirm, {COMPETITOR_MAX} at most. It reads their public pages and never LinkedIn.</Foot>
 
       <ReasonSheet
         open={!!rejectFor}
@@ -520,7 +530,7 @@ function WatchedCompetitor({ c, pages, busy, onStop }) {
               </p>
               {p.last_error && <p className="text-footnote text-warn" data-testid="page-error">Last check: {p.last_error}</p>}
             </li>
-          )) : <li className="px-3 py-2 text-footnote text-ink-mute">No pages yet. Scout adds them with the next brief.</li>}
+          )) : <li className="px-3 py-2 text-footnote text-ink-mute">No pages yet. Scout adds them when it writes a brief.</li>}
         </ul>
       )}
       {c.owner_note && <p className="mt-2 text-footnote text-ink-mute">Your note: {c.owner_note}</p>}
@@ -548,13 +558,14 @@ function CompHead({ c }) {
 function ChangesSection({ changes, compById, pages }) {
   const rows = useMemo(() => recentChanges(changes, 30), [changes]);
   const pageById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
+  const check = jobState("competitors", { at: newestOf(pages, "last_checked") });
   const [open, setOpen] = useState(() => new Set());
   const toggle = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <section className={SECTION} data-testid="market-changes" aria-labelledby="chg-h">
       <SectionHead id="chg-h" title="Recent changes · last 30 days" aside={rows.length ? `${rows.length} ${rows.length === 1 ? "change" : "changes"}` : null} />
       {!rows.length ? (
-        <Card data-testid="changes-none"><EmptyState icon={History} title="No changes in the last 30 days">Scout checks the watched pages every day and keeps only what changed.</EmptyState></Card>
+        <Card data-testid="changes-none"><EmptyState icon={History} title={check.state === "ok" ? "No changes in the last 30 days" : "No changes on record"}>{check.state === "ok" ? `The page check keeps only what changed. ${check.words}` : `The page check finds changes. ${check.words}`}</EmptyState></Card>
       ) : (
         <ul className="card overflow-hidden">
           {rows.map((c, i) => {
@@ -620,9 +631,10 @@ function ReviewSection({ reviews, failed }) {
       {failed && !r ? (
         <div className="card p-4 text-callout text-ink-mute">Couldn't load the monthly reviews. Try again later.</div>
       ) : !r ? (
-        <Card data-testid="review-none"><EmptyState icon={Radar} title="No monthly review yet">Scout writes one on the 1st of each month: what each watched competitor does well, where they are weak, and the gaps Dhiti can fill.</EmptyState></Card>
+        <Card data-testid="review-none"><EmptyState icon={Radar} title="No monthly review on record">Meant to be written on the 1st of each month: what each watched competitor does well, where they are weak, and the gaps Dhiti can fill.</EmptyState></Card>
       ) : (
         <>
+          <Age line={monthAge(r.month)} className="mb-3" />
           {data.summary && <p className="mb-4 max-w-[72ch] text-body text-ink-soft" data-testid="review-summary">{data.summary}</p>}
           <ul className="space-y-3">
             {data.competitors.map((c, i) => (

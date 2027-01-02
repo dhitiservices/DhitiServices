@@ -1,8 +1,8 @@
 // Website (v6.5, Module 2 "Website & SEO weekly report"; UI-SPEC "V6.5 Website page").
 //
-// /website: "Live now" from Google Analytics (v6.12, components/LiveNow.jsx), the latest Monday report (week picker
-// when there are several), where visitors came from in the last 7 days (country, channel, landing page; v6.12), the
-// five sources with their status from the latest daily check, the issues the checks found (Open / Fix requested /
+// /website: "Live now" from Google Analytics (v6.12, components/LiveNow.jsx), the newest weekly report (week picker
+// when there are several), where visitors came from in the newest 7 days on record (country, channel, landing page; v6.12), the
+// five sources with their status from the latest website check, the issues the checks found (Open / Fix requested /
 // Ignored / Fixed, grouped by severity), small daily trend charts and "what we cannot measure yet".
 // Data: backend.fetchSite (site_runs, site_issues, site_reports, metrics_daily) is loaded by this page only. The one
 // write is backend.siteIssueSet (RPC site_issue_set), after which the page reloads from the database.
@@ -26,6 +26,7 @@ import { useIsMobile } from "../components/Sheet.jsx";
 import { AnimatedNumber, Sparkline, StatTile } from "../components/Figures.jsx";
 import { relative, formatDateTime, formatDate, plural, addDays } from "../lib/format.js";
 import { safeHref } from "../lib/safe.js";
+import { ageLine, dayWords, jobState, newestOf, onDay, weekAge } from "../lib/truth.js";
 import {
   SOURCES, SOURCE_BY_KEY, SOURCE_STATUS, sourceState, connectedCount, ISSUE_TABS, SEVERITIES, canSetIssue, ISSUE_NOTE_MAX,
   FIX_WORDS, checkWords, pathOf, reportTiles, formatValue, changeOf, reportSummary, cannotMeasure, reportIssueCounts,
@@ -86,6 +87,8 @@ export default function Website() {
   }
 
   const loading = site.status === "loading";
+  // What the newest check on record says. Everything below the live card is only as new as that check.
+  const check = jobState("site", { at: latestRun?.started_at, ok: latestRun?.ok !== false, status: site.status });
   const nothingYet = !loading && !runs.length && !reports.length && !(data?.issues || []).length;
 
   return (
@@ -93,7 +96,7 @@ export default function Website() {
       <div>
         <PageHeader
           title="Website"
-          subtitle="Who is on the Dhiti website now, how it did last week, what is broken, and what we can't measure yet. Nothing on the site changes from here."
+          subtitle="Who is on the Dhiti website now, how it did in the newest weekly report, what is broken, and what we can't measure yet. Nothing on the site changes from here."
           actions={reports.length > 1 ? (
             <Button variant="secondary" icon={CalendarDays} iconRight={ChevronDown} onClick={() => setWeekOpen(true)} data-testid="website-week">
               {weekLabel(report?.week_start)}
@@ -112,10 +115,13 @@ export default function Website() {
           <NothingYet onHelp={() => setHelp("gsc")} />
         ) : (
           <>
+            <p className={cx("mb-6 text-callout", check.state === "ok" ? "text-ink-mute" : "rounded-card bg-warn-tint px-4 py-3 text-ink")} data-testid="website-check" data-state={check.state}>
+              <span className="font-semibold">Website check:</span> {check.words}{check.state === "stale" ? " Everything below is from that check or older." : ""} {check.rule}
+            </p>
             <ReportSection report={report} prev={reports.find((r) => r.week_start === addDays(String(report?.week_start || "").slice(0, 10), -7)) || null} runs={runs} latestRun={latestRun} failed={data?.reportsFailed} metrics={data?.metrics || []} />
             <VisitorSources metrics={data?.metrics || []} run={latestRun} failed={data?.metricsFailed} />
             <SourcesList run={latestRun} onHelp={setHelp} />
-            <IssuesSection issues={data?.issues || []} backend={d.backend} reload={site.load} />
+            <IssuesSection check={check} run={latestRun} issues={data?.issues || []} backend={d.backend} reload={site.load} />
             <Trends metrics={data?.metrics || []} run={latestRun} failed={data?.metricsFailed} />
             <CannotMeasure report={report} run={latestRun} />
           </>
@@ -133,12 +139,12 @@ function NothingYet({ onHelp }) {
   return (
     <>
       <Card className="mb-8" data-testid="website-empty">
-        <EmptyState icon={Gauge} title="No checks yet">
-          The daily website check starts after you merge the pull request that adds the GitHub Action. Search Console and Google Analytics also need read-only access.
+        <EmptyState icon={Gauge} title="Nothing recorded yet">
+          No website check is on record. Search Console and Google Analytics also need read-only access.
         </EmptyState>
       </Card>
       <List header="To get started" footer="The check only reads the site. It never changes it.">
-        <ListRow icon={GitPullRequest} tile="gray" title="Merge the pull request for the daily check" subtitle="It adds a read-only GitHub Action. The first report comes on the Monday after." />
+        <ListRow icon={GitPullRequest} tile="gray" title="The website check must be switched on in GitHub" subtitle="It is a read-only GitHub Action. Once on, it is meant to run every Monday." />
         <ListRow icon={KeyRound} tile="blue" title="Give Google read-only access" subtitle="Search Console and Google Analytics. See the steps." onClick={onHelp} testid="website-help-start" />
       </List>
     </>
@@ -184,7 +190,7 @@ function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
       <section className={SECTION} data-testid="website-report" aria-labelledby="rep-h">
         <SectionHead id="rep-h" title="Weekly report" />
         <div className="card p-4 text-callout text-ink-mute lg:p-5">
-          {failed ? "Couldn't load the weekly reports. The checks below are still up to date." : "The first weekly report is built on Monday, from the daily checks of the week before."}
+          {failed ? "Couldn't load the weekly reports." : "No weekly report is on record. It is meant to be built every Monday, with the website check."}
         </div>
       </section>
     );
@@ -199,6 +205,7 @@ function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
   const psi = reportPsi(data);
   const psiOff = reportPsiStatus(data);
   const search = reportSearch(data);
+  const old = weekAge(report.week_start);
   return (
     <section className={SECTION} data-testid="website-report" data-week={report.week_start} aria-labelledby="rep-h">
       <SectionHead
@@ -207,7 +214,8 @@ function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
         aside={[weekLabel(report.week_start).replace(/^Week of /, ""), report.created_at ? `Built ${relative(report.created_at)}` : null].filter(Boolean).join(" · ")}
       />
       <div className="card mb-3 p-4 lg:mb-4 lg:p-6" data-testid="website-summary">
-        <p className="max-w-[68ch] text-pretty text-title-3 font-semibold text-ink">{nothing && !text ? "Nothing material this week." : text || "No summary in this report."}</p>
+        {old && <p className="mb-2 text-footnote font-medium text-warn" data-testid="report-age">{old}</p>}
+        <p className="max-w-[68ch] text-pretty text-title-3 font-semibold text-ink">{nothing && !text ? "Nothing material that week." : text || "No summary in this report."}</p>
         {counts && !counts.unavailable && (
           <p className="tnum mt-1.5 text-footnote text-ink-mute" data-testid="website-counts">
             Issues: {counts.open != null ? `${counts.open} open` : ""}{counts.high ? ` (${counts.high} high)` : ""}{counts.new ? ` · ${counts.new} new` : ""}{counts.fixed ? ` · ${counts.fixed} fixed` : ""}
@@ -227,7 +235,7 @@ function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
             <ListRow
               key={it.key}
               title={it.label}
-              subtitle={it.kind !== "measured" ? it.note || "Not available this week." : [it.when, it.note].filter(Boolean).join(" · ") || null}
+              subtitle={it.kind !== "measured" ? it.note || "Not available that week." : [it.when, it.note].filter(Boolean).join(" · ") || null}
               accessory={
                 <span className="flex shrink-0 items-center gap-2.5">
                   {it.value != null && <span className="tnum text-body font-medium text-ink">{`${formatValue(it.value, fmtOfUnit(it.unit), it.unit)}${it.of != null && fmtOfUnit(it.unit) == null ? ` of ${formatValue(it.of)}` : ""}`}</span>}
@@ -240,12 +248,12 @@ function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
       )}
 
       {psi.length === 0 && psiOff && (
-        <List header="PageSpeed scores this week" className="!mb-0 mt-8" data-testid="website-psi">
+        <List header="PageSpeed scores that week" className="!mb-0 mt-8" data-testid="website-psi">
           <ListRow title="Not tested that week" subtitle={psiOff.reason || null} accessory={<KindChip kind="unavailable" />} />
         </List>
       )}
       {psi.length > 0 && (
-        <List header="PageSpeed scores this week (out of 100)" footer="Averaged over the pages checked." className="!mb-0 mt-8" data-testid="website-psi">
+        <List header="PageSpeed scores that week (out of 100)" footer="Averaged over the pages checked." className="!mb-0 mt-8" data-testid="website-psi">
           {psi.map((p) => (
             <ListRow
               key={p.strategy}
@@ -258,7 +266,7 @@ function ReportSection({ report, prev, runs, latestRun, failed, metrics }) {
       )}
 
       {top.length > 0 && (
-        <List header="Top issues this week" className="!mb-0 mt-8" data-testid="website-top">
+        <List header="Top issues that week" className="!mb-0 mt-8" data-testid="website-top">
           {top.map((x, i) => (
             <ListRow
               key={i}
@@ -407,16 +415,16 @@ function SourcesList({ run, onHelp }) {
   const n = connectedCount(run);
   return (
     <section className={SECTION} data-testid="website-sources" aria-labelledby="src-h">
-    <SectionHead id="src-h" title="Sources" aside={<span className="tnum">{`${n} of ${SOURCES.length} connected`}</span>} />
+    <SectionHead id="src-h" title="Sources" aside={<span className="tnum">{run ? `${n} of ${SOURCES.length} connected at the last check` : "Not checked"}</span>} />
     <List
-      footer={run ? `Last checked ${formatDateTime(run.finished_at || run.started_at)}.${run.pages_checked ? ` ${plural(run.pages_checked, "page")} checked.` : ""}` : "No daily check has run yet."}
+      footer={run ? `Last checked ${formatDateTime(run.finished_at || run.started_at)}.${run.pages_checked ? ` ${plural(run.pages_checked, "page")} checked.` : ""}` : "No website check is on record."}
     >
       {SOURCES.map((s) => {
         const st = sourceState(run, s.key);
         const m = SOURCE_STATUS[st.status];
         const sub = st.status === "ok"
           ? [`Checked ${relative(run?.finished_at || run?.started_at)}`, st.detail].filter(Boolean).join(". ")
-          : st.status === "not_connected" ? (s.access ? "Needs read-only access. See how." : "Starts with the daily check. See how.")
+          : st.status === "not_connected" ? (s.access ? "Needs read-only access. See how." : "Starts with the website check. See how.")
             : st.status === "error" ? st.detail || "The last check didn't work." : "No result yet.";
         return (
           <ListRow
@@ -477,7 +485,7 @@ function HelpSheet({ source, run, onClose }) {
             </List>
           </>
         ) : (
-          <List footer="It starts by itself once the daily check (the GitHub Action) is on.">
+          <List footer="It needs no set-up of its own. It is part of the website check (a GitHub Action).">
             <ListRow icon={SOURCE_ICON[source]?.icon} tile={SOURCE_ICON[source]?.tile} title={s?.label} subtitle={s?.what} />
           </List>
         )}
@@ -495,7 +503,7 @@ const DONE = {
 
 function loadTab() { try { return sessionStorage.getItem(TAB_KEY) || "open"; } catch { return "open"; } }
 
-function IssuesSection({ issues, backend, reload }) {
+function IssuesSection({ check, run, issues, backend, reload }) {
   const toast = useToast();
   const [tab, setTabState] = useState(loadTab);
   const setTab = (v) => { setTabState(v); try { sessionStorage.setItem(TAB_KEY, v); } catch { /* private mode */ } };
@@ -539,8 +547,8 @@ function IssuesSection({ issues, backend, reload }) {
       </div>
       {!rows.length ? (
         <Card data-testid="issues-none">
-          <EmptyState icon={tab === "open" ? ShieldCheck : Wrench} title={tab === "open" ? "No open issues" : `Nothing in ${tabLabel}`}>
-            {tab === "open" ? "The last check found nothing to fix." : tab === "fixed" ? "Issues show here once a check passes again." : "Issues you move here show up in this list."}
+          <EmptyState icon={tab === "open" ? ShieldCheck : Wrench} title={tab === "open" ? (!run ? "Not checked" : "No open issues on record") : `Nothing in ${tabLabel}`}>
+            {tab === "open" ? (!run ? "No website check is on record, so Studio can't say if something is wrong." : run.ok === false ? `The last check, ${onDay(run.started_at)}, didn't finish, so Studio can't say if something is wrong.` : `The last check was ${onDay(run.started_at)}.${check.state === "stale" ? " Anything that broke after that is not seen." : ""}`) : tab === "fixed" ? "Issues show here once a check passes again." : "Issues you move here show up in this list."}
           </EmptyState>
         </Card>
       ) : SEVERITIES.map((sv) => {
@@ -554,7 +562,7 @@ function IssuesSection({ issues, backend, reload }) {
           </List>
         );
       })}
-      <p className="mt-2 px-4 text-footnote text-ink-mute">Fixed is set by the daily check when the problem is gone. Ask for a fix and Studio prepares a pull request for you to approve.</p>
+      <p className="mt-2 px-4 text-footnote text-ink-mute">Fixed is set by the website check when the problem is gone. Ask for a fix and Studio prepares a pull request for you to approve.</p>
 
       <FixSheet issue={fixFor} onClose={() => setFixFor(null)} onSubmit={async (note) => { if (await set(fixFor, "fix_requested", note)) setFixFor(null); }} />
       <IgnoreSheet issue={ignoreFor} onClose={() => setIgnoreFor(null)} onSubmit={async (note) => { if (await set(ignoreFor, "ignored", note)) setIgnoreFor(null); }} />
@@ -683,25 +691,27 @@ function VisitorSources({ metrics, run, failed }) {
   const any = countries || channels || landing;
   const ref = countries || channels || landing;
   const when = ref ? `${shortDay(ref.start)} – ${shortDay(ref.day)}` : "";
+  const old = ref ? ageLine(ref.start, ref.day) : null;
   return (
     <section className={SECTION} data-testid="website-visitors" aria-labelledby="vis-h">
       <SectionHead id="vis-h" title="Where visitors come from" chip={any ? <KindChip kind="measured" /> : null} aside={when || null} />
       {!any ? (
-        <div className="card p-4 text-callout text-ink-mute" data-testid="visitors-none">Countries, channels and landing pages come with the next daily check.</div>
+        <div className="card p-4 text-callout text-ink-mute" data-testid="visitors-none">No data. The website check has not recorded countries, channels or landing pages.</div>
       ) : (
         <>
+          {old && <p className="mb-3 text-footnote font-medium text-warn" data-testid="visitors-age">{old}</p>}
           {(countries || channels) && (
             <div className={cx("grid gap-3 lg:gap-4", countries && channels && "md:grid-cols-2")}>
               {countries && (
                 <div className="card min-w-0 p-3 lg:p-4" data-testid="visitors-countries">
-                  <h3 className="mb-2 px-2.5 pt-1 text-callout font-semibold text-ink">Top countries <span className="font-normal text-ink-mute">(last 7 days)</span></h3>
-                  <BarList share total={countries.total} rows={countries.rows.map((r) => ({ key: r.name, label: r.name, lead: flagOf(r.name) || null, value: r.value }))} unit="visits" label="Visits by country, last 7 days" />
+                  <h3 className="mb-2 px-2.5 pt-1 text-callout font-semibold text-ink">Top countries <span className="font-normal text-ink-mute">({when})</span></h3>
+                  <BarList share total={countries.total} rows={countries.rows.map((r) => ({ key: r.name, label: r.name, lead: flagOf(r.name) || null, value: r.value }))} unit="visits" label={`Visits by country, ${when}`} />
                 </div>
               )}
               {channels && (
                 <div className="card min-w-0 p-3 lg:p-4" data-testid="visitors-channels">
                   <h3 className="mb-2 px-2.5 pt-1 text-callout font-semibold text-ink">How people found the site</h3>
-                  <BarList share total={channels.total} rows={channels.rows.map((r) => ({ key: r.name, label: r.name, sub: channelWords(r.name) || null, value: r.value }))} unit="visits" label="Visits by channel, last 7 days" />
+                  <BarList share total={channels.total} rows={channels.rows.map((r) => ({ key: r.name, label: r.name, sub: channelWords(r.name) || null, value: r.value }))} unit="visits" label={`Visits by channel, ${when}`} />
                 </div>
               )}
             </div>
@@ -740,16 +750,17 @@ function Trends({ metrics, run, failed }) {
   }), [metrics, days]);
   const empty = (src) => {
     const st = sourceState(run, src).status;
-    return st === "not_connected" ? `${SOURCE_BY_KEY[src].short} is not connected yet.` : "No data yet.";
+    return st === "not_connected" ? `${SOURCE_BY_KEY[src].short} is not connected yet.` : "No data in these 8 weeks.";
   };
   const any = Object.values(series).some(hasData);
+  const upTo = newestOf(metrics, "day");
   return (
     <section className={SECTION} data-testid="website-trends" aria-labelledby="tr-h">
-      <SectionHead id="tr-h" title="Last 8 weeks, day by day" chip={<KindChip kind={failed ? "unavailable" : "measured"} />} />
+      <SectionHead id="tr-h" title="Last 8 weeks, day by day" chip={<KindChip kind={failed || !any ? "unavailable" : "measured"} />} aside={any && upTo ? `Newest numbers: ${dayWords(String(upTo).slice(0, 10))}` : null} />
       {failed ? (
         <div className="card p-4 text-callout text-ink-mute">Couldn't load the daily numbers. Try again later.</div>
       ) : !any ? (
-        <Card data-testid="trends-empty"><EmptyState icon={BarChart3} title="No data yet">The first run happens after the GitHub Action is turned on.</EmptyState></Card>
+        <Card data-testid="trends-empty"><EmptyState icon={BarChart3} title="No data">Nothing was recorded in the last 8 weeks. The website check records these numbers.</EmptyState></Card>
       ) : (
         <>
           {/* Two counts side by side, then the four PageSpeed scores (all out of 100) as one row of small charts. */}
@@ -789,7 +800,7 @@ function CannotMeasure({ report, run }) {
       <List footer="These numbers are left out, never guessed.">
         {items.length ? items.map((x, i) => (
           <ListRow key={i} icon={EyeOff} tile="gray" title={x.what} subtitle={x.why || null} accessory={<KindChip kind="unavailable" />} />
-        )) : <ListRow icon={Check} tile="ok" title="Everything in the report is measured" subtitle="Nothing is missing right now." />}
+        )) : <ListRow icon={Check} tile="ok" title={report || run ? "Nothing was marked as missing" : "Nothing to check yet"} subtitle={report || run ? "As of the last report and check." : "No report or website check is on record."} />}
       </List>
     </section>
   );

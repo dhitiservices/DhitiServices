@@ -57,6 +57,13 @@ export function publishCheck(item, articles, builtAt = null) {
   return live ? { state: "exists", words: "A post with this address is already live." } : { state: "clear", words: "Not on the website yet. It goes live the next time publishing runs." };
 }
 
+/** Why this blog must not be approved or put live, in a few words, or null. Only what the index can prove. */
+export function publishBlock(item, articles, builtAt = null) {
+  if (item?.type !== "blog" || !["pending_review", "approved", "changes_requested"].includes(item.status)) return null;
+  const c = publishCheck(item, articles, builtAt);
+  return c.state === "stale" ? { short: "Written from an older version of the live post", words: c.words } : c.state === "exists" ? { short: "Already live on the website", words: c.words } : null;
+}
+
 function stageOfItem(i) {
   switch (i.status) {
     case "generating": case "failed": case "changes_requested": return "making";

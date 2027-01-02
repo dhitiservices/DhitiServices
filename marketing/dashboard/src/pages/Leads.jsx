@@ -25,6 +25,7 @@ import { useIsMobile } from "../components/Sheet.jsx";
 import { AnimatedNumber } from "../components/Figures.jsx";
 import { useSeen } from "../components/BarList.jsx";
 import { relative, weekStartIST, plural } from "../lib/format.js";
+import { quietLeads } from "../lib/truth.js";
 import { safeHref } from "../lib/safe.js";
 import {
   LEAD_STATUS, STATUS_TABS, FLOW_STEPS, SCORE_PARTS, SORTS, SERVICES, AUDIENCES, CONFIDENCE, NEEDS_REASON, REASON_MAX, NOTE_MAX,
@@ -360,11 +361,21 @@ function WeeklyStrip({ data, loading }) {
   const n = (k) => Number(row?.[k] || 0);
   const top = Math.max(1, n("generated"));
   const [ref, seen] = useSeen();
+  // A week without any activity is one sentence with the last active week, not seven zeros.
+  const quiet = blank ? null : quietLeads(data?.weekly, week);
+  if (quiet) {
+    return (
+      <section className="mb-8 lg:mb-10" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
+        <h2 id="leads-weekly-h" className="mb-3 text-title-2 font-semibold text-ink lg:mb-4">This week</h2>
+        <p className="card p-4 text-callout text-ink-soft lg:p-5" data-testid="leads-quiet">{quiet}</p>
+      </section>
+    );
+  }
   return (
     <section className="mb-8 lg:mb-10" data-testid="leads-weekly" aria-labelledby="leads-weekly-h">
       <div className="mb-3 flex items-center gap-2.5 lg:mb-4">
         <h2 id="leads-weekly-h" className="text-title-2 font-semibold text-ink">This week</h2>
-        <KindChip kind={failed ? "unavailable" : "measured"} />
+        {!loading && <KindChip kind={failed ? "unavailable" : "measured"} />}
       </div>
       <div ref={ref} className="card overflow-hidden">
         <ol className="grid grid-cols-4">
@@ -388,7 +399,7 @@ function WeeklyStrip({ data, loading }) {
         </ul>
       </div>
       <p className="mt-2 px-4 text-footnote text-ink-mute">
-        {failed ? "Couldn't load this week's counts. The list below is still up to date." : "Counted from the lead history since Monday. Leads are not sales: no money is shown here."}
+        {failed ? "Couldn't load this week's counts. The list below loaded on its own." : "Counted from the lead history since Monday. Leads are not sales: no money is shown here."}
       </p>
     </section>
   );
@@ -820,7 +831,7 @@ function LeadDetail({ id, leads, idx, backend }) {
       <LeadHead>Delete on request</LeadHead>
       <List footer="For a data-protection request, or if you don't want this company kept. Deleting can't be undone.">
         <ListRow icon={Trash2} tile="gray" title="Delete this company and its data" onClick={() => setDel({ kind: "company" })} testid="lead-delete-company" chevron={false} />
-        <ListRow icon={ShieldCheck} tile="gray" title="Kept for 12 months" subtitle={`Then deleted by itself, unless a meeting is booked. Until ${leadDate(c.retain_until)}.`} />
+        <ListRow icon={ShieldCheck} tile="gray" title="Kept for 12 months" subtitle={`After that it is meant to be deleted, unless a meeting is booked. Until ${leadDate(c.retain_until)}.`} />
       </List>
       </div>
       </div>

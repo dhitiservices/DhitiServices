@@ -17,6 +17,8 @@ import { PageHeader, useTheme } from "../components/Shell.jsx";
 import { List, ListRow, IconTile } from "../components/List.jsx";
 import { LinkedInSettings } from "../components/linkedin/Settings.jsx";
 import { Button, Card, StatusChip, Field, Stepper, Skeleton, EmptyState, Avatar, Switch, cx } from "../components/ui.jsx";
+import { useTeam } from "../lib/agents.js";
+import { claudeUse, JOBS, cleanupState, isStuck, notRunning, publishState, runResult, writingState } from "../lib/truth.js";
 import { RUN_STATUS, RUN_KIND, TYPE_META, pausedText } from "../lib/model.js";
 import { formatDateTime, duration, relative } from "../lib/format.js";
 import { spring, snappy } from "../lib/motion.js";
@@ -300,6 +302,8 @@ export default function Settings() {
 
   // Index details on a phone, from data already loaded (no new fetch).
   const storage = storageState(d.storage, d.settings?.storage_sweep_live === true);
+  const writing = writingState(d);
+  const publishing = publishState(d);
   const detail = {
     week: `${perWeek} pieces`,
     linkedin: d.linkedin?.status === "connected" ? "Connected" : "",
@@ -340,7 +344,7 @@ export default function Settings() {
         <Card className="divide-y divide-[color:var(--hairline)]">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 px-4 pb-4 pt-5 lg:px-6 lg:pt-6" data-testid="week-total">
             <div className="min-w-0">
-              <div className="text-footnote font-medium text-ink-mute">Every week you review</div>
+              <div className="text-footnote font-medium text-ink-mute">The plan for one week</div>
               <div className="mt-1 flex items-baseline gap-2">
                 <AnimatedNumber value={perWeek} className="num text-num-l text-ink" />
                 <span className="text-body text-ink-mute">pieces</span>
@@ -392,8 +396,13 @@ export default function Settings() {
               })}
             </div>
             <p className={cx("mt-3 px-1 text-footnote sm:px-0", daysMismatch ? "text-warn" : "text-ink-mute")}>
-              {daysMismatch ? `You picked ${form.publish_days.length} days for ${form.blogs_per_week} blogs. Extra blogs share a day; spare days stay empty.` : "Blogs go live at 10:00 am India time on these days. You can pick another time for any blog when you approve it."}
+              {daysMismatch ? `You picked ${form.publish_days.length} days for ${form.blogs_per_week} blogs. Extra blogs share a day; spare days stay empty.` : "Approved blogs are planned for 10:00 am India time on these days. You can pick another time for any blog when you approve it."}
             </p>
+            {/* The plan is a rule. What really ran is said beside it (lib/truth.js). */}
+            <div className="mt-3 space-y-1 border-t border-[color:var(--hairline)] px-1 pt-3 text-footnote text-ink-mute sm:px-0" data-testid="week-jobs">
+              <p className={notRunning(writing) ? "text-warn" : undefined}><span className="font-semibold">Blog writing:</span> {writing.rule} {writing.words}</p>
+              <p className={notRunning(publishing) ? "text-warn" : undefined}><span className="font-semibold">Publishing:</span> {publishing.rule} {publishing.words}</p>
+            </div>
           </div>
         </Card>
       </section>
@@ -457,7 +466,7 @@ export default function Settings() {
           <h1 className="mt-2 font-display text-display-m text-ink">{sections.find(([id]) => id === pageId)?.[1]}</h1>
         </div>
       ) : (
-        <PageHeader title="Settings" subtitle="What Studio makes each week, who it's for, LinkedIn, storage and your account." />
+        <PageHeader title="Settings" subtitle="What Studio is set to make each week, who it's for, LinkedIn, storage and your account." />
       )}
 
       {loading ? (
@@ -514,6 +523,8 @@ export default function Settings() {
 function StorageSection() {
   const d = useData();
   const on = d.settings?.storage_sweep_live === true;
+  const { team, failed } = useTeam(d.backend); // the clean-up log, as AI Team loads it
+  const log = cleanupState({ rows: team?.purges?.rows, status: failed || team?.purges?.failed ? "failed" : team ? "ready" : "loading" });
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const flip = async (v) => {
@@ -526,7 +537,7 @@ function StorageSection() {
       <H2>Storage and clean-up</H2>
       <StorageMeter loading={d.status === "loading"} usage={d.storage} failed={d.storageFailed} live={on} onRetry={d.actions.reload} />
       <Card className="mt-3">
-        <Row lead={<AgentAvatar agent={AGENT_BY_KEY.storage} size={40} status={on ? "working" : "paused"} />} label="Automatic clean-up" hint={on ? "On. Every night Studio deletes old copies it no longer needs." : "Off. Studio deletes nothing by itself."}>
+        <Row lead={<AgentAvatar agent={AGENT_BY_KEY.storage} size={40} status={!on ? "paused" : log.state === "ok" ? "working" : "unknown"} />} label="Automatic clean-up" hint={on ? <span data-testid="cleanup-state">Switched on. {JOBS.storage.rule} {log.words}</span> : "Off. Studio deletes nothing by itself."}>
           <span data-testid="cleanup-switch"><Switch checked={on} onChange={flip} label="Automatic clean-up" disabled={busy} /></span>
         </Row>
         <details className="group hairline-t px-4 py-3 lg:px-6 [&_summary::-webkit-details-marker]:hidden">
@@ -555,7 +566,7 @@ function StorageSection() {
         open={ask}
         onClose={() => setAsk(false)}
         title="Turn on automatic clean-up?"
-        description="Every night Studio will delete old copies it no longer needs, using the rules above. Deleted files can't be brought back. You can turn this off at any time."
+        description="When the nightly clean-up runs, it deletes old copies Studio no longer needs, using the rules above. Deleted files can't be brought back. You can turn this off at any time."
         confirmLabel="Turn on"
         onConfirm={() => d.actions.setAutoCleanup(true)}
       />
@@ -565,6 +576,8 @@ function StorageSection() {
 
 /** A run's status (3.3): a quiet neutral chip with a tone dot, so five "Done" rows are not five green blocks and a
  *  past failure is marked by its dot, not a red fill (8.1: Settings keeps its reds for Save and the danger button). */
+/** A run that started long ago without an end is not "working". */
+const NO_END = { running: { label: "No end recorded", tone: "neutral" } };
 // Which helper did the work (AI Team identities, 3.14): the writer makes and fixes, the publisher puts blogs live.
 const RUN_AGENT = { weekly: "blog-writer", jobs: "blog-writer", publish: "publisher", manual: "blog-writer" };
 
@@ -599,7 +612,7 @@ function RunsLog() {
               <button type="button" onClick={() => toggle(r)} className="grid min-h-[64px] w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3 text-left transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] lg:min-h-[60px] lg:px-6" aria-expanded={isOpen}>
                 <AgentAvatar agent={AGENT_BY_KEY[RUN_AGENT[r.kind] || "blog-writer"]} size={28} className="row-span-2 self-start max-sm:mt-0.5 sm:self-center" />
                 <div className="min-w-0 text-callout font-semibold text-ink">{RUN_KIND[r.kind] || r.kind}</div>
-                <StatusChip map={RUN_STATUS} status={r.status} size="sm" quiet className="justify-self-end sm:row-span-2" />
+                <StatusChip map={isStuck(r) ? NO_END : RUN_STATUS} status={r.status} size="sm" quiet className="justify-self-end sm:row-span-2" />
                 <ChevronRight className={cx("row-span-2 h-4 w-4 shrink-0 text-ink-icon transition-transform duration-quick ease-standard max-sm:hidden", isOpen && "rotate-90")} strokeWidth={2.25} aria-hidden />
                 <div className="tnum col-start-2 min-w-0 text-footnote text-ink-mute max-sm:col-span-2 sm:row-start-2 sm:truncate">{formatDateTime(r.started_at)}{r.finished_at ? ` · took ${duration(r.started_at, r.finished_at)}` : ` · started ${relative(r.started_at)}`}{usage ? ` · ${usage}` : ""}</div>
               </button>
@@ -608,8 +621,9 @@ function RunsLog() {
                   <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}>
                     <div className="px-4 pb-4 lg:pl-[64px] lg:pr-6">
                       <p className={cx("mb-2 rounded-control px-3 py-2 text-footnote font-medium", r.status === "failed" ? "bg-danger-tint text-danger" : "bg-fill text-ink-soft")}>
-                        {r.status === "failed" ? (r.kind === "publish" ? "This didn't work. It tries again on its own, every 30 minutes." : "This didn't work. Your approved work is safe.") : r.status === "running" ? "Still working on it." : "Finished without problems."}
+                        {runResult(r, d.runs)}
                       </p>
+                      <p className="tnum mb-2 text-footnote text-ink-mute" data-testid="claude-use">{claudeUse(r)}</p>
                       <details className="group [&_summary::-webkit-details-marker]:hidden">
                         <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-footnote font-semibold text-ink-soft hover:text-ink">
                           <ChevronRight className="h-3.5 w-3.5 transition-transform duration-quick group-open:rotate-90" aria-hidden /> Technical details (for your developer)

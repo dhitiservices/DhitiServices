@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildPieces, coverage, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
+import { buildPieces, coverage, publishBlock, filterPieces, isOverdue, overdueDecisions, publishCheck, runHealth, stepsOf, topActions } from "../src/lib/lifecycle.js";
 import { RULES, articleMetrics, change, goalProgress, headline, opportunities, testHides, topTests, weekPair } from "../src/lib/growth.js";
 import { CHANNELS, channelLink, channelText, linkProblem } from "../src/lib/channels.js";
 import { buildArticles, buildPlan } from "../scripts/articles.mjs";
@@ -159,7 +159,7 @@ test("the editorial plan covers every kind of work, in turn, and competes with n
 });
 test("a channel idea never runs before its article, and a person's story needs consent first", () => {
   const date = new Map([...plan.articles.map((a) => [a.slug, a.date])]);
-  for (const c of plan.campaigns) { if (date.has(c.after)) assert.ok(c.date > date.get(c.after), c.title); if (c.channel === "people") assert.match(c.consent, /^written consent first/); }
+  for (const c of plan.campaigns) { if (date.has(c.after)) assert.ok(c.date > date.get(c.after), c.title); if (["instagram", "video"].includes(c.channel)) assert.ok(c.paused, `${c.title}: this format is paused`); if (c.channel === "people") assert.match(c.consent, /^written consent first/); }
 });
 test("a planned post is an idea until Studio holds it, and the coverage counts add up", () => {
   const [a] = plan.articles;
@@ -168,4 +168,9 @@ test("a planned post is an idea until Studio holds it, and the coverage counts a
   assert.ok(!buildPieces({ items: [blog("n", { status: "rejected", body: { slug: a.slug } })], articles: live, plan: plan.articles, now: NOW }).some((x) => x.plan?.slug === a.slug));
   const c = coverage({ capabilities: plan.capabilities, articles: live, pieces: p });
   assert.equal(c.reduce((n, x) => n + x.live, 0), live.length); assert.equal(c.reduce((n, x) => n + x.ahead, 0), plan.articles.length);
+});
+test("Review can't approve an old update or a post that is already live", () => {
+  const [a] = live; const up = (sha256) => ({ type: "blog", status: "pending_review", body: { slug: a.slug, refresh: { slug: a.slug, live: { sha256 } } } });
+  assert.ok(publishBlock(up("0".repeat(64)), live)); assert.equal(publishBlock(up(a.sha256), live), null);
+  assert.ok(publishBlock({ type: "blog", status: "approved", body: { slug: a.slug } }, live)); assert.equal(publishBlock({ type: "blog", status: "approved", body: { slug: "not-live-yet" } }, live), null);
 });

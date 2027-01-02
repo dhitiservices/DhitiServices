@@ -56,7 +56,7 @@ export default function Calendar() {
         add(istDay(at), { key: p.id, title, kind: "channel", to: `/content/${p.slug}`, note: `${CHANNELS.find((c) => c.key === p.channel)?.short}, ${CHANNEL_STATUS[p.status].label.toLowerCase()}` });
       }
     }
-    if (show !== "posts") for (const c of PLAN.campaigns) if (c.status === "planned") add(c.date, { key: `plan:${c.date}:${c.title}`, title: c.title, kind: "campaign", to: `/calendar?month=${c.date.slice(0, 7)}${show === "all" ? "" : `&show=${show}`}&idea=${ideaKey(c)}`, note: CAMPAIGN[c.channel] });
+    if (show !== "posts") for (const c of PLAN.campaigns) if (c.status === "planned") add(c.date, { key: `plan:${c.date}:${c.title}`, title: c.title, kind: "campaign", to: `/calendar?month=${c.date.slice(0, 7)}${show === "all" ? "" : `&show=${show}`}&idea=${ideaKey(c)}`, note: `${CAMPAIGN[c.channel]}${c.paused ? ", format paused" : ""}` });
     return { byDay: m, undated: rest };
   }, [s.pieces, s.packs, s.d.items, show]);
 

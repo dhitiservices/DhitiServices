@@ -4,12 +4,30 @@ Read this before any run on a plan with tighter usage limits. The quality rules 
 the claims ledger, the independent fact-check and the fresh 10/10 review. What changes is who does each step and how
 much each step reads.
 
+## 0. Start and end of every session (2 Jan 2027)
+
+1. `node src/cli.js next-job` first. It is plain code, no model: it answers **skip** (stop here, read nothing else) or
+   **one** job, its target, and the only playbook sections to read. Order: a post the owner sent back, a channel post
+   sent back, a live post without channel posts, the next post in `editorial/YYYY-MM.json`, a new plan.
+2. It skips when 3 posts already wait for the owner, when 2 new posts were written in the last 7 days, or when the next
+   planned post is more than 10 days away. Do not work around a skip.
+3. Do that one job within the limits it prints: 3 review rounds, 2 sub-agents, each source fetched once.
+4. Finish with `node src/cli.js session-usage --since <start time> > usage.json` and
+   `run finish --id <id> --status succeeded --usage usage.json`. Settings, History then shows the real tokens, helpers
+   and minutes. If the transcript can't be read it says "not recorded". Never fill in an estimate.
+
+Works on any plan: nothing here needs a special model, parallel agents or a session that stays open. Website checks,
+sums, search titles, dates and duplicates are all checked by code, not by the model.
+
 ## 1. What a run costs (measured on 9 Dec 2026)
 
 Multi-agent workflows that gave every step its own sub-agent cost about 1.2 million sub-agent tokens per new post
 (3 posts: 23 agents, 3.59 million) and about 1.3 million per live-post update (2 updates: 21 agents, 2.66 million).
 Most of it went on writers and fact-checkers re-reading whole playbooks and re-fetching sources, and on extra rounds
 caused by the fact-check failures listed in `blog-writing.md` section 1b.
+
+One channel pack for four channels, from a live article, 2 Jan 2027: 3 model answers, about 3,600 tokens written, 84,000
+read, 30 seconds, passed on the first check. A full new post in the lean way has not been measured yet.
 
 ## 2. Rules
 
@@ -44,10 +62,10 @@ caused by the fact-check failures listed in `blog-writing.md` section 1b.
 
 | Day | Job |
 | --- | --- |
-| Monday | Site report runs by itself (08:07 IST); read the scorecard, plan the week's 3 topics in one session |
-| Tuesday to Friday | One session per post, then the owner approves in Review |
+| Monday | When switched on, the site report runs by itself (08:07 IST); read the scorecard. The month's posts are already in `editorial/` |
+| Monday and Thursday | One session, one job (`next-job`); 2 new posts a week, then the owner approves in Review |
 | Any day | A travel news item that changes the reader's daily work may replace a planned topic (`planning.md` section 2) |
-| After approval | The publisher posts approved blogs by itself every 30 minutes |
+| After approval | When switched on, the publisher puts approved blogs live, checking every 30 minutes |
 
 ## 4. Channel pack: one article, four channels (Studio v8, 2 Jan 2027)
 

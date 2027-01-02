@@ -47,7 +47,7 @@ export function storageState(u, live = false) {
     ? "Storage is almost full. Save a copy, then delete files from live posts. When it's full, new blogs and reels can't be saved."
     : level === "warn"
       ? `Storage is filling up. Save a copy, then delete files from older posts.${live ? "" : " Or turn on automatic clean-up in Settings."}`
-      : live ? "Plenty of space. Studio clears old copies every night." : "Plenty of space. Automatic clean-up is off.";
+      : live ? "Plenty of space. Automatic clean-up is switched on." : "Plenty of space. Automatic clean-up is off.";
   return {
     used, limit, pct, level, parts, top, left, todo, reason: todo, live: !!live,
     usedWords: `${wholeMb(used)} used`,
@@ -68,7 +68,7 @@ export const METRICS = [
   { key: "linkedin_engagement_30d", label: "LinkedIn reactions", better: "up", digits: 0, window: 30 },
 ];
 /** Shown only when it was measured from the account balance (D9); never a list-price figure. */
-export const CREDITS_METRIC = { key: "magnific_credits_per_blog", label: "Stock credits used this week", better: "down", digits: 0, note: "Measured from the account balance before and after." };
+export const CREDITS_METRIC = { key: "magnific_credits_per_blog", label: "Stock credits used that week", better: "down", digits: 0, note: "Measured from the account balance before and after." };
 
 const UNIT_WORDS = { "%": "%", rounds: "", items: "", blogs: "", credits: "", clicks: "", impressions: "", interactions: "", MB: " MB" };
 const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -91,7 +91,7 @@ export function kindOf(m) {
 
 /** Why a number is missing, in plain words. */
 export function missingWhy(m) {
-  return kindOf(m) === "Not connected" ? "Not connected yet" : "Not measured this week";
+  return kindOf(m) === "Not connected" ? "Not connected yet" : "Not measured that week";
 }
 
 /**

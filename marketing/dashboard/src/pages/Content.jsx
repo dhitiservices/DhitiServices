@@ -240,7 +240,7 @@ const capName = (key) => PLAN.capabilities.find((c) => c.key === key)?.name || k
 function PlanBrief({ x }) {
   return (
     <section data-testid="plan-brief"><SectionTitle>Brief</SectionTitle>
-      <Card className="divide-y divide-[var(--hairline)]">{[["For", x.buyer], ["What is new in it", x.new_here], ["Closest live post", `${articleBySlug.get(x.nearest.slug)?.title || x.nearest.slug}. ${x.nearest.why}`], ["Check before writing", x.check_first]].map(([k, v]) => <div key={k} className="px-5 py-3.5"><h3 className="text-footnote font-semibold text-ink-mute">{k}</h3><p className="mt-0.5 max-w-[68ch] text-callout text-ink first-letter:uppercase">{v}</p></div>)}
+      <Card className="divide-y divide-[var(--hairline)]">{[["For", x.buyer], ["What is new in it", x.new_here], ["Closest live post", `${articleBySlug.get(x.nearest.slug)?.title || x.nearest.slug}. ${x.nearest.why}`], ["Check before writing", x.check_first], ["Your yes first", x.ask_owner]].filter(([, v]) => v).map(([k, v]) => <div key={k} className="px-5 py-3.5"><h3 className="text-footnote font-semibold text-ink-mute">{k}</h3><p className="mt-0.5 max-w-[68ch] text-callout text-ink first-letter:uppercase">{v}</p></div>)}
         <div className="px-5 py-3.5"><h3 className="text-footnote font-semibold text-ink-mute">Sources to open and check</h3><ul className="mt-1 space-y-1">{x.sources.map((u) => <li key={u}><a href={u} target="_blank" rel="noopener noreferrer" className="break-all text-callout text-ink underline underline-offset-2">{u.replace(/^https?:\/\/(www\.)?/, "")}</a></li>)}</ul></div></Card>
     </section>
   );

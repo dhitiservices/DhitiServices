@@ -13,6 +13,7 @@ import { TYPE_META, assetsFor, captionOf, byType, graphicKind, itemTitle, paused
 import { downloadMany, downloadName } from "../lib/media.js";
 import { autoPostOf, otherPostOf } from "../lib/linkedin.js";
 import { spring } from "../lib/motion.js";
+import { linkedInState } from "../lib/truth.js";
 
 function filesFor(assets, item, base) {
   const list = assetsFor(assets, item.id);
@@ -26,6 +27,9 @@ export default function Ready() {
   const d = useData();
   const loading = d.status === "loading";
   const [posting, setPosting] = useState(null);
+  // Says that posts go out by themselves only when the records back it (lib/truth.js).
+  const li = linkedInState(d);
+  const liWorks = li.state === "ok" || li.state === "idle";
   // v6: paused formats (settings.formats_paused) are not offered for posting and never ask for a voice here.
   const approved = useMemo(() => d.items.filter((i) => i.type !== "blog" && !d.paused?.has(i.type) && i.status === "approved").sort(byType), [d.items, d.paused]);
   // LinkedIn posts these by itself after the blog is live: never offer them for posting by hand (no double posts).
@@ -55,29 +59,29 @@ export default function Ready() {
 
   return (
     <div className="page">
-      <PageHeader title="To post" subtitle="What you post by hand, and what posts by itself." />
+      <PageHeader title="To post" subtitle="What you post by hand, and what is set to post by itself." />
       {!loading && (byHand.length > 0 || autoRows.length > 0) && (
-        <p className="-mt-2 mb-8 flex items-start gap-2 text-callout text-ink-mute lg:-mt-4 lg:mb-10"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />Approved LinkedIn posts go out by themselves after the blog is live.</p>
+        <p className="-mt-2 mb-8 flex items-start gap-2 text-callout text-ink-mute lg:-mt-4 lg:mb-10"><Linkedin className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden /><span data-testid="ready-linkedin">{li.words}</span></p>
       )}
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">{[0, 1].map((i) => <Skeleton key={i} className="h-[520px] rounded-card" />)}</div>
       ) : !byHand.length ? (
         // The common case now (DESIGN-V7 6.5): the empty-state token with the Send glyph, two still orbs behind it.
         <EmptyState icon={Send} title="Nothing to post by hand" className="py-16 lg:py-24">
-          Approved LinkedIn posts go out by themselves.{pausedText(d.paused) && <> <span data-testid="ready-paused">{pausedText(d.paused)}</span></>}
+          {li.words}{pausedText(d.paused) && <> <span data-testid="ready-paused">{pausedText(d.paused)}</span></>}
         </EmptyState>
       ) : (
         <>
           {items.length > 0 && <HandSection title="Post these yourself" list={items} onPosted={setPosting} />}
           {optional.length > 0 && (
-            <HandSection title="Optional: post by hand" note="Their blogs already post on LinkedIn by themselves. Post these only if you want a second post." list={optional} onPosted={setPosting} testid="ready-optional" optional />
+            <HandSection title="Optional: post by hand" note={liWorks ? "Their blogs have their own LinkedIn post. Post these only if you want a second post." : `Their blogs have their own LinkedIn post. ${li.words}`} list={optional} onPosted={setPosting} testid="ready-optional" optional />
           )}
         </>
       )}
       {/* D7: a LinkedIn video post that needs the owner's voice first is the one thing here that needs the owner, so
           it gets its own heading first (critique 2 #4). */}
       {!loading && voiceRows.length > 0 && <AutoSection title="Waiting for your voice" note="Record your voice on the reel. Then approve its LinkedIn post." rows={voiceRows} testid="ready-voice" agent="media-maker" />}
-      {!loading && autoOnly.length > 0 && <AutoSection title="Posts by itself on LinkedIn" note="You don't need to do anything here." rows={autoOnly} testid="ready-auto" agent="linkedin" />}
+      {!loading && autoOnly.length > 0 && <AutoSection title={liWorks ? "Set to post by itself on LinkedIn" : "Waiting for LinkedIn"} note={liWorks ? "You don't need to do anything here." : li.words} rows={autoOnly} testid="ready-auto" agent="linkedin" />}
       <PostedSheet open={!!posting} onClose={() => setPosting(null)} item={posting} onSubmit={(url) => d.actions.markPosted(posting, url)} />
     </div>
   );

@@ -17,6 +17,9 @@ Evidence = what the database, the code and the live site showed on 2 Jan 2027.
 | Growth | **Add** | Page, search-phrase and indexing data was collected every day and shown nowhere | `metrics_daily` |
 | Weekly brief and three tests | **Add** | Reports described the past and asked for nothing | `growth_tests` (v8.0) |
 | Channel posts | **Add** | A live article had no path to LinkedIn, newsletter, carousel or Instagram | `channel_posts` (v8.0), engine `save_channel_pack` |
+| January search goal | **Add** | The owner's monthly target had no place. Shows month to date, last full day, a like-for-like week, the gap and the click rate the two targets imply. Missing days are missing, not zero | `settings.search_goal` |
+| Editorial plan and coverage | **Add** | Live posts were uneven: some kinds of work had 8 posts, marketing operations had none | `editorial/YYYY-MM.json`, `content-map.json` |
+| Next-job check and measured usage | **Add** | A run could start with nothing to do, and its use was never recorded | engine `next-job`, `session-usage` |
 | Leads | **Keep** | Works; sourced companies with reasons | `companies` |
 | Lead follow-ups | **Add** | No lead had a next step, an owner or a date | `lead_followups` (v8.0) |
 | Settings | **Keep** | Rules, security, run history | `settings`, `runs` |
@@ -49,6 +52,20 @@ post page shows where it stands and the evidence for each step. A step with no r
 - Missing data is shown as missing, with the date of the last data. Search and visits are never added together. A change on a small base is shown as a number, not a percentage.
 - Each database action is kept in a history table.
 
+- Review can't approve an update written from an older version, or a post that is already live.
+- Every screen says when a job last ran and what its rule is. Nothing promises a date while the job is not running.
+
+### The editorial plan
+
+`editorial/2027-01.json` holds 11 posts from 8 January to 12 February (two a week, Monday and Friday) and 10 channel
+campaigns. A test keeps it honest: all eight kinds of work are in it, never the same one twice in a row, at most a third
+about hotels, no search phrase a live post already has, at least two sources each, and a story about a person needs that
+person's written consent first. Sources are candidates: the writer opens each one. The plan shows in Content (Ideas) and
+in Calendar as "Idea". The handover article in two campaigns is the approved late post, so it is not planned twice.
+A second reader checked every row: no live phrase is
+repeated, and wrong or weak facts were corrected in `check_first`. One topic (duplicate hotel records) needs the owner's yes
+first, so `next-job` passes over it. Graphics, carousels and videos are marked paused. Sales support and marketing operations rest on the owner's decision; no service page names them yet.
+
 ## 4. Two-day checklist
 
 - [x] Audit: live data, workflows, scheduled jobs, branches, articles, live site
@@ -58,6 +75,9 @@ post page shows where it stands and the evidence for each step. A step with no r
 - [x] Engine: pack check and save, reconcile (read only)
 - [x] Website: service links, inbound links, dated wording, search titles, escalation table
 - [x] Unit tests, browser journeys, contrast, builds, blog and site checks, one real read-only check of the live site
+- [x] Independent review: 15 findings fixed; old screens now say what is not running
+- [x] January goal, editorial plan, coverage, next-job check, measured usage
+- [x] One small real run: next-job and reconcile on live data (read only), one channel pack written and checked, usage measured. Nothing saved or posted
 - [ ] Owner decisions in section 5
 
 ## 5. Switch-on order (each step needs the owner's yes)
@@ -67,12 +87,13 @@ post page shows where it stands and the evidence for each step. A step with no r
 | 1 | Website content | Merge `website-fixes-jan` into `main` (Render deploys) | Revert the merge commit |
 | 2 | Studio code | Merge `studio-v8` into `main` | Revert the merge commit |
 | 3 | Database part | Apply `supabase/migrations/v8_0_channels_growth_followups.sql` | Rollback lines at the end of that file |
-| 4 | Engine | Deploy the `engine` function (adds `save_channel_pack`) | Deploy the previous version |
+| 4 | Engine | Deploy the `engine` function (adds `save_channel_pack`, `list_channel_posts`) | Deploy the previous version |
 | 5 | Dashboard | Build from `main`, so the article list matches the live site, then upload to Netlify | Netlify: publish the previous deploy |
-| 6 | Late approved posts | Decide each one in Studio before step 7 | They stay as they are until then |
-| 7 | Site report | GitHub, Actions, "Site report": enable, run once by hand | Disable it |
-| 8 | Publisher | Enable "Marketing publish" only after step 6 | Disable it |
-| 9 | Weekly writing run | Turn on the Monday and Thursday scheduled task | Turn it off |
+| 6 | January goal | `settings.search_goal`: month, impressions, clicks | Remove the setting |
+| 7 | Late approved posts | Decide each one in Studio before step 9 | They stay as they are until then |
+| 8 | Site report | GitHub, Actions, "Site report": enable, run once by hand | Disable it |
+| 9 | Publisher | Enable "Marketing publish" only after step 7 | Disable it |
+| 10 | Weekly writing run | Turn on the Monday and Thursday scheduled task | Turn it off |
 
 The dashboard works before steps 3 and 4: those parts say "not switched on yet".
 
@@ -104,5 +125,5 @@ npm run build:preview && npm run test:blog
 - The DGCA refund article cites press reports of the February 2026 rules, with names and dates. The rule text itself was not found online to cite directly.
 - 28 of 38 articles have no downloadable checklist; 4 PDFs are served in the plain design.
 - `corporate-hotel-rate-loading` and `hotel-rate-audit-price-assurance` are close in topic. Keep their search phrases apart.
-- Topic gaps to fill next, beyond hotels: tour operator and DMC operations, OTA content mapping, supplier statement reconciliation outside BSP, a booking quality scorecard, RFP support for TMC sales teams.
+- No search volumes: Studio has no keyword tool, so the plan says "not known". Topic gaps after this plan: supplier statement reconciliation outside BSP, a booking quality scorecard, and service pages for sales support and marketing operations.
 - `dhitiservices.com` without www could not be resolved from the test machine, so its redirect was not checked there.
