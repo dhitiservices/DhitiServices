@@ -82,8 +82,22 @@ function ListView({ s }) {
           </Card>
         )}
       {rows.length > shown && <div className="mt-4 text-center"><Button onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</Button></div>}
+      {stage === "idea" && !filtered && <SkippedIdeas s={s} />}
       <p className="mt-4 text-footnote text-ink-mute">Live posts come from the website files as of {day(ARTICLES_AT)}, when this Studio was built. Search numbers are for 7 days and show a dash when Google has none for a post.</p>
     </div>
+  );
+}
+
+/** Ideas the owner skipped, with the way back. */
+function SkippedIdeas({ s }) {
+  const rows = (s.d.topics || []).filter((t) => t.status === "skipped");
+  if (!rows.length) return null;
+  return (
+    <details className="mt-6" data-testid="skipped-ideas">
+      <summary className="flex min-h-[44px] cursor-pointer items-center text-callout font-semibold text-ink-soft hover:text-ink">{plural(rows.length, "skipped idea")}</summary>
+      <Card className="mt-2 overflow-hidden"><ul className="divide-y divide-[var(--hairline)]">{rows.map((t) => (
+        <li key={t.id} className="flex min-h-[60px] items-center gap-4 px-4 py-2.5 lg:px-5"><span className="min-w-0 flex-1 text-callout text-ink">{t.title}</span><Button size="sm" icon={Undo2} onClick={() => s.d.actions.restoreTopic(t)}>Bring it back</Button></li>))}</ul></Card>
+    </details>
   );
 }
 

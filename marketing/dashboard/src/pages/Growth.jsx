@@ -48,6 +48,7 @@ export default function Growth() {
       <section className="mt-12" data-testid="tests">
         <SectionTitle>Next three to try</SectionTitle>
         {!s.loading && (s.growthTests.failed || s.growthTests.off) && <p className="-mt-2 mb-4 text-footnote text-ink-mute" data-testid="tests-note">{s.growthTests.failed ? "Couldn't load the tests you started, so none can be started now." : "Saving a test is not switched on yet."}</p>}
+        {!s.loading && s.issues.failed && <p className="-mt-2 mb-4 text-footnote text-ink-mute" data-testid="issues-note">Couldn't load the website findings, so they are missing here.</p>}
         {s.loading ? <Skeleton className="h-40" /> : !s.tests.length ? <Card className="p-5 text-callout text-ink-mute">Nothing stands out in the data we have.</Card> : (
           <ol className="grid grid-cols-1 gap-4 lg:grid-cols-3">{s.tests.map((o, i) => <TestCard key={o.key} o={o} n={i + 1} t={tracked.get(o.key)} off={s.growthTests.off || s.growthTests.failed} onTrack={() => setTrack({ o, t: tracked.get(o.key) })} />)}</ol>
         )}

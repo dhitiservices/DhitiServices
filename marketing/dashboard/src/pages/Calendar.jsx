@@ -10,6 +10,7 @@ import { Sheet } from "../components/Sheet.jsx";
 import { DateTile } from "../components/ItemBits.jsx";
 import { useStudio } from "../lib/studio.js";
 import { istDay, isUpdate, slugOf } from "../lib/lifecycle.js";
+import { notRunning, writingState } from "../lib/truth.js";
 import { CHANNELS, CHANNEL_STATUS } from "../lib/channels.js";
 import { PLAN, articleBySlug } from "../lib/articles.js";
 import { addDays, dateOnly, formatDate, plural, todayIST, weekStartIST } from "../lib/format.js";
@@ -30,6 +31,7 @@ export default function Calendar() {
   const show = ["posts", "channels"].includes(search.get("show")) ? search.get("show") : "all";
   const [open, setOpen] = useState(null);
   const set = (patch) => { const n = new URLSearchParams(search); for (const [k, v] of Object.entries(patch)) (v && v !== "all" ? n.set(k, v) : n.delete(k)); const q = n.toString(); navigate(`/calendar${q ? `?${q}` : ""}`, { replace: true }); };
+  const quiet = notRunning(writingState(s.d));
   const publishDays = s.d.settings?.publish_days || [];
 
   const { byDay, undated } = useMemo(() => {
@@ -44,7 +46,7 @@ export default function Calendar() {
       for (const p of s.pieces) {
         // "When it went live" is the first publication; an update is its own item and has its own date.
         const at = p.stage === "live" ? (p.update ? p.item?.published_at : p.article?.date || p.date) : p.planned;
-        const e = { key: p.key, title: p.title, kind: p.overdue ? "late" : p.stage, to: p.stage === "review" ? `/review/${p.id}` : `/content/${p.id || p.slug}`, note: p.update ? "Update" : null };
+        const e = { key: p.key, title: p.title, kind: p.overdue ? "late" : p.stage, to: p.stage === "review" ? `/review/${p.id}` : `/content/${p.id || p.slug}`, note: p.update ? "Update" : p.stage === "idea" && quiet ? "Writing is not running" : null };
         if (at) add(istDay(at), e); else if (["review", "scheduled", "idea"].includes(p.stage)) rest.push(e);
       }
     }
@@ -58,7 +60,7 @@ export default function Calendar() {
     }
     if (show !== "posts") for (const c of PLAN.campaigns) if (c.status === "planned") add(c.date, { key: `plan:${c.date}:${c.title}`, title: c.title, kind: "campaign", to: `/calendar?month=${c.date.slice(0, 7)}${show === "all" ? "" : `&show=${show}`}&idea=${ideaKey(c)}`, note: `${CAMPAIGN[c.channel]}${c.paused ? ", format paused" : ""}` });
     return { byDay: m, undated: rest };
-  }, [s.pieces, s.packs, s.d.items, show]);
+  }, [s.pieces, s.packs, s.d.items, show, quiet]);
 
   const idea = PLAN.campaigns.find((c) => ideaKey(c) === search.get("idea")) || null;
   const after = idea?.after ? s.pieces.find((p) => p.slug === idea.after) : null;

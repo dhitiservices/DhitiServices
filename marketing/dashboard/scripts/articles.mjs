@@ -82,9 +82,11 @@ export function articlesPlugin() {
     const index = buildArticles(); const plan = buildPlan();
     // Without these, Studio would call live posts "not on the website yet". So an upload of this folder alone must fail.
     if (!index.articles.length || !plan.articles.length) throw new Error("No articles or editorial plan found. Build Studio inside a full checkout of the repository, not from this folder alone.");
-    // Without its row in the content map an article counts for no kind of work, and the coverage in Growth would be wrong.
+    // Without its row in the content map an article counts for no kind of work. No rows at all means the file is missing:
+    // stop. A new article or two without one is normal after a publish: say it, and let an urgent fix still be built.
     const bare = index.articles.filter((x) => !x.map?.capability).map((x) => x.slug);
-    if (bare.length) throw new Error(`${bare.length} live articles have no row in marketing/content-map.json: ${bare.slice(0, 5).join(", ")}`);
+    if (bare.length > index.articles.length / 2) throw new Error("marketing/content-map.json is missing or nearly empty.");
+    if (bare.length) console.warn(`No row in marketing/content-map.json yet, so not counted under a kind of work: ${bare.join(", ")}`);
     return { ...index, plan };
   };
   return {

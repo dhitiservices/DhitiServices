@@ -55,6 +55,6 @@ export function useStudio() {
   return {
     d, needs, ...derived, health, overdue, leads, packs, packEvents: x?.packEvents || EMPTY, growthTests: x?.tests || EMPTY, followupsPart: x?.followups || EMPTY, issues: x?.issues || EMPTY,
     actions, loading: d.status === "loading" || (!x && (!mine || s.status !== "error")), error: mine && !x ? s.error : null, metricsFailed: !!x?.metricsFailed,
-    partial: !x || [x.packs, x.leads, x.followups, x.siteRuns, x.lastRuns].some((p) => p?.failed), reload: () => loadStudio(d.backend, { force: true }),
+    partial: !x || [x.packs, x.leads, x.followups, x.siteRuns, x.lastRuns, x.issues, x.tests].some((p) => p?.failed), reload: () => loadStudio(d.backend, { force: true }),
   };
 }

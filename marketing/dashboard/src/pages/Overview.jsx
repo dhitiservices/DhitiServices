@@ -10,6 +10,7 @@ import { TodaySearch } from "../components/Shell.jsx";
 import { useStudio } from "../lib/studio.js";
 import { change, headline, rangeWords } from "../lib/growth.js";
 import { istDay } from "../lib/lifecycle.js";
+import { notRunning, writingState } from "../lib/truth.js";
 import { formatLongDay, dateOnly, greeting, formatTime, plural, todayIST } from "../lib/format.js";
 
 const num = (v) => (v == null ? "–" : Number(v).toLocaleString("en-IN"));
@@ -18,15 +19,15 @@ export default function Overview() {
   const s = useStudio();
   const now = new Date();
   const ready = s.d.status === "ready" && !s.loading;
+  const quiet = notRunning(writingState(s.d)); // a planned date is no promise while nothing writes
   const next = useMemo(() => {
     const today = todayIST();
     const posts = s.pieces.filter((p) => !p.overdue && !p.stalled && p.stage !== "live" && p.planned && istDay(p.planned) >= today)
-      .map((p) => ({ key: p.key, at: p.planned, title: p.title, sub: p.stage === "scheduled" ? (new Date(p.item.scheduled_for) > now ? `Approved, planned for ${formatTime(p.item.scheduled_for)}` : `Was planned for ${formatTime(p.item.scheduled_for)}, not live yet`) : p.stage === "review" ? "Needs your yes first" : p.stage === "making" ? "Being written" : "In the plan, not written yet", to: `/content/${p.id || p.slug}` }));
+      .map((p) => ({ key: p.key, at: p.planned, title: p.title, sub: p.stage === "scheduled" ? (new Date(p.item.scheduled_for) > now ? `Approved, planned for ${formatTime(p.item.scheduled_for)}` : `Was planned for ${formatTime(p.item.scheduled_for)}, not live yet`) : p.stage === "review" ? "Needs your yes first" : p.stage === "making" ? "Being written" : quiet ? "In the plan, but blog writing is not running" : "In the plan, not written yet", to: `/content/${p.id || p.slug}` }));
     const channels = s.packs.rows.filter((p) => p.status === "approved" && p.scheduled_for && p.scheduled_for >= today)
       .map((p) => ({ key: p.id, at: p.scheduled_for, title: s.pieces.find((x) => x.slug === p.slug)?.title || p.slug, sub: `${{ linkedin: "LinkedIn post", newsletter: "Groundwork issue", carousel: "Carousel", instagram: "Instagram post" }[p.channel]}, you post it`, to: `/content/${p.slug}` }));
     return [...posts, ...channels].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(0, 5);
-  }, [s.pieces, s.packs]);
-
+  }, [s.pieces, s.packs, quiet]);
 
   return (
     <div className="page -mt-11 lg:mt-0" data-testid="today-page">
