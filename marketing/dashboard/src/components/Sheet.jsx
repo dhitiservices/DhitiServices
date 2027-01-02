@@ -172,6 +172,7 @@ export function Confirm({ open, onClose, onConfirm, title, description, confirmL
             variant={danger ? "destructive" : "primary"}
             icon={danger ? confirmIcon || Trash2 : undefined}
             data-autofocus
+            onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }} // a key held down since before this opened is not a yes
             disabled={busy}
             loading={busy}
             onClick={async () => { setBusy(true); try { await onConfirm(); onClose(); } finally { setBusy(false); } }}

@@ -82,7 +82,7 @@ function ListView({ s }) {
           </Card>
         )}
       {rows.length > shown && <div className="mt-4 text-center"><Button onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more</Button></div>}
-      {stage === "idea" && !filtered && <AskForBlogs s={s} open={search.get("ask") === "blogs"} setOpen={(v) => set({ ask: v ? "blogs" : null })} />}
+      {stage === "idea" && (!filtered || search.get("ask") === "blogs") && <AskForBlogs s={s} open={search.get("ask") === "blogs"} setOpen={(v) => set({ ask: v ? "blogs" : null })} />}
       {stage === "idea" && !filtered && <SkippedIdeas s={s} />}
       <p className="mt-4 text-footnote text-ink-mute">Live posts come from the website files as of {day(ARTICLES_AT)}, when this Studio was built. Search numbers are for 7 days and show a dash when Google has none for a post.</p>
     </div>
@@ -92,7 +92,7 @@ function ListView({ s }) {
 /** Asks for the weekly writing run, always with a second yes. It says so when nothing would pick the request up. */
 function AskForBlogs({ s, open, setOpen }) {
   if (s.d.status !== "ready") return null;
-  const waiting = openJobs(s.d.jobs).find((j) => j.kind === "run_weekly");
+  const waiting = openJobs(s.d.jobs).find((j) => j.kind === "run_weekly" && !j.stuck);
   const writing = writingState(s.d);
   return (
     <div className="mt-6" data-testid="ask-blogs">

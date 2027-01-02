@@ -25,7 +25,7 @@ export function Scorecard() {
                 <dd className="mt-0.5">
                   {r.value === null ? <span className="text-callout text-ink-mute">{r.change}</span> : <>
                     <span className="tnum text-title-3 font-semibold text-ink">{r.value}{r.suffix || ""}</span>
-                    <span className={cx("mt-0.5 block text-footnote", r.trend?.good === true ? "text-ok" : r.trend?.good === false ? "text-warn" : "text-ink-mute")}>{r.trend ? `${r.trend.dir === "same" ? "Same as" : r.trend.good ? "Better than" : "Worse than"} the week before (${r.trend.prev})` : "No number for the week before"}</span>
+                    <span className={cx("mt-0.5 block text-footnote", r.trend?.good === true ? "text-ok" : r.trend?.good === false ? "text-warn" : "text-ink-mute")}>{r.trend ? `${r.trend.dir === "same" ? "Same as" : r.trend.good ? "Better than" : "Worse than"} the scorecard before (${r.trend.prev})` : "No earlier number"}</span>
                     {r.kind !== "Measured" && <KindLabel kind={r.kind} className="mt-1.5" />}
                   </>}
                   {r.value !== null && r.note && <span className="mt-1 block text-footnote text-ink-mute">{r.note}</span>}

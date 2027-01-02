@@ -4,7 +4,7 @@
 // agree. A step without evidence says so; nothing is assumed done.
 import { todayIST, formatDate, dateOnly } from "./format.js";
 import { CHANNELS } from "./channels.js";
-import { JOBS, publishState } from "./truth.js";
+import { isStuck, JOBS, publishState } from "./truth.js";
 
 const DAY = 86400000;
 /** The publisher runs once on a go-live day. A post a full day past its time was not picked up. */
@@ -77,10 +77,12 @@ function stageOfItem(i) {
 
 /**
  * The two dates of a live post, kept apart: the day it first went live and, when its text was changed later, the day of
- * the newest change. From the post's own file; Studio's record of the go-live only when the post has no file here.
+ * the newest change. From the post's own file. Without a file, Studio's own record of the first go-live (`items` of that
+ * post); an update is never taken for the first time, and a day nobody recorded stays null.
  */
-export function liveDates(article, item = null) {
-  const published = article?.date || (item?.published_at ? istDay(item.published_at) : null);
+export function liveDates(article, items = []) {
+  const first = items.filter((i) => i.status === "published" && i.published_at && !isUpdate(i)).map((i) => istDay(i.published_at)).sort()[0] || null;
+  const published = article?.date || first;
   const updated = article?.updated && (!published || article.updated > published) ? article.updated : null;
   return { published, updated };
 }
@@ -100,12 +102,14 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
     const slug = slugOf(i);
     const article = slug ? bySlug.get(slug) : null;
     if (stage === "live") {
-      if (!article || claimed.has(slug)) { if (claimed.has(slug)) continue; } else claimed.add(slug);
+      if (slug && claimed.has(slug)) continue;
+      if (slug) claimed.add(slug);
     }
+    const dates = stage === "live" ? liveDates(article, slug ? items.filter((x) => x.type === "blog" && slugOf(x) === slug) : [i]) : null;
     out.push({
       key: `item:${i.id}`, id: i.id, slug, stage, update: isUpdate(i), item: i, article: article || null,
       title: i.body?.frontmatter?.title || i.title || article?.title || "Untitled", category: i.body?.frontmatter?.category || article?.category || "",
-      date: stage === "live" ? liveDates(article, i).published : i.scheduled_for || i.updated_at || i.created_at, updated: stage === "live" ? liveDates(article, i).updated : null,
+      date: dates ? dates.published : i.scheduled_for || i.updated_at || i.created_at, updated: dates?.updated || null,
       planned: stage === "live" ? null : i.scheduled_for || topicDate.get(i.topic_id) || null, undated: isUndated(i),
       stalled: i.status === "generating" && daysSince(i.updated_at || i.created_at, now) >= STALLED_DAYS, overdue: isOverdue(i, now), failed: i.status === "failed", improve: stage === "live" ? improve.get(slug) || null : null,
     });
@@ -131,22 +135,21 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
 /**
  * What happened on the website, as calendar entries: each post once on the day it first went live, and each known update
  * on its own day as an update. An update that Studio published and the date in the post's file are one event, not two.
+ * A re-check that left the text as it was (check_only) is not an update.
  */
 export function liveEvents({ pieces = [], items = [] }) {
   const out = [];
-  const live = pieces.filter((p) => p.stage === "live");
-  for (const p of live) {
-    const { published, updated } = liveDates(p.article, p.item);
-    const done = new Set();
-    if (published) out.push({ key: `live:${p.slug || p.id}`, day: published, kind: "live", piece: p });
-    for (const i of items) {
-      if (i.type !== "blog" || i.status !== "published" || !i.published_at || !isUpdate(i) || slugOf(i) !== p.slug) continue;
-      const at = istDay(i.published_at);
-      if (at === published || done.has(at)) continue;
-      done.add(at); if (i.body?.frontmatter?.updated) done.add(i.body.frontmatter.updated);
-      out.push({ key: `updated:${i.id}`, day: at, kind: "updated", piece: p });
-    }
-    if (updated && !done.has(updated)) out.push({ key: `updated:${p.slug}:${updated}`, day: updated, kind: "updated", piece: p });
+  for (const p of pieces) {
+    if (p.stage !== "live") continue;
+    const id = p.slug || p.id;
+    const own = p.slug ? items.filter((i) => i.type === "blog" && slugOf(i) === p.slug) : [p.item].filter(Boolean);
+    const { published, updated } = liveDates(p.article, own);
+    if (published) out.push({ key: `live:${id}`, day: published, kind: "live", piece: p });
+    const ups = own.filter((i) => i.status === "published" && i.published_at && isUpdate(i) && !i.body.refresh.check_only);
+    const days = new Set(ups.map((i) => istDay(i.published_at)).filter((d) => d !== published));
+    for (const d of days) out.push({ key: `updated:${id}:${d}`, day: d, kind: "updated", piece: p });
+    const same = days.has(updated) || ups.some((i) => i.body.frontmatter?.updated === updated);
+    if (updated && !same) out.push({ key: `updated:${id}:${updated}`, day: updated, kind: "updated", piece: p });
   }
   return out;
 }
@@ -208,7 +211,7 @@ export function stepsOf(piece, { topic, metrics, packs = [], metricsFailed = fal
   add("preview", "Preview", past(!!i && !["generating", "failed"].includes(i.status)), i ? "Open it in Review to read the full preview" : rec || "After the draft");
   add("approve", "Your approval", past(!!i?.approved_at), i?.approved_at ? `Approved ${day(i.approved_at)}` : rec || "Waits for you");
   add("schedule", "Scheduled", past(!!i?.scheduled_for && !!i?.approved_at), i?.scheduled_for && i?.approved_at ? `For ${day(i.scheduled_for)}` : rec || "After approval");
-  add("publish", "Published", live ? "done" : "todo", live ? `Live since ${day(a?.date || i?.published_at)}` : i?.error && i.status === "approved" ? `Stopped: ${i.error}` : piece.overdue ? "Its date passed and it did not go out" : "Not yet");
+  add("publish", "Published", live ? "done" : "todo", live ? (piece.date ? `Live since ${day(piece.date)}` : "Live, the first day is not on record") : i?.error && i.status === "approved" ? `Stopped: ${i.error}` : piece.overdue ? "Its date passed and it did not go out" : "Not yet");
   const seen = metrics?.indexed;
   add("verify", "Verified", live ? (a ? "done" : "unknown") : "todo", live ? (a ? `In the website files${seen === 1 ? ", and Google has indexed it" : seen === 0 ? ", but Google had not indexed it at the last check" : ""}` : "Not found in the website files") : "After it is live");
   const posted = packs.filter((p) => p.status === "posted").length;
@@ -320,5 +323,5 @@ export function topActions({ needs, overdue = [], leads = null, tests = [], heal
   return out;
 }
 
-/** Requests the owner made with a button that no run has finished yet, oldest first. */
-export const openJobs = (jobs = []) => jobs.filter((j) => ["queued", "running"].includes(j.status)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+/** Requests the owner made with a button that no run has finished yet, oldest first. `stuck`: started, and no end on record. */
+export const openJobs = (jobs = [], now = Date.now()) => jobs.filter((j) => ["queued", "running"].includes(j.status)).map((j) => ({ ...j, stuck: isStuck(j, now) })).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));

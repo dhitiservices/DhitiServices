@@ -191,8 +191,8 @@ test("the day a post went live and the day it was updated are never mixed up", (
   const a = article("old", { date: "2026-11-04", updated: "2027-01-02" });
   assert.deepEqual(liveDates(a), { published: "2026-11-04", updated: "2027-01-02" });
   assert.deepEqual(liveDates(article("same", { date: "2026-12-07", updated: "2026-12-07" })), { published: "2026-12-07", updated: null }, "the same day is not an update");
-  assert.deepEqual(liveDates(null, { published_at: "2026-12-03T20:00:00Z" }), { published: "2026-12-04", updated: null }, "Studio's own record, as an Indian day");
-  assert.deepEqual(liveDates(null, { status: "published", created_at: "2026-12-01T00:00:00Z" }), { published: null, updated: null }, "no date is invented");
+  assert.deepEqual(liveDates(null, [{ status: "published", published_at: "2026-12-03T20:00:00Z" }]), { published: "2026-12-04", updated: null }, "Studio's own record, as an Indian day");
+  assert.deepEqual(liveDates(null, [{ status: "published", created_at: "2026-12-01T00:00:00Z" }]), { published: null, updated: null }, "no date is invented");
   const pieces = buildPieces({ articles: [a, article("new", { date: "2027-01-01" })] });
   assert.deepEqual(pieces.map((p) => [p.slug, p.date, p.updated]), [["new", "2027-01-01", null], ["old", "2026-11-04", "2027-01-02"]], "an update does not move a post to the top");
 });
@@ -208,7 +208,7 @@ test("the calendar counts a post as live once, and shows an update as an update"
 
 test("a missing service link names the post and the day the files were read", () => {
   const one = opportunities({ articles: [article("x", { services: [] }), article("y")], filesAt: "2027-01-02T12:00:00Z" }).find((o) => o.key === "service-links");
-  assert.equal(one.slug, "x"); assert.match(one.title, /Title x/); assert.match(one.when, /2 Jan/); assert.match(one.source, /not from a website check/);
+  assert.equal(one.slug, "x"); assert.match(one.title, /Title x/); assert.match(one.when, /2 Jan/); assert.match(opportunities({ articles: [article("x", { services: [] })], filesAt: "2027-01-01T20:00:00Z" })[0].when, /2 Jan/, "the Indian day, also early in the morning"); assert.match(one.source, /not from a website check/);
   assert.equal(opportunities({ articles: [article("y")] }).some((o) => o.key === "service-links"), false);
 });
 
@@ -221,6 +221,21 @@ test("posts newer than a website check are counted, so old findings are not read
 test("today also says when storage is almost full, and when a request still waits", () => {
   const a = topActions({ needs: { rows: [{ key: "storage", label: "Storage is almost full", to: "/published?files=1", cta: "Free up space", mins: 0 }] } });
   assert.deepEqual(a.map((x) => [x.key, x.tone, x.cta, x.to]), [["storage", "warn", "Free up space", "/published?files=1"]]);
-  assert.deepEqual(openJobs([{ id: 2, status: "running", created_at: "2026-12-02" }, { id: 3, status: "done", created_at: "2026-12-01" }, { id: 1, status: "queued", created_at: "2026-12-01" }]).map((j) => j.id), [1, 2]);
+  assert.deepEqual(openJobs([{ id: 2, status: "running", created_at: "2026-12-02", started_at: "2026-12-02T00:00:00Z" }, { id: 3, status: "done", created_at: "2026-12-01" }, { id: 1, status: "queued", created_at: "2026-12-01" }]).map((j) => [j.id, j.stuck]), [[1, false], [2, true]]);
   assert.deepEqual(openJobs(), []);
+});
+
+test("a re-check without a change is no update, and an update is never taken for the first go-live", () => {
+  const up = (id, at, refresh, updated) => blog(id, { status: "published", published_at: at, body: { slug: "old", refresh: { slug: "old", ...refresh }, frontmatter: { title: "Old", updated } } });
+  const ev = (items, articles) => { const e = liveEvents({ pieces: buildPieces({ items, articles }), items }); assert.equal(new Set(e.map((x) => x.key)).size, e.length, "every entry has its own key"); return e.map((x) => `${x.day} ${x.kind}`).sort(); };
+  const check = up("c", "2026-12-21T05:00:00Z", { check_only: true }, "2026-12-10");
+  assert.deepEqual(ev([check], [article("old", { date: "2026-11-04", updated: "2026-12-10" })]), ["2026-11-04 live", "2026-12-10 updated"]);
+  const u = up("u", "2026-12-21T05:00:00Z", {}, "2026-12-21");
+  assert.deepEqual(ev([u], []), ["2026-12-21 updated"], "no file and no record of the first day");
+  assert.equal(buildPieces({ items: [u] })[0].date, null);
+  const first = blog("f", { status: "published", published_at: "2026-11-04T05:00:00Z", body: { slug: "old", frontmatter: { title: "Old" } } });
+  assert.deepEqual(ev([u, first], []), ["2026-11-04 live", "2026-12-21 updated"]);
+  assert.equal(buildPieces({ items: [u, first] }).length, 1, "one post is one piece");
+  const a = up("a", "2026-12-21T05:00:00Z", {}, "2026-12-10"); const b = up("b", "2026-12-10T05:00:00Z", {}, "2026-12-09");
+  assert.deepEqual(ev([a, b], [article("old", { date: "2026-11-04", updated: "2026-12-10" })]), ["2026-11-04 live", "2026-12-10 updated", "2026-12-21 updated"], "a late one does not hide another");
 });
