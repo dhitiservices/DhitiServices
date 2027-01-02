@@ -9,7 +9,7 @@ import { Button, Card, EmptyState, IconButton, SectionTitle, Segmented, Skeleton
 import { Sheet } from "../components/Sheet.jsx";
 import { DateTile } from "../components/ItemBits.jsx";
 import { useStudio } from "../lib/studio.js";
-import { istDay, isUpdate, slugOf } from "../lib/lifecycle.js";
+import { istDay, liveEvents } from "../lib/lifecycle.js";
 import { notRunning, writingState } from "../lib/truth.js";
 import { CHANNELS, CHANNEL_STATUS } from "../lib/channels.js";
 import { PLAN, articleBySlug } from "../lib/articles.js";
@@ -18,7 +18,7 @@ import { addDays, dateOnly, formatDate, plural, todayIST, weekStartIST } from ".
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const shift = (m, n) => { const [y, mo] = m.split("-").map(Number); const t = new Date(Date.UTC(y, mo - 1 + n, 1)); return t.toISOString().slice(0, 7); };
 const HOLLOW = "shadow-[inset_0_0_0_1.5px_rgb(var(--ink-mute))]"; // planned only: nothing exists yet
-const KIND = { live: ["Live", "bg-info"], scheduled: ["Approved", "bg-ok"], review: ["Waits for your yes", "bg-brand"], making: ["Being written", "bg-ink-mute"], idea: ["Idea", HOLLOW], late: ["Past its date", "bg-warn"], channel: ["Channel post", "bg-ink"], campaign: ["Channel idea", HOLLOW] };
+const KIND = { live: ["Went live", "bg-info"], updated: ["Updated", "shadow-[inset_0_0_0_2px_rgb(var(--info))]"], scheduled: ["Approved", "bg-ok"], review: ["Waits for your yes", "bg-brand"], making: ["Being written", "bg-ink-mute"], idea: ["Idea", HOLLOW], late: ["Past its date", "bg-warn"], channel: ["Channel post", "bg-ink"], campaign: ["Channel idea", HOLLOW] };
 const CAMPAIGN = { linkedin: "LinkedIn", newsletter: "Groundwork", instagram: "Instagram", video: "Video", people: "Team story" };
 const ideaKey = (c) => `${c.date}-${c.channel}`;
 const MAX = 3;
@@ -38,14 +38,10 @@ export default function Calendar() {
     const m = new Map(); const rest = [];
     const add = (day, e) => m.set(day, [...(m.get(day) || []), e]);
     if (show !== "channels") {
-      // One live post is one piece, but its history can hold several go-lives: the first one and each update.
-      const first = new Map(s.pieces.filter((p) => p.stage === "live" && p.article).map((p) => [p.slug, p.article.date]));
-      const shown = new Set(s.pieces.map((p) => p.item?.id));
-      for (const i of s.d.items) if (i.type === "blog" && i.status === "published" && i.published_at && isUpdate(i) && !shown.has(i.id)) add(istDay(i.published_at), { key: `past:${i.id}`, title: i.body?.frontmatter?.title || i.title, kind: "live", to: `/content/${slugOf(i) || ""}`, note: "Update" });
-      for (const p of s.pieces) if (p.stage === "live" && p.update && first.get(p.slug) && first.get(p.slug) !== istDay(p.item.published_at || first.get(p.slug))) add(first.get(p.slug), { key: `first:${p.key}`, title: p.title, kind: "live", to: `/content/${p.slug}`, note: null });
+      for (const e of liveEvents({ pieces: s.pieces, items: s.d.items })) add(e.day, { key: e.key, title: e.piece.title, kind: e.kind, to: `/content/${e.piece.id || e.piece.slug}`, note: null });
       for (const p of s.pieces) {
-        // "When it went live" is the first publication; an update is its own item and has its own date.
-        const at = p.stage === "live" ? (p.update ? p.item?.published_at : p.article?.date || p.date) : p.planned;
+        if (p.stage === "live") continue;
+        const at = p.planned;
         const e = { key: p.key, title: p.title, kind: p.overdue ? "late" : p.stage, to: p.stage === "review" ? `/review/${p.id}` : `/content/${p.id || p.slug}`, note: p.update ? "Update" : p.stage === "idea" && quiet ? "Writing is not running" : null };
         if (at) add(istDay(at), e); else if (["review", "scheduled", "idea"].includes(p.stage)) rest.push(e);
       }
@@ -72,7 +68,8 @@ export default function Calendar() {
   const inMonth = [...byDay.keys()].filter((d) => d.startsWith(month)).sort();
   const count = (k) => inMonth.reduce((t, d) => t + byDay.get(d).filter((e) => k.includes(e.kind)).length, 0);
   const live = count(["live"]); const ahead = count(["scheduled", "review", "making", "idea", "campaign"]); const late = count(["late"]);
-  const words = [live && `${live} went live`, ahead && `${ahead} planned`, late && `${late} past their date`].filter(Boolean).join(", ") || "Nothing dated in this month";
+  const changed = count(["updated"]);
+  const words = [live && `${live} went live`, changed && `${changed} updated`, ahead && `${ahead} planned`, late && `${late} past their date`].filter(Boolean).join(", ") || "Nothing dated in this month";
   const loading = s.d.status === "loading";
 
   return (

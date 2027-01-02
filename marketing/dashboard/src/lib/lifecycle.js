@@ -75,7 +75,17 @@ function stageOfItem(i) {
   }
 }
 
-/** All pieces, newest activity first. `improve` is a flag on live pieces as well as a filter. */
+/**
+ * The two dates of a live post, kept apart: the day it first went live and, when its text was changed later, the day of
+ * the newest change. From the post's own file; Studio's record of the go-live only when the post has no file here.
+ */
+export function liveDates(article, item = null) {
+  const published = article?.date || (item?.published_at ? istDay(item.published_at) : null);
+  const updated = article?.updated && (!published || article.updated > published) ? article.updated : null;
+  return { published, updated };
+}
+
+/** All pieces, newest first; a live post stands at the day it first went live, never at the day of an update. `improve` is a flag on live pieces as well as a filter. */
 export function buildPieces({ items = [], topics = [], articles = [], plan = [], improve = new Map(), now = Date.now() }) {
   const out = [];
   const bySlug = new Map(articles.map((a) => [a.slug, a]));
@@ -95,14 +105,14 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
     out.push({
       key: `item:${i.id}`, id: i.id, slug, stage, update: isUpdate(i), item: i, article: article || null,
       title: i.body?.frontmatter?.title || i.title || article?.title || "Untitled", category: i.body?.frontmatter?.category || article?.category || "",
-      date: stage === "live" ? article?.updated || article?.date || i.published_at : i.scheduled_for || i.updated_at || i.created_at,
+      date: stage === "live" ? liveDates(article, i).published : i.scheduled_for || i.updated_at || i.created_at, updated: stage === "live" ? liveDates(article, i).updated : null,
       planned: stage === "live" ? null : i.scheduled_for || topicDate.get(i.topic_id) || null, undated: isUndated(i),
       stalled: i.status === "generating" && daysSince(i.updated_at || i.created_at, now) >= STALLED_DAYS, overdue: isOverdue(i, now), failed: i.status === "failed", improve: stage === "live" ? improve.get(slug) || null : null,
     });
   }
   for (const a of articles) {
     if (claimed.has(a.slug)) continue;
-    out.push({ key: `live:${a.slug}`, id: null, slug: a.slug, stage: "live", update: false, item: null, article: a, title: a.title, category: a.category, date: a.updated || a.date, overdue: false, failed: false, improve: improve.get(a.slug) || null });
+    out.push({ key: `live:${a.slug}`, id: null, slug: a.slug, stage: "live", update: false, item: null, article: a, title: a.title, category: a.category, date: a.date, updated: liveDates(a).updated, overdue: false, failed: false, improve: improve.get(a.slug) || null });
   }
   for (const t of topics) {
     if (!["planned", "producing", "failed"].includes(t.status) || topicsWithBlog.has(t.id)) continue;
@@ -117,6 +127,32 @@ export function buildPieces({ items = [], topics = [], articles = [], plan = [],
   }
   return out.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 }
+
+/**
+ * What happened on the website, as calendar entries: each post once on the day it first went live, and each known update
+ * on its own day as an update. An update that Studio published and the date in the post's file are one event, not two.
+ */
+export function liveEvents({ pieces = [], items = [] }) {
+  const out = [];
+  const live = pieces.filter((p) => p.stage === "live");
+  for (const p of live) {
+    const { published, updated } = liveDates(p.article, p.item);
+    const done = new Set();
+    if (published) out.push({ key: `live:${p.slug || p.id}`, day: published, kind: "live", piece: p });
+    for (const i of items) {
+      if (i.type !== "blog" || i.status !== "published" || !i.published_at || !isUpdate(i) || slugOf(i) !== p.slug) continue;
+      const at = istDay(i.published_at);
+      if (at === published || done.has(at)) continue;
+      done.add(at); if (i.body?.frontmatter?.updated) done.add(i.body.frontmatter.updated);
+      out.push({ key: `updated:${i.id}`, day: at, kind: "updated", piece: p });
+    }
+    if (updated && !done.has(updated)) out.push({ key: `updated:${p.slug}:${updated}`, day: updated, kind: "updated", piece: p });
+  }
+  return out;
+}
+
+/** Posts that went live or were updated after a day, by the dates in their files: older findings may not hold for them. */
+export const changedAfter = (articles = [], at = null) => (at ? articles.filter((a) => (liveDates(a).updated || a.date || "") > istDay(at)) : []);
 
 /** Skipped ideas that can come back as an idea. One that already has a blog would not return to any list. */
 export const skippedIdeas = (topics = [], items = []) => topics.filter((t) => t.status === "skipped" && !items.some((i) => i.type === "blog" && i.topic_id === t.id));

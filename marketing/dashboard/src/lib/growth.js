@@ -129,6 +129,9 @@ export function articleMetrics(rows, slug) {
   return { page: snapshot(rows, "page").rows.find((x) => x.key === path) || null, landing: landings(rows).rows.find((x) => x.key === path) || null, indexed: indexing(rows).byPath.get(path) };
 }
 
+/** How old the evidence from the website files is: they are read when Studio is built. */
+const filesAs = (at) => (at ? `as of ${shortDay(String(at).slice(0, 10))}` : "at the last Studio build");
+
 /** Our working thresholds. Shown in the app under "How these are chosen". */
 export const RULES = { lowCtrImpressions: 100, lowCtr: 0.01, lowCtrPosition: 15, nearFrom: 8, nearTo: 20, nearImpressions: 50, noActionSessions: 20 };
 const pc = (v) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
@@ -140,7 +143,7 @@ const SEV = { high: 90, medium: 55, low: 15 };
  * Real, evidence-backed things to fix or try, strongest first. Each has: what we saw, the action, who does it, how the
  * change is checked before it goes live, and which number tells if it worked.
  */
-export function opportunities({ rows = [], articles = [], issues = [] }) {
+export function opportunities({ rows = [], articles = [], issues = [], filesAt = null }) {
   const out = [];
   const title = (path) => articles.find((a) => `/blog/${a.slug}/` === path)?.title || (path === "/" ? "Home page" : path);
   const slug = (path) => /^\/blog\/([a-z0-9-]+)\/$/.exec(path)?.[1] || null;
@@ -172,9 +175,9 @@ export function opportunities({ rows = [], articles = [], issues = [] }) {
     }
   }
   const noService = articles.filter((a) => !a.services.length && a.map?.service && a.map.service !== "none");
-  if (noService.length) out.push({ key: "service-links", kind: "links", score: 70 + Math.min(15, noService.length / 3), impact: noService.length > 10 ? "High" : "Medium", title: `Link ${noService.length} ${noService.length === 1 ? "post" : "posts"} to the service ${noService.length === 1 ? "it supports" : "they support"}`, evidence: `${noService.length} of ${articles.length} posts never link to a service page, so a reader who is ready has nowhere to go.`, source: "Website files", when: "At the last Studio build", action: "Link the closing line to the matching service page.", owner: "Studio drafts, you approve", check: "Link check in the site build", measure: "Visits to service pages that came from a post", list: noService.map((a) => `/blog/${a.slug}/`) });
+  if (noService.length) out.push({ key: "service-links", kind: "links", score: 70 + Math.min(15, noService.length / 3), impact: noService.length > 10 ? "High" : "Medium", slug: noService.length === 1 ? noService[0].slug : undefined, title: noService.length === 1 ? `Link “${noService[0].title}” to the service it supports` : `Link ${noService.length} posts to the service they support`, evidence: `${noService.length === 1 ? "The other posts that support a service link to one. This one does" : `${noService.length} of ${articles.length} posts do`} not link to a service page, so a reader who is ready has nowhere to go.`, source: "Read from the website files, not from a website check", when: filesAs(filesAt), action: "Link the closing line to the matching service page.", owner: "Studio drafts, you approve", check: "Link check in the site build", measure: "Visits to service pages that came from a post", list: noService.map((a) => `/blog/${a.slug}/`) });
   const orphans = articles.filter((a) => a.inbound === 0);
-  if (orphans.length) out.push({ key: "orphans", kind: "links", score: 48 + orphans.length, impact: "Medium", title: `Link to ${orphans.length} ${orphans.length === 1 ? "post" : "posts"} no other post mentions`, evidence: `${orphans.slice(0, 2).map((a) => `“${a.title}”`).join(" and ")}${orphans.length > 2 ? ` and ${orphans.length - 2} more` : ""} can only be reached from the blog list.`, source: "Website files", when: "At the last Studio build", action: "Add one natural link from a related post to each.", owner: "Studio drafts, you approve", check: "Link check in the site build", measure: "Impressions of these posts after three weeks", list: orphans.map((a) => `/blog/${a.slug}/`) });
+  if (orphans.length) out.push({ key: "orphans", kind: "links", score: 48 + orphans.length, impact: "Medium", title: `Link to ${orphans.length} ${orphans.length === 1 ? "post" : "posts"} no other post mentions`, evidence: `${orphans.slice(0, 2).map((a) => `“${a.title}”`).join(" and ")}${orphans.length > 2 ? ` and ${orphans.length - 2} more` : ""} can only be reached from the blog list.`, source: "Read from the website files, not from a website check", when: filesAs(filesAt), action: "Add one natural link from a related post to each.", owner: "Studio drafts, you approve", check: "Link check in the site build", measure: "Impressions of these posts after three weeks", list: orphans.map((a) => `/blog/${a.slug}/`) });
   for (const i of issues) {
     if (!["open", "fix_requested"].includes(i.status) || i.severity === "low") continue;
     out.push({ key: `issue:${i.id}`, kind: "issue", score: SEV[i.severity] || 20, impact: i.severity === "high" ? "High" : "Medium", title: checkWords(i.check_key).title, evidence: [pathOfUrl(i.url), i.detail].filter(Boolean).join(": "), source: "Website check", when: shortDay(String(i.last_seen).slice(0, 10)), action: checkWords(i.check_key).todo || "See Website checks for the fix.", owner: i.status === "fix_requested" ? "Studio, asked" : "You decide", check: "The next website check", measure: "The issue closes by itself", to: "/website" });

@@ -109,7 +109,7 @@ function chipOf(p) {
 
 function Row({ p, m, packs, improve }) {
   const [label, tone] = chipOf(p);
-  const sub = improve && p.improve ? p.improve.words : [p.update && "Update", topicOf(p), p.stage === "live" ? day(p.date) : p.planned ? `Planned ${day(p.planned, { day: "numeric", month: "short" })}` : "No date yet"].filter(Boolean).join(" · ");
+  const sub = improve && p.improve ? p.improve.words : [p.update && p.stage !== "live" && "Update", topicOf(p), p.stage === "live" ? [p.date ? `Went live ${day(p.date)}` : "Go-live date not on record", p.updated && `updated ${day(p.updated)}`].filter(Boolean).join(", ") : p.planned ? `Planned ${day(p.planned, { day: "numeric", month: "short" })}` : "No date yet"].filter(Boolean).join(" · ");
   return (
     <li>
       <Link to={`/content/${p.id || p.slug}`} className="flex min-h-[64px] items-center gap-4 px-4 py-3 transition-colors duration-100 hover:bg-[var(--hover)] active:bg-fill lg:px-5" data-testid="content-row" data-stage={p.stage}>
@@ -279,7 +279,7 @@ function Coverage({ pieces }) {
 function Facts({ a }) {
   const x = a.map || {};
   const rows = [["Search phrase", x.keyword], ["Reader wants", x.intent], ["Stage", x.stage], ["Written for", x.audience], ["Supports", SERVICE_NAMES[x.service] || (x.service === "none" ? "No service, by choice" : null)],
-    ["Length", `${a.words.toLocaleString("en-IN")} words`], ["Sources", `${a.sources} linked`], ["Links in", a.inbound ? `${plural(a.inbound, "post")} link here` : "No post links here"], ["Updated", day(a.updated || a.date)]].filter(([, v]) => v);
+    ["Length", `${a.words.toLocaleString("en-IN")} words`], ["Sources", `${a.sources} linked`], ["Links in", a.inbound ? `${plural(a.inbound, "post")} link here` : "No post links here"], ["First went live", day(a.date)], ["Last updated", a.updated && a.updated > a.date ? day(a.updated) : null]].filter(([, v]) => v);
   const over = (x.overlaps || []).filter((o) => articleBySlug.has(o));
   return (
     <section><SectionTitle>About this post</SectionTitle>
